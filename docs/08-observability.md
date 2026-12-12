@@ -85,7 +85,8 @@ interface TelemetryCatalog {
   'wallet.sheet.opened' | 'wallet.sheet.cancelled' | 'wallet.sheet.authorized': { 'openpurchase.wallet.type': string };
   'wallet.script.load_failed':        { 'openpurchase.wallet.type': string };
   'forms.schema_compiled':            { 'openpurchase.payment_method.type': string; field_count: number; duration_ms: number; sources: string[] };
-  'forms.config_unavailable':         { 'error.type': string };
+  'forms.config_loaded':              { 'openpurchase.sdk_config.context_count': number; 'openpurchase.sdk_config.connector_count': number; 'openpurchase.sdk_config.vaulting_action': string; duration_ms: number };  // INFO; counts and an enum only
+  'forms.config_unavailable':         { 'error.type': string };   // WARN; emitted since M1 when E2 fails or is skipped (`no_payment_id`)
   'forms.rule_unknown' | 'forms.kind_unknown' | 'forms.target_rejected': { id: string };   // rule id / kind / target root
   'forms.field_error_shown':          { 'openpurchase.field.id': string; 'error.type': string };  // sampled; never the value
   'navigation.redirect':              { reason: string };

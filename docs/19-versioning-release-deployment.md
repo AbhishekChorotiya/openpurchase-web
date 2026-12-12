@@ -38,7 +38,7 @@
 
 **Runtime:** `OpenPurchase()` options ([07 §4](./07-merchant-api.md#4-openpurchasepublishablekey-options)).
 
-**Remote:** `checkout_sdk.*` keys in the Superposition SDK config can toggle features per profile. They only toggle behaviour that is already built; no remote code.
+**Remote:** the SDK config can carry remote flags that toggle behaviour that is already built; no remote code. They need a backend key family that does not exist yet: the `checkout_sdk.*` keys are option defaults, not flags ([28 §6.4](./28-contract-evolution-and-changeability.md#64-remote-flags-for-safe-rollout)).
 
 ## 4. Self-hosting
 

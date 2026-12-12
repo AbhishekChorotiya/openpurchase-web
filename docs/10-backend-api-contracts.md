@@ -57,7 +57,7 @@ Header spellings match the constants in `router/src/lib.rs` (`headers::*`). The 
 | # | Call | Method + path | Auth | When |
 |---|---|---|---|---|
 | E1 | Payment-method list + intent data | `GET /payments/{payment_id}/client` | `publishableKeyV1` (query `client_secret`) / `sdkAuthorization` | session init, `refresh()` |
-| E2 | SDK config (Superposition) | `GET /v1/sdk/configs/web/sdk_config.json` | same (query `client_secret` when no sdkAuthorization) | session init, `refresh()` |
+| E2 | SDK config (Superposition) | `GET /v1/sdk/configs/web/sdk_config.json` | same (query `client_secret` when no sdkAuthorization) | session init (`refresh()` from M2, when forms consume it) |
 | E3 | Wallet session tokens | `POST /payments/session_tokens` | same | session init when the list has a wallet that needs a token; at click for delayed tokens |
 | E4 | Confirm | `POST /payments/{payment_id}/confirm` | same | `confirm()` |
 | E5 | Retrieve | `GET /payments/{payment_id}?client_secret=&force_sync=` | same | reconciliation, polling, `retrievePayment()` |
@@ -135,8 +135,11 @@ Auth differs from E1 (verified in `superposition_sdk_config.rs` and `authenticat
 - With `Authorization`, the payment id comes from the token's `payment_id`; a token without one gets `IR_04`.
 - The client secret is **not** checked against the payment: an expired secret still gets a 200 config.
 - There is also a profile-level path `/v1/sdk/configs/{platform}/{profile_id}/sdk_config.json`.
+- The SDK sends no E2 request for a token without `payment_id`: the config is `unavailable` with reason `no_payment_id`.
 
-Response `SuperPositionConfigResponse { raw_configs, resolved_configs (null), context_used, payment_methods[criteria_rules], account_config.profile }`. Full use: [24](./24-form-builder.md).
+Response `SuperPositionConfigResponse { raw_configs { contexts, overrides, default_configs, dimensions }, resolved_configs (null), context_used, payment_methods[criteria_rules] (nullable), account_config.profile }`. `account_config.profile` has five fields: the four `*_collect_*_details_from_wallet_connector` flags and `vaulting_action` (`tokenize` or `skip`). Only `context_used.connector` is read. The wire type is not spec-checked (the route is absent from the pinned spec, B11). Full use: [24](./24-form-builder.md).
+
+**Built so far (M1 step 5):** the gateway's `loadSdkConfig()` and the reader in `core/api/readers/sdk-config.ts` produce a domain `SdkConfig`; `raw_configs` is kept unparsed in a sensitive holder (its conditions hold merchant ids). The engine requests E2 once at init, in parallel with E1, and never waits for it; a failure of any kind leaves it `unavailable` and is never a merchant error. In M1 nothing consumes it: it is not in the snapshot and emits only `forms.config_loaded` / `forms.config_unavailable` ([08](./08-observability.md)).
 
 ### E3 · `POST /payments/session_tokens`
 
@@ -166,8 +169,8 @@ Response: `{ payment_id, client_secret, session_token: SessionTokenWire[], vault
 
 | Field | When | Source |
 |---|---|---|
-| `client_secret` | `publishableKeyV1` strategy | credential |
-| `payment_method` | always | selected method (`card`, `wallet`, `bank_redirect`, …) |
+| `client_secret` | `publishableKeyV1` strategy | the API client adds it from the credential (no contributor) |
+| `payment_method` | always | selected method (`card`, `wallet`, `bank_redirect`, …); M1: hard-coded `card` in `base` |
 | `payment_method_type` | saved card when the wire type is known (the saved list's `payment_method_type`, kept privately); never for new cards (see note) | selected type |
 | `payment_method_data` | new method | builder per PM + form patch (§4.1) |
 | `payment_token` | saved method | `SavedPaymentMethod.id` |

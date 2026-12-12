@@ -33,7 +33,7 @@ Researched in [`juspay/hyperswitch`](https://github.com/juspay/hyperswitch) and 
   "resolved_configs": null,               // always null today
   "context_used": { "profile_id", "processor_merchant_id", "provider_merchant_id", "organization_id", "connector": [ … ] },
   "payment_methods": [{ "payment_method", "payment_method_types": [{ "payment_method_type", "payment_method_criteria": "card_network|bank_name|payment_experience", "criteria_rules": [{ "criteria_value", "eligible_connectors": [] }] }] }],
-  "account_config": { "profile": { "collect_billing_details_from_wallet_connector", "always_collect_…", "vaulting_action": "tokenize|skip" } }
+  "account_config": { "profile": { "collect_shipping_details_from_wallet_connector", "collect_billing_details_from_wallet_connector", "always_collect_billing_details_from_wallet_connector", "always_collect_shipping_details_from_wallet_connector", "vaulting_action": "tokenize|skip" } }
 }
 ```
 
@@ -124,7 +124,7 @@ function evaluateCac(config: CompiledCacConfig, ctx: EvaluationContext): FlatCon
 
 - **Semantics.** Matching is a strict AND of equality checks. A dimension that is missing from the context means "no match". Contexts apply in array order with a deep merge, and arrays are replaced. These rules come from the `superposition_types` crate; we copy them exactly, not from the minified JS. A shared conformance fixture set keeps web and RN in agreement.
 - **Performance.** The seed has about 900 contexts. On load, `compileCacConfig` builds an index keyed by `payment_method`. A typical evaluation then checks fewer than 100 conditions. The cost is O(contexts × dimensions), with no regex and no recursion beyond the deep merge.
-- **Only `dynamic_fields.*` keys** are decoded here. `checkout_sdk.*` keys go to a separate SDK-config reader (feature flags), not to the form builder.
+- **Only `dynamic_fields.*` keys** are decoded here. `checkout_sdk.*` keys are option defaults, not feature flags, and the form builder does not read them (flags need a backend key family of their own; [28 §6.4](./28-contract-evolution-and-changeability.md#64-remote-flags-for-safe-rollout)).
 - **Dimension case.** The context builder converts our `snake_case` payment-method enums to the backend's PascalCase dimension values with a static lookup table (`credit` → `Credit`, `bank_debit` → `BankDebit`), not a string transform. An unmapped value is logged once and the method is skipped.
 
 ### 4.2 Decode → `FieldSpec`
@@ -308,6 +308,7 @@ Adding a new field kind:
 ## 10. Caching and fetching
 
 - The SDK config is fetched once per session, in parallel with the payment-method list ([06 §5.1](./06-state-management-and-data-flow.md#51-boot)). Its dimension filter includes the eligible connectors, which differ per payment, so it is **not** cached across sessions.
+- **M1 status:** the engine fetches E2 at init and retains the result (`ready` or `unavailable`) with no consumer yet; no form is built from it. Until the M2 form builder exists, card connectors that require billing or email (in the recorded config: aci, adyen, bambora) are not supported; sandbox runs use Stripe.
 - Compiled schemas are memoized per `(paymentMethodType, country, mandateType)`. A billing country change triggers recompilation, because country is a dimension. This is cheap thanks to the index.
 - **If the config fails to load or is empty**, the session still becomes `ready`. Methods with no form still work (e.g. wallets). Methods whose form is unknown use a **minimal safe form**: the payment-method-specific required fields from the semantics registry, e.g. bank name for EPS. The failure is logged as `forms.config_unavailable`. Payments are never blocked because a form config is missing; the connector's error response is the final check.
 

@@ -99,6 +99,7 @@ Each code has a docs page (`/sdk/errors#<code>`) and a locale key `error.<code>`
 | Confirm / tokenize | `{ error }` result |
 | Field validation | inline UI, `change.error`, `{ error: validation_error, field }` |
 | Background failure (wallet script, refresh) | session `error` event |
+| SDK config (E2) failure | never a merchant error: the config becomes `unavailable` and `forms.config_unavailable` is logged ([10 E2](./10-backend-api-contracts.md#e2--sdk-config)) |
 | Uncaught exception in a frame | error boundary UI + `exception` telemetry + `loaderror { code: 'internal_error' }` |
 
 ## 6. Boundaries

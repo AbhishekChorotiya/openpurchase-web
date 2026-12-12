@@ -75,6 +75,7 @@ export function createSnapshotStore(initial: SessionSnapshot) {
 
 - **Required for `ready`:** the client list (E1).
 - **Streamed:** SDK config (E2) and wallet tokens (E3).
+- **M1:** E2 is requested once at init, in parallel with E1, and held inside the engine. It does not change the snapshot and emits no public events; only telemetry (`forms.config_loaded`, `forms.config_unavailable`).
 
 ### 4.2 Confirm
 

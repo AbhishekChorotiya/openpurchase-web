@@ -67,6 +67,7 @@ The SDK's wire types (`core/api/wire/*.ts`, `snake_case`, suffix `Wire`) are **w
 - A field the spec does not have must be **optional** and listed in the type's `…NotInSpec` list with the backend PR, for example `| "intent_data.routed_connector" // juspay/hyperswitch#9876`. A missing entry fails (`not in spec, add it…`).
 - When the spec gets the field, the check fails until the entry is removed (`in spec now, remove it…`). So the list is always exactly "what we use that is not released yet, or missing from the spec".
 - Endpoints work the same way: `ENDPOINTS` paths and methods are checked, and `EndpointsNotInSpec` lists the others (for example the SDK config, E2).
+- **What is really checked today:** three response types (`ClientPaymentMethodsListWire`, `PaymentsResponseWire`, `ErrorResponseWire`) and the endpoint list. Request types (e.g. `PaymentsConfirmRequestWire`) and `SdkConfigWire` are hand-written and verified by tests, recorded fixtures and the backend source only. `SdkConfigWire`'s route is not in the spec (B11).
 
 **Working ahead of the backend.** To build against a backend change that is not deployed yet: add the optional field to the wire type and its `…NotInSpec` list, add it to the reader, return it from the mock backend, and guard the feature with a capability (§5). Nothing is generated or patched. Once the backend release is pinned, the check says to remove the list entry.
 
@@ -82,21 +83,18 @@ interface RequestContributor<Ctx, Req> {
 }
 
 export const confirmContributors = [
-  clientSecret, paymentMethodAndType, paymentMethodData, savedMethodToken, savedCardCvc,
-  formPatch, shipping, email, returnUrl, browserInfo, customerAcceptance, mandateConsent, paymentExperience,
+  base, newCard, savedCard, customerAcceptance, mandateConsent,   // M1: the five that exist
+  // planned (M2+): formPatch, shipping, email, paymentExperience, …
 ] as const satisfies readonly RequestContributor<ConfirmContext, PaymentsRequestWire>[];
-
-export function buildConfirmRequest(ctx: ConfirmContext): PaymentsRequestWire {
-  return composeRequest(confirmContributors, ctx);       // merge; two contributors writing one key = error
-}
 ```
+
+`buildConfirmRequest` merges the fragments of the contributors that apply; a key written by two contributors throws.
 
 - **Typed against the request wire type** (hand-written, checked against the spec, §3.1). If the backend removes or renames a request field, the spec check fails on the wire type, and after the fix the contributor that writes it stops compiling. The compiler points to the exact file.
 - **One contributor = one rule from [10](./10-backend-api-contracts.md).** A new required field is one new file plus one line in the list. Removing behaviour is deleting a line.
-- **Conflicts fail loudly.** Two contributors writing the same key throws in development and logs `contract.request_conflict` in production.
+- **Conflicts fail loudly.** Two contributors writing the same key throws (`build-confirm-request.ts`, test-covered).
 - **The allowlist is the list.** The set of keys contributors can write is the "fields the SDK sends" table in doc 10. A test compares them, so the doc cannot drift from the code.
 - The same pattern is used for `session_tokens`, `3ds/authentication`, `complete_authorize`, `calculate_tax` and the v2 requests.
-- `composeRequest` and `RequestContributor` are added when a second payment method needs a request body (M2). Until then the card confirm body is one function (`core/api/card-confirm-request.ts`).
 
 ## 5. Backend versions
 
@@ -141,7 +139,8 @@ Registries are typed as `Record<Name, Definition>`, so a missing entry is a comp
 
 ### 6.4 Remote flags for safe rollout
 
-- On/off flags in `core/flags/registry.ts` (`FLAGS`): `{ key, isOnByDefault, owner, removeBy }`. `readFlags(remote, reportInvalid)` reads the SDK config values and returns `(name) => boolean`; a missing or non-boolean value falls back to `isOnByDefault`, and a non-boolean one is passed to `reportInvalid`. The registry is added with the first flag (M1); M0 has none.
+- On/off flags in `core/flags/registry.ts` (`FLAGS`): `{ key, isOnByDefault, owner, removeBy }`. `readFlags(remote, reportInvalid)` reads the SDK config values and returns `(name) => boolean`; a missing or non-boolean value falls back to `isOnByDefault`, and a non-boolean one is passed to `reportInvalid`. The registry is added with the first flag; none exists yet (M0 and M1 have none).
+- The `checkout_sdk.*` keys in the recorded config are option defaults (for example colours and layout), not flags, and none is overridden. Flags need their own backend key family, which does not exist yet.
 - Values come from the Superposition `checkout_sdk.*` keys per profile ([19 §3](./19-versioning-release-deployment.md#3-configuration)). They are **read only from the backend**, never from merchant options.
 - Use them to:
   - roll out a new flow variant gradually (e.g. `confirmEligibilityPreflight`)
