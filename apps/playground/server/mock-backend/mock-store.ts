@@ -9,7 +9,15 @@ const threeDsInvokeModes = [
   "three-ds-invoke-acs-poll",
 ];
 // Scenarios that reuse a recorded fixture and only differ in the confirm outcome.
-const cardsModes = [...ddcModes, ...threeDsInvokeModes, "hidden-iframe", "iframe-redirect"];
+// The `sdk-config-*` ones change only what E2 (the SDK config) answers.
+const sdkConfigModes = ["sdk-config-error", "sdk-config-malformed", "sdk-config-slow"];
+const cardsModes = [
+  ...ddcModes,
+  ...threeDsInvokeModes,
+  "hidden-iframe",
+  "iframe-redirect",
+  ...sdkConfigModes,
+];
 const fixtureOfScenario = (scenario: string): string =>
   cardsModes.includes(scenario) ? "cards" : scenario;
 const fixtures = new URL("../fixtures/", import.meta.url);

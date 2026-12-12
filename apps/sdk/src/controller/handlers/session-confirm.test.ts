@@ -10,7 +10,13 @@ const registry = createFrameRegistry();
 const payment = { id: "pay_1", status: "succeeded", amount: 100, kind: "payment" } as const;
 
 function fakeEngine(confirm: SessionEngine["confirm"]): SessionEngine {
-  return { confirm, refresh: vi.fn(), destroy: vi.fn(), snapshot: {} as SessionEngine["snapshot"] };
+  return {
+    confirm,
+    refresh: vi.fn(),
+    destroy: vi.fn(),
+    sdkConfig: () => ({ status: "pending" }),
+    snapshot: {} as SessionEngine["snapshot"],
+  };
 }
 
 describe("createSessionConfirmHandler", () => {

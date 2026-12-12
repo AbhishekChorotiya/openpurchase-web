@@ -2,7 +2,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { fillCombinedCard } from "../support/card.js";
-import { countListRequests, watchProblems } from "../support/watch.js";
+import { countListRequests, countSdkConfigRequests, watchProblems } from "../support/watch.js";
 
 const APP = "http://localhost:3000";
 const SDK_ORIGIN = "http://localhost:9050";
@@ -21,6 +21,7 @@ test("the page response carries a nonce CSP and is not cached", async ({ request
 
 test("checkout loads cleanly, lists payment methods once and pays", async ({ page }) => {
   const listCount = countListRequests(page);
+  const configCount = countSdkConfigRequests(page);
   const problems = await watchProblems(page);
   await page.goto(`${APP}/`);
   const payButton = page.getByRole("button", { name: "Pay" });
@@ -30,6 +31,7 @@ test("checkout loads cleanly, lists payment methods once and pays", async ({ pag
   await expect(page.getByRole("status")).toHaveText("Payment succeeded.");
 
   expect(listCount()).toBe(1);
+  expect(configCount()).toBe(1);
   expect(problems.consoleErrors).toEqual([]);
   expect(problems.pageErrors).toEqual([]);
   expect(await problems.cspViolations()).toEqual([]);

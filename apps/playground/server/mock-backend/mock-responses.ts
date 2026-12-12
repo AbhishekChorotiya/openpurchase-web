@@ -46,6 +46,7 @@ export function findPayment(
   res: Response,
   paymentId: string,
   clientSecret: unknown,
+  { checkSecret = true }: { checkSecret?: boolean } = {},
 ): Payment | undefined {
   if (req.get("api-key") !== MOCK_PUBLISHABLE_KEY) {
     invalidApiKey(res);
@@ -56,7 +57,7 @@ export function findPayment(
     fail(res, 404, "HE_02", "Payment does not exist in our records");
     return undefined;
   }
-  if (clientSecret !== payment.clientSecret) {
+  if (checkSecret && clientSecret !== payment.clientSecret) {
     const message =
       "The client_secret provided does not match the client_secret associated with the Payment";
     fail(res, 400, "IR_09", message);

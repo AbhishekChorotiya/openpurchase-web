@@ -147,6 +147,27 @@ function resolveScenario(requested: string): { scenario: string; isExpired: bool
   return { scenario, isExpired };
 }
 
+const SDK_CONFIG_SLOW_MS = 3000;
+
+function sendSdkConfig(res: Response, payment: Payment): void {
+  const recorded = scenarioOf(fixtureOfScenario(payment.scenario)).sdkConfig;
+  switch (payment.scenario) {
+    case "sdk-config-error":
+      fail(res, 500, "HE_00", "Something went wrong");
+      return;
+    case "sdk-config-malformed":
+      res.json({});
+      return;
+    case "sdk-config-slow":
+      setTimeout(() => {
+        res.status(recorded.status).json(recorded.body);
+      }, SDK_CONFIG_SLOW_MS);
+      return;
+    default:
+      res.status(recorded.status).json(recorded.body);
+  }
+}
+
 const newPaymentId = (): string => `pay_${randomBytes(10).toString("hex")}`;
 
 export function registerApiRoutes(router: Router): void {
@@ -222,7 +243,10 @@ export function registerApiRoutes(router: Router): void {
       return;
     }
     const paymentId = clientSecret.split("_secret_")[0] ?? "";
-    send(res, findPayment(req, res, paymentId, clientSecret), "sdkConfig");
+    // Like the real backend, E2 does not check the secret or the expiry: any payment that exists gets the config.
+    const payment = findPayment(req, res, paymentId, clientSecret, { checkSecret: false });
+    if (payment === undefined) return;
+    sendSdkConfig(res, payment);
   });
 
   router.get("/payments/:id/client", (req, res) => {

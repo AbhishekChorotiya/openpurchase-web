@@ -14,6 +14,9 @@ export type MockScenario =
   | "three-ds-invoke-acs-poll"
   | "hidden-iframe"
   | "iframe-redirect"
+  | "sdk-config-error"
+  | "sdk-config-malformed"
+  | "sdk-config-slow"
   | "customer";
 
 export interface StartOptions {

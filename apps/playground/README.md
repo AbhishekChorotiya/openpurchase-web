@@ -77,6 +77,9 @@ reflects it. The confirm body's `return_url` is stored on the payment.
 | `three-ds-invoke-acs-poll`     | same as the challenge                                                 | the ACS page itself posts `poll_status` (`poll_rogue`); the SDK must ignore it                       |
 | `hidden-iframe`                | `invoke_hidden_iframe`; E7 `complete_authorize`                       | no overlay; the payment becomes `succeeded`                                                          |
 | `iframe-redirect`              | `redirect_to_url` with `is_iframe_redirection_enabled: true`          | the overlay shows `/mock-redirect-frame`, which posts `openurl_if_required`                          |
+| `sdk-config-error`             | none (card payment succeeds)                                          | E2 answers 500; the session must still work                                                          |
+| `sdk-config-malformed`         | none (card payment succeeds)                                          | E2 answers 200 `{}`; the session must still work                                                     |
+| `sdk-config-slow`              | none (card payment succeeds)                                          | E2 answers after 3 s; the card form must not wait for it                                             |
 
 The 3DS scenarios reuse the `cards` fixture. The mock also serves E6 `POST /payments/{id}/3ds/authentication`,
 E7 `POST /payments/{id}/complete_authorize` and E8 `GET /poll/status/{poll_id}`. Their shapes, and the

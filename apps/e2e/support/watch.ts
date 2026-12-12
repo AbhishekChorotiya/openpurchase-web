@@ -4,19 +4,27 @@ import { type Page, type Request } from "@playwright/test";
 /** Mock E1 (payment methods list): GET /payments/<id>/client on the mock backend. */
 const E1_PATH = /^\/payments\/[^/]+\/client$/;
 
-/** Counts E1 GETs from the page and its frames. */
-export function countListRequests(page: Page): () => number {
+/** Mock E2 (SDK config): GET /v1/sdk/configs/web/sdk_config.json on the mock backend. */
+const E2_PATH = "/v1/sdk/configs/web/sdk_config.json";
+
+/** Counts the GETs of one mock backend path from the page and its frames. */
+function countGets(page: Page, matches: (pathname: string) => boolean): () => number {
   let count = 0;
-  const isList = (request: Request): boolean => {
-    if (request.method() !== "GET") return false;
+  page.on("request", (request: Request) => {
+    if (request.method() !== "GET") return;
     const url = new URL(request.url());
-    return url.origin === "http://localhost:5252" && E1_PATH.test(url.pathname);
-  };
-  page.on("request", (request) => {
-    if (isList(request)) count += 1;
+    if (url.origin === "http://localhost:5252" && matches(url.pathname)) count += 1;
   });
   return () => count;
 }
+
+/** Counts E1 GETs from the page and its frames. */
+export const countListRequests = (page: Page): (() => number) =>
+  countGets(page, (pathname) => E1_PATH.test(pathname));
+
+/** Counts E2 GETs (retries included) from the page and its frames. */
+export const countSdkConfigRequests = (page: Page): (() => number) =>
+  countGets(page, (pathname) => pathname === E2_PATH);
 
 export interface PageProblems {
   readonly consoleErrors: string[];

@@ -2,7 +2,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { fillCombinedCard, typeInto } from "../support/card.js";
-import { countListRequests } from "../support/watch.js";
+import { countListRequests, countSdkConfigRequests } from "../support/watch.js";
 
 const APP = "http://localhost:5173";
 
@@ -10,11 +10,14 @@ const cardFrame = (page: Page) => page.frameLocator('iframe[title="Card payment 
 
 test("one list request per load; the combined card pays", async ({ page }) => {
   const listCount = countListRequests(page);
+  const configCount = countSdkConfigRequests(page);
   await page.goto(`${APP}/`);
   await fillCombinedCard(cardFrame(page));
   await page.getByRole("button", { name: "Pay", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText("Payment succeeded.");
   expect(listCount()).toBe(1);
+  // The example runs in StrictMode: E2 is still requested exactly once, next to E1.
+  expect(configCount()).toBe(1);
 });
 
 test("split fields mount four frames and pay", async ({ page }) => {

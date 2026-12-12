@@ -13,6 +13,7 @@ import {
   startSession,
   type MockScenario,
 } from "../support/playground.js";
+import { countSdkConfigRequests, watchProblems } from "../support/watch.js";
 
 const pay = async (page: Page): Promise<void> => {
   await page.locator("#pay").click();
@@ -102,6 +103,49 @@ test.describe("redirects that leave the page", () => {
       expect(new URL(page.url()).search).toBe("");
     });
   }
+});
+
+// E2 (the SDK config) never blocks the session and never reaches the merchant as an error.
+test.describe("SDK config (E2)", () => {
+  test("sdk-config-error: the session starts and the card still pays", async ({ page }) => {
+    const configCount = countSdkConfigRequests(page);
+    const problems = await watchProblems(page);
+    await startSession(page, { scenario: "sdk-config-error" });
+    await fillCombinedCard(cardFrame(page));
+    await pay(page);
+    await expect(confirmResult(page)).toContainText('"status": "succeeded"');
+    // Failed attempts are retried a few times. The 500 shows as a console resource error, so none is asserted.
+    await expect.poll(configCount).toBeGreaterThanOrEqual(1);
+    expect(configCount()).toBeLessThanOrEqual(3);
+    expect(problems.pageErrors).toEqual([]);
+  });
+
+  test("sdk-config-malformed: the card still pays", async ({ page }) => {
+    const problems = await watchProblems(page);
+    await startSession(page, { scenario: "sdk-config-malformed" });
+    await fillCombinedCard(cardFrame(page));
+    await pay(page);
+    await expect(confirmResult(page)).toContainText('"status": "succeeded"');
+    expect(problems.pageErrors).toEqual([]);
+  });
+
+  test("sdk-config-slow: the form is usable before the config answers, then pays", async ({
+    page,
+  }) => {
+    const configCount = countSdkConfigRequests(page);
+    let configAnswers = 0;
+    page.on("response", (response) => {
+      if (new URL(response.url()).pathname.endsWith("/sdk_config.json")) configAnswers += 1;
+    });
+    await startSession(page, { scenario: "sdk-config-slow" });
+    // The mock holds E2 for 3 s; the session is ready (the pay section is shown) well before.
+    await expect(cardFrame(page).locator('input[name="cardnumber"]')).toBeVisible();
+    expect(configCount()).toBe(1);
+    expect(configAnswers).toBe(0);
+    await fillCombinedCard(cardFrame(page));
+    await pay(page);
+    await expect(confirmResult(page)).toContainText('"status": "succeeded"');
+  });
 });
 
 test.describe("card modes", () => {
