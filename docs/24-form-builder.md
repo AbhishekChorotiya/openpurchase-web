@@ -38,8 +38,8 @@ Researched in [`juspay/hyperswitch`](https://github.com/juspay/hyperswitch) and 
 ```
 
 **How conditions match**
-- A condition is a **flat AND of exact equality checks** on dimensions. It is not JSONLogic.
-- Contexts are evaluated in **array order**. Later matches override earlier ones in a deep merge, and arrays are replaced rather than merged.
+- A condition is a **flat AND of exact equality checks** on dimensions. It is not JSONLogic. In the recorded config every condition value is a string, plus two booleans.
+- Every context has a `priority` (equal to `weight`, range 17 to 3331). The list is **not** sorted by priority, so the array order is not a precedence. The ReScript SDK still applied contexts in array order; this SDK applies them in ascending `priority` (§4.1). The two differ only on the novalnet labels (§13).
 
 **Dimension values**
 - `connector`: lowercase (`stripe`).
@@ -74,7 +74,8 @@ Researched in [`juspay/hyperswitch`](https://github.com/juspay/hyperswitch) and 
 
 **Other observations**
 - The bundled `shared-code/assets/*/superposition.config.json` files use an older key format and are **not read**. Drop them.
-- v1 has no `required_fields` in the client list, so Superposition is the only source. The v2 `GET /v2/payments/{id}/payment-methods` still returns `required_fields: [RequiredFieldInfo]` with a `FieldType` enum.
+- **E1 has no `required_fields` on v1.** `GET /payments/{id}/client` carries no such field (the backend computes it and drops it), so Superposition (E2) is the only source of "which fields are required" on this stack. E1 contributes the payment methods and card networks, the intent prefill (`intent_data`), and the payment kind. The v2 `GET /v2/payments/{id}/payment-methods` still returns `required_fields: [RequiredFieldInfo]` with a `FieldType` enum (M4).
+- **Requiredness never depends on whether billing or shipping was passed at creation.** It is a function of the connector, payment method, type, country, mandate type and profile ids. What the intent's billing changes is the prefill: a value that is there is hidden and re-sent. Whether a payment needs a billing form at all depends on the connectors the profile has for cards (§13: Stripe needs two fields, cybersource nine, the full recorded profile ten).
 
 ## 3. Architecture
 
@@ -122,8 +123,8 @@ interface EvaluationContext {
 function evaluateCac(config: CompiledCacConfig, ctx: EvaluationContext): FlatConfig;
 ```
 
-- **Semantics.** Matching is a strict AND of equality checks. A dimension that is missing from the context means "no match". Contexts apply in array order with a deep merge, and arrays are replaced. These rules come from the `superposition_types` crate; we copy them exactly, not from the minified JS. A shared conformance fixture set keeps web and RN in agreement.
-- **Performance.** The seed has about 900 contexts. On load, `compileCacConfig` builds an index keyed by `payment_method`. A typical evaluation then checks fewer than 100 conditions. The cost is O(contexts × dimensions), with no regex and no recursion beyond the deep merge.
+- **Semantics.** Matching is a strict AND of equality checks on string, boolean or finite-number condition values (arrays and objects are unsupported: such a context never matches and is counted). A dimension that is missing from the context means "no match". Matching contexts are applied in **ascending `priority`** (a stable sort, ties keep array order), and each override key **replaces** the previous value (last wins). Override keys that the defaults do not have are ignored, as the Superposition library does. Non-`REGULAR` dimensions are counted, not evaluated. The ascending-priority rule is an inference from the library's semantics, proven only against the old reader (§13); the old reader's array order gave a different answer in 800 of 15.6 million comparisons.
+- **Evaluation context.** One evaluation per **(payment method type, connector) pair**: the pairs are built from E2 `payment_methods[]` for `card`, restricted to the card networks that E1 lists for the same wire type (`credit` or `debit`), so a debit-only connector is never evaluated as credit. Dimensions: `connector` (lowercase), `payment_method` `Card`, `payment_method_type` `Credit` or `Debit`, `country` (trimmed, uppercased, and kept only if it is a member of the config's own `dimensions.country` enum; otherwise absent), `mandate_type` (`mandate` for a setup or payment-and-save intent, otherwise `non_mandate`), the two `always_collect_*` profile flags, `currency` when E1 has it, and `profile_id`, `processor_merchant_id`, `organization_id`, `provider_merchant_id` from `context_used`. The ids stay inside the sensitive raw holder. The recorded config's `processor_merchant_id` contexts make first and last name required for every card connector, Stripe included.
 - **Only `dynamic_fields.*` keys** are decoded here. `checkout_sdk.*` keys are option defaults, not feature flags, and the form builder does not read them (flags need a backend key family of their own; [28 §6.4](./28-contract-evolution-and-changeability.md#64-remote-flags-for-safe-rollout)).
 - **Dimension case.** The context builder converts our `snake_case` payment-method enums to the backend's PascalCase dimension values with a static lookup table (`credit` → `Credit`, `bank_debit` → `BankDebit`), not a string transform. An unmapped value is logged once and the method is skipped.
 
@@ -165,7 +166,9 @@ The payment may route to any connector in the eligible set (`payment_methods[].c
 |---|---|---|---|
 | Which fields? | Union | Union | Safe superset |
 | Required? | First connector wins | **Required if any eligible connector requires it** | Asking for one extra field costs a little conversion. A missing field means a hard decline at the connector. |
-| Conflicting metadata (options, order, label) | First wins | Intersection for `options` when all connectors list options (a value that one connector rejects is not offered); otherwise the most restrictive. `order` = min. Labels from the first connector in a deterministic order (sorted by connector name). | Deterministic; never offers an invalid choice |
+| Conflicting metadata (options, order, label) | First wins | `options`: the intersection when every connector that lists options lists a non-empty set (a value that one connector rejects is not offered). An **empty intersection falls back to the union** and is counted (`optionsConflicts`), because an empty select could never be completed. `order` = min. Labels from the first connector in a deterministic order (sorted by connector name). | Deterministic; never offers an invalid choice |
+
+Country options are deduplicated and kept only if they are members of a bundled `CountryAlpha2` list (generated from the backend enum, with a header naming the source commit); other values in the config's list (for example `AC`, `TA`, `XK`, `UK`) are dropped and counted, because the backend answers any other `country` with `422 IR_06`. The SDK never auto-selects a country, a state or a select option (the ReScript SDK picked the first one).
 
 ❓ **Backend ask (B7):** once routing is decided before confirm (eligibility / `sdk_next_action`), return the chosen connector so the SDK can narrow the form to exactly that connector. **Backend ask (B8):** fill in `resolved_configs` per `(payment_method, payment_method_type)` on the server. The SDK would then no longer need its own CAC engine, and the semantics would be guaranteed identical. The SDK keeps a client resolver as a fallback.
 
@@ -176,8 +179,8 @@ The payment may route to any connector in the eligible set (`payment_methods[].c
 | `kind` (from `_field_render_type` / `FieldType`) | Semantics |
 |---|---|
 | `text`, `first_name`, `last_name` | plain input; `autocomplete` = `given-name` / `family-name` |
-| `full_name` (`CardHolderName`) | **composite**: one input → splits to `first_name` + `last_name` targets (split on the last space; locale-aware rules for CJK) |
-| `email` | **fan-out**: one input writes every email target in the form (`email`, `payment_method_data.billing.email`) |
+| `full_name` (`CardHolderName`) | **Not built.** The name stays **two fields**, `billing.address.first_name` and `billing.address.last_name`, in the atomic group `name`: no composite input and no splitting (a split is a guess, and the old SDK's two rules disagreed). |
+| `email` | **fan-out**: one canonical input id `email` writes every required billing-contact email target (root `email`, `payment_method_data.billing.email`). `shipping.email` stays a separate field. If any member of the fan-out is prefilled, the input is hidden and the prefilled value goes to all members. |
 | `phone` + `phone_country_code` | **paired** in one control (E.164 output, number and code written separately); `autocomplete="tel-national"`, `tel-country-code` |
 | `country` | select; options = `options` ∩ ISO-3166 list; labels from `Intl.DisplayNames` (no country-name JSON needed) |
 | `state` | **dependent**: `optionsFrom: { kind: 'subdivisions', of: <country field id> }`, filtered by `options` when given; resets when the country changes |
@@ -191,32 +194,38 @@ The payment may route to any connector in the eligible set (`payment_methods[].c
 
 ### 4.5 Plan: prefill and visibility (§6)
 
-### 4.6 Output: `FormSchema`
+### 4.6 Output: `FormSchema` and `CompiledForm`
 
 ```ts
 interface FormSchema {
   version: 1;
-  paymentMethodType: PaymentMethodType;
+  paymentMethodType: string;             // 'card' in M2 step 1
   requiresSecureCardFields: boolean;
-  sections: FormSection[];               // ordered
-  /** Values the SDK will send without asking (prefill the server already has). */
-  implicitValues: Record<FieldId, string>; // ⚠ may hold PII: controller-only, NOT sent to merchant in headless (§8)
+  dependsOnCountry?: FieldId;            // set when the country dimension changes the result
+  fields: FormField[];                   // visible fields only, ordered (sections and rows come with the renderer, M2 step 3b)
 }
-interface FormSection { id: 'payment_method' | 'contact' | 'billing' | 'shipping'; title: LocaleKey; rows: FormRow[] }
-interface FormRow { fields: FormField[] }  // span ratios from layout
 interface FormField {
   id: FieldId;                           // stable, readable: 'billing.address.country'
-  kind: FieldKind;
+  kind: 'name' | 'text' | 'email' | 'phone' | 'phone_country_code' | 'country' | 'state' | 'select';  // more kinds with their P0 methods
   required: boolean;
-  label: string; placeholder?: string;   // already localized
-  options?: { value: string; label: string; icon?: string }[];
-  optionsFrom?: { kind: 'subdivisions'; field: FieldId };
-  autocomplete?: string; inputMode?: string; maxLength?: number; mask?: string;
+  label: { key?: string; text: string }; placeholder?: { key?: string; text: string };
+  options?: { value: string; label?: string }[];
+  autocomplete?: string; maxLength?: number;
   rules: RuleRef[];                      // serializable references, e.g. { rule: 'regex', pattern: '…' }
-  defaultValue?: string;                 // merchant defaultValues / non-sensitive prefill
-  span?: number;
+  composes?: FieldId[];                  // email fan-out: ids that receive this field's value too
+  group?: 'name' | 'address' | 'phone' | 'shipping_address' | 'shipping_phone';
+}
+// Engine-internal, never serialized, logged or sent over a link:
+interface CompiledForm {
+  schema: FormSchema;
+  implicit: Sensitive<Record<FieldId, string>>;   // prefilled values that stay hidden
+  missing: FieldId[];                             // required, visible fields without a value yet
+  targets: Map<FieldId, FieldTarget[]>;
+  diagnostics: FormDiagnostics;                   // counts only
 }
 ```
+
+**Implicit values never appear in `FormSchema`.** The schema holds no server-provided and no typed value (the golden schemas are checked for it); the hidden prefill lives in `CompiledForm.implicit`, a `Sensitive` holder the controller keeps and the confirm contributor reads. The schema is therefore safe to hand to an element or, later, to a merchant. All values in the engine (typed values, prefill, implicit values, write values) are `Sensitive`, revealed only where they are validated or written.
 
 The schema has no functions, so it can be sent over `postMessage` / RN bridges and returned to merchants. Behaviour (validation, writing values) lives in the core runtime functions that take `(schema, values)`.
 
@@ -225,6 +234,8 @@ The schema has no functions, so it can be sent over `postMessage` / RN bridges a
 - `FieldId` is the **base name** without the `dynamic_fields.` prefix (for example `billing.address.line1`, `bank_redirect.eps.bank_name`).
 - It is stable across releases. Merchants use it in headless forms and in `fields` policies. Changing it is a breaking change.
 - The request target (`payment_method_data.billing.address.line1`) is internal and may differ. Merchants never deal with request paths.
+- Two ids are not plain base names: the canonical email input is `email` (it fans out to every required billing-contact email target), and the name is two ids (`billing.address.first_name`, `billing.address.last_name`).
+- Field ids can reach the merchant page, for example in `OpError.field` after a `field_required` failure. That tells the page which fields the connector requires; it is accepted, values never travel with it ([09 §10](./09-security-and-privacy.md#10-pr-security-checklist)).
 
 ## 6. Prefill and visibility
 
@@ -240,11 +251,13 @@ The value sources are listed from lowest to highest precedence:
 
 **Visibility rules**, evaluated in order, first match wins:
 
-1. Excluded kinds (card fields, `language_preference`) → never shown.
-2. The merchant `fields` policy says `'never'` for this field's group → hidden. The merchant **must** supply the value in `confirm()`. At confirm, a missing required value rejects with `IntegrationError('required_field_missing')` (naming the field) **before** any network call, so it surfaces during development.
-3. The field has a value from source 1 or 2 and `showWhenPrefilled` is false → hidden. The value is sent implicitly.
-4. **Group atomicity.** Fields that belong to an atomic group (`name`, `address`, `phone`) are shown together if any member is shown. A customer should never see "City" alone with the rest of the address hidden, because they cannot check the address as a whole. Groups are defined in the semantics registry by path prefix, not in UI code.
+1. Excluded kinds (card number, expiry and CVC; `language_preference`) → never shown.
+2. The merchant `fields` policy says `'never'` for this field's group → hidden (public API, M2 step 3a). The merchant **must** supply the value in `confirm()`. A missing required value rejects with `IntegrationError('required_field_missing')` (naming the field) **before** any network call, so it surfaces during development.
+3. The field has a prefilled value (`_intent_data_read_path` into E1 `intent_data`) and `showWhenPrefilled` is false → hidden. The value is **implicit** and is sent. Implicit values are validated with the field's own rules; **a failing implicit value is treated as missing** and its group becomes visible, so a bad prefill (a malformed email, a country the backend does not know) never reaches the connector silently.
+4. **Group atomicity.** Fields that belong to an atomic group are shown together if any member is shown: `name` (first and last name), billing `address`, billing `phone`, `shipping_address` and `shipping_phone`. A customer should never see "City" alone with the rest of the address hidden, because they cannot check the address as a whole. Prefilled members of a shown group are defaults for the later UI. Groups are defined in the semantics registry by path prefix, not in UI code.
 5. Otherwise shown.
+
+**Enforcement.** `enforceRequiredFields` (an engine-internal flag, default **off**) decides what happens when a required visible field has no value at confirm. Off: the confirm logs `forms.required_unmet { count, enforced: false }` and sends what exists (the form UI does not exist yet). On: the confirm ends `requires_payment_method` with a `field_required` error naming the first missing field, with **zero** E4 requests, and before the secure card fields are read (`runConfirm` compiles and validates first, so a refusal never costs a card collect). The public flip is M2 step 3a.
 
 **Merchant field policy** (element option, also accepted by headless `getFormSchema`):
 
@@ -260,20 +273,23 @@ type FieldPolicy = {
 
 ## 7. Writing values to the request
 
-- `target` is parsed once into segments. `[n]` means an array index (`order_details[0].product_name`). This avoids the ReScript SDK bug where `order_details.0` became an object key `"0"`.
-- `toRequestPatch(schema, values) → DeepPartial<ConfirmRequestWire>` produces a typed patch. The confirm builder deep-merges it **under** the method body: method-specific builders win, and dynamic fields only fill gaps. Conflicts are logged.
-- **Allowlist.** A target must match one of these (checked against the live seed `config/superposition_seed.toml`):
+- **The write path comes from the config.** Every collected value is written exactly where the field's `_confirm_request_write_path` says (`payment_method_data.billing.address.line1`, `payment_method_data.billing.email`, root `email`, `shipping.address.city`, ...). There is **no remapping to a top-level `billing`**: that is the owner's decision (billing is stored as the payment method's billing; see [10 §4](./10-backend-api-contracts.md#e4--post-paymentspayment_idconfirm)).
+- `target` is parsed once into segments. A numeric segment is an array index (`order_details.0.product_name`), which avoids the ReScript SDK bug where `order_details.0` became an object key `"0"`.
+- **Collect whatever the config requires; deny what the SDK owns.** The SDK collects every field the Superposition config marks required, including kinds beyond the card set (an unknown render type falls back to `text`; `date_of_birth` has its own kind and the config's rule). A target is refused only if it is on this **denylist** of paths the SDK owns or that are unsafe:
 
-  | Allowed target | Why |
+  | Denied target | Why |
   |---|---|
-  | `payment_method_data.*` | method data and `payment_method_data.billing` (most fields) |
-  | `shipping.*` | shipping address and contact |
-  | `email` | root email |
-  | `customer.document_details.document_type`, `customer.document_details.document_number` | tax ids required by some connectors (e.g. Pix). Nothing else under `customer` (never `customer.id`) |
-  | `description` | required by some bank-transfer connectors when the merchant did not set it |
+  | `payment_method_data.card.*` | collected only by the secure card frames ([13](./13-card-fields-and-tokenization.md)) |
+  | `client_secret`, `payment_method`, `payment_method_type`, `payment_token`, `return_url`, `browser_info` | owned by the builder and the API client |
+  | `amount`, `currency`, `customer_id`, `confirm` | owned by the merchant's server |
+  | `mandate_data`, `customer_acceptance` | owned by the consent rules ([10 §4.3](./10-backend-api-contracts.md)) |
+  | any path with a `__proto__`, `constructor` or `prototype` segment | prototype pollution |
 
-  Any other target is **rejected and logged** (`forms.target_rejected`). A misconfigured or tampered config can therefore never make the SDK send server-owned fields such as `amount`, `metadata` or `customer_id`.
-- **Server-only targets.** Some configured fields can only be set by the merchant server, because the backend type needs data the customer cannot give (for example `order_details[0].product_name`: `OrderDetailsWithAmount` also requires `quantity` and `amount`). They are never rendered. If such a field is required and the intent does not already hold it (`_intent_data_read_path`), confirm rejects with `IntegrationError('server_field_missing')`, which tells the merchant to set it when creating the payment.
+  A refused target is dropped, counted, and logged by id only (`forms.target_rejected`). A misconfigured or tampered config can therefore never make the SDK send a server-owned field, and everything else the config asks for (`description`, `metadata.*`, `order_details.N.*`, `customer.date_of_birth`, other `payment_method_data.*` such as bank fields) is collected from the customer. The confirm contributor re-checks the same denylist as a second gate.
+- **Root-email rule.** A root `email` target is written only when the intent has no email. A prefilled email is hidden and re-sent as it is; a typed value never overwrites it.
+- **Status.** M2 step 1 in core still ships the narrower first-cut allowlist (`payment_method_data.billing.*`, `shipping.*`, root `email` under the rule above, `customer.document_details.document_type|document_number`; it rejects `description`, `metadata.*`, `order_details.*` and `customer.date_of_birth`). Switching `forms/decode/target.ts`, the patch step and the contributor's second check to the denylist, with their tests, is the pending core follow-up. Open question for the switch: `order_details.N.*` needs `quantity` and `amount` next to `product_name` in the backend type, so a config that asks for the name alone may still be refused by the backend; verify it against the sandbox before relying on it.
+- **How the patch is merged.** The `formPatch` contributor runs after `newCard` / `savedCard` and before `customerAcceptance`. A top-level key written by two contributors still throws, unless both declare it in `mergeKeys` (`payment_method_data` for `newCard`, `savedCard` and `formPatch`); the merge is then one level deep, and a duplicate at the second level throws. Dynamic fields therefore never overwrite what a method builder wrote.
+- **Normalisation.** Every value is trimmed; the country is uppercased; an empty optional value is omitted, not sent as `""`. Implicit (prefill) values are merged under typed values.
 - Composite and fan-out semantics produce several writes from one value.
 - Empty optional values are omitted, not sent as `""`.
 
@@ -290,8 +306,9 @@ type RuleRef =
 function validateForm(schema: FormSchema, values: Record<FieldId, string>): Record<FieldId, ValidationError>;
 ```
 
+- **Order per field:** required (a trimmed value is non-empty) first, then `max_length`, then the rules. An unrelated rule never hides "required". Errors carry the field id, the code (`field_required` or `field_invalid`) and the rule id, **never the value or the pattern**. M2 step 1 rules: required, max_length, guarded regex, email, phone (6 to 15 digits, separators ignored), name (not all digits); `iban`, `aba_routing`, `postal_code`, `min_age` and the rest of the list above arrive with their P0 methods.
 - Rule ids from `_validation_rule_type` map to `RuleRef` through a table. An **unknown rule id** keeps `required` + `max_length`, logs `forms.rule_unknown`, and **does not** silently drop validation for known ids. (The ReScript SDK treated `no_validation` and unknown ids the same way.)
-- **Server regex safety.** Patterns are compiled with the `u` flag. Patterns over 512 characters are rejected. Patterns with nested quantifiers (`(a+)+`-style) are rejected by a static check. Input over `maxLength` is checked before running the regex. Together these prevent ReDoS from a bad config.
+- **Server regex safety.** Patterns are compiled with the `u` flag, once, at compile time, inside a `try`. Patterns over 512 characters are rejected. Patterns with nested quantifiers (`(a+)+`-style) are rejected by a static check. A rejected or uncompilable pattern is **dropped and counted** (`droppedRegexes`); `required` and `max_length` stay. Input over `maxLength` is checked before running the regex. Together these prevent ReDoS from a bad config.
 - The same validators run in the element (live, on blur) and in the controller (authoritative, at confirm), because element values cannot be fully trusted.
 
 ## 9. Renderers
@@ -308,21 +325,55 @@ Adding a new field kind:
 ## 10. Caching and fetching
 
 - The SDK config is fetched once per session, in parallel with the payment-method list ([06 §5.1](./06-state-management-and-data-flow.md#51-boot)). Its dimension filter includes the eligible connectors, which differ per payment, so it is **not** cached across sessions.
-- **M1 status:** the engine fetches E2 at init and retains the result (`ready` or `unavailable`) with no consumer yet; no form is built from it. Until the M2 form builder exists, card connectors that require billing or email (in the recorded config: aci, adyen, bambora) are not supported; sandbox runs use Stripe.
-- Compiled schemas are memoized per `(paymentMethodType, country, mandateType)`. A billing country change triggers recompilation, because country is a dimension. This is cheap thanks to the index.
+- **M2 step 1 status:** the controller's session engine compiles the form at confirm (`session/forms-engine.ts`); there is no form UI yet (steps 3a and 3b), so card connectors that need billing or email still fail at the connector unless a headless caller passes values (engine-internal `ConfirmOptions.forms.values`). Sandbox runs keep using Stripe, whose two required names the playground cannot collect yet either, which is why enforcement is off.
+- `refresh()` restarts the E2 fetch together with E1 (from M2); the prefill is replaced with the new list and cleared on `destroy()` and on a terminal status.
+- **E2 may be late.** `compile` awaits the E2 slot at most 1.5 s (`E2_WAIT_MS`, on the injected clock); a config that is unavailable, late or unreadable gives an **empty form** and never blocks the confirm.
+- The config-only part of a compile is memoized per `SdkConfig` object (a `WeakMap`, so a refreshed config drops the old entry) and per `(intent has an email, country, mandate type, pairs)`, at most 64 entries. Prefill and typed values are applied after the memo, so no value is ever part of a cache key. A billing country change triggers recompilation, because country is a dimension.
 - **If the config fails to load or is empty**, the session still becomes `ready`. Methods with no form still work (e.g. wallets). Methods whose form is unknown use a **minimal safe form**: the payment-method-specific required fields from the semantics registry, e.g. bank name for EPS. The failure is logged as `forms.config_unavailable`. Payments are never blocked because a form config is missing; the connector's error response is the final check.
 
 ## 11. Observability
 
 Events (attributes are defined in the catalog, [08 §5](./08-observability.md#5-event-catalog)):
-- `forms.schema_compiled`
+- `forms.schema_compiled` (field count, duration, sources)
 - `forms.config_unavailable`
+- `forms.required_unmet { count, enforced }` (a confirm with required fields still missing)
+- `forms.cac_diagnostics` (counts: unsupported conditions, non-regular dimensions, options conflicts, dropped countries, dropped regexes, rejected targets)
 - `forms.rule_unknown`, `forms.kind_unknown`, `forms.target_rejected`
 - `forms.field_error_shown` (sampled)
 
-Values are never logged.
+Values are never logged, and neither are connector names, merchant ids or patterns: attributes are counts, field ids, rule ids, kinds and durations.
 
-## 12. Testing hooks (for later)
+## 12. Tests
 
-- CAC conformance fixtures: `(config, context) → expected flat map`, shared with RN and ideally generated from the Rust `superposition_types` tests.
-- Golden schemas: `(sdk_config.json fixture, pm, country) → FormSchema`.
+- Core: golden schemas from the recorded config, per-pair evaluation, the four `mandate_type` cases, country normalisation and the enum filter, merge and options, plan (visibility, atomic groups, the email fan-out prefill matrix, an invalid implicit value becoming missing), patch (trim, case, `description` rejected), validate, the confirm contributor, saved card, enforcement on and off, and a privacy suite with sentinel values (typed values, E1 prefill, E4/E5 responses, thrown paths, `OpError` message and field, the snapshot, logs, `JSON.stringify` of the payment-method list and of `CompiledForm`).
+- Web: `apps/sdk/src/controller/forms/forms-conformance.test.ts` (§13), the mock oracle's request spec `apps/e2e/specs/mock-billing.spec.ts` (§13), a chunk-graph check (forms code only in the controller chunk).
+- Later: shared CAC conformance fixtures with RN, ideally generated from the Rust `superposition_types` tests; golden schemas per `(fixture, pm, country)` for the non-card methods.
+
+## 13. Verification against the recorded config (M2 step 1)
+
+Everything below uses the two recorded E2 responses (`apps/playground/server/fixtures/sdk-config-1.json`, 805 contexts, 47 connectors, and `sdk-config-2.json`, 798 contexts).
+
+**Expected sets.** Card, non-mandate, required write paths other than the card fields:
+
+| Profile | Country | Fields |
+|---|---|---|
+| Stripe alone | any | 2: first and last name (the `processor_merchant_id` contexts) |
+| cybersource | US | 8: names, line1, city, state, zip, country, `billing.email` |
+| cybersource | DE | 7: the same without the state |
+| bankofamerica | US | 8: the same with the root `email` instead of `billing.email` |
+| every recorded card connector | US | 10: adds `line2` (mollie, multisafepay) and both emails |
+| every recorded card connector | DE | 9 |
+
+The state is required in 46 of the config's 252 dimension countries for cybersource and bankofamerica (the other 206 leave it optional).
+
+**Differential against the old `CacReader`** (`scripts/cac-differential.mjs <hyperswitch-web> <fixture>`, offline, not in CI): 9,400 combinations (47 connectors x credit and debit x mandate and non-mandate x 50 countries), all 1,662 `dynamic_fields.*` keys compared per combination (15,622,800 comparisons: `_is_required`, `_dropdown_options`, `_confirm_request_write_path`, `_field_render_type`, the validation attributes, labels and the rest). Result: **800 differences, all in the four label and placeholder attributes of `billing.address.first_name` for novalnet** (200 combinations each). The cause is the ordering rule: the novalnet context (priority 20, array index 113, "Full Name") and the plain `Card` context (priority 17, index 803, "Card Holder Name") both set the label; the old reader's array order lets the lower-priority context win, this SDK's priority order gives novalnet "Full Name". `sdk-config-2.json` (9,000 combinations) gives the same 800 and nothing else. No requiredness, options, write path, render type or validation difference exists.
+
+**Conformance** (`forms-conformance.test.ts`): for each of the recorded profile's card connectors and seven countries (US, DE, GB, BR, IN, AE, CA), a real session engine over a fake HTTP port, with every field value supplied, sends exactly the write paths that a second, independent evaluation of the recorded config marks required (the evaluator in the test is strict-match, ascending priority, last wins, and shares no code with core). It also checks the union cases above, a mandate payment, an intent that already has an email (no root `email`), and enforcement naming the first missing field with zero requests.
+
+**Mock backend** (doc [10](./10-backend-api-contracts.md), playground README). The mock's oracle is written out from the evaluation, independent of the engine:
+- `POST /payments` answers `400 IR_06` if the body carries `billing` or `shipping`, for every caller (the SDK collects them).
+- The default scenarios serve E2 reduced to a Stripe-only card profile at serve time (`deriveConnectorOnly`: only `payment_methods[]` changes; `raw_configs` stays as recorded); `cards-all-connectors` keeps the full recorded set.
+- New scenarios, all derived from the recorded config with no invented contexts: `billing-required` (cybersource), `billing-required-customer` (cybersource; the customer fixture's email is prefilled and hidden), `billing-required-root-email` (bankofamerica), `billing-required-multi` (stripe, cybersource, bambora: the union), `billing-required-saved` (a saved card plus required billing).
+- Confirm checks, every scenario: unknown keys under `payment_method_data.billing`, `billing.address` and `billing.phone` (and the same under `shipping`) are `422 IR_06`; a `country` that is not a `CountryAlpha2` member is `422 IR_06`; a top-level `billing` is an unknown field.
+- Confirm checks, `billing-required*`: a required write path that is missing (and not already on the intent) is `400 IR_04` naming the first one, and the payment stays as it was (`requires_payment_method`). The state is required in the 46-country list, and when the country is absent. The list and the `CountryAlpha2` list are generated once by `apps/playground/server/generate-mock-lists.ts` and committed with a header.
+- The IR_04 behaviour is the mock's. The real backend has no generic required-field check at confirm; connectors reject after routing, with a 4xx `missing_required_field`. The mock states the contract the SDK must meet, not what the backend does.

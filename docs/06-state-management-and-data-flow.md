@@ -19,7 +19,7 @@ These are the patterns of unidirectional data flow (Flux/Elm architecture) and s
 | Credential | **Session engine** | controller memory only | API client |
 | Payment summary, methods, saved methods (masked) | Session engine | controller | merchant (snapshot), elements (view) |
 | Server prefill (`intent_data` billing/email) | Session engine | controller | elements (as form defaults); **never** the merchant page |
-| SDK config, compiled form schemas | Session engine | controller | elements (view), merchant (schema without prefill) |
+| SDK config, compiled forms | **Forms engine** (`session/forms-engine.ts`, owned by the session engine) | controller | elements (a `FormSchema` view), merchant (schema without prefill, M2 step 3a). The compiled form's implicit values (`CompiledForm.implicit`, `Sensitive`) never leave the controller |
 | Wallet session tokens | Session engine | controller | the element hosting that wallet; wallet bridge (sheet request only) |
 | Flow state (confirm, tokenize, next action) | Session engine | controller | merchant (`statuschange`, result), elements (`flow.state`) |
 | Element options, appearance, locale | Loader (validated) | loader + element | that element |
@@ -76,6 +76,7 @@ export function createSnapshotStore(initial: SessionSnapshot) {
 - **Required for `ready`:** the client list (E1).
 - **Streamed:** SDK config (E2) and wallet tokens (E3).
 - **M1:** E2 is requested once at init, in parallel with E1, and held inside the engine. It does not change the snapshot and emits no public events; only telemetry (`forms.config_loaded`, `forms.config_unavailable`).
+- **M2 step 1:** the forms engine reads E2 and the E1 prefill when a confirm runs: `compile(request)` waits for the E2 slot at most 1.5 s (`slot.whenSettled`, on the injected clock), memoizes the config-only part per `SdkConfig` object, and `runConfirm` compiles and validates **before** it collects the secure card fields. `refresh()` restarts the E2 slot beside E1 and replaces the prefill. Form values reach the engine only as `Sensitive` through engine-internal `ConfirmOptions.forms.values` until the public API (step 3a).
 
 ### 4.2 Confirm
 

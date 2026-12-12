@@ -50,6 +50,7 @@ Security is the top priority. The code is open source, so we assume attackers re
 4. Secure fields clear on `destroy()` and after a successful payment.
 5. Backend error text is shown only through `unified_message` (translated by the server) or our catalog. Raw connector messages are never shown.
 6. Server prefill never reaches the merchant page through the SDK (the headless schema excludes it).
+7. Form values (typed, prefilled, implicit, written) are `Sensitive` end to end in the form engine and are revealed only where they are validated or written into the request. Telemetry carries counts, field ids, rule ids and kinds, never a value, a pattern, a connector name or a merchant id; a regex from the config is compiled under a length and nested-quantifier guard.
 
 ## 5. Browser hardening (SDK frames)
 
@@ -124,5 +125,6 @@ Top-level navigation is done only by the loader, after it re-runs a small inline
 - [ ] Every navigated, framed, posted-to or loaded URL passes the URL policy.
 - [ ] New third-party origins are added to the CSP and to §5/§6.
 - [ ] Timers and polls have an `AbortSignal` and a maximum.
-- [ ] No server-owned field is added to a request builder.
+- [ ] No server-owned field is added to a request builder (form targets are checked against the denylist in [24 §7](./24-form-builder.md#7-writing-values-to-the-request)).
+- [ ] **Field ids reach the merchant page** (`OpError.field`, for example `billing.address.line1`): this tells the page which fields the connector requires. That is accepted; values never travel with an id. Check that no `OpError.message`, `field`, log or snapshot carries a typed or prefilled value.
 - [ ] Deviations are wrapped in `with*` with a JSDoc reason.

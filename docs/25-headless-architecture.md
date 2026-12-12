@@ -141,7 +141,7 @@ if (Object.keys(errors).length === 0) {
 
 - `fields` is keyed by `FieldId` ([24 §5](./24-form-builder.md#5-field-identity)). The engine validates it again, applies the server prefill it holds privately, and writes values to their request targets through the allowlist.
 - `schema.requiresSecureCardFields === true` (cards) means the merchant must use secure field elements for the card part. The non-card parts of the card form (billing, email) can still be merchant-rendered.
-- Prefill that the server already has (`intent_data`) is **not** included in the schema for headless merchants, which keeps the PII exposure small. Fields hidden because they are prefilled are simply absent. The engine adds those values at confirm.
+- Prefill that the server already has (`intent_data`) is **not** included in the schema for headless merchants, which keeps the PII exposure small. Fields hidden because they are prefilled are simply absent. The engine adds those values at confirm, after validating them with the field's own rules. **A prefilled value that fails its rule is not trusted:** the field is treated as missing and its whole group appears in the schema, with no value, so the merchant collects it again. The same holds for the email fan-out: if any member of the fan-out is prefilled, the single `email` input is absent and the prefilled value is sent to every member. The schema holds no value of any kind, typed or server-provided.
 
 ## 6. Session lifecycle (engine state machine)
 
