@@ -81,6 +81,7 @@ function backendHeaders(backend: Backend): Record<string, string> {
   return { "Content-Type": "application/json", "api-key": backend.secretKey };
 }
 
+// No billing or shipping address: the SDK collects them as required fields (M2 form builder).
 function createPaymentBody(input: CreatePaymentRequest, backend: Backend, name: string): string {
   return JSON.stringify({
     amount: input.amount,

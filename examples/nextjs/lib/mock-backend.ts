@@ -28,6 +28,7 @@ export async function createPayment(scenario: string | undefined): Promise<strin
     method: "POST",
     cache: "no-store",
     headers: { "Content-Type": "application/json", "api-key": MOCK_SECRET_KEY },
+    // No billing or shipping address: the SDK collects them as required fields (M2 form builder).
     body: JSON.stringify({
       amount: AMOUNT,
       currency: CURRENCY,

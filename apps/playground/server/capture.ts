@@ -101,6 +101,7 @@ async function call(path: string, init?: RequestInit): Promise<Recorded> {
   return { status: response.status, body: (await response.json()) as Recorded["body"] };
 }
 
+// No billing or shipping address: the SDK collects them as required fields (M2 form builder).
 async function createPayment(request: Record<string, unknown>): Promise<Recorded["body"]> {
   const { status, body } = await call("/payments", {
     method: "POST",
