@@ -1,5 +1,5 @@
 // Offline differential of the SDK's CAC evaluator against the old ReScript SDK's `CacReader` (doc 24 §10).
-//   node scripts/cac-differential.mjs <path to hyperswitch-web> <path to a recorded SDK config JSON>
+//   node scripts/cac-differential.js <path to hyperswitch-web> <path to a recorded SDK config JSON>
 // For every (connector, card type, mandate type, country) combination (47 x 2 x 2 x 50 = 9,400 for the recorded
 // fixture) both evaluators resolve the same `raw_configs`, and every `dynamic_fields.*` attribute is compared:
 // `_is_required`, `_dropdown_options`, `_confirm_request_write_path`, `_field_render_type`, the validation attributes,
@@ -13,9 +13,7 @@ import { pathToFileURL } from "node:url";
 
 const [oldSdkPath, fixturePath] = process.argv.slice(2);
 if (oldSdkPath === undefined || fixturePath === undefined) {
-  console.error(
-    "usage: node scripts/cac-differential.mjs <hyperswitch-web path> <sdk config json>",
-  );
+  console.error("usage: node scripts/cac-differential.js <hyperswitch-web path> <sdk config json>");
   process.exit(2);
 }
 
