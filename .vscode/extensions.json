@@ -1,0 +1,12 @@
+{
+  "recommendations": [
+    "dbaeumer.vscode-eslint",
+    "esbenp.prettier-vscode",
+    "bradlc.vscode-tailwindcss",
+    "github.vscode-github-actions",
+    "vitest.explorer",
+    "ms-playwright.playwright"
+  ],
+  // Type-checks with a nightly TypeScript, which can disagree with the repo's version and CI.
+  "unwantedRecommendations": ["ms-vscode.vscode-typescript-next"]
+}

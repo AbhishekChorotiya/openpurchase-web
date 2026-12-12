@@ -1,0 +1,11 @@
+{
+  // Type-check in the editor with the repo's TypeScript (the CI version), not a bundled or nightly one.
+  "typescript.tsdk": "node_modules/typescript/lib",
+  "typescript.enablePromptUseWorkspaceTsdk": true,
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  // Every package has its own eslint.config.js.
+  "eslint.workingDirectories": [{ "mode": "auto" }],
+  // Tailwind v4 has no JS config: point IntelliSense at the SDK's CSS entry, and at tailwind-variants' tv().
+  "tailwindCSS.experimental.configFile": "apps/sdk/src/shared/styles/tailwind.css",
+  "tailwindCSS.classFunctions": ["tv"]
+}
