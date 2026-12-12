@@ -17,7 +17,13 @@ export type MockScenario =
   | "sdk-config-error"
   | "sdk-config-malformed"
   | "sdk-config-slow"
-  | "customer";
+  | "customer"
+  | "cards-all-connectors"
+  | "billing-required"
+  | "billing-required-customer"
+  | "billing-required-root-email"
+  | "billing-required-multi"
+  | "billing-required-saved";
 
 export interface StartOptions {
   readonly scenario: MockScenario;

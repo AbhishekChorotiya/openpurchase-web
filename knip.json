@@ -1,6 +1,12 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "workspaces": {
+    ".": {
+      "entry": ["scripts/cac-differential.mjs"]
+    },
+    "apps/playground": {
+      "entry": ["server/generate-mock-lists.ts"]
+    },
     "apps/sdk": {
       "entry": [
         "src/loader/main.ts",

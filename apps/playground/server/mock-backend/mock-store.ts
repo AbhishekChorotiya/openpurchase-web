@@ -1,6 +1,8 @@
 // The mock backend's state: recorded scenarios, the payments created from them, and the polls started by backend pages.
 import { readdirSync, readFileSync } from "node:fs";
 
+import { billingScenarios } from "./billing-scenarios.ts";
+
 const ddcModes = ["ddc", "ddc-required", "ddc-timeout"];
 const threeDsInvokeModes = [
   "three-ds-invoke-frictionless",
@@ -18,8 +20,19 @@ const cardsModes = [
   "iframe-redirect",
   ...sdkConfigModes,
 ];
-const fixtureOfScenario = (scenario: string): string =>
-  cardsModes.includes(scenario) ? "cards" : scenario;
+// Same recorded payment as `cards`, but E2 keeps every recorded connector (the others serve Stripe only).
+const ALL_CONNECTORS_SCENARIO = "cards-all-connectors";
+// Where a scenario's derived E2 is cut: the billing-required* ones name their connectors, `cards-all-connectors` none.
+const DEFAULT_CONNECTORS = ["stripe"];
+const connectorsOfScenario = (scenario: string): readonly string[] | undefined =>
+  scenario === ALL_CONNECTORS_SCENARIO
+    ? undefined
+    : (billingScenarios.get(scenario)?.connectors ?? DEFAULT_CONNECTORS);
+const extraScenarios = [ALL_CONNECTORS_SCENARIO, ...billingScenarios.keys()];
+const fixtureOfScenario = (scenario: string): string => {
+  if (cardsModes.includes(scenario) || scenario === ALL_CONNECTORS_SCENARIO) return "cards";
+  return billingScenarios.get(scenario)?.fixture ?? scenario;
+};
 const fixtures = new URL("../fixtures/", import.meta.url);
 
 // Only the fields the mock and capture.ts read or change are typed.
@@ -116,7 +129,7 @@ function loadScenarios(): void {
       sdkConfig: readRecorded((readJson(`${name}/sdk-config.json`) as { file: string }).file),
     });
   }
-  for (const scenario of scenarios.keys()) {
+  for (const scenario of [...scenarios.keys(), ...extraScenarios]) {
     const id = `pay_mock_${scenario.replaceAll("-", "_")}`;
     addPayment({ id, clientSecret: `${id}_secret_MockSecret`, scenario });
   }
@@ -190,7 +203,9 @@ function withOutcome(recorded: Recorded, outcome: Outcome | undefined): Recorded
 export {
   addPayment,
   cardsModes,
+  connectorsOfScenario,
   ddcModes,
+  extraScenarios,
   fixtureOfScenario,
   isPaymentExpired,
   loadScenarios,

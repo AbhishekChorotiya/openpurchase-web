@@ -62,7 +62,7 @@ sandbox responses, recorded by `server/capture.ts`.
 | `GET /payments/{id}?client_secret=`                             | `api-key: <MOCK_PUBLISHABLE_KEY>` | E5 payment            |
 | `POST /payments/{id}/confirm` (`client_secret` in body)         | `api-key: <MOCK_PUBLISHABLE_KEY>` | E4 confirmed payment  |
 
-Confirm needs `payment_method: card` and a card object (never read or logged). It gives `succeeded`, or
+Confirm needs `payment_method: card` and a card object (never read or logged). Collected billing details are checked too (see "Billing details" below). It gives `succeeded`, or
 `requires_customer_action` with a `next_action` for `three-ds` and the `ddc*` scenarios; retrieve then
 reflects it. The confirm body's `return_url` is stored on the payment.
 
@@ -96,15 +96,17 @@ The keys are exported from `mock-backend.ts`. CORS allows the SDK origin `http:/
 and `metadata.mock_scenario`. The scenario picks the recorded responses; the new payment's id,
 amount, currency and customer replace the recorded ones (top level and `intent_data`).
 
-| Scenario          | Recorded from                   | Notes                                              |
-| ----------------- | ------------------------------- | -------------------------------------------------- |
-| `cards` (default) | USD, `no_three_ds`              | 26 methods; Google Pay, Apple Pay, PayPal sessions |
-| `three-ds`        | USD, `three_ds`                 | same methods, `authentication_type: three_ds`      |
-| `ddc*`            | `cards`                         | `ddc`, `ddc-required`, `ddc-timeout`: see above    |
-| `customer`        | USD, customer with a saved card | one saved Visa 4242                                |
-| `eur`             | EUR                             | 40 methods; its own SDK config                     |
-| `succeeded`       | confirmed with a test card      | status `succeeded`; session tokens → `IR_16`       |
-| `expired`         | `cards`, client secret expired  | every call → `IR_08`                               |
+| Scenario               | Recorded from                   | Notes                                                                 |
+| ---------------------- | ------------------------------- | --------------------------------------------------------------------- |
+| `cards` (default)      | USD, `no_three_ds`              | 26 methods; Google Pay, Apple Pay, PayPal sessions; E2 is Stripe-only |
+| `cards-all-connectors` | `cards`                         | the same, but E2 keeps every recorded connector                       |
+| `billing-required*`    | `cards` or `customer`           | five scenarios with required billing details, see below               |
+| `three-ds`             | USD, `three_ds`                 | same methods, `authentication_type: three_ds`                         |
+| `ddc*`                 | `cards`                         | `ddc`, `ddc-required`, `ddc-timeout`: see above                       |
+| `customer`             | USD, customer with a saved card | one saved Visa 4242; the customer's email is on the intent            |
+| `eur`                  | EUR                             | 40 methods; its own SDK config                                        |
+| `succeeded`            | confirmed with a test card      | status `succeeded`; session tokens → `IR_16`                          |
+| `expired`              | `cards`, client secret expired  | every call → `IR_08`                                                  |
 
 A fixed payment exists per scenario: `pay_mock_<scenario>` (dashes become `_`), client secret
 `pay_mock_<scenario>_secret_MockSecret`. `pay_mock_expired` is the expired one.
@@ -113,6 +115,30 @@ Errors use the backend's envelope `{"error":{"type","message","code"}}`: wrong k
 unknown path `IR_02` (404), missing param `IR_04` (400), unknown scenario `IR_06` (422), expired
 `IR_08` (400), wrong client secret `IR_09` (400), session tokens after success `IR_16` (400), unknown
 payment `HE_02` (404).
+
+## Billing details
+
+The recorded E2 config lists every connector of the sandbox profile (47), which would make every card payment need up to ten billing fields. So the default scenarios serve E2 **derived at serve time to a Stripe-only card profile** (`mock-backend/derive-config.ts`: only `payment_methods[]`, the connector eligibility, changes; `raw_configs` is exactly as recorded). `cards-all-connectors` keeps the full recorded set. The `billing-required*` scenarios are derived the same way and need billing details at confirm; nothing in their configs is invented:
+
+| Scenario                      | Connectors                   | Payment    | A confirm needs (US)                                                                 |
+| ----------------------------- | ---------------------------- | ---------- | ------------------------------------------------------------------------------------ |
+| `billing-required`            | cybersource                  | `cards`    | names, line1, city, state, zip, country, `payment_method_data.billing.email`         |
+| `billing-required-customer`   | cybersource                  | `customer` | the same; the customer's email is on the intent, so the SDK hides it and re-sends it |
+| `billing-required-root-email` | bankofamerica                | `cards`    | the same address, and the root `email` instead of the billing email                  |
+| `billing-required-multi`      | stripe, cybersource, bambora | `cards`    | the union: the same as `billing-required`                                            |
+| `billing-required-saved`      | cybersource                  | `customer` | a saved card with its CVC, plus the billing fields                                   |
+
+The confirm oracle (`mock-backend/mock-billing.ts`, required lists in `billing-scenarios.ts`) is written out by hand from the evaluation of the recorded config, not from the SDK's form engine:
+
+- A required write path that is missing (and not already on the intent) is `400 IR_04` naming the first one, and the payment stays as it was. The state is required in the 46 countries where the config says so, and when the country is absent.
+- On every scenario: a `country` that is not a backend `CountryAlpha2` member is `422 IR_06`; unknown keys under `payment_method_data.billing`, `billing.address`, `billing.phone` (and `shipping`) are `422 IR_06`; a top-level `billing` is an unknown field.
+- `POST /payments` answers `400 IR_06` if its body carries `billing` or `shipping`: the SDK collects them, the merchant does not set them.
+
+The SDK has no form UI yet (M2 step 3), so these scenarios are exercised by the request spec `apps/e2e/specs/mock-billing.spec.ts` and by `forms-conformance.test.ts`, not by the page. The `IR_04` behaviour is the mock's; the real backend lets the connector reject after routing. The two generated lists (`CountryAlpha2`, the state-required countries) come from `server/generate-mock-lists.ts`:
+
+```sh
+node server/generate-mock-lists.ts <hyperswitch>/crates/common_enums/src/enums.rs <backend commit>
+```
 
 ## Recording the fixtures again
 

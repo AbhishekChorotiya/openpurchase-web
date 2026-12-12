@@ -18,10 +18,14 @@ import {
   send,
   sendExpired,
 } from "./mock-responses.ts";
+import { checkAddressShapes, checkRequiredBilling } from "./mock-billing.ts";
+import { deriveConnectorOnly } from "./derive-config.ts";
 import { outcomeOf, succeeded } from "./mock-outcomes.ts";
 import {
   addPayment,
   cardsModes,
+  connectorsOfScenario,
+  extraScenarios,
   fixtureOfScenario,
   isPaymentExpired,
   pendingPolls,
@@ -31,7 +35,7 @@ import {
   scenarios,
   threeDsInvokeModes,
 } from "./mock-store.ts";
-import type { Payment } from "./mock-store.ts";
+import type { Payment, Recorded } from "./mock-store.ts";
 
 // Only these paths get CORS and the catch-all 404; everything else is the page or `/api`.
 export const backendPaths = ["/payments", "/v1", "/poll"];
@@ -43,6 +47,9 @@ interface CreatePaymentBody {
   session_expiry?: number;
   return_url?: string;
   metadata?: { mock_scenario?: string };
+  // Never accepted by the mock: the SDK collects them (doc 24 §10).
+  billing?: unknown;
+  shipping?: unknown;
 }
 
 interface SessionTokensBody {
@@ -53,7 +60,7 @@ interface SessionTokensBody {
 interface ConfirmBody {
   client_secret?: string;
   payment_method?: string;
-  payment_method_data?: { card?: unknown; card_token?: { card_cvc?: unknown } };
+  payment_method_data?: { card?: unknown; card_token?: { card_cvc?: unknown }; billing?: unknown };
   payment_token?: unknown;
   return_url?: unknown;
 }
@@ -143,14 +150,23 @@ function checkAuthenticationBody(res: Response, body: AuthenticationBody, isE6: 
 function resolveScenario(requested: string): { scenario: string; isExpired: boolean } | undefined {
   const isExpired = requested === "expired";
   const scenario = isExpired ? "cards" : requested;
-  if (!scenarios.has(scenario) && !cardsModes.includes(scenario)) return undefined;
+  const isKnown =
+    scenarios.has(scenario) || cardsModes.includes(scenario) || extraScenarios.includes(scenario);
+  if (!isKnown) return undefined;
   return { scenario, isExpired };
 }
 
 const SDK_CONFIG_SLOW_MS = 3000;
 
-function sendSdkConfig(res: Response, payment: Payment): void {
+// The recorded E2 lists every connector of the sandbox profile; a scenario serves the subset its card profile has.
+function sdkConfigOf(payment: Payment): Recorded {
   const recorded = scenarioOf(fixtureOfScenario(payment.scenario)).sdkConfig;
+  const connectors = connectorsOfScenario(payment.scenario);
+  return connectors === undefined ? recorded : deriveConnectorOnly(recorded, connectors);
+}
+
+function sendSdkConfig(res: Response, payment: Payment): void {
+  const recorded = sdkConfigOf(payment);
   switch (payment.scenario) {
     case "sdk-config-error":
       fail(res, 500, "HE_00", "Something went wrong");
@@ -199,7 +215,14 @@ export function registerApiRoutes(router: Router): void {
       session_expiry: sessionExpiry,
       return_url: returnUrl,
       metadata,
+      billing,
+      shipping,
     } = (req.body ?? {}) as CreatePaymentBody;
+    // The owner's rule, enforced for every caller: billing and shipping are collected by the SDK, not set at creation.
+    if (billing !== undefined || shipping !== undefined) {
+      fail(res, 400, "IR_06", "billing and shipping must not be set when the payment is created");
+      return;
+    }
     if (amount === undefined) {
       missingParam(res, "amount");
       return;
@@ -210,7 +233,7 @@ export function registerApiRoutes(router: Router): void {
     }
     const resolved = resolveScenario(metadata?.mock_scenario ?? "cards");
     if (resolved === undefined) {
-      const names = [...scenarios.keys(), ...cardsModes, "expired"].join(", ");
+      const names = [...scenarios.keys(), ...cardsModes, ...extraScenarios, "expired"].join(", ");
       fail(res, 422, "IR_06", `mock_scenario must be one of: ${names}`);
       return;
     }
@@ -272,6 +295,9 @@ export function registerApiRoutes(router: Router): void {
       return;
     }
     if (isSaved && !checkSavedCard(res, payment, body)) return;
+    // Collected billing: shape and country enum for every confirm, required paths for the billing-required* scenarios.
+    if (!checkAddressShapes(res, body as Record<string, unknown>)) return;
+    if (!checkRequiredBilling(res, payment, body as Record<string, unknown>)) return;
     if (typeof returnUrl === "string") payment.returnUrl = returnUrl;
     if (!isPaymentExpired(payment)) payment.confirmed = outcomeOf(payment);
     send(res, payment, "payment");
