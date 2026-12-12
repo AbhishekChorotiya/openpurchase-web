@@ -126,12 +126,15 @@ states: {
 | New next action | `next-action/resolvers/<type>.ts` + one view per platform | 2–3 files |
 | New wallet | `WalletProvider` + `WalletRuntime` | 2 files |
 | New form field kind / rule | `forms/field-kinds/*`, `forms/rules/*` | 1–2 files |
+| New source of required fields (another backend, v2 `required_fields`) | a `FieldConfigProvider` in `field-config/<name>/`; the session engine is given it at construction | 1 folder, no change to `forms/` |
 | New request field | one contributor (§4) | 1 file |
 | New response field to expose | wire type + reader + domain type | 3 small edits |
 | New header / auth change | `core/api/http/api-client.ts` (§6.3) | 1 file |
 | New poll policy | `next-action/poll-policy.ts` | 1 entry |
 
 Registries are typed as `Record<Name, Definition>`, so a missing entry is a compile error.
+
+**Field config is a provider seam.** The form builder (`forms/`) consumes a generic `FieldSpec[]` from a `FieldConfigProvider` and never imports one (lint boundary); Superposition is the provider today (`field-config/superposition/`, [24 §3](./24-form-builder.md#3-architecture)). A backend that serves its required fields differently, or a build-time backend adapter (the in-tree, PR-contributed direction), adds a provider; the builder's semantics, plan, patch, validate, regex guard and write-path denylist stay the same, so the safety rules do not depend on which provider is plugged in.
 
 ### 6.3 HTTP behaviour lives in one client
 

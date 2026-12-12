@@ -35,7 +35,7 @@ register(
   import.meta.url,
 );
 const coreForms = pathToFileURL(
-  resolve(import.meta.dirname, "../core/packages/core/src/forms/cac/index.ts"),
+  resolve(import.meta.dirname, "../core/packages/core/src/field-config/superposition/cac/index.ts"),
 ).href;
 const { compileCac, evaluateCac } = await import(coreForms);
 
