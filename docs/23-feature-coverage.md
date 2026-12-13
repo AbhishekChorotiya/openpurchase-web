@@ -18,6 +18,7 @@ This SDK is a **new product** with its own API. It is not a migration. This doc 
 | All next actions it handled | ✓ plus the types it did not handle (`wait_screen_information`, `invoke_upi_*`) | 11 |
 | External 3DS, 3DS method, DDC, Redsys-style hidden iframe | ✓ | 11 |
 | Superposition dynamic fields | ✓ via the form compiler | 24 |
+| Merchant-rendered billing fields (headless `getFormSchema` / `validateForm` / `confirm({ fields })`) | ✓ new, M2 step 3a | 07 §5, 24, 25 §5 |
 | Payment-method session tokenization (v2) | ✓ | 13 |
 | v1 and v2 backends | ✓ chosen at runtime | 10 |
 | Themes, appearance variables and rules | ✓ redesigned on W3C design tokens | 16 |

@@ -1,0 +1,41 @@
+# @openpurchase/react
+
+React bindings for OpenPurchase: `OpProvider`, `PaymentSessionProvider`, the card elements and `usePaymentSession()`. See the docs in the repository (`docs/27-frameworks-ssr-ssg.md`).
+
+## Billing fields (headless)
+
+There is no form hook yet. Read the schema from the session in an effect, render your own inputs, and pass the values to `confirm`:
+
+```tsx
+function BillingFields({
+  values,
+  onChange,
+}: {
+  values: FormValues;
+  onChange: (id: string, v: string) => void;
+}) {
+  const { session } = usePaymentSession();
+  const [schema, setSchema] = useState<FormSchema | null>(null);
+  const country = values["billing.address.country"];
+  useEffect(() => {
+    let stale = false;
+    session
+      ?.getFormSchema("card", country ? { billingCountry: country } : undefined)
+      .then((s) => !stale && setSchema(s));
+    return () => {
+      stale = true; // Strict Mode and country changes
+    };
+  }, [session, country]);
+  return schema?.fields.map((f) => (
+    <label key={f.id}>
+      {f.label}
+      <input value={values[f.id] ?? ""} onChange={(e) => onChange(f.id, e.target.value)} />
+    </label>
+  ));
+}
+
+// On pay: const errors = await session.validateForm("card", values);
+// if (Object.keys(errors).length === 0) await session.confirm({ fields: values });
+```
+
+Without `fields`, a card confirm on a profile that requires billing resolves `requires_payment_method` with `field_required`.

@@ -129,17 +129,17 @@ interface Wallets {
 For non-card methods there is **no PCI constraint**, so the merchant can build the full UI:
 
 ```ts
-const schema = await session.getFormSchema('ideal', { billingCountry: 'NL' });
-// schema.sections[].rows[].fields[] → { id, kind, label, required, options, rules, autocomplete … }
-renderMyForm(schema);                                       // merchant's components
+const schema = await session.getFormSchema('card', { billingCountry: country });   // built in M2 step 3a; card only so far
+// schema.fields[] → { id, kind, label, required, options, rules, autocomplete … }, flat and ordered
+renderMyForm(schema);                                       // merchant's components; card number, expiry and CVC stay secure elements
 
-const errors = await session.validateForm('ideal', values); // same validators the SDK UI uses
+const errors = await session.validateForm('card', values); // same rules confirm applies; FormErrors keyed by field id
 if (Object.keys(errors).length === 0) {
-  await session.confirm({ paymentMethod: { type: 'ideal', fields: values } });
+  await session.confirm({ fields: values });                // top-level `fields` (ADR-041)
 }
 ```
 
-- `fields` is keyed by `FieldId` ([24 §5](./24-form-builder.md#5-field-identity)). The engine validates it again, applies the server prefill it holds privately, and writes values to their request targets through the allowlist.
+- `fields` is keyed by `FieldId` ([24 §5](./24-form-builder.md#5-field-identity)). The engine validates it again, applies the server prefill it holds privately, and writes values to their request targets through the denylist. If the schema depends on the country, put the country in `fields` and fetch the schema again when `schema.dependsOnCountry` changes; a missing required value resolves `requires_payment_method` with `field_required` and the field id. Non-card methods return an empty schema until step 4.
 - `schema.requiresSecureCardFields === true` (cards) means the merchant must use secure field elements for the card part. The non-card parts of the card form (billing, email) can still be merchant-rendered.
 - Prefill that the server already has (`intent_data`) is **not** included in the schema for headless merchants, which keeps the PII exposure small. Fields hidden because they are prefilled are simply absent. The engine adds those values at confirm, after validating them with the field's own rules. **A prefilled value that fails its rule is not trusted:** the field is treated as missing and its whole group appears in the schema, with no value, so the merchant collects it again. The same holds for the email fan-out: if any member of the fan-out is prefilled, the single `email` input is absent and the prefilled value is sent to every member. The schema holds no value of any kind, typed or server-provided.
 
@@ -169,9 +169,12 @@ created ──init──► loading ──► ready ⇄ busy(flow) ──► com
 | Saved methods | ✓ masked | `savedPaymentMethods` (brand, last4, expiry, flags). `payment_token` exposed as opaque `id`, valid only inside this session |
 | Server prefill (billing, email from `intent_data`) | ✗ | Engine-internal. The merchant passed it in the first place and can read it on its server. |
 | Card data, CVC | ✗ | Secure fields only |
+| Form schema and form errors | ✓ | Ids, kinds, rules, localized labels and generic messages only; never a typed or prefilled value |
 | Wallet tokens | ✗ | Sealed: the loader bridge never parses them and forwards them as `ArrayBuffer`/string with no logging |
 | Next action views | ✓ (only with `nextActionUi: 'merchant'`) | Display data only. No credentials. URLs are validated. |
 | Credentials | ✗ | Held by the engine only |
+
+**Accepted inferences (M2 step 3a).** (1) Country: when the country field is hidden because it is prefilled, the schema shape (a state field, the zip rule, `dependsOnCountry`) lets a script on the page infer the prefilled country. The prefill is the merchant's own data and the shape is needed to render a correct form, so it is accepted, not engineered away. (2) Defaults: `validateForm` and `confirm` treat a blank shown field that has a server default as satisfied, so a merchant can infer that a default exists; the default is only checked for `required` (type and regex rules apply to typed values), so neither call reveals whether a default is valid. The backend stays the judge of defaults.
 
 ## 8. Extending the engine (checklists)
 

@@ -1,4 +1,12 @@
-# 07 · Merchant API and Props
+# 07 · Merchant API and 
+**Built (M2 step 3a, `@since 0.1.0`).** `FormValues = Readonly<Record<FieldId, string>>`; `FormErrors = Readonly<Record<FieldId, FormFieldError>>` (an empty object is valid); `FormFieldError { code: 'field_required' | 'field_invalid'; rule?: string; message: string }` with a generic localized `message` ("This field is required.", "Enter a valid value.") and never a value or pattern. `FormSchema { version: 1; paymentMethodType; requiresSecureCardFields; complete; dependsOnCountry?; fields }`; each `FormField` has an id, `kind`, `required`, localized `label` and `placeholder`, `options`, `autocomplete`, `maxLength`, `rules`, `composes` and `group`. The rules:
+- Only `card` has fields in 3a; another listed type returns `{ fields: [], complete: true }`. A type not in `session.paymentMethods` throws `IntegrationError('unknown_payment_method')`. A destroyed session throws `session_destroyed` (also during the wait); an expired or completed one returns an empty schema and `{}`.
+- `complete: false` means the SDK config (E2) was unavailable, failed or still pending after 11 s; the schema may be missing fields, so fetch it again later. After `session.refresh()` or a `paymentmethodschange` event, call `getFormSchema` again (an in-flight config fetch is awaited, the old schema is never returned).
+- **Country.** The billing country is `fields['billing.address.country']` if given, else the payment's prefilled country. `billingCountry` means "compile as if `fields['billing.address.country']` were this value" and is ignored when the schema has no visible country field. `validateForm` and `confirm` read the country only from `fields`, so **when you pass `billingCountry`, also put the country into `fields`**. Call `getFormSchema` again when `schema.dependsOnCountry` changes.
+- **Defaults.** A server default satisfies `required` only; type, regex and length rules are applied to typed values only, in `validateForm` and `confirm` alike.
+- `savedPaymentMethodId` returns the schema a saved card would show (fields you MAY collect); `validateForm` with it returns advisory errors, and `confirm` does not refuse a saved card for missing fields ([21 ADR-041](./21-decision-log.md)).
+- `FieldPolicy` (`fields` option) and the structured `billing` / `shipping` confirm params are **not built**; they arrive with the form frame in step 3b.
+Props
 
 The public API is a **contract**. This doc is the source for the `@openpurchase/js` types.
 It is designed from first principles: **put each input where the data is owned.** It does not copy the ReScript SDK or any other SDK.
@@ -120,10 +128,10 @@ interface Session extends EventTarget {
   /** UI layer bound to this session (created once, returned on later calls). */
   elements(options?: ElementsOptions): Elements;
 
-  /** Form definition for a method: the fields the server requires for this payment (doc 24). Server prefill excluded. */
-  getFormSchema(paymentMethodType: PaymentMethodType, options?: { billingCountry?: string; fields?: FieldPolicy }): Promise<FormSchema>;
-  /** Validate merchant-collected values with the same rules the SDK UI uses. */
-  validateForm(paymentMethodType: PaymentMethodType, values: Record<FieldId, string>): Promise<Record<FieldId, OpError>>;
+  /** Form definition for a method: the fields the server requires for this payment (doc 24). Server prefill excluded. Built in M2 step 3a. */
+  getFormSchema(paymentMethodType: PaymentMethodType, options?: { billingCountry?: string; savedPaymentMethodId?: string }): Promise<FormSchema>;
+  /** Validate merchant-collected values with the same rules `confirm` applies. Built in M2 step 3a. */
+  validateForm(paymentMethodType: PaymentMethodType, values: FormValues, options?: { savedPaymentMethodId?: string }): Promise<FormErrors>;
 
   /** Re-fetch after the merchant changed the payment on its server. */
   refresh(options?: { signal?: AbortSignal }): Promise<{ error?: OpError }>;
@@ -342,7 +350,7 @@ interface PaymentElementOptions {
   savedPaymentMethods?: 'show' | 'hide';
   saveConsent?: 'auto' | 'hidden';              // checkbox shown only if server can save (doc 10 §4.3)
   wallets?: 'show' | 'hide' | Partial<Record<WalletType, 'show' | 'hide'>>;
-  fields?: FieldPolicy;                         // doc 24 §6
+  fields?: FieldPolicy;                         // doc 24 §6 (step 3b)
   defaultValues?: { billing?: Partial<BillingDetails> };
   readOnly?: boolean;
   terms?: 'auto' | 'hidden';                    // mandate texts are shown when the server requires a mandate
@@ -378,7 +386,7 @@ Styling is not an element option. It lives in `appearance` (doc 16), shared by e
 
 ## 7. Confirm
 
-**Built so far:** `confirm(params?: ConfirmParams)` with `ConfirmParams { returnUrl?: string; signal?: AbortSignal; paymentMethod?: { savedPaymentMethodId: string; cvc?: CardFieldElement } }`. A saved card: unknown id gives `unknown_payment_method`; an expired card gives `requires_payment_method` with `payment_method_unavailable`; `requiresCvc` without a `cvc` element gives `required_field_missing`; an empty or invalid CVC returns a validation value (`cvc_required`, `cvc_incomplete` or `cvc_invalid`, field `cardCvc`); when `requiresCvc` is false the CVC is ignored. Also built: `session.refresh(options?)` (`flow_in_progress` while a flow runs, a failed refresh keeps the old list and resolves `{ error }`), `session.on('paymentmethodschange', listener)` (the only event; other types throw `invalid_option`) and `OpenPurchase.retrievePayment(options)`, which resolves `ConfirmResult` or `{ error }` (rejects with `IntegrationError` for a bad credential or disallowed origin; an expired secret resolves `session_expired`). Its summary comes from E5 alone. The challenge via `three_ds_invoke` is deferred to step 2. It collects the card from the mounted card element and returns `ConfirmResult`. `signal` is handled in the loader and never sent. Calling it before a card element is mounted throws `IntegrationError('unknown_payment_method')` (no better code exists yet). The loader waits up to 120 s; if the answer is lost it returns `status: 'unknown'` with `payment_outcome_unknown`. `ConfirmResult` now lives in `public`. Everything else in 7.1 is the target.
+**Built so far:** `confirm(params?: ConfirmParams)` with `ConfirmParams { returnUrl?: string; signal?: AbortSignal; fields?: FormValues; paymentMethod?: { savedPaymentMethodId: string; cvc?: CardFieldElement } }`. A saved card: unknown id gives `unknown_payment_method`; an expired card gives `requires_payment_method` with `payment_method_unavailable`; `requiresCvc` without a `cvc` element gives `required_field_missing`; an empty or invalid CVC returns a validation value (`cvc_required`, `cvc_incomplete` or `cvc_invalid`, field `cardCvc`); when `requiresCvc` is false the CVC is ignored. Also built: `session.refresh(options?)` (`flow_in_progress` while a flow runs, a failed refresh keeps the old list and resolves `{ error }`), `session.on('paymentmethodschange', listener)` (the only event; other types throw `invalid_option`) and `OpenPurchase.retrievePayment(options)`, which resolves `ConfirmResult` or `{ error }` (rejects with `IntegrationError` for a bad credential or disallowed origin; an expired secret resolves `session_expired`). Its summary comes from E5 alone. The challenge via `three_ds_invoke` is deferred to step 2. It collects the card from the mounted card element and returns `ConfirmResult`. `signal` is handled in the loader and never sent. Calling it before a card element is mounted throws `IntegrationError('unknown_payment_method')` (no better code exists yet). The loader waits up to 120 s; if the answer is lost it returns `status: 'unknown'` with `payment_outcome_unknown`. `ConfirmResult` now lives in `public`. `fields` (M2 step 3a) holds merchant-collected values keyed by the field ids of `getFormSchema`; ids outside the schema are ignored, and a non-string value throws `invalid_option` in the loader. Enforcement is on: a new card whose field config requires fields that are missing or invalid resolves `requires_payment_method` with a `validation_error` (`field_required` / `field_invalid`) and `field`, a result and not an exception, with no network call. `fields` is a top-level `ConfirmParams` member and supersedes the `fields` inside `PaymentMethodInput` below (ADR-041); step 3b does not reintroduce `paymentMethod.fields`. Everything else in 7.1 is the target.
 
 ### 7.1 Parameters
 
@@ -398,8 +406,8 @@ interface ConfirmParams {
 
 type PaymentMethodInput =
   | { savedPaymentMethodId: string; cvc?: Element<CardFieldChange, CardFieldOptions> }          // cardCvc element
-  | { type: Exclude<PaymentMethodType, 'card'>; fields?: Record<FieldId, string>; save?: boolean } // headless non-card (validated against getFormSchema)
-  | { type: 'card'; card: Elements; fields?: Record<FieldId, string>; save?: boolean }             // headless card: secure fields + merchant-rendered billing
+  | { type: Exclude<PaymentMethodType, 'card'>; fields?: Record<FieldId, string>; save?: boolean } // headless non-card (validated against getFormSchema); `fields` moves to ConfirmParams (ADR-041)
+  | { type: 'card'; card: Elements; save?: boolean }                                                // headless card: secure fields; billing values go in ConfirmParams.fields
   | { elements: Elements };                                                                                    // explicit (default)
 ```
 

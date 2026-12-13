@@ -34,6 +34,7 @@ Sizes are brotli-compressed, as size-limit measures them.
 | `@openpurchase/react` (merchant bundle, ESM, all files) | 6.6 kB | Measured 5.42 kB brotli (M1 step 4), limit about 25% above. React and `@openpurchase/js` are peers, not counted. Not a hard limit |
 | Loader after M1 step 3 | 15 kB (old limit) | 14.88 kB (was 13.78 kB). Superseded by the 20 kB limit above |
 | Loader after M2 step 2 | 20 kB | 15.67 kB dev, 15.60 kB release. Session reactivity, element methods and the shared emitter add about 0.65 to 0.9 kB over M1 step 3. New loader code stays compact (deduplication over naming-only helpers) |
+| Loader after M2 step 3a | 18.0 kB (step gate), 20 kB hard | 17.15 kB dev, 16.98 kB release (was 15.67 / 15.60; dev sizes re-measured unchanged after the review fixes). Controller 77.45 kB dev, 77.47 kB release (limit 90; step gate 82). Element runtime 134.75 kB and overlay runtime 130.25 kB, the same in both builds (limit 140; step gate 136). `check-chunks.js`: 6 chunks clean, no form schemas in `shared`. Release was built with placeholder origins. |
 | Payment element shell + form renderer | ~50 kB | |
 | Each payment-method / wallet / next-action chunk | ~20 kB | Excluding vendor SDKs |
 | Each locale | ~10 kB | |

@@ -76,6 +76,25 @@ function PayButton() {
 - The server snapshot is the provider's state (`loading` before the session exists); the client value reads the live session.
 - `fallbackHeight` is a `min-height` on the element container for its whole life.
 
+**Headless billing fields (M2 step 3a).** There is no `useFormSchema` hook; use `session` from `usePaymentSession()` in an effect, and put the country in `values` as well as in `billingCountry`:
+
+```tsx
+function BillingFields({ values, onChange }: { values: FormValues; onChange: (id: string, v: string) => void }) {
+  const { session } = usePaymentSession();
+  const [schema, setSchema] = useState<FormSchema | null>(null);
+  const country = values['billing.address.country'];
+  useEffect(() => {
+    let stale = false;
+    session?.getFormSchema('card', country ? { billingCountry: country } : undefined).then((s) => !stale && setSchema(s));
+    return () => { stale = true; };   // Strict Mode and country changes
+  }, [session, country]);
+  return schema?.fields.map((f) => (
+    <label key={f.id}>{f.label}<input data-field={f.id} value={values[f.id] ?? ''} onChange={(e) => onChange(f.id, e.target.value)} /></label>
+  ));
+}
+// on pay: const errors = await session.validateForm('card', values); if none, session.confirm({ fields: values })
+```
+
 **SSR rules in the React package:**
 - `useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)`. The binding adds one state, `'loading'`, for the time before `initPaymentSession` resolves; after that `state` mirrors `session.state` ([25 §6](./25-headless-architecture.md#6-session-lifecycle-engine-state-machine)). The server snapshot is a constant `{ state: 'loading' }`, and the first client render uses the same value, so hydration always matches.
 - Element components render a `<div>` with `min-height = fallbackHeight` (or the last known height) on the server and on the first client render. The iframe is created in an effect after hydration, so there is **no layout shift**.

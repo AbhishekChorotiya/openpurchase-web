@@ -89,6 +89,8 @@ Each code has a docs page (`/sdk/errors#<code>`) and a locale key `error.<code>`
 3. A payment response with a failed status is `card_error` for cards, otherwise `payment_error`. `declineCode = unified_code`. `message = unified_message` (translated by the server through `Accept-Language`), falling back to the catalog.
 4. Keep `backendCode` and `requestId`.
 
+**`field` namespace.** `OpError.field` is either a secure-field type name (`cardholderName`, `cardNumber`, `cardExpiry`, `cardCvc`) or a form field id, which always contains a dot except `email` (`billing.address.first_name`). Both can carry `field_required` / `field_invalid`, so a merchant routes by that rule. A form-field error carries the generic localized form message (`form.error.field_required`, `form.error.field_invalid`), not the card-name text, which stays for `cardholderName`. Missing or invalid required form fields at `confirm()` are a **result** (`requires_payment_method` + `validation_error` + `field`, first error in schema order), not an `IntegrationError`; `required_field_missing` keeps its meaning (a card element or CVC element is missing, and later a hidden field the merchant did not supply). Forms are checked before the secure fields are read.
+
 ## 5. Where errors appear
 
 | Situation | Channel |

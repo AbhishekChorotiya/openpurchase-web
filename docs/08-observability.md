@@ -87,7 +87,9 @@ interface TelemetryCatalog {
   'forms.schema_compiled':            { 'openpurchase.payment_method.type': string; field_count: number; duration_ms: number; sources: string[] };
   'forms.config_loaded':              { 'openpurchase.sdk_config.context_count': number; 'openpurchase.sdk_config.connector_count': number; 'openpurchase.sdk_config.vaulting_action': string; duration_ms: number };  // INFO; counts and an enum only
   'forms.config_unavailable':         { 'error.type': string };   // WARN; emitted since M1 when E2 fails or is skipped (`no_payment_id`)
-  'forms.required_unmet':             { count: number; enforced: boolean };   // a confirm with required visible fields still missing (M2 step 1); counts only
+  'forms.required_unmet':             { count: number; enforced: boolean; saved?: boolean };   // a confirm with required visible fields still missing (M2 step 1); counts only. `saved: true` for a saved card, which is never refused (ADR-041)
+  'forms.api_called':                 { method: 'get_schema' | 'validate'; 'openpurchase.payment_method.type': string; field_count: number; error_count?: number; complete?: boolean; country_override_ignored?: boolean };   // headless form API (M2 step 3a); counts and flags only
+  'forms.fields_ignored':             { count: number };   // ids in `confirm({ fields })` outside the compiled schema; a count, never the ids
   'forms.cac_diagnostics':            { unsupported_conditions: number; non_regular_dimensions: number; options_conflicts: number; dropped_countries: number; dropped_regexes: number; rejected_targets: number };  // once per compiled form; counts only
   'forms.rule_unknown' | 'forms.kind_unknown' | 'forms.target_rejected': { id: string };   // rule id / kind / target root
   'forms.field_error_shown':          { 'openpurchase.field.id': string; 'error.type': string };  // sampled; never the value

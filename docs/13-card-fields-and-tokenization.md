@@ -69,7 +69,7 @@ secure field (component state) ─► secure_input.collect (sibling link, Sensit
 
 ## 6. Non-card fields of the card form
 
-Billing, email and name requirements come from the form schema ([24](./24-form-builder.md)). The card form renders `requiresSecureCardFields` with the secure components, and renders every other schema section with the form renderer.
+The cardholder name and the billing name are independent (M2 step 3a): the `cardholderName` element is a secure part and becomes `payment_method_data.card.card_holder_name`; `billing.address.first_name` and `last_name` come only from `confirm({ fields })`. Neither feeds the other, because a name typed in a secure element never reaches the merchant page and splitting a typed name is a heuristic we do not use. A split-field card form with a billing-required profile therefore shows three name inputs until the single name UI of step 3b ([24 §6](./24-form-builder.md#6-prefill-and-visibility)). Billing, email and name requirements come from the form schema ([24](./24-form-builder.md)). The card form renders `requiresSecureCardFields` with the secure components, and renders every other schema section with the form renderer.
 
 ## 7. Tokenization (v2 payment-method session)
 
