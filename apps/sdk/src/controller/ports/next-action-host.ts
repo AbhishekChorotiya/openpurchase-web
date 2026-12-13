@@ -11,11 +11,11 @@ import * as z from "zod/mini";
 import {
   BACKEND_MESSAGE_MAX_BYTES,
   backendWireMessageSchema,
-  listenToForeignWindow,
   THREE_DS_METHOD_MESSAGE_MAX_BYTES,
   threeDsMethodMessageSchema,
-} from "../../shared/index.js";
-import type { createHostLink } from "../../shared/host-link/index.js";
+} from "../../shared/protocol/messages/backend-redirect.js";
+import { listenToForeignWindow } from "../../shared/protocol/foreign-window.js";
+import type { createHostLink } from "../../shared/host-link/links.js";
 import { createHiddenIframe, createRejectionReporter, runHiddenFrame } from "./hidden-frame.js";
 
 const NAVIGATE_TIMEOUT_MS = 5000;

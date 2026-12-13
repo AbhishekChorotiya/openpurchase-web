@@ -2,14 +2,14 @@
 import type { SessionSnapshot } from "@openpurchase/core/session";
 import { type Logger, safe } from "@openpurchase/core/telemetry";
 
+import { acceptSiblingLinks } from "../shared/protocol/handshake.js";
 import {
-  acceptSiblingLinks,
   createControllerOverlayLink,
   createElementSiblingLink,
   type ElementSiblingLink,
-  type FrameBootParams,
-  type RejectedMessage,
-} from "../shared/index.js";
+} from "../shared/protocol/links.js";
+import { type FrameBootParams } from "../shared/protocol/boot-params.js";
+import { type RejectedMessage } from "../shared/protocol/rpc-channel.js";
 import type { EngineHolder } from "./engine-holder.js";
 import type { CvcContext } from "./registry/cvc-context.js";
 import type { FrameRegistry } from "./registry/frame-registry.js";

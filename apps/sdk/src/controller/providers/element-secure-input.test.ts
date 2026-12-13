@@ -4,7 +4,10 @@ import { type OpErrorCode, type SecureFieldType } from "@openpurchase/core/publi
 import { ERROR_MESSAGES_EN, toSecureFieldRef } from "@openpurchase/core/session";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createControllerSiblingLink, createElementSiblingLink } from "../../shared/index.js";
+import {
+  createControllerSiblingLink,
+  createElementSiblingLink,
+} from "../../shared/protocol/links.js";
 import { createFrameRegistry } from "../registry/frame-registry.js";
 import { createElementSecureInput } from "./element-secure-input.js";
 

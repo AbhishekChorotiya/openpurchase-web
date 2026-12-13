@@ -1,7 +1,7 @@
 // Implements window.OpenPurchase(): validates input and returns the merchant-facing OpenPurchase instance.
 import { type OpenPurchase, type OpFactory, IntegrationError } from "@openpurchase/core/public";
 
-import { canonicalLocales } from "../../shared/index.js";
+import { canonicalLocales } from "../../shared/protocol/locale.js";
 import { preconnect } from "../frames/preconnect.js";
 import { parseOpOptions } from "../options/op-options.js";
 import { parsePublishableKey } from "../options/publishable-key.js";

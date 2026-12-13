@@ -1,7 +1,7 @@
 // Tests for the overlay registry: one sibling link per announcement.
 import { describe, expect, it, vi } from "vitest";
 
-import type { OverlaySiblingLink } from "../../shared/index.js";
+import type { OverlaySiblingLink } from "../../shared/protocol/links.js";
 import { createOverlayRegistry } from "./overlay-registry.js";
 
 const fakeLink = (): { link: OverlaySiblingLink; close: ReturnType<typeof vi.fn> } => {

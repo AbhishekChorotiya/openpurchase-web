@@ -3,7 +3,7 @@ import { validateCardholderName, validateExpiry } from "@openpurchase/core/domai
 import type { CardBrand } from "@openpurchase/core/public";
 import type { SecureParts, SecurePart } from "@openpurchase/core/session";
 
-import { message } from "../../shared/i18n/index.js";
+import { message } from "../../shared/i18n/intl.js";
 import {
   brandOf,
   type CardChange,

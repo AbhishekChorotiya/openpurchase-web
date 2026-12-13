@@ -9,7 +9,7 @@ import {
 } from "@openpurchase/core/domain";
 import type { CardBrand, OpErrorCode } from "@openpurchase/core/public";
 
-import { message } from "../../shared/i18n/index.js";
+import { message } from "../../shared/i18n/intl.js";
 
 export type CardField = "cardNumber" | "cardExpiry" | "cardCvc";
 

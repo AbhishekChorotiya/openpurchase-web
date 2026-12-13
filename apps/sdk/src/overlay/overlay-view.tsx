@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Button } from "react-aria-components";
 import { tv } from "tailwind-variants";
 
-import { useMessage } from "../shared/i18n/index.js";
+import { useMessage } from "../shared/i18n/provider.jsx";
 import { RedirectFrame } from "./redirect-frame.jsx";
 import { ThreeDsChallengeFrame } from "./three-ds-challenge-frame.jsx";
 import {

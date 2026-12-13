@@ -63,7 +63,7 @@ export default defineConfig(({ mode }) => ({
         overlay: resolve(import.meta.dirname, "src/html/overlay.html"),
       },
       output: {
-        // React, React Aria and the shared visible-frame code (ui, i18n, a11y) are for the element and overlay frames only; a stable name keeps the controller's size bucket honest.
+        // React, React Aria and the shared visible-frame code (ui, i18n, a11y, the presentation applier) are for the element and overlay frames only; a stable name keeps the controller's size bucket honest.
         advancedChunks: {
           groups: [
             // Lazy chunks, named `ui-*` so the controller's size bucket leaves them out: the appearance compiler
@@ -72,7 +72,7 @@ export default defineConfig(({ mode }) => ({
             { name: "ui-locale-ar", test: /op-catalog:ar/ },
             {
               name: "ui",
-              test: /node_modules\/(\.pnpm\/)?(react|react-dom|scheduler|react-aria-components|@react-aria|@react-stately|@react-types|@internationalized|tailwind-variants|tailwind-merge)|src\/shared\/(ui|i18n|a11y)\//,
+              test: /node_modules\/(\.pnpm\/)?(react|react-dom|scheduler|react-aria-components|@react-aria|@react-stately|@react-types|@internationalized|tailwind-variants|tailwind-merge)|src\/shared\/((ui|i18n|a11y)\/|frame\/presentation-apply\.ts)/,
             },
           ],
         },

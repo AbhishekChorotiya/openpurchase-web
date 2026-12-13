@@ -3,7 +3,8 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { configureLocale, I18nProvider } from "../../shared/i18n/index.js";
+import { configureLocale } from "../../shared/i18n/intl.js";
+import { I18nProvider } from "../../shared/i18n/provider.jsx";
 import { CardElement } from "./card-element.jsx";
 
 afterEach(async () => {

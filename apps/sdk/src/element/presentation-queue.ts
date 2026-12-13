@@ -1,7 +1,12 @@
 // The element's presentation queue: merges each update and applies them one after another.
-import { configureLocale, mergePresentation, type Presentation } from "../shared/i18n/index.js";
-import { type AppliedAreas, createDeferred, createPresentationApplier } from "../shared/index.js";
-import type { ThemeApplier } from "../shared/theme/index.js";
+import { configureLocale } from "../shared/i18n/intl.js";
+import { mergePresentation, type Presentation } from "../shared/i18n/presentation.js";
+import {
+  type AppliedAreas,
+  createDeferred,
+  createPresentationApplier,
+} from "../shared/frame/presentation-apply.js";
+import type { ThemeApplier } from "../shared/theme/presentation.js";
 
 export interface PresentationQueueHooks {
   /** Loads the theme chunk and builds the applier; the frame starts the `import()` itself so it downloads in parallel. */

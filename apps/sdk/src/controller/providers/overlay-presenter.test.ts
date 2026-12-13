@@ -3,7 +3,7 @@ import type { NextActionView, PresenterOutcome } from "@openpurchase/core/ports"
 import { markSensitive } from "@openpurchase/core/lib";
 import { describe, expect, it, vi } from "vitest";
 
-import type { OverlaySiblingLink } from "../../shared/index.js";
+import type { OverlaySiblingLink } from "../../shared/protocol/links.js";
 import { createOverlayRegistry } from "../registry/overlay-registry.js";
 import { createOverlayPresenter } from "./overlay-presenter.js";
 

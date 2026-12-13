@@ -1,14 +1,14 @@
 // Creates one element iframe inside the merchant's mount target and links to it.
 import type { SecureFieldType } from "@openpurchase/core/public";
 
+import { connectFrame } from "../../shared/protocol/handshake.js";
 import {
-  connectFrame,
   type FrameBootParams,
   type FrameElementOptions,
-  PROTOCOL_VERSION,
-  randomHex,
   toFrameUrl,
-} from "../../shared/index.js";
+} from "../../shared/protocol/boot-params.js";
+import { PROTOCOL_VERSION } from "../../shared/protocol/envelope.js";
+import { randomHex } from "../../shared/random-hex.js";
 import { frameTitle } from "./frame-titles.js";
 
 // Height before the element reports its own; avoids a layout jump for a one-line field.

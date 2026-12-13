@@ -1,11 +1,8 @@
 // Creates the hidden controller iframe for one session and links to it; removes it on failure.
-import {
-  connectFrame,
-  type FrameBootParams,
-  PROTOCOL_VERSION,
-  randomHex,
-  toFrameUrl,
-} from "../../shared/index.js";
+import { connectFrame } from "../../shared/protocol/handshake.js";
+import { type FrameBootParams, toFrameUrl } from "../../shared/protocol/boot-params.js";
+import { PROTOCOL_VERSION } from "../../shared/protocol/envelope.js";
+import { randomHex } from "../../shared/random-hex.js";
 
 export async function createControllerFrame(
   signal: AbortSignal | undefined,

@@ -3,13 +3,11 @@ import type { ConfirmResult, OpError, RetrievePaymentResult } from "@openpurchas
 import type { SessionSnapshot } from "@openpurchase/core/session";
 import * as z from "zod/mini";
 
-import {
-  cardBrandSchema,
-  type Messages,
-  opErrorSchema,
-  secureFieldTypeSchema,
-  sessionStateSchema,
-} from "../index.js";
+import { cardBrandSchema } from "../protocol/messages/card-brand.js";
+import { type Messages } from "../protocol/messages/maps.js";
+import { opErrorSchema } from "../protocol/envelope.js";
+import { secureFieldTypeSchema } from "../protocol/messages/field-types.js";
+import { sessionStateSchema } from "../protocol/messages/session-state.js";
 import { fieldValuesSchema, formRequests } from "./forms.js";
 
 // Caps on host-link payloads that appear more than once. Single-use caps (return url 2048, navigate url 8192) stay inline: a named constant costs loader bytes.

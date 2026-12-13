@@ -1,7 +1,7 @@
 // Tests for the brand forwarding from the number field to unbranded security code fields.
 import { describe, expect, it, vi } from "vitest";
 
-import type { ElementSiblingLink } from "../../shared/index.js";
+import type { ElementSiblingLink } from "../../shared/protocol/links.js";
 import { createCvcContext } from "./cvc-context.js";
 import { createFrameRegistry } from "./frame-registry.js";
 

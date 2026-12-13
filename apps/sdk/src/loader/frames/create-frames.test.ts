@@ -7,9 +7,12 @@ const shared = vi.hoisted(() => ({
   createHostOverlayLink: vi.fn(),
 }));
 
-vi.mock("../../shared/index.js", async (importOriginal) => ({
+vi.mock("../../shared/protocol/handshake.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   connectFrame: shared.connectFrame,
+}));
+vi.mock("../../shared/protocol/links.js", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   createHostOverlayLink: shared.createHostOverlayLink,
 }));
 

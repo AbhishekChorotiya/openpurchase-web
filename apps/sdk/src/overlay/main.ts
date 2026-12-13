@@ -4,25 +4,19 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 
+import { configureLocale } from "../shared/i18n/intl.js";
+import { I18nProvider } from "../shared/i18n/provider.jsx";
+import { type Presentation, readPresentation } from "../shared/i18n/presentation.js";
+import { setDocumentLocale } from "../shared/i18n/resolve.js";
+import { acceptHostLink, connectToController } from "../shared/protocol/handshake.js";
 import {
-  configureLocale,
-  I18nProvider,
-  type Presentation,
-  readPresentation,
-  setDocumentLocale,
-} from "../shared/i18n/index.js";
-import {
-  acceptHostLink,
   capWarnings,
-  connectToController,
   createDeferred,
-  createOverlayControllerLink,
-  createOverlayHostLink,
   createPresentationApplier,
-  type FrameBootParams,
-  parseBootParams,
   waitForFirstPresentation,
-} from "../shared/index.js";
+} from "../shared/frame/presentation-apply.js";
+import { createOverlayControllerLink, createOverlayHostLink } from "../shared/protocol/links.js";
+import { type FrameBootParams, parseBootParams } from "../shared/protocol/boot-params.js";
 import { createEscapeBus } from "./escape-bus.js";
 import { OverlayView } from "./overlay-view.jsx";
 
@@ -35,7 +29,7 @@ if (boot?.runtime === "overlay" && rootNode) {
 
 async function startOverlay(boot: FrameBootParams, rootNode: HTMLElement): Promise<void> {
   if (boot.locale) setDocumentLocale(document, boot.locale);
-  const themeModule = import("../shared/theme/index.js");
+  const themeModule = import("../shared/theme/presentation.js");
   const [hostPort, controllerPort] = await Promise.all([
     acceptHostLink(boot),
     connectToController(boot, { sdkOrigin: location.origin }),

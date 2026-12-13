@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { changedAreas, createPresentationQueue } from "./presentation-queue.js";
 
 const configureLocale = vi.hoisted(() => vi.fn<(doc: Document, p: unknown) => Promise<string[]>>());
-vi.mock("../shared/i18n/index.js", async (importOriginal) => ({
+vi.mock("../shared/i18n/intl.js", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   configureLocale,
 }));

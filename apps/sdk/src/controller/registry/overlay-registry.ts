@@ -1,5 +1,5 @@
 // Registry of overlay frames the loader announced: exactly one sibling link per announcement.
-import type { OverlaySiblingLink } from "../../shared/index.js";
+import type { OverlaySiblingLink } from "../../shared/protocol/links.js";
 
 interface LinkedOverlay {
   readonly frameId: string;

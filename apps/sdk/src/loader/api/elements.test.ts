@@ -1,8 +1,8 @@
 // Tests for session.elements(): create/mount/conflict/destroy and the frame.expect-before-iframe order.
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createElementHostLink } from "../../shared/index.js";
-import { createControllerLink, createHostLink } from "../../shared/host-link/index.js";
+import { createElementHostLink } from "../../shared/protocol/links.js";
+import { createControllerLink, createHostLink } from "../../shared/host-link/links.js";
 import type * as ElementFrameModule from "../frames/create-element-frame.js";
 import type { CreateElementFrame } from "../frames/create-element-frame.js";
 import { createPresentationStore } from "../presentation/presentation-store.js";

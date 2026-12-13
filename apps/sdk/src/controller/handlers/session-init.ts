@@ -7,7 +7,7 @@ import {
 } from "@openpurchase/core/session";
 import type { Logger } from "@openpurchase/core/telemetry";
 
-import type { createHostLink } from "../../shared/host-link/index.js";
+import type { createHostLink } from "../../shared/host-link/links.js";
 import { CLIENT_INFO, createBasePorts } from "../client-info.js";
 import type { EngineHolder } from "../engine-holder.js";
 import { createErrorMessages } from "../messages/error-messages.js";

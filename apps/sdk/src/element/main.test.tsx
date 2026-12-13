@@ -3,7 +3,10 @@
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type * as SharedModule from "../shared/index.js";
+import type * as BootParamsModule from "../shared/protocol/boot-params.js";
+import type * as HandshakeModule from "../shared/protocol/handshake.js";
+import type * as LinksModule from "../shared/protocol/links.js";
+import type * as PresentationApplyModule from "../shared/frame/presentation-apply.js";
 
 type Handler = (payload: unknown) => void;
 const hostHandlers = new Map<string, Handler>();
@@ -14,16 +17,28 @@ vi.mock("./presentation-queue.js", () => ({
   createPresentationQueue: () => ({ schedule: vi.fn(), hasFirstApplied: Promise.resolve() }),
 }));
 
-vi.mock("../shared/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof SharedModule>()),
+vi.mock("../shared/protocol/boot-params.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof BootParamsModule>()),
   parseBootParams: () => ({
     runtime: "element",
     elementType: "cardCvc",
     options: { brand: "visa", placeholder: "boot" },
   }),
+}));
+
+vi.mock("../shared/protocol/handshake.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof HandshakeModule>()),
   acceptHostLink: () => Promise.resolve({}),
   connectToController: () => Promise.resolve({}),
+}));
+
+vi.mock("../shared/frame/presentation-apply.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof PresentationApplyModule>()),
   waitForFirstPresentation: (first: Promise<void>) => first,
+}));
+
+vi.mock("../shared/protocol/links.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof LinksModule>()),
   createElementHostLink: () => ({
     on: (type: string, handler: Handler) => {
       hostHandlers.set(type, handler);

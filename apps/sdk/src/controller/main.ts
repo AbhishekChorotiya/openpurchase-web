@@ -3,14 +3,11 @@ import { retrievePayment } from "@openpurchase/core/session";
 import { createLogger, type Logger, safe } from "@openpurchase/core/telemetry";
 import { createIdGenerator } from "@openpurchase/core/lib";
 
-import {
-  acceptHostLink,
-  type FrameBootParams,
-  isAllowedApiOrigin,
-  parseBootParams,
-  type RejectedMessage,
-} from "../shared/index.js";
-import { createHostLink } from "../shared/host-link/index.js";
+import { acceptHostLink } from "../shared/protocol/handshake.js";
+import { type FrameBootParams, parseBootParams } from "../shared/protocol/boot-params.js";
+import { isAllowedApiOrigin } from "../shared/api-origin.js";
+import { type RejectedMessage } from "../shared/protocol/rpc-channel.js";
+import { createHostLink } from "../shared/host-link/links.js";
 import { CLIENT_INFO, createBasePorts } from "./client-info.js";
 import { createEngineHolder } from "./engine-holder.js";
 import { browserClock, browserRandom } from "./ports/browser-ports.js";

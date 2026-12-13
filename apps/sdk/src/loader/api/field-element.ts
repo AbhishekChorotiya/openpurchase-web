@@ -6,11 +6,11 @@ import {
   type SecureFieldElement,
   type SecureFieldType,
 } from "@openpurchase/core/public";
+import { createHostElementLink } from "../../shared/protocol/links.js";
 import {
-  createHostElementLink,
   type FrameElementOptions,
   parseElementOptions,
-} from "../../shared/index.js";
+} from "../../shared/protocol/boot-params.js";
 import {
   type CreateElementFrame,
   type ElementFrame,

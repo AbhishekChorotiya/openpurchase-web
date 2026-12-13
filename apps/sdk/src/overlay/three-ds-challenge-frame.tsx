@@ -2,7 +2,7 @@
 import type { NextActionView } from "@openpurchase/core/ports";
 import { revealSensitive } from "@openpurchase/core/lib";
 
-import { useMessage } from "../shared/i18n/index.js";
+import { useMessage } from "../shared/i18n/provider.jsx";
 import { type FrameViewProps, NestedFrame } from "./nested-frame.jsx";
 import { postFormToFrame } from "./post-form.js";
 

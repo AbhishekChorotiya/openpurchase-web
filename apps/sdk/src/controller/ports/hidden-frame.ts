@@ -5,10 +5,10 @@ import type * as z from "zod/mini";
 
 import {
   type ForeignRejection,
-  frameUrlRejection,
   listenToForeignWindow,
-  randomHex,
-} from "../../shared/index.js";
+} from "../../shared/protocol/foreign-window.js";
+import { frameUrlRejection } from "../../shared/frame-url.js";
+import { randomHex } from "../../shared/random-hex.js";
 
 export type HiddenFrameOutcome<T> =
   // The frame loaded (completion `load`).

@@ -3,18 +3,17 @@ import { type ComponentProps, createElement, createRef, type RefObject } from "r
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 
-import { I18nProvider, readPresentation, setDocumentLocale } from "../shared/i18n/index.js";
+import { I18nProvider } from "../shared/i18n/provider.jsx";
+import { readPresentation } from "../shared/i18n/presentation.js";
+import { setDocumentLocale } from "../shared/i18n/resolve.js";
+import { acceptHostLink, connectToController } from "../shared/protocol/handshake.js";
+import { capWarnings, waitForFirstPresentation } from "../shared/frame/presentation-apply.js";
+import { createControllerSiblingLink, createElementHostLink } from "../shared/protocol/links.js";
 import {
-  acceptHostLink,
-  capWarnings,
-  connectToController,
-  createControllerSiblingLink,
-  createElementHostLink,
   type FrameBootParams,
   type FrameElementOptions,
   parseBootParams,
-  waitForFirstPresentation,
-} from "../shared/index.js";
+} from "../shared/protocol/boot-params.js";
 import { CardElement, type CardElementHandle } from "./card/card-element.jsx";
 import type { CardChange } from "./card/card-fields.js";
 import { markSensitive } from "@openpurchase/core/lib";
@@ -40,7 +39,7 @@ async function startElement(
   // The right lang and dir before the first paint; `element.configure` refines the tag.
   if (boot.locale) setDocumentLocale(document, boot.locale);
   // The theme chunk downloads in parallel with the host link, and is awaited only when something needs theming.
-  const themeModule = import("../shared/theme/index.js");
+  const themeModule = import("../shared/theme/presentation.js");
   const [hostPort, controllerPort] = await Promise.all([
     acceptHostLink(boot),
     connectToController(boot, { sdkOrigin: location.origin }),

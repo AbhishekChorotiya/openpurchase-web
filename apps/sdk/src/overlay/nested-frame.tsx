@@ -5,9 +5,9 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import {
   BACKEND_MESSAGE_MAX_BYTES,
   backendWireMessageSchema,
-  listenToForeignWindow,
-  randomHex,
-} from "../shared/index.js";
+} from "../shared/protocol/messages/backend-redirect.js";
+import { listenToForeignWindow } from "../shared/protocol/foreign-window.js";
+import { randomHex } from "../shared/random-hex.js";
 
 export interface NestedFrameProps {
   readonly title: string;

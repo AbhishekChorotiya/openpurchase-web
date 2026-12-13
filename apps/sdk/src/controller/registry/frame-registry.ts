@@ -1,7 +1,7 @@
 // Registry of the element frames the host announced: type and saved-cvc flag come from `frame.expect` only.
 import type { SecureFieldType } from "@openpurchase/core/public";
 
-import type { ElementSiblingLink } from "../../shared/index.js";
+import type { ElementSiblingLink } from "../../shared/protocol/links.js";
 
 interface ExpectedFrame {
   readonly type: SecureFieldType;

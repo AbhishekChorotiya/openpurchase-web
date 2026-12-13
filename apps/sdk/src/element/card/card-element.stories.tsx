@@ -2,8 +2,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fireEvent, userEvent, within } from "storybook/test";
 
-import { configureLocale, I18nProvider } from "../../shared/i18n/index.js";
-import { createThemeApplier } from "../../shared/theme/index.js";
+import { configureLocale } from "../../shared/i18n/intl.js";
+import { I18nProvider } from "../../shared/i18n/provider.jsx";
+import { createThemeApplier } from "../../shared/theme/presentation.js";
 import { CardElement } from "./card-element.jsx";
 
 const meta = {

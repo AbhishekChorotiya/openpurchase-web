@@ -1,5 +1,5 @@
 // ESLint config for apps/sdk: shared rules plus the module-boundary checks between runtimes.
-import { boundaries, createConfig } from "@repo/eslint-config";
+import { boundaries, createConfig, reactConfig } from "@repo/eslint-config";
 import reactHooks from "eslint-plugin-react-hooks";
 
 export default [
@@ -21,33 +21,8 @@ export default [
       ],
     },
   },
-  {
-    files: ["src/**/*.tsx"],
-    plugins: { "react-hooks": reactHooks },
-    rules: {
-      ...reactHooks.configs.recommended.rules,
-      // React components are PascalCase functions.
-      "@typescript-eslint/naming-convention": [
-        "error",
-        { selector: "default", format: ["camelCase"], leadingUnderscore: "forbid" },
-        { selector: "import", format: null },
-        { selector: "typeLike", format: ["PascalCase"] },
-        { selector: "function", format: ["camelCase", "PascalCase"] },
-        {
-          selector: "variable",
-          modifiers: ["const"],
-          format: ["camelCase", "PascalCase", "UPPER_CASE"],
-        },
-        {
-          selector: "variable",
-          types: ["boolean"],
-          format: ["PascalCase"],
-          prefix: ["is", "has", "can", "should", "did", "will"],
-        },
-        { selector: ["objectLiteralProperty", "typeProperty"], format: null },
-      ],
-    },
-  },
+  // React components are PascalCase functions.
+  ...reactConfig({ files: ["src/**/*.tsx"], reactHooks }),
   {
     // Storybook's story format and config use default exports.
     files: ["src/**/*.stories.tsx", ".storybook/**"],
@@ -64,6 +39,7 @@ export default [
       element: "src/element",
       overlay: "src/overlay",
       // The loader ↔ controller link: its message schemas must stay out of the chunk the visible frames share.
+      // Importers reach `links.ts` directly (there is no barrel), so only the loader and the controller import it.
       hostLink: "src/shared/host-link",
       ui: "src/shared/ui",
       // Imports only packages (no `shared`), so it can be loaded lazily on its own.

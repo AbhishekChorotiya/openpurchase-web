@@ -11,7 +11,7 @@ import type {
   SecureParts,
 } from "@openpurchase/core/session";
 
-import { RpcError } from "../../shared/index.js";
+import { RpcError } from "../../shared/protocol/rpc-channel.js";
 import type { FrameRegistry, LinkedFrame } from "../registry/frame-registry.js";
 
 // Collecting only validates and reads the element's state, so a slow answer means a broken frame.

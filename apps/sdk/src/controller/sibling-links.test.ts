@@ -14,7 +14,7 @@ interface Captured {
 }
 let captured: Captured | undefined;
 
-vi.mock("../shared/index.js", async (importOriginal) => ({
+vi.mock("../shared/protocol/handshake.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   acceptSiblingLinks: (boot: unknown, options: Captured) => {
     captured = options;

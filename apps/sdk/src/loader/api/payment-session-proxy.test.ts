@@ -2,7 +2,7 @@
 import { IntegrationError, type FormSchema, type PaymentStatus } from "@openpurchase/core/public";
 import { afterEach, describe, expect, it, type Mock, vi } from "vitest";
 
-import { createHostLink } from "../../shared/host-link/index.js";
+import { createHostLink } from "../../shared/host-link/links.js";
 import type { PresentationStore } from "../presentation/presentation-store.js";
 import { initPaymentSession } from "./payment-session-proxy.js";
 

@@ -1,7 +1,8 @@
 // Maps failures of the controller link to what the merchant sees.
 import { isOpError, type OpError } from "@openpurchase/core/public";
 
-import { HandshakeError, RpcError } from "../../shared/index.js";
+import { HandshakeError } from "../../shared/protocol/handshake.js";
+import { RpcError } from "../../shared/protocol/rpc-channel.js";
 
 // The RPC codes that mean the frame did not answer, as opposed to answering with a rejection.
 const NO_ANSWER_CODES: readonly string[] = ["rpc_timeout", "rpc_closed"];

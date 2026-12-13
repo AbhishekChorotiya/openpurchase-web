@@ -6,7 +6,7 @@ import type { SecurePart } from "@openpurchase/core/session";
 import { createRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { FrameElementOptions } from "../../shared/index.js";
+import type { FrameElementOptions } from "../../shared/protocol/boot-params.js";
 import type { CardChange } from "./card-fields.js";
 import { SplitFieldElement, type SplitFieldHandle } from "./split-field-element.jsx";
 import type { CvcContext } from "./split-field-rules.js";

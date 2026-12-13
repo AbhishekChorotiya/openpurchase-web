@@ -2,7 +2,7 @@
 import { type OpOptions, IntegrationError } from "@openpurchase/core/public";
 import * as z from "zod/mini";
 
-import { isAllowedApiOrigin } from "../../shared/index.js";
+import { isAllowedApiOrigin } from "../../shared/api-origin.js";
 
 // An allowed API origin (or http://localhost in dev builds); a path would be dropped, so it's rejected.
 const apiUrl = z.string().check(z.refine(isAllowedApiOrigin));

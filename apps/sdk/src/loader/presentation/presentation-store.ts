@@ -1,5 +1,9 @@
 // Holds one Elements group's presentation, so a late frame, the overlay and `update` all see the same state.
-import { canonicalLocales, matchLocale, SUPPORTED_UI_LOCALES } from "../../shared/index.js";
+import {
+  canonicalLocales,
+  matchLocale,
+  SUPPORTED_UI_LOCALES,
+} from "../../shared/protocol/locale.js";
 import type { Presentation } from "./parse-presentation.js";
 
 export interface PresentationStore {

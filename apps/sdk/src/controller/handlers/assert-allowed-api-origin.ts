@@ -1,7 +1,7 @@
 // The check that keeps a credential from going to an origin outside this build's allowlist.
 import { IntegrationError } from "@openpurchase/core/public";
 
-import { isAllowedApiOrigin } from "../../shared/index.js";
+import { isAllowedApiOrigin } from "../../shared/api-origin.js";
 
 /** Throws unless `apiBaseUrl` is one of this SDK build's API origins; `caller` names the public API in the message. */
 export function assertAllowedApiOrigin(

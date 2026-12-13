@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, userEvent, within } from "storybook/test";
 
-import { message } from "../i18n/index.js";
+import { message } from "../i18n/intl.js";
 import { BrandBadge } from "./brand-badge.jsx";
 import { FieldGroup } from "./field-group.jsx";
 import { TextInputField, type TextInputFieldProps } from "./text-input-field.jsx";

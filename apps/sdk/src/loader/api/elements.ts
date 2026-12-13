@@ -7,7 +7,7 @@ import {
   type SecureFieldElement,
   type SecureFieldType,
 } from "@openpurchase/core/public";
-import { parseElementOptions } from "../../shared/index.js";
+import { parseElementOptions } from "../../shared/protocol/boot-params.js";
 import type { CreateElementFrame } from "../frames/create-element-frame.js";
 import { parsePresentation } from "../presentation/parse-presentation.js";
 import type { PresentationStore } from "../presentation/presentation-store.js";
