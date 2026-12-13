@@ -16,7 +16,7 @@ The root `pnpm dev` does not start the examples. The port is fixed because the p
 
 ## What it shows
 
-- `/`: a server component creates the payment (`lib/mock-backend.ts`, server only), then the client `Checkout` renders `OpProvider`, `PaymentSessionProvider`, the combined `Card` and a pay button calling `session.confirm({ returnUrl })`. The page is dynamic and sends `Cache-Control: no-store`, because it embeds a client secret.
+- `/`: a server component creates the payment (`lib/mock-backend.ts`, server only), then the client `Checkout` renders `OpProvider`, `PaymentSessionProvider`, the combined `Card` and `app/billing-fields.tsx` (billing inputs rendered from `session.getFormSchema('card')` until the address element, step 3b, each with `data-field="<id>"`) and a pay button calling `session.confirm({ returnUrl, fields })`. The page is dynamic and sends `Cache-Control: no-store`, because it embeds a client secret.
 - `/?scenario=three-ds`: the redirect flow. `/return` reads the payment on the server, sends `Referrer-Policy: no-referrer` and `no-store`, and then removes the secret from the URL in the browser. Only a fixed list of mock scenarios is accepted.
 
 ## CSP

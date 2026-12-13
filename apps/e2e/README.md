@@ -15,11 +15,16 @@ Playwright starts four servers (and stops them): the SDK on `:9050`, the playgro
 in dev). Locally an already running server is reused; with `CI=true` none is, and a failed test is retried
 once with a trace.
 
-| Spec                 | Page             | Covers                                                                                                                                                                 |
-| -------------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `playground.spec.ts` | `localhost:5252` | every mock scenario, Escape on the challenge, split fields, saved card + CVC, `ar` locale (`lang`, `dir`), no `value` attribute on the card number                     |
-| `nextjs.spec.ts`     | `localhost:3000` | CSP with nonce and `strict-dynamic`, `no-store`, one list request per load, no console, page or CSP errors, pay, `/return` with `no-referrer` and no secret in the URL |
-| `vite.spec.ts`       | `localhost:5173` | one list request per load, combined and split pay, saved cards (one expired), `/return`                                                                                |
+| Spec                     | Page             | Covers                                                                                                                                                                                                                                                                            |
+| ------------------------ | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `playground.spec.ts`     | `localhost:5252` | every mock scenario, Escape on the challenge, split fields, saved card + CVC, `ar` locale (`lang`, `dir`), no `value` attribute on the card number                                                                                                                                |
+| `headless-forms.spec.ts` | `localhost:5252` | `getFormSchema` rendered as inputs per scenario (names only, cybersource, all connectors, `ar`), `confirm({ fields })`, refusal before any request, `validateForm`, the country-dependent state, a prefilled email never shown, no extra list or config request, reset on destroy |
+| `nextjs.spec.ts`         | `localhost:3000` | CSP with nonce and `strict-dynamic`, `no-store`, one list request per load, no console, page or CSP errors, pay, `/return` with `no-referrer` and no secret in the URL                                                                                                            |
+| `vite.spec.ts`           | `localhost:5173` | one list request per load, combined and split pay, saved cards (one expired), `/return`                                                                                                                                                                                           |
+
+The billing inputs of the playground and both examples carry `data-field="<field id>"`; `support/billing.ts`
+fills them by that attribute, not by label. The playground form is pre-filled with demo values
+(`#billing-demo`, on by default); `startSession(page, { demoValues: false })` starts it empty.
 
 Card data is typed with a real click and then keystrokes, because the fields mask per keystroke. The test
 card is `4242 4242 4242 4242`, `12/30`, `123`. Tests never print client secrets.

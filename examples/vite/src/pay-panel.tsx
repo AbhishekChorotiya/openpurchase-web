@@ -1,4 +1,5 @@
 // Pays with a new card: the combined Card element, or a toggle to the four split fields.
+import type { FormValues } from "@openpurchase/js";
 import {
   Card,
   CardCvc,
@@ -9,6 +10,7 @@ import {
 } from "@openpurchase/react";
 import { useState } from "react";
 
+import { BillingFields } from "./billing-fields.js";
 import { ConfirmOutcome, confirmOutcome } from "./confirm-outcome.js";
 import type { Outcome } from "./confirm-outcome.js";
 
@@ -17,6 +19,7 @@ export function PayPanel() {
   const [isSplit, setIsSplit] = useState(false);
   // Controlled option: a change reaches the mounted field with `element.update()`, so typed digits stay.
   const [placeholder, setPlaceholder] = useState("Card number");
+  const [fields, setFields] = useState<FormValues>({});
   const [isPaying, setIsPaying] = useState(false);
   const [outcome, setOutcome] = useState<Outcome>();
 
@@ -28,7 +31,9 @@ export function PayPanel() {
     setIsPaying(true);
     try {
       // The outcome is the ConfirmResult; a redirect leaves the page and returns to /return.
-      setOutcome(confirmOutcome(await session.confirm({ returnUrl: `${location.origin}/return` })));
+      setOutcome(
+        confirmOutcome(await session.confirm({ returnUrl: `${location.origin}/return`, fields })),
+      );
     } catch (thrown) {
       setOutcome({ message: `Integration error: ${String(thrown)}` });
     } finally {
@@ -68,6 +73,11 @@ export function PayPanel() {
         >
           Change number placeholder
         </button>
+      )}
+      {session !== null && (
+        <div data-testid="new-card-billing">
+          <BillingFields session={session} values={fields} onChange={setFields} />
+        </div>
       )}
       <p data-testid="session-state">
         Session state: {state}, payment status: {snapshot?.payment.status ?? "none"}

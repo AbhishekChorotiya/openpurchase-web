@@ -16,7 +16,8 @@ The root `pnpm dev` does not start the examples.
 
 ## What it shows
 
-- `/`: `OpProvider` and `PaymentSessionProvider` in `StrictMode`, the combined `Card`, a toggle to the four split fields, and `session.confirm({ returnUrl })`.
+- `/`: `OpProvider` and `PaymentSessionProvider` in `StrictMode`, the combined `Card`, a toggle to the four split fields, and `session.confirm({ returnUrl, fields })`.
+- Billing fields: `src/billing-fields.tsx` renders the inputs from `session.getFormSchema('card')` (until the address element, step 3b), each with `data-field="<id>"`, and `pay` passes the values as `fields`. The set of ids is open: an unknown kind renders as text.
 - `/?scenario=customer`: the customer's saved cards from `usePaymentMethods`, with `CardCvc options={{ brand }}` and a `ref` passed to `confirm({ paymentMethod })`.
 - `/?scenario=three-ds`: the redirect flow. The mock sends the customer back to `/return`, which reads the payment with `op.retrievePayment({ clientSecret })` and removes the secret from the URL.
 

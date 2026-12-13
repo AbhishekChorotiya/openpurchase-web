@@ -1,9 +1,10 @@
 "use client";
 
-import { loadOpenPurchase } from "@openpurchase/js";
+import { loadOpenPurchase, type FormValues } from "@openpurchase/js";
 import { Card, OpProvider, PaymentSessionProvider, usePaymentSession } from "@openpurchase/react";
 import { useState } from "react";
 
+import { BillingFields } from "./billing-fields";
 import { APP_ORIGIN, LOCAL_MOCK_API, LOCAL_SDK_ORIGIN, SDK_VERSION } from "../dev-config";
 
 interface CheckoutProps {
@@ -36,17 +37,19 @@ export function Checkout({ clientSecret, publishableKey }: CheckoutProps) {
 function PayButton() {
   const { session, state, snapshot } = usePaymentSession();
   const [message, setMessage] = useState<string>();
+  const [fields, setFields] = useState<FormValues>({});
 
   async function pay() {
     if (!session) return;
     setMessage(undefined);
-    const result = await session.confirm({ returnUrl: `${APP_ORIGIN}/return` });
+    const result = await session.confirm({ returnUrl: `${APP_ORIGIN}/return`, fields });
     // A redirect (3DS) leaves the page before this runs; otherwise the result is the outcome.
     setMessage(result.error ? result.error.message : `Payment ${result.status}.`);
   }
 
   return (
     <>
+      {session !== null && <BillingFields session={session} values={fields} onChange={setFields} />}
       <button type="button" disabled={state !== "ready"} onClick={() => void pay()}>
         {state === "busy" ? "Processing" : "Pay"}
       </button>

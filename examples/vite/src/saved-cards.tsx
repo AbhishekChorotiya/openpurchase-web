@@ -1,8 +1,9 @@
 // The customer's saved cards: pick one, enter its security code with CardCvc, pay.
-import type { CardFieldElement, SavedPaymentMethod } from "@openpurchase/js";
+import type { CardFieldElement, FormValues, SavedPaymentMethod } from "@openpurchase/js";
 import { CardCvc, usePaymentMethods, usePaymentSession } from "@openpurchase/react";
 import { useRef, useState } from "react";
 
+import { BillingFields } from "./billing-fields.js";
 import { ConfirmOutcome, confirmOutcome } from "./confirm-outcome.js";
 import type { Outcome } from "./confirm-outcome.js";
 
@@ -18,6 +19,7 @@ export function SavedCards() {
   const { savedPaymentMethods } = usePaymentMethods();
   const [selectedId, setSelectedId] = useState<string>();
   const [outcome, setOutcome] = useState<Outcome>();
+  const [fields, setFields] = useState<FormValues>({});
   const cvc = useRef<CardFieldElement>(null);
 
   if (savedPaymentMethods.length === 0) return null;
@@ -28,6 +30,7 @@ export function SavedCards() {
     try {
       const result = await session.confirm({
         returnUrl: `${location.origin}/return`,
+        fields,
         paymentMethod: {
           savedPaymentMethodId: selected.id,
           ...(selected.requiresCvc && cvc.current !== null && { cvc: cvc.current }),
@@ -66,6 +69,17 @@ export function SavedCards() {
           fallbackHeight={44}
           options={selected.card?.brand === undefined ? {} : { brand: selected.card.brand }}
         />
+      )}
+      {session !== null && selected !== undefined && (
+        <div data-testid="saved-card-billing">
+          <BillingFields
+            key={selected.id}
+            session={session}
+            values={fields}
+            onChange={setFields}
+            savedPaymentMethodId={selected.id}
+          />
+        </div>
       )}
       <button
         type="button"

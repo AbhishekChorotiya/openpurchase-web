@@ -30,6 +30,8 @@ export interface StartOptions {
   readonly mode?: "card" | "split" | "saved";
   readonly locale?: "en" | "ar";
   readonly appearance?: string;
+  /** False unchecks "Demo values", so the billing form starts empty and the test types its own. */
+  readonly demoValues?: boolean;
   readonly customerId?: string;
   /** Seconds until the mock payment expires. */
   readonly sessionExpiry?: number;
@@ -64,6 +66,7 @@ export async function startSession(page: Page, options: StartOptions): Promise<v
   if (options.appearance !== undefined) {
     await page.locator("#appearance-json").fill(options.appearance);
   }
+  if (options.demoValues === false) await page.locator("#billing-demo").uncheck();
   await sessionForm.getByRole("button", { name: "initPaymentSession()" }).click();
   await expect(page.locator("#pay-section")).toBeVisible();
 }
@@ -78,3 +81,16 @@ export const overlayDialog = (page: Page) => overlayFrame(page).getByRole("dialo
 export const acsFrame = (page: Page): FrameLocator => overlayFrame(page).frameLocator("iframe");
 
 export const confirmResult = (page: Page) => page.locator("#confirm-result");
+
+/** The playground's billing input for a field id. */
+export const billingField = (page: Page, id: string) => page.locator(`[data-field="${id}"]`);
+
+/** The rendered `getFormSchema` JSON, as the page shows it. */
+export async function renderedSchema(page: Page): Promise<{
+  complete: boolean;
+  dependsOnCountry?: string;
+  fields: { id: string; kind: string; label: string; required: boolean }[];
+}> {
+  await expect(page.locator("#billing-schema")).not.toBeEmpty();
+  return JSON.parse((await page.locator("#billing-schema").textContent()) ?? "{}") as never;
+}

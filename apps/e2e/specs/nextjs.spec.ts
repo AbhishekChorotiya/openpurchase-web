@@ -1,6 +1,7 @@
 // The Next.js example in production mode (the real CSP, no 'unsafe-eval') against the mock backend.
 import { expect, test, type Page } from "@playwright/test";
 
+import { fillBilling } from "../support/billing.js";
 import { fillCombinedCard } from "../support/card.js";
 import { countListRequests, countSdkConfigRequests, watchProblems } from "../support/watch.js";
 
@@ -27,6 +28,7 @@ test("checkout loads cleanly, lists payment methods once and pays", async ({ pag
   const payButton = page.getByRole("button", { name: "Pay" });
   await expect(payButton).toBeEnabled();
   await fillCombinedCard(cardFrame(page));
+  await fillBilling(page);
   await payButton.click();
   await expect(page.getByRole("status")).toHaveText("Payment succeeded.");
   await expect(page.getByTestId("session-state")).toContainText(
@@ -51,6 +53,7 @@ test("three-ds redirects to /return, which shows succeeded and hides the secret"
   await page.goto(`${APP}/?scenario=three-ds`);
   await expect(page.getByRole("button", { name: "Pay" })).toBeEnabled();
   await fillCombinedCard(cardFrame(page));
+  await fillBilling(page);
   await page.getByRole("button", { name: "Pay" }).click();
 
   await expect(page).toHaveURL(new RegExp(`^${APP}/return`));

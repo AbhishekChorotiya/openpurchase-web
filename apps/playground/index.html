@@ -142,6 +142,12 @@
             </select>
           </label>
         </p>
+        <p>
+          <label>
+            <input type="checkbox" id="billing-demo" checked />
+            Fill the billing form with demo values
+          </label>
+        </p>
         <button type="submit">initPaymentSession()</button>
         <button type="button" id="destroy">destroy()</button>
       </form>
@@ -171,6 +177,19 @@
 
       <section id="pay-section" hidden>
         <h2 id="pay-heading">3. Pay</h2>
+        <section id="billing-section">
+          <h3>Billing details (session.getFormSchema())</h3>
+          <p>
+            <button type="button" id="billing-validate">Validate (session.validateForm)</button>
+            <output id="billing-requests"></output>
+          </p>
+          <div id="billing-fields"></div>
+          <pre id="billing-errors" aria-live="polite"></pre>
+          <details>
+            <summary>Rendered schema</summary>
+            <pre id="billing-schema"></pre>
+          </details>
+        </section>
         <div id="new-card-block">
           <div id="combined-block">
             <div id="card"></div>

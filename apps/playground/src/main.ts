@@ -2,6 +2,7 @@
 import type { PaymentSession } from "@openpurchase/js";
 
 import { SAMPLE_APPEARANCE, readElementsOptions } from "./appearance.js";
+import { billingValues, ready, resetBilling, startBilling } from "./billing-form.js";
 import { wireElementMethods } from "./element-methods.js";
 import { elements, input, setValue, show, showIn, value } from "./dom.js";
 import { createPayment, getBackends, seedSavedCard } from "./merchant-api.js";
@@ -142,6 +143,7 @@ const updateMode = (): void => {
 
 const mountPayment = (next: PaymentSession): void => {
   updateMode();
+  startBilling(next);
   if (modeSelect) modeSelect.disabled = true;
   if (isSavedMode()) renderSaved(next);
   else mountNewCard(next);
@@ -153,6 +155,7 @@ const mountPayment = (next: PaymentSession): void => {
 };
 
 const teardownCard = (): void => {
+  resetBilling();
   destroyNewCard();
   destroyCvc();
   unsubscribeMethods?.();
@@ -172,8 +175,11 @@ const pay = async (button: HTMLButtonElement | null): Promise<void> => {
   if (button) button.disabled = true;
   showIn(confirmResult, "Confirming…");
   try {
+    // The fields come from the newest schema, so wait for it (E2 may still be loading).
+    await ready();
+    const fields = billingValues();
     const params = confirmParams();
-    const pending = params ? session.confirm(params) : session.confirm();
+    const pending = session.confirm({ ...params, fields });
     // A redirect leaves the page without settling, so say so while the confirm is pending.
     showIn(confirmResult, "Redirecting…");
     const result = await pending;
@@ -237,7 +243,11 @@ const startSession = async (): Promise<void> => {
 
   rememberConnection();
   try {
-    const op = await loadSdk(value(sessionForm, "publishableKey"), apiBaseUrl);
+    const op = await loadSdk(
+      value(sessionForm, "publishableKey"),
+      apiBaseUrl,
+      value(appearanceForm, "locale"),
+    );
     const next = await op?.initPaymentSession({
       clientSecret: value(sessionForm, "clientSecret"),
     });

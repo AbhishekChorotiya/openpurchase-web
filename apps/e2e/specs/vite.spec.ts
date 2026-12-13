@@ -1,6 +1,7 @@
 // The Vite example (dev server) against the mock backend.
 import { expect, test, type Page } from "@playwright/test";
 
+import { fillBilling } from "../support/billing.js";
 import { fillCombinedCard, typeInto } from "../support/card.js";
 import { countListRequests, countSdkConfigRequests } from "../support/watch.js";
 
@@ -13,6 +14,7 @@ test("one list request per load; the combined card pays", async ({ page }) => {
   const configCount = countSdkConfigRequests(page);
   await page.goto(`${APP}/`);
   await fillCombinedCard(cardFrame(page));
+  await fillBilling(page);
   await page.getByRole("button", { name: "Pay", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText("Payment succeeded.");
   // The hook follows the session: completed, with the payment's status from the snapshot.
@@ -36,6 +38,7 @@ test("split fields mount four frames and pay", async ({ page }) => {
   );
   await typeInto(page.frameLocator('iframe[title="Card expiry date"]'), "exp-date", "1230");
   await typeInto(page.frameLocator('iframe[title="Card security code"]'), "cvc", "123");
+  await fillBilling(page);
   await page.getByRole("button", { name: "Pay", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText("Payment succeeded.");
 });
@@ -65,6 +68,7 @@ test("saved cards list an expired card; a saved card with its CVC pays", async (
   await expect(page.getByRole("radio", { name: /\(expired\)/ })).toBeDisabled();
   await page.getByRole("radio", { name: /visa ending 4242/ }).check();
   await typeInto(page.frameLocator('iframe[title="Card security code"]'), "cvc", "123");
+  await fillBilling(page.getByTestId("saved-card-billing"));
   await page.getByRole("button", { name: "Pay with saved card" }).click();
   await expect(page.getByRole("status")).toHaveText("Payment succeeded.");
 });
@@ -72,6 +76,7 @@ test("saved cards list an expired card; a saved card with its CVC pays", async (
 test("three-ds returns to /return with the secret removed from the URL", async ({ page }) => {
   await page.goto(`${APP}/?scenario=three-ds`);
   await fillCombinedCard(cardFrame(page));
+  await fillBilling(page);
   await page.getByRole("button", { name: "Pay", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`^${APP}/return`));
   await expect(page.getByRole("status")).toHaveText("Payment succeeded.");

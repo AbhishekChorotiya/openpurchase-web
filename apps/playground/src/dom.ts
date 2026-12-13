@@ -33,6 +33,12 @@ export const elements = {
   elementFocus: document.querySelector<HTMLButtonElement>("#element-focus"),
   elementBlur: document.querySelector<HTMLButtonElement>("#element-blur"),
   elementClear: document.querySelector<HTMLButtonElement>("#element-clear"),
+  billingFields: document.querySelector<HTMLElement>("#billing-fields"),
+  billingDemo: document.querySelector<HTMLInputElement>("#billing-demo"),
+  billingValidate: document.querySelector<HTMLButtonElement>("#billing-validate"),
+  billingRequests: document.querySelector<HTMLOutputElement>("#billing-requests"),
+  billingErrors: document.querySelector<HTMLPreElement>("#billing-errors"),
+  billingSchema: document.querySelector<HTMLPreElement>("#billing-schema"),
   partsSampleButton: document.querySelector<HTMLButtonElement>("#parts-sample"),
 };
 

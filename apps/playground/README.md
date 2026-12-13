@@ -14,6 +14,14 @@ the session starts the card element is mounted in `#card`; its `change` events (
 error code, never card values) show in `#card-events`. **Pay** calls `session.confirm()` and shows the
 status and error in `#confirm-result`. `destroy()` tears the element down.
 
+**Billing details** shows `session.getFormSchema('card')` as plain inputs (`data-field="<field id>"`), asked
+again when the country changes (the "request n" counter drops replies that arrive late) and for the
+selected saved card. "Fill the billing form with demo values" fills empty inputs; its values are passed as
+`confirm({ fields })`. "Validate" calls `session.validateForm()`. In split mode the secure
+`cardholderName` frame and the two billing name inputs are three name inputs for one person, on purpose
+until the form frame (step 3b). An integration that renders no fields is refused by `confirm()` with
+`field_required` when the payment's field config requires them.
+
 The "Card mode" select picks the combined card element, four split fields, or the saved cards of
 the session (`session.savedPaymentMethods`, with a branded `cardCvc` per selected card). "Refresh"
 calls `session.refresh()`. With the sandbox backend, "Seed a saved card" asks the merchant server

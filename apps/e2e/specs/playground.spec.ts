@@ -114,6 +114,8 @@ test.describe("SDK config (E2)", () => {
     await fillCombinedCard(cardFrame(page));
     await pay(page);
     await expect(confirmResult(page)).toContainText('"status": "succeeded"');
+    // Never blocked: no field config, no billing inputs.
+    await expect(page.locator("[data-field]")).toHaveCount(0);
     // Failed attempts are retried a few times. The 500 shows as a console resource error, so none is asserted.
     await expect.poll(configCount).toBeGreaterThanOrEqual(1);
     expect(configCount()).toBeLessThanOrEqual(3);
@@ -126,6 +128,7 @@ test.describe("SDK config (E2)", () => {
     await fillCombinedCard(cardFrame(page));
     await pay(page);
     await expect(confirmResult(page)).toContainText('"status": "succeeded"');
+    await expect(page.locator("[data-field]")).toHaveCount(0);
     expect(problems.pageErrors).toEqual([]);
   });
 
@@ -142,6 +145,11 @@ test.describe("SDK config (E2)", () => {
     await expect(cardFrame(page).locator('input[name="cardnumber"]')).toBeVisible();
     expect(configCount()).toBe(1);
     expect(configAnswers).toBe(0);
+    // The billing section fills in once E2 lands (the schema call waits for it).
+    await expect(page.locator('[data-field="billing.address.first_name"]')).toBeVisible({
+      timeout: 10_000,
+    });
+    expect(configAnswers).toBe(1);
     await fillCombinedCard(cardFrame(page));
     await pay(page);
     await expect(confirmResult(page)).toContainText('"status": "succeeded"');

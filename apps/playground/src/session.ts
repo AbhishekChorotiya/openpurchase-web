@@ -9,11 +9,13 @@ interface StoredConnection {
   apiBaseUrl?: string;
 }
 
-export const loadSdk = (publishableKey: string, apiBaseUrl?: string) =>
+// The locale also localizes the labels of getFormSchema(), which are fixed when the session starts.
+export const loadSdk = (publishableKey: string, apiBaseUrl?: string, locale?: string) =>
   loadOpenPurchase(publishableKey, {
     sdkOrigin: import.meta.env.VITE_OP_SDK_ORIGIN,
     version: import.meta.env.VITE_OP_SDK_VERSION,
     ...(apiBaseUrl && { apiBaseUrl }),
+    ...(locale && { locale }),
   });
 
 // A printable form of an error: a string, or the structured OpError.

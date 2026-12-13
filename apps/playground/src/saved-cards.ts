@@ -1,5 +1,6 @@
 import type { CardFieldElement, PaymentSession, SavedPaymentMethod } from "@openpurchase/js";
 
+import { selectBillingCard } from "./billing-form.js";
 import { readElementsOptions } from "./appearance.js";
 import { elements } from "./dom.js";
 
@@ -30,6 +31,7 @@ export const savedConfirmParams = () =>
 const selectSaved = (next: PaymentSession, method: SavedPaymentMethod): void => {
   const { savedCvcMount, paySaved } = elements;
   selectedSavedId = method.id;
+  selectBillingCard(method.id);
   destroyCvc();
   if (savedCvcMount) savedCvcMount.hidden = !method.requiresCvc;
   if (method.requiresCvc) {
@@ -80,6 +82,7 @@ export const renderSaved = (next: PaymentSession): void => {
   const keep = methods.find((method) => method.id === selectedSavedId) ?? methods[0];
   if (keep === undefined) {
     selectedSavedId = undefined;
+    selectBillingCard(undefined);
     savedList.textContent = "No saved cards.";
     if (paySaved) paySaved.disabled = true;
     return;
