@@ -15,7 +15,11 @@ import { createFakeOp, type FakeOp } from "./test-utils/fake-op.js";
 import { flush } from "./test-utils/wait.js";
 
 interface Props {
-  readonly options?: { readonly placeholder: string };
+  readonly options?: {
+    readonly placeholder?: string;
+    readonly disabled?: boolean;
+    readonly brand?: "visa" | "mastercard";
+  };
   readonly onReady?: () => void;
   readonly onChange?: (event: CardFieldChangeEvent) => void;
   readonly ref?: React.Ref<never>;
@@ -90,6 +94,101 @@ describe.each(cases)("$name", ({ renderElement, type }) => {
     expect(session?.created[0]?.mount).toHaveBeenCalledWith(
       container.querySelector(`[data-op-element="${type}"]`),
     );
+  });
+
+  it("applies a changed option with update() and no recreation", async () => {
+    const fake = createFakeOp();
+    const { rerender } = render(
+      <Tree fake={fake}>{renderElement({ options: { placeholder: "a" } })}</Tree>,
+    );
+    await flush();
+    const element = fake.sessions[0]?.created[0];
+    expect(element?.update).not.toHaveBeenCalled();
+    rerender(<Tree fake={fake}>{renderElement({ options: { placeholder: "b" } })}</Tree>);
+    expect(element?.update).toHaveBeenCalledTimes(1);
+    expect(element?.update).toHaveBeenCalledWith({ placeholder: "b" });
+    expect(fake.sessions[0]?.create).toHaveBeenCalledTimes(1);
+    expect(element?.destroy).not.toHaveBeenCalled();
+  });
+
+  it("sends a removed key as undefined, and nothing for equal options in a new object", async () => {
+    const fake = createFakeOp();
+    const { rerender } = render(
+      <Tree fake={fake}>{renderElement({ options: { placeholder: "a", disabled: true } })}</Tree>,
+    );
+    await flush();
+    const element = fake.sessions[0]?.created[0];
+    rerender(
+      <Tree fake={fake}>{renderElement({ options: { placeholder: "a", disabled: true } })}</Tree>,
+    );
+    expect(element?.update).not.toHaveBeenCalled();
+    rerender(<Tree fake={fake}>{renderElement({ options: { placeholder: "a" } })}</Tree>);
+    expect(element?.update).toHaveBeenCalledTimes(1);
+    expect(element?.update.mock.calls[0]?.[0]).toStrictEqual({ disabled: undefined });
+    rerender(<Tree fake={fake}>{renderElement({})}</Tree>);
+    expect(element?.update).toHaveBeenCalledTimes(2);
+    expect(element?.update.mock.calls[1]?.[0]).toStrictEqual({ placeholder: undefined });
+  });
+
+  it("does not call update on the render that created the element, also under StrictMode", async () => {
+    const fake = createFakeOp();
+    render(
+      <StrictMode>
+        <Tree fake={fake}>{renderElement({ options: { placeholder: "a" } })}</Tree>
+      </StrictMode>,
+    );
+    await flush();
+    for (const element of fake.sessions[0]?.created ?? []) {
+      expect(element.update).not.toHaveBeenCalled();
+    }
+  });
+
+  it("sends an update made after a StrictMode recreation to the live element only", async () => {
+    const fake = createFakeOp();
+    const { rerender } = render(
+      <StrictMode>
+        <Tree fake={fake}>{renderElement({ options: { placeholder: "a" } })}</Tree>
+      </StrictMode>,
+    );
+    await flush();
+    rerender(
+      <StrictMode>
+        <Tree fake={fake}>{renderElement({ options: { placeholder: "b" } })}</Tree>
+      </StrictMode>,
+    );
+    const created = fake.sessions[0]?.created ?? [];
+    const live = created.at(-1);
+    expect(live?.update).toHaveBeenCalledWith({ placeholder: "b" });
+    for (const element of created.slice(0, -1)) expect(element.update).not.toHaveBeenCalled();
+  });
+
+  it("sends an error thrown by update() to the error boundary", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const fake = createFakeOp((session) => {
+      const create = session.create.getMockImplementation();
+      session.create.mockImplementation((...args) => {
+        const handle = create?.(...args);
+        const element = session.created.at(-1);
+        element?.update.mockImplementation(() => {
+          throw new Error("update refused");
+        });
+        return handle as never;
+      });
+    });
+    const { rerender } = render(
+      <Boundary>
+        <Tree fake={fake}>{renderElement({ options: { placeholder: "a" } })}</Tree>
+      </Boundary>,
+    );
+    await flush();
+    rerender(
+      <Boundary>
+        <Tree fake={fake}>{renderElement({ options: { placeholder: "b" } })}</Tree>
+      </Boundary>,
+    );
+    await flush();
+    expect(screen.getByTestId("caught").textContent).toBe("update refused");
+    error.mockRestore();
   });
 
   it("passes ready and change to the latest callbacks without resubscribing", async () => {
@@ -258,5 +357,28 @@ describe("element lifecycle against the session", () => {
     );
     await flush();
     expect(order).toEqual(["element", "session"]);
+  });
+});
+
+describe("CardCvc brand", () => {
+  it("recreates the element when the brand changes and does not call update", async () => {
+    const fake = createFakeOp();
+    const { rerender } = render(
+      <Tree fake={fake}>
+        <CardCvc options={{ brand: "visa" }} />
+      </Tree>,
+    );
+    await flush();
+    rerender(
+      <Tree fake={fake}>
+        <CardCvc options={{ brand: "mastercard" }} />
+      </Tree>,
+    );
+    const created = fake.sessions[0]?.created ?? [];
+    expect(created).toHaveLength(2);
+    expect(created[0]?.destroy).toHaveBeenCalledTimes(1);
+    expect(created[1]?.options).toEqual({ brand: "mastercard" });
+    expect(created[0]?.update).not.toHaveBeenCalled();
+    expect(created[1]?.update).not.toHaveBeenCalled();
   });
 });

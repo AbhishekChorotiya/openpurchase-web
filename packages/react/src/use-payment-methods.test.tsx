@@ -65,9 +65,8 @@ describe("usePaymentMethods", () => {
     );
     await flush();
     const session = fake.sessions[0];
-    // One listener from the provider (state snapshot), one from this hook.
     unmount();
-    expect(session?.unsubscribeMethods).toHaveBeenCalledTimes(2);
+    expect(session?.unsubscribeMethods).toHaveBeenCalledTimes(1);
   });
 
   it("throws a plain Error outside PaymentSessionProvider", () => {

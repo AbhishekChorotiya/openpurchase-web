@@ -10,7 +10,7 @@ import { SecureElement } from "./secure-element.js";
  * @since 0.1.0
  */
 export interface CardProps {
-  /** Options at creation. A later change is not applied: give the component a `key` to recreate it. */
+  /** Options of the element. A later change is applied with `element.update()`, so what the customer typed stays. */
   readonly options?: CardElementOptions | undefined;
   /** Fires once the field is interactive. */
   readonly onReady?: (() => void) | undefined;

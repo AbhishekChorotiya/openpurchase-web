@@ -1,6 +1,6 @@
 "use client";
 
-import type { CardFieldOptions, CardFieldChangeEvent, CardFieldElement } from "@openpurchase/js";
+import type { CardFieldChangeEvent, CardNumberElement, CardNumberOptions } from "@openpurchase/js";
 import type { CSSProperties, ReactElement, Ref } from "react";
 
 import { SecureElement } from "./secure-element.js";
@@ -10,14 +10,14 @@ import { SecureElement } from "./secure-element.js";
  * @since 0.1.0
  */
 export interface CardNumberProps {
-  /** Options at creation. A later change is not applied: give the component a `key` to recreate it. */
-  readonly options?: CardFieldOptions | undefined;
+  /** Options of the element. A later change is applied with `element.update()`, so what the customer typed stays. */
+  readonly options?: CardNumberOptions | undefined;
   /** Fires once the field is interactive. */
   readonly onReady?: (() => void) | undefined;
   /** Fires when the customer edits the field; the payload is core's, never card data. */
   readonly onChange?: ((event: CardFieldChangeEvent) => void) | undefined;
   /** Receives the element handle once mounted (object or callback ref). */
-  readonly ref?: Ref<CardFieldElement> | undefined;
+  readonly ref?: Ref<CardNumberElement> | undefined;
   readonly className?: string | undefined;
   readonly style?: CSSProperties | undefined;
   /** Height in px reserved until the field is ready (server render included), so the page does not shift. */
@@ -30,5 +30,5 @@ export interface CardNumberProps {
  * @since 0.1.0
  */
 export function CardNumber(props: CardNumberProps): ReactElement {
-  return <SecureElement<CardFieldElement> type="cardNumber" {...props} />;
+  return <SecureElement<CardNumberElement> type="cardNumber" {...props} />;
 }

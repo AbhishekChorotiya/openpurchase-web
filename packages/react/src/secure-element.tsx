@@ -3,8 +3,11 @@
 import type {
   CardCvcOptions,
   CardElement,
+  CardElementOptions,
   CardFieldChangeEvent,
   CardFieldElement,
+  CardNumberElement,
+  CardNumberOptions,
   Elements,
   SecureFieldType,
 } from "@openpurchase/js";
@@ -21,9 +24,29 @@ import {
 
 import { PaymentSessionContext } from "./payment-session-context.js";
 
-export interface SecureElementProps<TElement extends CardElement | CardFieldElement> {
+/** Every element type a component wraps. */
+export type AnyElement = CardElement | CardNumberElement | CardFieldElement;
+
+/** Creation options of any element type; what each type accepts is checked by core. */
+type SecureOptions = CardElementOptions | CardNumberOptions | CardCvcOptions;
+
+/** The options `element.update()` applies live; `brand` is not one of them (it recreates the element). */
+const LIVE_KEYS = ["placeholder", "disabled", "autoAdvance", "showBrandIcon"] as const;
+
+type LiveOptions = Partial<Record<(typeof LIVE_KEYS)[number], unknown>>;
+
+function pickLive(options: SecureOptions | undefined): LiveOptions {
+  const picked: LiveOptions = {};
+  for (const key of LIVE_KEYS) {
+    const value = (options as LiveOptions | undefined)?.[key];
+    if (value !== undefined) picked[key] = value;
+  }
+  return picked;
+}
+
+export interface SecureElementProps<TElement extends AnyElement> {
   readonly type: SecureFieldType;
-  readonly options?: CardCvcOptions | undefined;
+  readonly options?: SecureOptions | undefined;
   readonly onReady?: (() => void) | undefined;
   readonly onChange?: ((event: CardFieldChangeEvent) => void) | undefined;
   readonly ref?: Ref<TElement> | undefined;
@@ -35,11 +58,13 @@ export interface SecureElementProps<TElement extends CardElement | CardFieldElem
 function createElement(
   elements: Elements,
   type: SecureFieldType,
-  options: CardCvcOptions | undefined,
-): CardElement | CardFieldElement {
+  options: SecureOptions | undefined,
+): AnyElement {
   switch (type) {
     case "card":
       return elements.create("card", options);
+    case "cardNumber":
+      return elements.create("cardNumber", options);
     case "cardCvc":
       return elements.create("cardCvc", options);
     default:
@@ -56,7 +81,7 @@ function assignRef<TElement>(ref: Ref<TElement> | undefined, value: TElement | n
  * The one component every element component wraps: creates the element, mounts it into a `div` it owns
  * and destroys it on cleanup. The `div` has no React children, so React never touches the iframe.
  */
-export function SecureElement<TElement extends CardElement | CardFieldElement>({
+export function SecureElement<TElement extends AnyElement>({
   type,
   options,
   onReady,
@@ -69,7 +94,7 @@ export function SecureElement<TElement extends CardElement | CardFieldElement>({
   const context = useContext(PaymentSessionContext);
   if (!context) throw new Error("Card elements must be used inside <PaymentSessionProvider>.");
   const elements = context.elements;
-  const brand = options?.brand;
+  const brand = (options as CardCvcOptions | undefined)?.brand;
 
   // The element that reported `ready`, by what created it; the placeholder height applies until then.
   const [readyFor, setReadyFor] = useState<{
@@ -82,6 +107,8 @@ export function SecureElement<TElement extends CardElement | CardFieldElement>({
 
   const containerRef = useRef<HTMLDivElement>(null);
   const elementRef = useRef<TElement | null>(null);
+  // The live options the element has now; recorded when it is created, so a later diff is against what it got.
+  const applied = useRef<LiveOptions | null>(null);
   // Listeners and creation options are read through refs: neither resubscribes nor recreates.
   const latest = useRef({ onReady, onChange, options });
   useLayoutEffect(() => {
@@ -93,6 +120,7 @@ export function SecureElement<TElement extends CardElement | CardFieldElement>({
     if (!elements || !container) return;
     // An `IntegrationError` here is a programmer mistake: it goes to the nearest error boundary (doc 07 §3).
     const element = createElement(elements, type, latest.current.options) as TElement;
+    applied.current = pickLive(latest.current.options);
     const unsubscribers = [
       element.on("ready", () => {
         setReadyFor({ elements, type, brand });
@@ -116,8 +144,30 @@ export function SecureElement<TElement extends CardElement | CardFieldElement>({
     return () => {
       release();
       elementRef.current = null;
+      applied.current = null;
     };
   }, [elements, type, brand]);
+
+  // After creation, so a render that created the element finds an empty diff. A removed key goes back to
+  // its default (`undefined`). An error from `update()` reaches the nearest error boundary, like creation.
+  const { placeholder, disabled, autoAdvance, showBrandIcon } = (options ?? {}) as LiveOptions;
+  useEffect(() => {
+    const element = elementRef.current;
+    const previous = applied.current;
+    if (!element || !previous) return;
+    const next = pickLive(latest.current.options);
+    const diff: LiveOptions = {};
+    let hasChanged = false;
+    for (const key of LIVE_KEYS) {
+      if (next[key] !== previous[key]) {
+        diff[key] = next[key];
+        hasChanged = true;
+      }
+    }
+    if (!hasChanged) return;
+    applied.current = next;
+    (element.update as (options: LiveOptions) => void)(diff);
+  }, [elements, type, brand, placeholder, disabled, autoAdvance, showBrandIcon]);
 
   // After the effect above, so the element exists; a changed `ref` prop re-assigns it.
   useEffect(() => {

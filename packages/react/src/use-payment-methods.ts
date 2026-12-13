@@ -43,6 +43,8 @@ function createStore(session: PaymentSession): Store {
   };
   return {
     subscribe: (onChange) => {
+      // Every snapshot (a `busy` flip during a confirm included) re-creates the mirrored lists, so this can
+      // fire one extra `onChange`; the snapshot then holds equal lists and React renders again at worst.
       // Catch a change that happened between render and subscribe.
       if (
         session.paymentMethods !== snapshot.paymentMethods ||

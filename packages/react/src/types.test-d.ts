@@ -7,6 +7,9 @@ import type {
   CardFieldChangeEvent,
   CardFieldElement,
   CardFieldOptions,
+  CardNumberElement,
+  CardNumberOptions,
+  PaymentSessionSnapshot,
   ElementsOptions,
   OpenPurchase,
   PaymentSession,
@@ -35,8 +38,10 @@ test("element props forward core's option, event and handle types", () => {
   expectTypeOf<
     Parameters<NonNullable<CardProps["onChange"]>>[0]
   >().toEqualTypeOf<CardElementChangeEvent>();
+  expectTypeOf<CardNumberProps["options"]>().toEqualTypeOf<CardNumberOptions | undefined>();
+  expectTypeOf<CardNumberProps["ref"]>().toEqualTypeOf<Ref<CardNumberElement> | undefined>();
+  expectTypeOf<NonNullable<CardProps["options"]>>().toHaveProperty("showBrandIcon");
   for (const props of [
-    null as unknown as CardNumberProps,
     null as unknown as CardExpiryProps,
     null as unknown as CardholderNameProps,
   ]) {
@@ -69,6 +74,9 @@ test("states and hooks", () => {
   expectTypeOf(usePaymentSession)
     .returns.toHaveProperty("session")
     .toEqualTypeOf<PaymentSession | null>();
+  expectTypeOf(usePaymentSession)
+    .returns.toHaveProperty("snapshot")
+    .toEqualTypeOf<PaymentSessionSnapshot | null>();
   expectTypeOf(useOpenPurchase).returns.toHaveProperty("state").toEqualTypeOf<OpState>();
   expectTypeOf(usePaymentMethods().paymentMethods).toEqualTypeOf<
     PaymentMethodsChange["paymentMethods"]

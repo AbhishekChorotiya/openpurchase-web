@@ -135,14 +135,17 @@ export function PaymentSessionProvider({
       clearTimeout(entry.timer);
     } else {
       // A different credential destroys the old session immediately.
-      if (entry) disposeEntry(entry);
+      if (entry) {
+        // Cleared first: the old session's last notification (`destroyed`) must not reach consumers as the state.
+        setSettled(null);
+        disposeEntry(entry);
+      }
       entry = startEntry(op, key, credential);
       entryRef.current = entry;
     }
     const current = entry;
 
     let isActive = true;
-    let unsubscribe: (() => void) | undefined;
     const publish = (value: PaymentSessionContextValue): void => {
       setSettled({ entry: current, value });
     };
@@ -153,13 +156,6 @@ export function PaymentSessionProvider({
         try {
           const elements = session.elements(elementsOptionsRef.current);
           appliedKeyRef.current = stringifyOptions(elementsOptionsRef.current);
-          unsubscribe = session.on("paymentmethodschange", () => {
-            setSettled((previous) =>
-              previous?.value.session === session
-                ? { ...previous, value: { ...previous.value, state: session.state } }
-                : previous,
-            );
-          });
           publish({ session, elements, state: session.state });
         } catch (error) {
           publish({ session, elements: null, state: "error", error });
@@ -173,7 +169,6 @@ export function PaymentSessionProvider({
 
     return () => {
       isActive = false;
-      unsubscribe?.();
       // Deferred so that StrictMode's immediate remount can reuse the session; a real unmount destroys it.
       current.timer = setTimeout(() => {
         if (entryRef.current === current) entryRef.current = null;

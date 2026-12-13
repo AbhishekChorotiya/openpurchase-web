@@ -11,6 +11,7 @@ import type {
   PaymentMethodsChange,
   PaymentSession,
   PaymentSessionOptions,
+  PaymentSessionSnapshot,
   SavedPaymentMethod,
   SecureFieldType,
   SessionState,
@@ -26,6 +27,10 @@ export interface FakeElement {
   readonly mount: ReturnType<typeof vi.fn<(target: string | MountTarget) => void>>;
   readonly destroy: ReturnType<typeof vi.fn<() => void>>;
   readonly unsubscribe: ReturnType<typeof vi.fn<() => void>>;
+  readonly update: ReturnType<typeof vi.fn<(options: object) => void>>;
+  readonly focus: ReturnType<typeof vi.fn<() => void>>;
+  readonly blur: ReturnType<typeof vi.fn<() => void>>;
+  readonly clear: ReturnType<typeof vi.fn<() => void>>;
   emit(type: "ready" | "change", event?: CardFieldChangeEvent): void;
 }
 
@@ -43,10 +48,18 @@ export interface FakeSession {
   readonly destroy: ReturnType<typeof vi.fn<() => void>>;
   readonly confirm: ReturnType<typeof vi.fn<PaymentSession["confirm"]>>;
   readonly unsubscribeMethods: ReturnType<typeof vi.fn<() => void>>;
+  /** Calls to the unsubscribe function `session.subscribe` returned. */
+  readonly unsubscribeSnapshot: ReturnType<typeof vi.fn<() => void>>;
   state: SessionState;
   /** When set, `mount()` of every element this session creates throws it. */
   mountError: Error | undefined;
   setMethods(change: PaymentMethodsChange): void;
+  /** Listeners `session.subscribe` has registered and not yet released. */
+  listenerCount(): number;
+  /** Sets `state` and publishes a new snapshot, as the real session does after any change. */
+  setState(state: SessionState): void;
+  /** Publishes a new snapshot with the current fields (a refresh with equal content included). */
+  publish(): void;
 }
 
 export const CARD_METHOD = {
@@ -62,10 +75,18 @@ export function createFakeElement(
   const unsubscribe = vi.fn<() => void>();
   const mount = vi.fn<(target: string | MountTarget) => void>();
   const destroy = vi.fn<() => void>();
+  const update = vi.fn<(options: object) => void>();
+  const focus = vi.fn<() => void>();
+  const blur = vi.fn<() => void>();
+  const clear = vi.fn<() => void>();
   const handle = {
     mount,
     unmount: vi.fn<() => void>(),
     destroy,
+    update,
+    focus,
+    blur,
+    clear,
     on(eventType: "ready" | "change", listener: Listener) {
       listeners[eventType].add(listener);
       return () => {
@@ -81,6 +102,10 @@ export function createFakeElement(
     mount,
     destroy,
     unsubscribe,
+    update,
+    focus,
+    blur,
+    clear,
     emit(eventType, event) {
       for (const listener of listeners[eventType]) listener(event);
     },
@@ -90,7 +115,23 @@ export function createFakeElement(
 export function createFakeSession(): FakeSession {
   const created: FakeElement[] = [];
   const changeListeners = new Set<(change: PaymentMethodsChange) => void>();
+  const otherListeners = new Set<unknown>();
   const unsubscribeMethods = vi.fn<() => void>();
+  const unsubscribeSnapshot = vi.fn<() => void>();
+  const snapshotListeners = new Set<() => void>();
+  const makeSnapshot = (): PaymentSessionSnapshot =>
+    Object.freeze({
+      id: fake.session.id,
+      state: fake.state,
+      payment: fake.session.payment,
+      paymentMethods: fake.session.paymentMethods,
+      savedPaymentMethods: fake.session.savedPaymentMethods,
+    });
+  let snapshot: PaymentSessionSnapshot | undefined;
+  const publish = (): void => {
+    snapshot = makeSnapshot();
+    for (const listener of [...snapshotListeners]) listener();
+  };
   const create = vi.fn((type: SecureFieldType, options?: CardCvcOptions) => {
     const element = createFakeElement(type, options);
     element.mount.mockImplementation(() => {
@@ -102,7 +143,11 @@ export function createFakeSession(): FakeSession {
   const update = vi.fn<Elements["update"]>();
   const elements = { create, update } as unknown as Elements;
   const elementsCall = vi.fn<PaymentSession["elements"]>(() => elements);
-  const destroy = vi.fn<() => void>();
+  // Like the real session: destroying notifies subscribers once with state `destroyed`.
+  const destroy = vi.fn<() => void>(() => {
+    fake.state = "destroyed";
+    publish();
+  });
   const confirm = vi.fn<PaymentSession["confirm"]>();
   const fake: FakeSession = {
     created,
@@ -112,6 +157,7 @@ export function createFakeSession(): FakeSession {
     destroy,
     confirm,
     unsubscribeMethods,
+    unsubscribeSnapshot,
     elements,
     state: "ready",
     mountError: undefined,
@@ -126,11 +172,27 @@ export function createFakeSession(): FakeSession {
       elements: elementsCall,
       confirm,
       refresh: vi.fn(() => Promise.resolve({})),
-      on(...[, listener]) {
-        changeListeners.add(listener);
+      // A plain function: React passes it unbound, like the real session's.
+      subscribe(listener) {
+        snapshotListeners.add(listener);
+        return () => {
+          unsubscribeSnapshot();
+          snapshotListeners.delete(listener);
+        };
+      },
+      getSnapshot() {
+        return (snapshot ??= makeSnapshot());
+      },
+      on(type: string, listener: unknown) {
+        if (type !== "paymentmethodschange") {
+          otherListeners.add(listener);
+          return () => otherListeners.delete(listener);
+        }
+        const typed = listener as (change: PaymentMethodsChange) => void;
+        changeListeners.add(typed);
         return () => {
           unsubscribeMethods();
-          changeListeners.delete(listener);
+          changeListeners.delete(typed);
         };
       },
       destroy,
@@ -138,7 +200,14 @@ export function createFakeSession(): FakeSession {
     setMethods(change) {
       Object.assign(fake.session, change);
       for (const listener of changeListeners) listener(change);
+      publish();
     },
+    setState(state) {
+      fake.state = state;
+      publish();
+    },
+    publish,
+    listenerCount: () => snapshotListeners.size,
   };
   return fake;
 }

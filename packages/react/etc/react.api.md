@@ -12,10 +12,13 @@ import type { CardElementOptions } from '@openpurchase/js';
 import type { CardFieldChangeEvent } from '@openpurchase/js';
 import type { CardFieldElement } from '@openpurchase/js';
 import type { CardFieldOptions } from '@openpurchase/js';
+import type { CardNumberElement } from '@openpurchase/js';
+import type { CardNumberOptions } from '@openpurchase/js';
 import type { CSSProperties } from 'react';
 import type { ElementsOptions } from '@openpurchase/js';
 import type { OpenPurchase } from '@openpurchase/js';
 import type { PaymentSession } from '@openpurchase/js';
+import type { PaymentSessionSnapshot } from '@openpurchase/js';
 import { ReactElement } from 'react';
 import { ReactNode } from 'react';
 import type { Ref } from 'react';
@@ -83,8 +86,8 @@ export interface CardNumberProps {
     readonly fallbackHeight?: number | undefined;
     readonly onChange?: ((event: CardFieldChangeEvent) => void) | undefined;
     readonly onReady?: (() => void) | undefined;
-    readonly options?: CardFieldOptions | undefined;
-    readonly ref?: Ref<CardFieldElement> | undefined;
+    readonly options?: CardNumberOptions | undefined;
+    readonly ref?: Ref<CardNumberElement> | undefined;
     // (undocumented)
     readonly style?: CSSProperties | undefined;
 }
@@ -150,6 +153,7 @@ export function usePaymentMethods(): {
 export function usePaymentSession(): {
     readonly session: PaymentSession | null;
     readonly state: PaymentSessionStatus;
+    readonly snapshot: PaymentSessionSnapshot | null;
     readonly error: unknown;
 };
 

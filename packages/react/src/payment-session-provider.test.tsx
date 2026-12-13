@@ -137,6 +137,31 @@ describe("PaymentSessionProvider", () => {
     expect(text()).toBe("ready:pay_fake:");
   });
 
+  it("never shows destroyed to consumers while the credential switches", async () => {
+    const fake = createFakeOp();
+    const seen: string[] = [];
+    function Spy() {
+      const { state } = usePaymentSession();
+      seen.push(state);
+      return <p data-testid="probe">{state}</p>;
+    }
+    const { rerender } = render(
+      <Tree fake={fake} secret="secret_a">
+        <Spy />
+      </Tree>,
+    );
+    await flush();
+    rerender(
+      <Tree fake={fake} secret="secret_b">
+        <Spy />
+      </Tree>,
+    );
+    await flush();
+    expect(fake.sessions[0]?.destroy).toHaveBeenCalledTimes(1);
+    expect(seen).not.toContain("destroyed");
+    expect(text()).toBe("ready");
+  });
+
   it("keeps only the latest session when the credential goes A, B, A quickly", async () => {
     const releases: (() => void)[] = [];
     const fake = createFakeOp(
@@ -221,20 +246,13 @@ describe("PaymentSessionProvider", () => {
     expect(text()).toBe("error:pay_fake:update failed");
   });
 
-  it("re-reads state after paymentmethodschange and unsubscribes on unmount", async () => {
+  it("holds no listener of its own on the session", async () => {
     const fake = createFakeOp();
     const { unmount } = render(<Tree fake={fake} />);
     await flush();
     const session = fake.sessions[0];
-    expect(session).toBeDefined();
-    if (!session) return;
-    session.state = "expired";
-    act(() => {
-      session.setMethods({ paymentMethods: [], savedPaymentMethods: [] });
-    });
-    expect(text()).toBe("expired:pay_fake:");
     unmount();
-    expect(session.unsubscribeMethods).toHaveBeenCalledTimes(1);
+    expect(session?.unsubscribeMethods).not.toHaveBeenCalled();
   });
 
   it("starts a new session after a real unmount", async () => {
@@ -252,6 +270,142 @@ describe("PaymentSessionProvider", () => {
 });
 
 describe("usePaymentSession", () => {
+  function Live() {
+    const { state, snapshot } = usePaymentSession();
+    return (
+      <p data-testid="probe">
+        {state}:{snapshot?.state ?? "none"}
+      </p>
+    );
+  }
+
+  async function renderLive(fake: FakeOp) {
+    const view = render(
+      <Tree fake={fake}>
+        <Live />
+      </Tree>,
+    );
+    await flush();
+    const session = fake.sessions[0];
+    if (!session) throw new Error("no session");
+    return { ...view, session };
+  }
+
+  it("follows the session after any change, with no refresh call", async () => {
+    const fake = createFakeOp();
+    const { session } = await renderLive(fake);
+    expect(text()).toBe("ready:ready");
+    act(() => {
+      session.setState("completed");
+    });
+    expect(text()).toBe("completed:completed");
+    act(() => {
+      session.setState("expired");
+    });
+    expect(text()).toBe("expired:expired");
+  });
+
+  it("shows busy during a confirm and ready again after", async () => {
+    const fake = createFakeOp();
+    const { session } = await renderLive(fake);
+    act(() => {
+      session.setState("busy");
+    });
+    expect(text()).toBe("busy:busy");
+    act(() => {
+      session.setState("ready");
+    });
+    expect(text()).toBe("ready:ready");
+  });
+
+  it("shows destroyed once the session is torn down", async () => {
+    const fake = createFakeOp();
+    const { session } = await renderLive(fake);
+    act(() => {
+      session.setState("destroyed");
+    });
+    expect(text()).toBe("destroyed:destroyed");
+  });
+
+  it("returns a new snapshot object per publish, even with equal content, and renders once per change", async () => {
+    const fake = createFakeOp();
+    const seen: unknown[] = [];
+    function Spy() {
+      const { snapshot } = usePaymentSession();
+      seen.push(snapshot);
+      return null;
+    }
+    const { session } = await (async () => {
+      render(
+        <Tree fake={fake}>
+          <Spy />
+        </Tree>,
+      );
+      await flush();
+      return { session: fake.sessions[0] };
+    })();
+    if (!session) throw new Error("no session");
+    const before = seen.length;
+    act(() => {
+      session.publish();
+    });
+    expect(seen).toHaveLength(before + 1);
+    const [last, previous] = [seen.at(-1), seen.at(-2)];
+    expect(last).not.toBe(previous);
+    expect(last).toEqual(previous);
+  });
+
+  it("lets a provider error outrank the live state", async () => {
+    const fake = createFakeOp((session) => {
+      session.elementsCall.mockImplementation(() => {
+        throw new IntegrationError("invalid_option", "bad options");
+      });
+    });
+    await renderLive(fake);
+    expect(text()).toBe("error:ready");
+  });
+
+  it("keeps error after elements.update failed, whatever the live state does", async () => {
+    const fake = createFakeOp((session) => {
+      session.update.mockImplementation(() => {
+        throw new IntegrationError("invalid_option", "update failed");
+      });
+    });
+    const view = render(
+      <Tree fake={fake} elementsOptions={{ locale: "en" }}>
+        <Live />
+      </Tree>,
+    );
+    await flush();
+    view.rerender(
+      <Tree fake={fake} elementsOptions={{ locale: "de" }}>
+        <Live />
+      </Tree>,
+    );
+    await flush();
+    expect(text()).toBe("error:ready");
+    act(() => {
+      fake.sessions[0]?.setState("completed");
+    });
+    expect(text()).toBe("error:completed");
+  });
+
+  it("unsubscribes on unmount; under StrictMode every subscribe is matched", async () => {
+    const fake = createFakeOp();
+    const view = render(
+      <StrictMode>
+        <Tree fake={fake}>
+          <Live />
+        </Tree>
+      </StrictMode>,
+    );
+    await flush();
+    const session = fake.sessions[0];
+    expect(session?.listenerCount()).toBe(2);
+    view.unmount();
+    expect(session?.listenerCount()).toBe(0);
+  });
+
   it("throws a plain Error outside PaymentSessionProvider", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
     expect(() => render(<Probe />)).toThrow(

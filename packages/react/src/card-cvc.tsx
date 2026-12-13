@@ -10,7 +10,7 @@ import { SecureElement } from "./secure-element.js";
  * @since 0.1.0
  */
 export interface CardCvcProps {
-  /** Options at creation. A later change is not applied: give the component a `key` to recreate it. */
+  /** Options of the element. A later change is applied with `element.update()`, so what the customer typed stays. */
   readonly options?: CardCvcOptions | undefined;
   /** Fires once the field is interactive. */
   readonly onReady?: (() => void) | undefined;
@@ -25,7 +25,7 @@ export interface CardCvcProps {
 }
 
 /**
- * The security code field. A saved card's code field passes its `brand` in `options`; a `brand` change recreates the element.
+ * The security code field. A saved card's code field passes its `brand` in `options`; a `brand` change recreates the element, other option changes are applied with `element.update()`.
  * Must be inside a `PaymentSessionProvider`.
  * @since 0.1.0
  */
