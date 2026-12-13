@@ -113,6 +113,7 @@ apps/
 │     │  ├─ protocol/                     envelope.ts, rpc-channel.ts, links.ts (one factory per link end),
 │     │  │                                handshake.ts (host + sibling), boot-params.ts, messages/*.ts (foreign-window.ts added with redirect / 3DS, M1)
 │     │  ├─ host-link/                    loader ↔ controller link: links.ts (createHostLink, createControllerLink), messages.ts, forms.ts; own lint area, only loader and controller may import it, so its schemas stay out of the frames' shared chunk
+│     │  ├─ locales/                      supported-locales.ts: the shipped locale list (constants only, no imports), shared by protocol/locale.ts and i18n/resolve.ts
 │     │  ├─ ui/                           design-system components on React Aria + tailwind-variants (today: text-input-field.tsx, field-group.tsx, brand-badge.tsx; no barrel)
 │     │  ├─ theme/                        css-value (tokenizer sanitizer), tokens, parts, compile (layers, one sheet), apply (adopted stylesheet or token-only fallback), fonts (FontFace), presentation; lazy `ui-theme` chunk, imports packages only
 │     │  ├─ styles/                       tailwind.css: @layer order, Tailwind parts into layers, tokens.css into op.theme, hand-written @theme inline mapping to var(--op-*)
@@ -167,6 +168,7 @@ Also enforced:
 - No default exports (`no-restricted-syntax`).
 - No cycles (planned: `dependency-cruiser`).
 - `index.ts` only as a package entry (a file a `package.json` `exports` entry points at). Another folder is imported through the module that defines the symbol (`../lib/result.js`), never through a folder `index.ts` and never through the package's own entry; a folder barrel adds an import edge that decides chunk placement. Files inside a folder import each other directly. `boundaries/dependencies` restricts who may import whom, and a lint guard rejects relative `/index.js` imports (ADR-042).
+- `shared/locales` (the supported locale list) is a constants-only leaf area that imports nothing; `loader`, `i18n` and `shared` may import it.
 - `shared/host-link` (the loader ↔ controller link and its message schemas) is its own area: only `loader` and `controller` may import it, and it imports `shared` modules directly. `apps/sdk/scripts/check-chunks.js` checks the built chunks too.
 - `loader/**` cannot import `core/api`, `core/confirm` or `core/forms` (it stays small and holds no data).
 - Only `core/api/**` can import `core/api/wire`. Everything else uses domain types ([28 §2](./28-contract-evolution-and-changeability.md#2-architecture-an-anti-corruption-layer)).
