@@ -49,8 +49,8 @@ async function setup(
   const answer = async (index: number, value: ProjectReply): Promise<void> => {
     await act(async () => {
       requests[index]?.resolve(value);
-      // The state and dial code lists load lazily.
-      await new Promise((done) => setTimeout(done, 30));
+      // The state and dial code lists load lazily: wait for the reply to be enriched and committed, not a fixed time.
+      await store.settle();
     });
   };
   if (!delayFirst) await answer(0, first);
