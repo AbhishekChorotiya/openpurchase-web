@@ -2,7 +2,9 @@
 import { createSessionEngine, type SessionEngine } from "@openpurchase/core/session";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import ar from "@openpurchase/assets/locales/ar.forms.json";
 import { createEngineHolder } from "../engine-holder.js";
+import { createFormLabels } from "../messages/form-labels.js";
 import { createFrameRegistry } from "../registry/frame-registry.js";
 import { sendView } from "../sibling-links.js";
 import { createCredentialClaim } from "./credential-claim.js";
@@ -54,7 +56,10 @@ function snapshotOf(over: { state?: string; status?: string; paymentMethods?: un
   };
 }
 
-function setup(callOrder: string[] = []) {
+function setup(
+  callOrder: string[] = [],
+  formMessages: (code: "field_required" | "field_invalid") => string = () => "msg",
+) {
   const host = { emit: vi.fn(), request: vi.fn() };
   const engineHolder = createEngineHolder();
   const registry = createFrameRegistry();
@@ -71,6 +76,7 @@ function setup(callOrder: string[] = []) {
     nextId: () => "id",
     logger: { log: () => undefined, flush: () => undefined, destroy: () => undefined },
     sdkOrigin: "https://sdk.example",
+    formMessages,
   });
   return { handler, host, engineHolder, registry };
 }
@@ -91,6 +97,18 @@ describe("createSessionInitHandler", () => {
     await expect(handler(request)).resolves.toMatchObject({ id: "s1" });
     expect(order).toEqual(["claim", "engine"]);
     expect(engineHolder.get()).toBe(engine);
+  });
+
+  it("hands the engine the forms catalog's error text", async () => {
+    const { engine } = fakeEngine();
+    vi.mocked(createSessionEngine).mockResolvedValue({ ok: true, value: engine } as never);
+    const labels = createFormLabels("ar");
+    const { handler } = setup([], (code) => labels.error(code));
+    await handler({ ...request, locale: "ar" });
+    const [config] = vi.mocked(createSessionEngine).mock.calls[0] ?? [];
+    const formMessages = config?.formMessages;
+    expect(formMessages?.("field_required")).toBe(ar["form.error.field_required"]);
+    expect(formMessages?.("field_invalid")).toBe(ar["form.error.field_invalid"]);
   });
 
   it("rejects a second init on the same frame with the same message", async () => {
@@ -180,7 +198,6 @@ describe("session-init with the real engine", () => {
     vi.mocked(createSessionEngine).mockImplementation((config) =>
       real.createSessionEngine({
         ...config,
-        enforceRequiredFields: false,
         ports: {
           ...config.ports,
           http: {

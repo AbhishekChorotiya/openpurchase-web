@@ -39,7 +39,6 @@
   "ignoreWorkspaces": ["core/packages/*", "core/tooling/*"],
   "ignore": ["core/**"],
   "ignoreIssues": {
-    "packages/react/src/test-utils/fake-op.ts": ["exports", "types"],
     "pnpm-workspace.yaml": ["catalog"]
   }
 }

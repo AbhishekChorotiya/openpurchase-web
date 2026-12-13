@@ -2,21 +2,7 @@
 // Tests catalog resolution, text direction and the lang and dir attributes.
 import { describe, expect, it } from "vitest";
 
-// The loader cannot import the catalogs, so only this sync test may see both lists (eslint policy).
-import { SUPPORTED_UI_LOCALES } from "../protocol/locale.js";
-import {
-  CATALOG_LOCALES,
-  directionOf,
-  isLocaleTag,
-  resolveCatalogLocale,
-  setDocumentLocale,
-} from "./resolve.js";
-
-describe("CATALOG_LOCALES", () => {
-  it("equals the loader's SUPPORTED_UI_LOCALES (the loader cannot import this list)", () => {
-    expect([...CATALOG_LOCALES].sort()).toEqual([...SUPPORTED_UI_LOCALES].sort());
-  });
-});
+import { directionOf, isLocaleTag, resolveCatalogLocale, setDocumentLocale } from "./resolve.js";
 
 describe("resolveCatalogLocale", () => {
   it.each([

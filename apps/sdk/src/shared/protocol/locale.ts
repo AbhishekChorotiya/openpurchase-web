@@ -1,8 +1,5 @@
 // Picks the UI locale from a merchant's requested tags and the browser's languages; shared by the loader and the controller.
 
-/** Locales whose strings the SDK ships; the loader and controller map any request onto one of these. */
-export const SUPPORTED_UI_LOCALES: readonly string[] = ["en", "ar"];
-
 /** The valid, canonical BCP 47 tags among `requested`, in order; `undefined` and `'auto'` are skipped. */
 export function canonicalLocales(requested: readonly (string | undefined)[]): string[] {
   const tags: string[] = [];

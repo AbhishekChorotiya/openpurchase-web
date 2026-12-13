@@ -1,8 +1,8 @@
 // Picks the catalog locale for a requested tag and finds its text direction.
 
-/** Locales with a shipped catalog; `en` is the source and the fallback. Keep in step with the loader's list. */
-export const CATALOG_LOCALES = ["en", "ar"] as const;
-export type CatalogLocale = (typeof CATALOG_LOCALES)[number];
+import { SUPPORTED_UI_LOCALES, type SupportedLocale } from "../locales/supported-locales.js";
+
+export type CatalogLocale = SupportedLocale;
 
 // Used when the engine has no `Intl.Locale` text-info support; adding a right-to-left locale is data only.
 const RTL_LANGUAGES = new Set(["ar", "he", "fa", "ur", "ps", "sd", "ug", "yi", "dv", "ckb"]);
@@ -10,7 +10,7 @@ const RTL_LANGUAGES = new Set(["ar", "he", "fa", "ur", "ps", "sd", "ug", "yi", "
 /** The catalog serving `tag`: exact match, then its language subtag, then `en`. Never builds an import path from `tag`. */
 export function resolveCatalogLocale(tag: string | undefined): CatalogLocale {
   const language = tag === undefined ? undefined : languageOf(tag).toLowerCase();
-  return CATALOG_LOCALES.find((locale) => locale === language) ?? "en";
+  return SUPPORTED_UI_LOCALES.find((locale) => locale === language) ?? "en";
 }
 
 /** True for a plausible BCP 47 tag; the frames re-check what the loader already validated. */

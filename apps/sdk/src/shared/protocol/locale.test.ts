@@ -1,7 +1,8 @@
 // Tests for canonicalising requested locales and matching them to the supported ones.
 import { describe, expect, it } from "vitest";
 
-import { canonicalLocales, matchLocale, SUPPORTED_UI_LOCALES } from "./locale.js";
+import { SUPPORTED_UI_LOCALES } from "../locales/supported-locales.js";
+import { canonicalLocales, matchLocale } from "./locale.js";
 
 describe("canonicalLocales", () => {
   it("canonicalises, skips auto and undefined, and drops invalid tags (en_US throws RangeError)", () => {

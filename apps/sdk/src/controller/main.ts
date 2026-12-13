@@ -88,6 +88,7 @@ function startController(boot: FrameBootParams): void {
       nextId,
       logger,
       sdkOrigin,
+      formMessages: (code) => formMessages.error(code),
     });
     host.handle("session.init", async (request) => {
       const snapshot = await initSession(request);
@@ -122,14 +123,9 @@ function startController(boot: FrameBootParams): void {
 
     host.handle(
       "session.confirm",
-      createSessionConfirmHandler(
-        engineHolder.get,
-        registry,
-        () => formMessages,
-        () => {
-          presenter.release();
-        },
-      ),
+      createSessionConfirmHandler(engineHolder.get, registry, () => {
+        presenter.release();
+      }),
     );
 
     host.handle("session.refresh", createSessionRefreshHandler(engineHolder.get));

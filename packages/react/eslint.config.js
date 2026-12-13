@@ -2,7 +2,7 @@
 import { createConfig, reactConfig } from "@repo/eslint-config";
 import reactHooks from "eslint-plugin-react-hooks";
 
-const ssrGlobals = ["window", "document", "navigator"].map((name) => ({
+const ssrGlobals = ["window", "document", "navigator", "location"].map((name) => ({
   name,
   message: "Bindings render on the server too: use a ref'd element, not a global (doc 27 §8).",
 }));

@@ -1,16 +1,13 @@
 // Tests for the session.confirm host-link handler.
-import ar from "@openpurchase/assets/locales/ar.forms.json";
 import { revealSensitive } from "@openpurchase/core/lib";
-import { IntegrationError, type OpError } from "@openpurchase/core/public";
+import { IntegrationError } from "@openpurchase/core/public";
 import type { SessionEngine } from "@openpurchase/core/session";
 import { describe, expect, it, vi } from "vitest";
 
-import { createFormLabels } from "../messages/form-labels.js";
 import { createFrameRegistry, type FrameRegistry } from "../registry/frame-registry.js";
 import { createSessionConfirmHandler } from "./session-confirm.js";
 
 const registry = createFrameRegistry();
-const messages = () => createFormLabels("en");
 const payment = { id: "pay_1", status: "succeeded", amount: 100, kind: "payment" } as const;
 
 function fakeEngine(confirm: SessionEngine["confirm"]): SessionEngine {
@@ -28,7 +25,7 @@ function fakeEngine(confirm: SessionEngine["confirm"]): SessionEngine {
 describe("createSessionConfirmHandler", () => {
   it("passes returnUrl to the engine and returns its result", async () => {
     const confirm = vi.fn().mockResolvedValue({ status: "succeeded", payment });
-    const handler = createSessionConfirmHandler(() => fakeEngine(confirm), registry, messages);
+    const handler = createSessionConfirmHandler(() => fakeEngine(confirm), registry);
     await expect(handler({ returnUrl: "https://m.example/done" })).resolves.toEqual({
       status: "succeeded",
       payment,
@@ -41,7 +38,6 @@ describe("createSessionConfirmHandler", () => {
     const ok = createSessionConfirmHandler(
       () => fakeEngine(() => Promise.resolve({ status: "succeeded", payment })),
       registry,
-      messages,
       onSettled,
     );
     await ok({});
@@ -49,7 +45,6 @@ describe("createSessionConfirmHandler", () => {
     const failing = createSessionConfirmHandler(
       () => fakeEngine(() => Promise.reject(new Error("boom"))),
       registry,
-      messages,
       onSettled,
     );
     await expect(failing({})).rejects.toThrow("boom");
@@ -58,7 +53,7 @@ describe("createSessionConfirmHandler", () => {
 
   it("passes no returnUrl key when the request has none", async () => {
     const confirm = vi.fn().mockResolvedValue({ status: "succeeded", payment });
-    await createSessionConfirmHandler(() => fakeEngine(confirm), registry, messages)({});
+    await createSessionConfirmHandler(() => fakeEngine(confirm), registry)({});
     expect(confirm).toHaveBeenCalledWith({});
   });
 
@@ -67,13 +62,12 @@ describe("createSessionConfirmHandler", () => {
     const handler = createSessionConfirmHandler(
       () => fakeEngine(() => Promise.reject(error)),
       registry,
-      messages,
     );
     await expect(handler({})).rejects.toBe(error);
   });
 
   it("throws before session.init has created the engine", () => {
-    expect(() => createSessionConfirmHandler(() => undefined, registry, messages)({})).toThrow(
+    expect(() => createSessionConfirmHandler(() => undefined, registry)({})).toThrow(
       IntegrationError,
     );
   });
@@ -84,7 +78,6 @@ describe("createSessionConfirmHandler", () => {
       await createSessionConfirmHandler(
         () => fakeEngine(confirm),
         registry,
-        messages,
       )({
         fields: { "billing.address.city": "SENTINEL_CITY" },
       });
@@ -97,7 +90,7 @@ describe("createSessionConfirmHandler", () => {
     it("keeps an own __proto__ key as data", async () => {
       const confirm = vi.fn().mockResolvedValue({ status: "succeeded", payment });
       const fields = JSON.parse('{"__proto__":"x"}') as Record<string, string>;
-      await createSessionConfirmHandler(() => fakeEngine(confirm), registry, messages)({ fields });
+      await createSessionConfirmHandler(() => fakeEngine(confirm), registry)({ fields });
       const { forms } = confirm.mock.calls[0]?.[0] as { forms: { values: never } };
       const values = revealSensitive<Record<string, string>>(forms.values);
       expect(Object.hasOwn(values, "__proto__")).toBe(true);
@@ -106,37 +99,8 @@ describe("createSessionConfirmHandler", () => {
 
     it("passes no forms key when the request has no fields", async () => {
       const confirm = vi.fn().mockResolvedValue({ status: "succeeded", payment });
-      await createSessionConfirmHandler(() => fakeEngine(confirm), registry, messages)({});
+      await createSessionConfirmHandler(() => fakeEngine(confirm), registry)({});
       expect(confirm).toHaveBeenCalledWith({});
-    });
-  });
-
-  describe("form field errors", () => {
-    const failed = (field: string, code: "field_required" | "field_invalid") =>
-      createSessionConfirmHandler(
-        () =>
-          fakeEngine(() =>
-            Promise.resolve({
-              status: "requires_payment_method",
-              payment,
-              error: { code, message: "Enter the name on the card.", field } as OpError,
-            }),
-          ),
-        registry,
-        () => createFormLabels("ar"),
-      )({});
-
-    it("carries the generic form message for a form field id", async () => {
-      const required = await failed("billing.address.city", "field_required");
-      expect(required.error?.message).toBe(ar["form.error.field_required"]);
-      const invalid = await failed("email", "field_invalid");
-      expect(invalid.error?.message).toBe(ar["form.error.field_invalid"]);
-      expect(invalid.error?.field).toBe("email");
-    });
-
-    it("keeps the card name text for a secure field", async () => {
-      const result = await failed("cardholderName", "field_required");
-      expect(result.error?.message).toBe("Enter the name on the card.");
     });
   });
 
@@ -152,7 +116,6 @@ describe("createSessionConfirmHandler", () => {
       const result = createSessionConfirmHandler(
         () => fakeEngine(confirm),
         frames,
-        messages,
       )({
         paymentMethod: { savedPaymentMethodId: "tok_1", ...(cvcFrameId && { cvcFrameId }) },
       });

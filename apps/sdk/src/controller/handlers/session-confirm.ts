@@ -7,7 +7,6 @@ import {
   toSecureFieldRef,
 } from "@openpurchase/core/session";
 
-import type { FormMessages } from "../messages/form-labels.js";
 import type { FrameRegistry } from "../registry/frame-registry.js";
 import { requireEngine } from "./require-engine.js";
 
@@ -20,32 +19,14 @@ interface ConfirmRequest {
 export function createSessionConfirmHandler(
   getEngine: () => SessionEngine | undefined,
   registry: FrameRegistry,
-  getMessages: () => FormMessages,
   onSettled?: () => void,
 ): (request: ConfirmRequest) => Promise<ConfirmResult> {
   return (request) => {
     const engine = requireEngine(getEngine, "session.confirm");
     const options = toConfirmOptions(request, registry);
     // The overlay (if one was shown) goes away with the confirm, whatever its result.
-    return engine
-      .confirm(options)
-      .then((result) => withFormMessage(result, getMessages()))
-      .finally(onSettled);
+    return engine.confirm(options).finally(onSettled);
   };
-}
-
-// A form field id has a dot (or is `email`); a secure card field is named by its type, such as `cardholderName`.
-// A form field failure carries the generic message, not the card-name text of the same code.
-function withFormMessage(result: ConfirmResult, messages: FormMessages): ConfirmResult {
-  const { error } = result;
-  if (
-    (error?.code !== "field_required" && error?.code !== "field_invalid") ||
-    error.field === undefined ||
-    !(error.field === "email" || error.field.includes("."))
-  ) {
-    return result;
-  }
-  return { ...result, error: { ...error, message: messages.error(error.code) } } as ConfirmResult;
 }
 
 function toConfirmOptions(

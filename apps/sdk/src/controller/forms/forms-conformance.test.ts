@@ -193,7 +193,6 @@ interface Started {
 }
 
 interface StartOptions {
-  readonly isEnforced?: boolean;
   readonly intent?: Record<string, unknown>;
 }
 
@@ -269,8 +268,6 @@ async function start(connectors: readonly string[], options: StartOptions = {}):
           ),
         ),
     },
-    // These cases are not about enforcement unless a test turns it on.
-    enforceRequiredFields: options.isEnforced ?? false,
   });
   if (!result.ok) throw new Error("expected the engine to load");
   const { value: engine } = result;
@@ -387,7 +384,7 @@ describe("the union over every recorded connector", () => {
 
 describe("enforcement", () => {
   it("names the first missing field and sends nothing", async () => {
-    const { engine, posts } = await start(["cybersource"], { isEnforced: true });
+    const { engine, posts } = await start(["cybersource"]);
     const values = Object.fromEntries(
       Object.entries(sampleValues("US")).filter(([id]) => id !== "billing.address.city"),
     );

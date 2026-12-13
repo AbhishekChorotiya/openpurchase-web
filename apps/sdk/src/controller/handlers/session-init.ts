@@ -37,13 +37,24 @@ interface SessionInitDeps {
   nextId: () => string;
   logger: Logger;
   sdkOrigin: string;
+  /** The form texts of the session locale; read on each form failure. */
+  formMessages: (code: "field_required" | "field_invalid") => string;
 }
 
 export function createSessionInitHandler(
   deps: SessionInitDeps,
 ): (request: InitRequest) => Promise<SessionSnapshot> {
-  const { host, presenter, registry, engineHolder, claimCredential, nextId, logger, sdkOrigin } =
-    deps;
+  const {
+    host,
+    presenter,
+    registry,
+    engineHolder,
+    claimCredential,
+    nextId,
+    logger,
+    sdkOrigin,
+    formMessages,
+  } = deps;
   return async (request) => {
     // One engine per frame: a second engine would leak and mix its snapshots with the first.
     claimCredential("session.init was already called, or this frame retrieved a payment.");
@@ -66,6 +77,7 @@ export function createSessionInitHandler(
       sdkOrigin,
       nextId,
       logger,
+      formMessages,
       secureInput: createElementSecureInput({
         registry,
         nextId,

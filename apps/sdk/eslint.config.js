@@ -17,7 +17,7 @@ export default [
       // Top-level navigation only after the loader's URL policy.
       "openpurchase/navigation-only-in-loader": [
         "error",
-        { allowedFiles: ["src/loader/navigation/**", "src/overlay/**/popup*"] },
+        { allowedFiles: ["src/loader/navigation/**"] },
       ],
     },
   },
@@ -42,6 +42,8 @@ export default [
       // Importers reach `links.ts` directly (there is no barrel), so only the loader and the controller import it.
       hostLink: "src/shared/host-link",
       ui: "src/shared/ui",
+      // Constants only (the shipped locale list), so the loader and the catalog code share one copy.
+      locales: "src/shared/locales",
       // Imports only packages (no `shared`), so it can be loaded lazily on its own.
       theme: "src/shared/theme",
       i18n: "src/shared/i18n",
@@ -49,23 +51,17 @@ export default [
       shared: "src/shared",
     },
     rules: {
-      loader: ["shared", "hostLink"],
+      loader: ["shared", "hostLink", "locales"],
       controller: ["shared", "hostLink"],
       hostLink: ["shared"],
       element: ["shared", "ui", "theme", "i18n", "a11y"],
       overlay: ["shared", "ui", "theme", "i18n", "a11y"],
       ui: ["shared", "i18n", "a11y"],
       theme: [],
-      i18n: [],
+      locales: [],
+      i18n: ["locales"],
       a11y: [],
-      shared: [],
+      shared: ["locales"],
     },
-    policies: [
-      // The catalog-list sync test compares i18n's list with the loader's; nothing else may cross.
-      {
-        from: { element: { type: "i18n", fileInternalPath: "resolve.test.ts" } },
-        allow: { to: { element: { type: "shared", fileInternalPath: "protocol/locale.ts" } } },
-      },
-    ],
   }),
 ];

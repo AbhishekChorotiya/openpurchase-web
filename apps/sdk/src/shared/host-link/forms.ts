@@ -3,6 +3,8 @@
 import type { FormErrors, FormSchema } from "@openpurchase/core/public";
 import * as z from "zod/mini";
 
+import { type Checked } from "../protocol/messages/checked.js";
+
 // Caps that keep a worst-case `fields` (32 x (64 + 512) bytes) well under FORM_REQUEST_MAX_BYTES; the loader checks the same numbers before it sends.
 const MAX_FIELD_ENTRIES = 32;
 const MAX_FIELD_ID_LENGTH = 64;
@@ -63,7 +65,7 @@ const fieldSchema = z.object({
 });
 
 // Cast lets the schema's output type be the public FormSchema (readonly, `paymentMethodType` a union).
-const formSchemaSchema = z
+const formSchemaShape = z
   .object({
     version: z.literal(1),
     paymentMethodType,
@@ -78,17 +80,19 @@ const formSchemaSchema = z
         fields.reduce((total, { options }) => total + (options?.length ?? 0), 0) <=
         MAX_TOTAL_OPTIONS,
     ),
-  ) as unknown as z.ZodMiniType<FormSchema, FormSchema>;
+  );
+const formSchemaSchema = formSchemaShape as unknown as Checked<FormSchema, typeof formSchemaShape>;
 
 // Cast: same reason as above; `message` is the generic localized text.
-const formErrorsSchema = z.record(
+const formErrorsShape = z.record(
   boundedString(MAX_FIELD_ID_LENGTH),
   z.strictObject({
     code: z.enum(["field_required", "field_invalid"]),
     rule: z.exactOptional(boundedString(32)),
     message: boundedString(256),
   }),
-) as unknown as z.ZodMiniType<FormErrors, FormErrors>;
+);
+const formErrorsSchema = formErrorsShape as unknown as Checked<FormErrors, typeof formErrorsShape>;
 
 export const formRequests = {
   "form.schema": {

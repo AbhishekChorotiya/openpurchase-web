@@ -3,6 +3,7 @@ import type { NextActionView, PresenterOutcome } from "@openpurchase/core/ports"
 import * as z from "zod/mini";
 
 import { backendMessageSchema } from "./backend-redirect.js";
+import type { Checked } from "./checked.js";
 import type { Messages } from "./maps.js";
 
 const originsSchema = z
@@ -10,7 +11,7 @@ const originsSchema = z
   .check(z.minLength(1), z.maxLength(4));
 
 // SECURITY: the cast marks the creq as Sensitive, so only a sibling link (both ends on the SDK origin) can carry it.
-const viewSchema = z.union([
+const viewShape = z.union([
   z.strictObject({
     type: z.literal("three_ds_challenge"),
     request: z.strictObject({
@@ -26,12 +27,14 @@ const viewSchema = z.union([
     target: z.literal("frame"),
     messageOrigins: originsSchema,
   }),
-]) as unknown as z.ZodMiniType<NextActionView, NextActionView>;
+]);
+const viewSchema = viewShape as unknown as Checked<NextActionView, typeof viewShape>;
 
-const outcomeSchema = z.union([
+const outcomeShape = z.union([
   z.strictObject({ type: z.literal("completed"), message: backendMessageSchema }),
   z.strictObject({ type: z.literal("dismissed"), reason: z.enum(["close", "escape"]) }),
-]) as z.ZodMiniType<PresenterOutcome, PresenterOutcome>;
+]);
+const outcomeSchema = outcomeShape as unknown as Checked<PresenterOutcome, typeof outcomeShape>;
 
 export const controllerToOverlay = {
   requests: {},

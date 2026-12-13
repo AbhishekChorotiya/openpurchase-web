@@ -22,7 +22,7 @@ import { vi } from "vitest";
 
 type Listener = (event?: CardFieldChangeEvent) => void;
 
-export interface FakeElement {
+interface FakeElement {
   readonly type: SecureFieldType;
   readonly options: CardCvcOptions | undefined;
   readonly handle: CardElement & CardFieldElement;
@@ -36,7 +36,7 @@ export interface FakeElement {
   emit(type: "ready" | "change", event?: CardFieldChangeEvent): void;
 }
 
-export interface FakeSession {
+interface FakeSession {
   readonly session: PaymentSession;
   readonly elements: Elements;
   readonly created: FakeElement[];
@@ -65,7 +65,7 @@ export interface FakeSession {
 }
 
 /** A realistic card billing form: an email and a country, both required. */
-export const FAKE_FORM_SCHEMA: FormSchema = {
+const FAKE_FORM_SCHEMA: FormSchema = {
   version: 1,
   paymentMethodType: "card",
   requiresSecureCardFields: true,
@@ -100,7 +100,7 @@ export const CARD_METHOD = {
   experience: "inline",
 } as unknown as AvailablePaymentMethod;
 
-export function createFakeElement(
+function createFakeElement(
   type: SecureFieldType,
   options: CardCvcOptions | undefined,
 ): FakeElement {
@@ -145,7 +145,7 @@ export function createFakeElement(
   };
 }
 
-export function createFakeSession(): FakeSession {
+function createFakeSession(): FakeSession {
   const created: FakeElement[] = [];
   const changeListeners = new Set<(change: PaymentMethodsChange) => void>();
   const otherListeners = new Set<unknown>();
