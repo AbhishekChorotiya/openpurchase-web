@@ -8,11 +8,9 @@ import {
   threeDsMethodMessageSchema,
 } from "./backend-redirect.js";
 import { controllerToOverlay, overlayToController } from "./controller-overlay.js";
-import { controllerToHost, hostToController } from "./host-controller.js";
 import { hostToOverlay, overlayToHost } from "./host-overlay.js";
 
 const wire = backendWireMessageSchema;
-const ovId = `ov_${"a".repeat(16)}`;
 
 describe("backendWireMessageSchema", () => {
   it("reads poll_status with numeric strings or numbers into numbers", () => {
@@ -94,38 +92,6 @@ describe("threeDsMethodMessageSchema", () => {
 });
 
 describe("overlay announcements and requests", () => {
-  it("overlay.expect names an overlay frame only", () => {
-    const expectOverlay = hostToController.requests["overlay.expect"].request;
-    expect(expectOverlay.safeParse({ frameId: ovId }).success).toBe(true);
-    expect(expectOverlay.safeParse({ frameId: `el_${"a".repeat(16)}` }).success).toBe(false);
-    expect(expectOverlay.safeParse({ frameId: ovId, extra: 1 }).success).toBe(false);
-  });
-
-  it("frame.expect still refuses an overlay id", () => {
-    const expectFrame = hostToController.requests["frame.expect"].request;
-    expect(
-      expectFrame.safeParse({ frameId: ovId, elementType: "card", isSavedCvc: false }).success,
-    ).toBe(false);
-  });
-
-  it("overlay.request carries a view type only; overlay.release is empty", () => {
-    const request = controllerToHost.requests["overlay.request"].request;
-    expect(request.safeParse({ view: "three_ds_challenge" }).success).toBe(true);
-    expect(request.safeParse({ view: "redirect" }).success).toBe(true);
-    expect(request.safeParse({ view: "wait" }).success).toBe(false);
-    expect(request.safeParse({ view: "redirect", url: "https://x" }).success).toBe(false);
-    expect(controllerToHost.events["overlay.release"].safeParse({}).success).toBe(true);
-    expect(controllerToHost.events["overlay.release"].safeParse({ a: 1 }).success).toBe(false);
-  });
-
-  it("navigate.request accepts the frame_redirect reason", () => {
-    const request = controllerToHost.requests["navigate.request"].request;
-    for (const reason of ["redirect_to_url", "ddc_redirect", "frame_redirect"]) {
-      expect(request.safeParse({ url: "https://x", reason }).success).toBe(true);
-    }
-    expect(request.safeParse({ url: "https://x", reason: "popup" }).success).toBe(false);
-  });
-
   it("host-overlay events are empty", () => {
     expect(hostToOverlay.events["overlay.shown"].safeParse({}).success).toBe(true);
     expect(hostToOverlay.events["overlay.escape"].safeParse({}).success).toBe(true);

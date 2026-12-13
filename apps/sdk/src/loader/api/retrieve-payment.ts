@@ -1,6 +1,6 @@
 // Implements OpenPurchase.retrievePayment(): asks a throwaway controller frame for the payment's status, then removes it.
 import type { OpenPurchase, RetrievePaymentResult } from "@openpurchase/core/public";
-import { createControllerLink } from "../../shared/protocol/host-links.js";
+import { createControllerLink } from "../../shared/host-link/index.js";
 import { createControllerFrame } from "../frames/create-controller-frame.js";
 import { toErrorResult } from "./controller-errors.js";
 import { pickCredential } from "./credentials.js";

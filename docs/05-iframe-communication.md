@@ -1,6 +1,6 @@
 # 05 · Iframe Communication and Security
 
-Read this fully before you change `shared/protocol` (including `links.ts`) or any `message` listener.
+Read this fully before you change `shared/protocol` (including `links.ts`), `shared/host-link` or any `message` listener.
 
 ## 1. Goals
 
@@ -161,7 +161,7 @@ export function createHostLink(port: MessagePort, onReject?: OnReject): HostLink
   - Any other error becomes `internal_error` with a fixed message, so nothing unexpected leaks across the boundary.
 - An aborted `request()` rejects with the signal's `reason`, like `fetch`.
 - Messages over 256 KB are dropped, except `session.view` on sibling links (form schemas), which has a 1 MB limit.
-- Sibling links are created with `AllowsSensitive = true`: both ends are on the SDK origin, so their payloads may contain `Sensitive` values. All link factories live in `shared/protocol/links.ts`, so both ends of a link always use the same message maps.
+- Sibling links are created with `AllowsSensitive = true`: both ends are on the SDK origin, so their payloads may contain `Sensitive` values. All link factories live in `shared/protocol/links.ts`, except the host ↔ controller pair in `shared/host-link/links.ts` (kept apart so its schemas stay out of the chunk the visible frames share); either way both ends of a link use the same message maps.
 
 ## 6. Message catalog (protocol v1)
 
@@ -273,9 +273,9 @@ The overlay's own document is not `popover`-based: the dialog gives native inert
 
 ## 10. Checklist: adding a message
 
-1. Add the type to the sending direction's `requests` or `events` in `shared/protocol/messages/*.ts` (for example `hostToController.requests`).
+1. Add the type to the sending direction's `requests` or `events` in `shared/protocol/messages/*.ts`, or `shared/host-link/messages.ts` for the host ↔ controller link (for example `hostToController.requests`).
 2. Add its Zod schema there (request and response schemas for a request).
 3. Decide sensitivity. Host-link messages must type-check as `NoSensitive`. Exceptions need an ADR.
-4. One handler (`link.handle(…)` or `link.on(…)`) in the runtime that receives it. The factories in `shared/protocol/links.ts` pick up the new map entry.
+4. One handler (`link.handle(…)` or `link.on(…)`) in the runtime that receives it. The link factories (`shared/protocol/links.ts`, `shared/host-link/links.ts`) pick up the new map entry.
 5. Add a telemetry event if the message changes flow state.
 6. Update §6.

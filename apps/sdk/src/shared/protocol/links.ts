@@ -35,7 +35,7 @@ export type OverlaySiblingLink = RpcChannel<
   true
 >;
 
-// The host ↔ controller link lives in host-links.ts. Sibling links (both ends on the SDK origin) may carry Sensitive.
+// The host ↔ controller link lives in ../host-link/. Sibling links (both ends on the SDK origin) may carry Sensitive.
 // The loader's end of the link to an element frame; `createElementHostLink` is the frame's end.
 export function createHostElementLink(port: MessagePort, onReject?: OnReject) {
   return createRpcChannel<typeof elementToHost, typeof hostToElement>(port, {

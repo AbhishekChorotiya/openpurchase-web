@@ -8,7 +8,7 @@ export {
   parseElementOptions,
   toFrameUrl,
 } from "./protocol/boot-params.js";
-export { PROTOCOL_VERSION } from "./protocol/envelope.js";
+export { opErrorSchema, PROTOCOL_VERSION } from "./protocol/envelope.js";
 export { canonicalLocales, matchLocale, SUPPORTED_UI_LOCALES } from "./protocol/locale.js";
 export {
   acceptHostLink,
@@ -30,15 +30,18 @@ export {
   type ElementSiblingLink,
   type OverlaySiblingLink,
 } from "./protocol/links.js";
-// Type-only: the values live in protocol/host-links.ts so the host message schemas stay out of the shared chunk.
-export type { createControllerLink, createHostLink } from "./protocol/host-links.js";
 export {
   BACKEND_MESSAGE_MAX_BYTES,
   backendWireMessageSchema,
   THREE_DS_METHOD_MESSAGE_MAX_BYTES,
   threeDsMethodMessageSchema,
 } from "./protocol/messages/backend-redirect.js";
-export { type RejectedMessage, RpcError } from "./protocol/rpc-channel.js";
+export { serializedLength } from "./protocol/message-size.js";
+export { cardBrandSchema } from "./protocol/messages/card-brand.js";
+export { secureFieldTypeSchema } from "./protocol/messages/field-types.js";
+export type { Messages } from "./protocol/messages/maps.js";
+export { sessionStateSchema } from "./protocol/messages/session-state.js";
+export { createRpcChannel, type RejectedMessage, RpcError } from "./protocol/rpc-channel.js";
 export {
   type AppliedAreas,
   capWarnings,

@@ -109,9 +109,10 @@ apps/
 │     ├─ overlay/                         SDK origin, fullscreen
 │     │  ├─ main.ts
 │     │  └─ views/                        three-ds-challenge/, qr-code/, voucher/, bank-transfer/, wait/, app-redirect/, popup-gate/
-│     ├─ shared/                          shared by SDK-origin runtimes (loader may import only protocol/, random-hex.ts and api-origin.ts)
+│     ├─ shared/                          shared by SDK-origin runtimes (loader may import only protocol/, host-link/, random-hex.ts and api-origin.ts)
 │     │  ├─ protocol/                     envelope.ts, rpc-channel.ts, links.ts (one factory per link end),
 │     │  │                                handshake.ts (host + sibling), boot-params.ts, messages/*.ts (foreign-window.ts added with redirect / 3DS, M1)
+│     │  ├─ host-link/                    loader ↔ controller link: links.ts (createHostLink, createControllerLink), messages.ts, forms.ts; own lint area, only loader and controller may import it, so its schemas stay out of the frames' shared chunk
 │     │  ├─ ui/                           design-system components on React Aria + tailwind-variants (today: text-input-field.tsx, field-group.tsx, brand-badge.tsx; index.ts)
 │     │  ├─ theme/                        css-value (tokenizer sanitizer), tokens, parts, compile (layers, one sheet), apply (adopted stylesheet or token-only fallback), fonts (FontFace), presentation; lazy `ui-theme` chunk, imports packages only
 │     │  ├─ styles/                       tailwind.css: @layer order, Tailwind parts into layers, tokens.css into op.theme, hand-written @theme inline mapping to var(--op-*)
@@ -157,8 +158,8 @@ The target rules (the `boundaries()` lint helper enforces the runtime folders to
 |---|---|---|---|---|---|---|---|---|
 | core/domain | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
 | core features | ✓ | ✓ (via index, acyclic) | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
-| loader | types | `public` (types + `IntegrationError`); `session` types | ✓ | ✗ | ✓ | ✗ | ✗ | ✗ |
-| controller | ✓ | ✓ | ✓ | ✗ | ✗ | ✓ | ✗ | ✗ |
+| loader | types | `public` (types + `IntegrationError`); `session` types | ✓ (and `shared/host-link`) | ✗ | ✓ | ✗ | ✗ | ✗ |
+| controller | ✓ | ✓ | ✓ (and `shared/host-link`) | ✗ | ✗ | ✓ | ✗ | ✗ |
 | element | ✓ | `validation`, `formatting`, `forms` (runtime only), `domain`, `public`; `@openpurchase/core-react` | ✓ | ✓ | ✗ | ✗ | ✓ | ✗ |
 | overlay | ✓ | `public` (NextActionView) | ✓ | ✓ | ✗ | ✗ | ✗ | ✓ |
 
@@ -166,6 +167,7 @@ Also enforced:
 - No default exports (`no-restricted-syntax`).
 - No cycles (planned: `dependency-cruiser`).
 - `index.ts` barrels only at feature boundaries. Another feature is imported only through its `index.ts` (`../lib/index.js`); files inside a feature import each other directly (`boundaries/dependencies`).
+- `shared/host-link` (the loader ↔ controller link and its message schemas) is its own area: only `loader` and `controller` may import it, and it imports `shared` through its barrel. `apps/sdk/scripts/check-chunks.js` checks the built chunks too.
 - `loader/**` cannot import `core/api`, `core/confirm` or `core/forms` (it stays small and holds no data).
 - Only `core/api/**` can import `core/api/wire`. Everything else uses domain types ([28 §2](./28-contract-evolution-and-changeability.md#2-architecture-an-anti-corruption-layer)).
 

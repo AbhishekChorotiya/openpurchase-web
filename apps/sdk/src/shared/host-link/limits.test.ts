@@ -1,7 +1,7 @@
 // Boundary tests for the frame id patterns and length limits of the host-controller schemas.
 import { describe, expect, it } from "vitest";
 
-import { controllerToHost, hostToController } from "./host-controller.js";
+import { controllerToHost, hostToController } from "./messages.js";
 
 const expectFrame = hostToController.requests["frame.expect"].request;
 const expectOverlay = hostToController.requests["overlay.expect"].request;

@@ -112,7 +112,7 @@ Top-level navigation is done only by the loader, after it re-runs a small inline
 ## 9. Open-source security process
 
 - `SECURITY.md`: private disclosure, 90-day policy, safe harbour.
-- CODEOWNERS for `shared/protocol`, `loader/`, `core/api`, `core/forms/request-path.ts`, `url-policy`, `telemetry/redact`, `theme/sanitizer`.
+- CODEOWNERS for `shared/protocol`, `shared/host-link`, `loader/`, `core/api`, `core/forms/request-path.ts`, `url-policy`, `telemetry/redact`, `theme/sanitizer`.
 - PRs labelled `security-sensitive` (auto-labelled by path) need security review.
 - A new runtime dependency needs the checklist in [26 §1](./26-tech-stack.md#1-how-we-choose).
 - Annual third-party penetration test; ASV scans of the CDN.

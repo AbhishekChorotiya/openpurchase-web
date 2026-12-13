@@ -10,7 +10,7 @@ import {
   parseBootParams,
   type RejectedMessage,
 } from "../shared/index.js";
-import { createHostLink } from "../shared/protocol/host-links.js";
+import { createHostLink } from "../shared/host-link/index.js";
 import { CLIENT_INFO, createBasePorts } from "./client-info.js";
 import { createEngineHolder } from "./engine-holder.js";
 import { browserClock, browserRandom } from "./ports/browser-ports.js";

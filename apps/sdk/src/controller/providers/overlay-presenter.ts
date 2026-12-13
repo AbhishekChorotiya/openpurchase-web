@@ -5,7 +5,8 @@ import type {
   PresenterOutcome,
 } from "@openpurchase/core/ports";
 
-import type { createHostLink, OverlaySiblingLink } from "../../shared/index.js";
+import type { createHostLink } from "../../shared/host-link/index.js";
+import type { OverlaySiblingLink } from "../../shared/index.js";
 import type { OverlayRegistry } from "../registry/overlay-registry.js";
 
 // The loader waits for the frame to load and link (up to 30 s + 10 s + 10 s) before it answers.

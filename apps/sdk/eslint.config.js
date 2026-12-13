@@ -63,6 +63,8 @@ export default [
       controller: "src/controller",
       element: "src/element",
       overlay: "src/overlay",
+      // The loader ↔ controller link: its message schemas must stay out of the chunk the visible frames share.
+      hostLink: "src/shared/host-link",
       ui: "src/shared/ui",
       // Imports only packages (no `shared`), so it can be loaded lazily on its own.
       theme: "src/shared/theme",
@@ -71,8 +73,9 @@ export default [
       shared: "src/shared",
     },
     rules: {
-      loader: ["shared"],
-      controller: ["shared"],
+      loader: ["shared", "hostLink"],
+      controller: ["shared", "hostLink"],
+      hostLink: ["shared"],
       element: ["shared", "ui", "theme", "i18n", "a11y"],
       overlay: ["shared", "ui", "theme", "i18n", "a11y"],
       ui: ["shared", "i18n", "a11y"],
@@ -82,11 +85,6 @@ export default [
       shared: [],
     },
     policies: [
-      // The link factories carry the host message schemas, so they stay out of the shared barrel (and its chunk); the barrel re-exports only their types.
-      {
-        from: { element: { type: ["loader", "controller"] } },
-        allow: { to: { element: { type: "shared", fileInternalPath: "protocol/host-links.ts" } } },
-      },
       // The catalog-list sync test compares i18n's list with the loader's; nothing else may cross.
       {
         from: { element: { type: "i18n", fileInternalPath: "resolve.test.ts" } },

@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createElementHostLink } from "../../shared/index.js";
-import { createControllerLink, createHostLink } from "../../shared/protocol/host-links.js";
+import { createControllerLink, createHostLink } from "../../shared/host-link/index.js";
 import type * as ElementFrameModule from "../frames/create-element-frame.js";
 import type { CreateElementFrame } from "../frames/create-element-frame.js";
 import { createPresentationStore } from "../presentation/presentation-store.js";

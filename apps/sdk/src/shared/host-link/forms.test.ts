@@ -2,10 +2,10 @@
 import type { FormField, FormSchema } from "@openpurchase/core/public";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { createControllerLink, createHostLink } from "../host-links.js";
-import { serializedLength } from "../message-size.js";
-import { FORM_SCHEMA_MAX_BYTES } from "./host-controller-forms.js";
-import { hostToController } from "./host-controller.js";
+import { serializedLength } from "../index.js";
+import { FORM_SCHEMA_MAX_BYTES } from "./forms.js";
+import { createControllerLink, createHostLink } from "./links.js";
+import { hostToController } from "./messages.js";
 
 const schemaRequest = hostToController.requests["form.schema"];
 const validateRequest = hostToController.requests["form.validate"];

@@ -22,7 +22,7 @@ import {
 } from "@openpurchase/core/public";
 
 import { RpcError } from "../../shared/index.js";
-import { createControllerLink } from "../../shared/protocol/host-links.js";
+import { createControllerLink } from "../../shared/host-link/index.js";
 import { createControllerFrame } from "../frames/create-controller-frame.js";
 import { createElementFrame } from "../frames/create-element-frame.js";
 import { createOverlayFrame } from "../frames/create-overlay-frame.js";
