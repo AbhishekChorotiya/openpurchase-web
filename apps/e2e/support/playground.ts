@@ -32,6 +32,10 @@ export interface StartOptions {
   readonly appearance?: string;
   /** False unchecks "Demo values", so the billing form starts empty and the test types its own. */
   readonly demoValues?: boolean;
+  /** The playground's billing UI: the headless form (default) or the address element. */
+  readonly billingUi?: "headless" | "address";
+  /** The address element's `defaultValues`, by field id (the address billing UI only). */
+  readonly addressDefaults?: Readonly<Record<string, string>>;
   readonly customerId?: string;
   /** Seconds until the mock payment expires. */
   readonly sessionExpiry?: number;
@@ -66,6 +70,12 @@ export async function startSession(page: Page, options: StartOptions): Promise<v
   if (options.appearance !== undefined) {
     await page.locator("#appearance-json").fill(options.appearance);
   }
+  if (options.billingUi !== undefined) {
+    await page.locator("#billing-ui").selectOption(options.billingUi);
+  }
+  if (options.addressDefaults !== undefined) {
+    await page.locator("#address-defaults").fill(JSON.stringify(options.addressDefaults));
+  }
   if (options.demoValues === false) await page.locator("#billing-demo").uncheck();
   await sessionForm.getByRole("button", { name: "initPaymentSession()" }).click();
   await expect(page.locator("#pay-section")).toBeVisible();
@@ -73,6 +83,10 @@ export async function startSession(page: Page, options: StartOptions): Promise<v
 
 /** The combined card element's frame. */
 export const cardFrame = (page: Page): FrameLocator => page.frameLocator("#card iframe");
+
+/** The address element's frame; its title is localized. */
+export const addressFrame = (page: Page, title = "Billing address"): FrameLocator =>
+  page.frameLocator(`iframe[title="${title}"]`);
 
 /** The overlay (3DS challenge or redirect) and the ACS or redirect page nested in it. */
 export const overlayFrame = (page: Page): FrameLocator =>

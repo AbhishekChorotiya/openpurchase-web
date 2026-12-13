@@ -14,7 +14,12 @@ import {
   startSession,
   type StartOptions,
 } from "../support/playground.js";
-import { countListRequests, countSdkConfigRequests, watchProblems } from "../support/watch.js";
+import {
+  countConfirms,
+  countListRequests,
+  countSdkConfigRequests,
+  watchProblems,
+} from "../support/watch.js";
 
 const NAMES = { "billing.address.first_name": "Ada", "billing.address.last_name": "Lovelace" };
 const US_ADDRESS = {
@@ -28,19 +33,6 @@ const EMAIL = { email: "ada@example.com" };
 
 const ids = async (page: Page): Promise<string[]> =>
   (await renderedSchema(page)).fields.map((field) => field.id);
-
-/** Counts POST /payments/<id>/confirm from the page and its frames. */
-function countConfirms(page: Page): () => number {
-  let count = 0;
-  page.on("request", (request) => {
-    if (
-      request.method() === "POST" &&
-      /^\/payments\/[^/]+\/confirm$/.test(new URL(request.url()).pathname)
-    )
-      count += 1;
-  });
-  return () => count;
-}
 
 const start = (page: Page, options: StartOptions) =>
   startSession(page, { demoValues: false, ...options });

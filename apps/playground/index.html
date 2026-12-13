@@ -144,6 +144,25 @@
         </p>
         <p>
           <label>
+            Billing UI
+            <select id="billing-ui">
+              <option value="headless">headless form (getFormSchema)</option>
+              <option value="address">address element</option>
+            </select>
+          </label>
+        </p>
+        <p>
+          <label>
+            Address element defaultValues (JSON)
+            <input
+              type="text"
+              id="address-defaults"
+              placeholder='{"billing.address.city":"Berlin"}'
+            />
+          </label>
+        </p>
+        <p>
+          <label>
             <input type="checkbox" id="billing-demo" checked />
             Fill the billing form with demo values
           </label>
@@ -189,6 +208,11 @@
             <summary>Rendered schema</summary>
             <pre id="billing-schema"></pre>
           </details>
+        </section>
+        <section id="address-section" hidden>
+          <h3>Billing details (address element)</h3>
+          <div id="address"></div>
+          <pre id="address-events" aria-live="polite"></pre>
         </section>
         <div id="new-card-block">
           <div id="combined-block">

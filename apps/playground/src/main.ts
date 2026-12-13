@@ -2,6 +2,7 @@
 import type { PaymentSession } from "@openpurchase/js";
 
 import { SAMPLE_APPEARANCE, readElementsOptions } from "./appearance.js";
+import { destroyAddress, isAddressUi, mountAddress } from "./address.js";
 import { billingValues, ready, resetBilling, startBilling } from "./billing-form.js";
 import { wireElementMethods } from "./element-methods.js";
 import { elements, input, setValue, show, showIn, value } from "./dom.js";
@@ -35,6 +36,7 @@ const {
   appearanceForm,
   appearanceStatus,
   partsSampleButton,
+  billingUi,
 } = elements;
 
 let session: PaymentSession | undefined;
@@ -143,7 +145,9 @@ const updateMode = (): void => {
 
 const mountPayment = (next: PaymentSession): void => {
   updateMode();
-  startBilling(next);
+  if (isAddressUi()) mountAddress(next);
+  else startBilling(next);
+  if (billingUi) billingUi.disabled = true;
   if (modeSelect) modeSelect.disabled = true;
   if (isSavedMode()) renderSaved(next);
   else mountNewCard(next);
@@ -156,6 +160,8 @@ const mountPayment = (next: PaymentSession): void => {
 
 const teardownCard = (): void => {
   resetBilling();
+  destroyAddress();
+  if (billingUi) billingUi.disabled = false;
   destroyNewCard();
   destroyCvc();
   unsubscribeMethods?.();
@@ -177,7 +183,8 @@ const pay = async (button: HTMLButtonElement | null): Promise<void> => {
   try {
     // The fields come from the newest schema, so wait for it (E2 may still be loading).
     await ready();
-    const fields = billingValues();
+    // The address element sends its own values at confirm; the page has none to pass.
+    const fields = isAddressUi() ? {} : billingValues();
     const params = confirmParams();
     const pending = session.confirm({ ...params, fields });
     // A redirect leaves the page without settling, so say so while the confirm is pending.

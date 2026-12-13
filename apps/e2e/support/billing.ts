@@ -1,5 +1,5 @@
 // Fills the headless billing inputs of the examples and the playground, found by their `data-field` id.
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
 /** The two names the recorded card config requires for every connector. */
 const DEFAULT_BILLING: Readonly<Record<string, string>> = {
@@ -21,5 +21,26 @@ export async function fillBilling(
     const tag = await field.evaluate((el) => el.tagName);
     if (tag === "SELECT") await field.selectOption(text);
     else await field.fill(text);
+  }
+}
+
+/**
+ * Types the values into the address element's frame, by field id (`name` attribute). A select takes its option;
+ * a text input gets a click and keystrokes, as a customer would.
+ */
+export async function fillAddress(
+  frame: FrameLocator,
+  values: Readonly<Record<string, string>>,
+): Promise<void> {
+  for (const [id, text] of Object.entries(values)) {
+    const field = frame.locator(`[name="${id}"]`);
+    await expect(field).toBeVisible();
+    const tag = await field.evaluate((el) => el.tagName);
+    if (tag === "SELECT") {
+      await field.selectOption(text);
+    } else {
+      await field.click();
+      await field.pressSequentially(text);
+    }
   }
 }

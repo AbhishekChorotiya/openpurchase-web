@@ -39,6 +39,11 @@ export const elements = {
   billingRequests: document.querySelector<HTMLOutputElement>("#billing-requests"),
   billingErrors: document.querySelector<HTMLPreElement>("#billing-errors"),
   billingSchema: document.querySelector<HTMLPreElement>("#billing-schema"),
+  billingUi: document.querySelector<HTMLSelectElement>("#billing-ui"),
+  billingSection: document.querySelector<HTMLElement>("#billing-section"),
+  addressDefaults: document.querySelector<HTMLInputElement>("#address-defaults"),
+  addressSection: document.querySelector<HTMLElement>("#address-section"),
+  addressEvents: document.querySelector<HTMLPreElement>("#address-events"),
   partsSampleButton: document.querySelector<HTMLButtonElement>("#parts-sample"),
 };
 

@@ -62,3 +62,153 @@ export async function watchProblems(page: Page): Promise<PageProblems> {
     cspViolations: () => page.evaluate(() => window.__cspViolations),
   };
 }
+
+/** Counts POST /payments/<id>/confirm from the page and its frames. */
+export function countConfirms(page: Page): () => number {
+  return confirmBodies(page).count;
+}
+
+/** The parsed JSON bodies of the confirm POSTs seen from the page and its frames. */
+export function confirmBodies(page: Page): {
+  readonly count: () => number;
+  readonly bodies: () => unknown[];
+} {
+  const bodies: unknown[] = [];
+  page.on("request", (request) => {
+    if (
+      request.method() === "POST" &&
+      /^\/payments\/[^/]+\/confirm$/.test(new URL(request.url()).pathname)
+    ) {
+      bodies.push(request.postDataJSON());
+    }
+  });
+  return { count: () => bodies.length, bodies: () => bodies };
+}
+
+declare global {
+  interface Window {
+    /** What the host-page init script below saw leave through a message port, and arrive through a port or the window. */
+    __hostSent: string[];
+    __hostReceived: string[];
+  }
+}
+
+export interface HostSight {
+  /** Messages the page posted on the message ports it holds (the host link). */
+  readonly sent: string[];
+  /**
+   * Messages that arrived on those ports and the ones posted to the top window. The sibling links between SDK frames are not seen
+   * here; those are covered by the protocol tests and `Sensitive` typing.
+   */
+  readonly received: string[];
+  /** Every URL a script can read (frame sources and resources), as written, percent-decoded and with the fragment decoded. */
+  readonly urlTexts: string[];
+  /** Console output of the page and its frames, and uncaught page errors. */
+  readonly logs: string[];
+  /** The page's own text and form values, frames excluded. */
+  readonly pageText: string;
+  /** Requests other than the confirm POST: URL and body. */
+  readonly otherRequests: string[];
+}
+
+/** The ways a script could read one URL: raw, percent-decoded, and the fragment (base64url JSON) decoded. */
+function urlViews(url: string): string[] {
+  const views = [url];
+  try {
+    views.push(decodeURIComponent(url));
+  } catch {
+    // A malformed escape stays as written.
+  }
+  const fragment = url.split("#")[1];
+  if (fragment !== undefined) views.push(Buffer.from(fragment, "base64url").toString("utf8"));
+  return views;
+}
+
+/**
+ * Records what a script on the merchant page can see: port and window messages, frame and resource URLs (fragments
+ * decoded), console output, page text and requests. Used by the PII sentinel test, which types values only the SDK
+ * frames should ever hold.
+ */
+export async function watchHostSight(page: Page): Promise<() => Promise<HostSight>> {
+  const otherRequests: string[] = [];
+  const logs: string[] = [];
+  page.on("request", (request) => {
+    if (!/^\/payments\/[^/]+\/confirm$/.test(new URL(request.url()).pathname)) {
+      otherRequests.push(`${request.url()} ${request.postData() ?? ""}`);
+    }
+  });
+  page.on("console", (message) => {
+    logs.push(message.text());
+  });
+  page.on("pageerror", (error) => {
+    logs.push(error.message);
+  });
+  await page.addInitScript(() => {
+    // The SDK frames run this script too; only the merchant page is of interest.
+    if (window !== window.top) return;
+    const sent: string[] = [];
+    const received: string[] = [];
+    Object.defineProperty(window, "__hostSent", { value: sent });
+    Object.defineProperty(window, "__hostReceived", { value: received });
+    const keep = (into: string[], data: unknown): void => {
+      try {
+        into.push(JSON.stringify(data));
+      } catch {
+        into.push(String(data));
+      }
+    };
+    const record = (event: Event): void => {
+      if (event instanceof MessageEvent) keep(received, event.data);
+    };
+    // A frame reaches the top window through the top realm's `postMessage`, so hooking it sees what a page listener would.
+    const post: unknown = Reflect.get(Window.prototype, "postMessage");
+    if (typeof post === "function") {
+      Object.defineProperty(Window.prototype, "postMessage", {
+        value(this: Window, ...args: unknown[]): unknown {
+          if (this === window) keep(received, args[0]);
+          return Reflect.apply(post, this, args);
+        },
+      });
+    }
+    const send: unknown = Reflect.get(MessagePort.prototype, "postMessage");
+    const listen: unknown = Reflect.get(MessagePort.prototype, "addEventListener");
+    if (typeof send !== "function" || typeof listen !== "function") return;
+    Object.defineProperty(MessagePort.prototype, "postMessage", {
+      value(this: MessagePort, ...args: unknown[]): unknown {
+        keep(sent, args[0]);
+        return Reflect.apply(send, this, args);
+      },
+    });
+    Object.defineProperty(MessagePort.prototype, "addEventListener", {
+      value(this: MessagePort, ...args: unknown[]): unknown {
+        if (args[0] === "message") Reflect.apply(listen, this, ["message", record]);
+        return Reflect.apply(listen, this, args);
+      },
+    });
+  });
+  return async () => {
+    const seen = await page.evaluate((others) => {
+      const fields = [...document.querySelectorAll("input, select, textarea")].map(
+        (field) => (field as HTMLInputElement).value,
+      );
+      return {
+        sent: window.__hostSent,
+        received: window.__hostReceived,
+        urls: [
+          ...[...document.querySelectorAll("iframe")].map((frame) => frame.src),
+          ...performance.getEntriesByType("resource").map((entry) => entry.name),
+        ],
+        pageText: `${document.body.innerText}\n${fields.join("\n")}`,
+        otherRequests: others,
+      };
+    }, otherRequests);
+    return {
+      sent: seen.sent,
+      received: seen.received,
+      urlTexts: seen.urls.flatMap(urlViews),
+      logs,
+      pageText: seen.pageText,
+      otherRequests: seen.otherRequests,
+    };
+  };
+}
