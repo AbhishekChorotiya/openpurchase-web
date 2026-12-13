@@ -65,6 +65,8 @@ export function createSnapshotStore(initial: SessionSnapshot) {
   - React / React Native: `useStore(store, selector)` from `zustand` and `useSelector(actor, selector)` from `@xstate/react`, wrapped in `@openpurchase/core-react` hooks.
   - Merchant bindings for other frameworks: `subscribe` + `getSnapshot` ([27](./27-frameworks-ssr-ssg.md)).
   - Vanilla JS: `subscribe`.
+- **Merchant-side reactivity (M2 step 2).** The loader proxy mirrors the controller's snapshots. `session.subscribe(listener)` and `session.getSnapshot()` expose the mirror (`PaymentSessionSnapshot`: a new top-level frozen object after every snapshot, also after a refresh with equal content; the same object otherwise; the freeze is shallow). On each snapshot the loader assigns the mirror, runs the `subscribe` listeners, then the typed events. Listener errors are reported through `reportError` and never stop the other listeners or the controller link. `destroy()` tears everything down first, then publishes a final `state: 'destroyed'` snapshot once, then clears the listeners.
+- **Live `state` and ordering.** `state` is `'busy'` during every confirm. `statuschange` and `subscribe` listeners fire before `confirm()` settles (FIFO). An expiry during a confirm emits `expire` (and `ConfirmResult.status === 'expired'`) but no `statuschange`.
 - **Form values** are held by one React Hook Form `useForm` per rendered form in the frame that renders it ([26 §7](./26-tech-stack.md#7-forms-react-hook-form-owner-decision-adr-039)). The element owns it; the engine reads it only through `form.collect`.
 
 ## 4. Machines
@@ -118,7 +120,7 @@ pristine ─input─► editing ─blur─► touched
 initPaymentSession ─► engine: loading ─► E1 ─► snapshot (payment, methods, saved)  ─► loader proxy cache ─► resolve()
                                          E2 ─► compile forms (lazy per method)
                                          E3 ─► wallet tokens ─► availability
-                                         ─► paymentmethodschange (if wallets/forms change availability)
+                                         ─► session.snapshot, then session.event (paymentmethodschange if wallets/forms change availability)
 ```
 
 ### 5.2 Projections
@@ -154,7 +156,7 @@ engine: buildConfirmRequest(intent, method, values ⊕ prefill, card, consent, b
 
 ```
 merchant server updates the payment ─► session.refresh() ─► engine re-fetches E1 (+E2/E3) ─► recompiles forms
-  ─► new snapshot + views ─► selections kept when still valid ─► paymentmethodschange
+  ─► new snapshot + views ─► selections kept when still valid ─► session.event: statuschange / expire / paymentmethodschange (derived from previous vs next snapshot)
 ```
 
 A new credential means a new session. Credentials are not swapped in place, which avoids mixing data from two payments.

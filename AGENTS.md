@@ -23,7 +23,7 @@ Release builds of the SDK (`pnpm --filter @openpurchase/sdk build:release`) need
 
 ## Rules
 
-- **The loader runs on the merchant page** (`apps/sdk/src/loader`). No framework, `openpurchase.js` ≤ 15 kB (size-limit), no card data or credentials, and only `zod/mini` for validation.
+- **The loader runs on the merchant page** (`apps/sdk/src/loader`). No framework, `openpurchase.js` ≤ 20 kB (size-limit, ADR-040), no card data or credentials, and only `zod/mini` for validation.
 - **Packages are SSR-safe** (doc 27): no DOM access at import time; `loadOpenPurchase()` returns `null` without a DOM.
 - **Public types are authored in `@openpurchase/core/public`** and re-exported by `@openpurchase/js` (doc 07 §11).
 - **Expected failures are values** (`OpError`); integration mistakes throw `IntegrationError` (doc 14).

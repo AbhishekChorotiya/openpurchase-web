@@ -207,7 +207,7 @@ Full reasoning: [26](./26-tech-stack.md). SSR / SSG / framework support: [27](./
 
 | NFR | Target |
 |---|---|
-| `openpurchase.js` (merchant page) | ≤ 15 kB compressed (other artifacts are tracked, not capped: [15 §3](./15-performance-and-bundle.md#3-size-tracking-guardrails)) |
+| `openpurchase.js` (merchant page) | ≤ 20 kB compressed (other artifacts are tracked, not capped: [15 §3](./15-performance-and-bundle.md#3-size-tracking-guardrails)) |
 | SSR / SSG | All npm packages import safely on the server; zero hydration mismatches ([27](./27-frameworks-ssr-ssg.md)) |
 | Session ready (p75, warm CDN, 4G) | ≤ 800 ms after `initPaymentSession` |
 | Element ready after mount (p75) | ≤ 1.2 s cold, ≤ 400 ms when the session is already ready |

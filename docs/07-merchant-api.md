@@ -131,6 +131,13 @@ interface Session extends EventTarget {
   /** Wallet capability and headless launching (doc 12, 25). */
   readonly wallets: Wallets;
 
+  /** Latest snapshot. A new frozen object after every snapshot (also after a refresh with equal content), the same object otherwise. */
+  getSnapshot(): PaymentSessionSnapshot;
+  /** Calls `listener` after every snapshot; returns the unsubscribe function. Usable unbound (for `useSyncExternalStore`). */
+  subscribe(listener: () => void): () => void;
+  /** Typed events (§5.4). Returns the unsubscribe function. */
+  on<K extends 'statuschange' | 'expire' | 'paymentmethodschange'>(type: K, listener: (event: SessionEventMap[K]) => void): () => void;
+
   destroy(): void;
 }
 
@@ -203,7 +210,7 @@ interface PaymentSummary {
 - with an **`OpError`** (`network_error` or `api_error`) when the network or server failed after the built-in retries, or when the SDK frames did not answer in time (handshake or request timeout: a retryable `internal_error`). Its `isRetryable` flag says whether trying again can help. An `OpError` is a plain object, not an `Error`; tell the two apart with `isOpError(error)` (exported by `@openpurchase/js`);
 - with the signal's abort reason when `signal` is aborted.
 
-An expired session **resolves** with `state: 'expired'` (it is an expected situation) and emits `expire`. A payment that is already terminal (for example `succeeded`) resolves with `state: 'completed'`.
+An expired session **resolves** with `state: 'expired'` (it is an expected situation) and no event fires at init (read `state` or `getSnapshot()`). A payment that is already terminal (for example `succeeded`) resolves with `state: 'completed'`.
 
 ```ts
 try {
@@ -231,17 +238,26 @@ The same elements, the same form schema and the same next-action engine are used
 
 ### 5.4 Session events
 
+**Built (M2 step 2):** `session.on('statuschange' | 'expire' | 'paymentmethodschange', listener)` and `subscribe(listener)` / `getSnapshot()` on `PaymentSession`. Unknown event names throw `IntegrationError('invalid_option')` (there is no `error` event). `PaymentSessionSnapshot` is a frozen top-level object (the freeze is shallow): a new object after every snapshot, also after a refresh with equal content, the same object otherwise. No event fires at init.
+
 | Event | When | `detail` |
 |---|---|---|
 | `statuschange` | The payment status changed (confirm, next action, refresh) | `{ status, previous }` |
-| `paymentmethodschange` | The list changed after `refresh()` | `{ paymentMethods, savedPaymentMethods }` |
-| `nextaction` | Only when `nextActionUi: 'merchant'`: a display-type action is waiting for the merchant to render | `NextActionView` (doc 25 §4) |
-| `expire` | The credential expired | – |
-| `error` | A non-fatal background failure (wallet script, refresh) | `{ error }` |
+| `paymentmethodschange` | The list changed after `refresh()` (compared by value) | `{ paymentMethods, savedPaymentMethods }` |
+| `expire` | The credential expired | none |
+| `nextaction` | Not built. Only when `nextActionUi: 'merchant'`: a display-type action is waiting for the merchant to render | `NextActionView` (doc 25 §4) |
+| `error` | Not built. A non-fatal background failure (wallet script, refresh) | `{ error }` |
+
+Behaviour to know:
+- Order for one snapshot: the mirror is assigned, `subscribe` listeners run, then `statuschange`, `expire`, `paymentmethodschange`.
+- `state` is `'busy'` during every confirm. `statuschange` and `subscribe` fire before `confirm()` settles.
+- An expiry during a confirm gives `expire` (and `ConfirmResult.status === 'expired'`) but no `statuschange`.
+- A listener that throws is reported through `reportError` (fallback: an uncaught microtask error) and does not affect the others.
+- After `destroy()`, subscribers are notified once with `state: 'destroyed'`, then all listeners are cleared.
 
 ## 6. Elements (UI layer)
 
-**Built so far** (`core/packages/core/src/public/elements.ts`): `session.elements(options?: ElementsOptions)` returns an `Elements` with `create(...)` and `update(options)`. A later `session.elements(options)` call applies `update` and returns the same instance; a bare `session.elements()` never resets the appearance. `update` replaces each given key (an omitted key stays, `{}` resets that key) and throws `IntegrationError('invalid_option')` when the shape gate fails (doc 16 §4). `ElementsOptions` is built as below, except that `localeOverrides` keys are plain strings (there is no `MessageKey` union). A session has one card element at a time (a second `create` throws `IntegrationError('element_conflict')`). The returned `CardElement` has `mount(target: string | MountTarget)`, `unmount()`, `destroy()` and `on('ready' | 'change', listener)`, which returns a function that removes the listener. `MountTarget` is `{ readonly nodeType: number }`, so an `HTMLElement` is assignable and core needs no DOM lib. The event is not an `EventTarget` event: `on('change')` receives `CardElementChangeEvent` (`{ complete, empty, brand?, error?: { code, message } }`) directly, not under `detail`. `unmount()` removes the iframe and loses what the customer typed; a later `mount()` creates a fresh frame. `mount` throws `mount_target_not_found` or `element_destroyed`. A failure while creating the frame is not reported yet (no `error` event). Also built (M1 step 1): `create('cardNumber' | 'cardExpiry' | 'cardCvc' | 'cardholderName', options?)` with options `placeholder`, `disabled`, `autoAdvance` (default true) and, on `cardCvc` only, `brand` (saved-card mode). A session has one new-card set: `card`, or at most one of each split type; `card` with any split type, or a duplicate, throws `element_conflict`; so does a second branded `cardCvc`. `CardElement`, `CardElementChangeEvent` and `CardElementOptions` remain as aliases of `SecureFieldElement<…>`, `CardFieldChangeEvent` and `CardFieldOptions`; the CVC handle type is `CardFieldElement`. Confirm with a partly mounted split set throws `required_field_missing`; with nothing mounted, `unknown_payment_method`. Not built: `get`, `validate`, element `update` / `blur` / `clear`, `showBrandIcon`, and the other events. The sections below are the target.
+**Built so far** (`core/packages/core/src/public/elements.ts`): `session.elements(options?: ElementsOptions)` returns an `Elements` with `create(...)` and `update(options)`. A later `session.elements(options)` call applies `update` and returns the same instance; a bare `session.elements()` never resets the appearance. `update` replaces each given key (an omitted key stays, `{}` resets that key) and throws `IntegrationError('invalid_option')` when the shape gate fails (doc 16 §4). `ElementsOptions` is built as below, except that `localeOverrides` keys are plain strings (there is no `MessageKey` union). A session has one card element at a time (a second `create` throws `IntegrationError('element_conflict')`). The returned `CardElement` has `mount(target: string | MountTarget)`, `unmount()`, `destroy()` and `on('ready' | 'change', listener)`, which returns a function that removes the listener. `MountTarget` is `{ readonly nodeType: number }`, so an `HTMLElement` is assignable and core needs no DOM lib. The event is not an `EventTarget` event: `on('change')` receives `CardElementChangeEvent` (`{ complete, empty, brand?, error?: { code, message } }`) directly, not under `detail`. `unmount()` removes the iframe and loses what the customer typed; a later `mount()` creates a fresh frame. `mount` throws `mount_target_not_found` or `element_destroyed`. A failure while creating the frame is not reported yet (no `error` event). Also built (M1 step 1): `create('cardNumber' | 'cardExpiry' | 'cardCvc' | 'cardholderName', options?)` with options `placeholder`, `disabled`, `autoAdvance` (default true) and, on `cardCvc` only, `brand` (saved-card mode). A session has one new-card set: `card`, or at most one of each split type; `card` with any split type, or a duplicate, throws `element_conflict`; so does a second branded `cardCvc`. `CardElement`, `CardElementChangeEvent` and `CardElementOptions` remain as aliases of `SecureFieldElement<…>`, `CardFieldChangeEvent` and `CardFieldOptions`; the CVC handle type is `CardFieldElement`. Confirm with a partly mounted split set throws `required_field_missing`; with nothing mounted, `unknown_payment_method`. Also built (M2 step 2): `update(options)`, `focus()`, `blur()`, `clear()` on every secure field element, and `showBrandIcon` (`card` and `cardNumber` only). `update` is typed per element type and never accepts `brand`; an unknown key, a wrong type, `brand`, or `showBrandIcon` on a type without it throws `IntegrationError('invalid_option')`; after `destroy()` it throws `element_destroyed`; `{}` is a no-op; a key given as `undefined` is removed from the options. The frame applies the new options without a remount (typed value kept, also when `disabled` toggles). `card` ignores `placeholder` and `autoAdvance`, as at creation; `placeholder: ''` hides the default placeholder. `focus()` is a no-op while disabled. Calling `clear()` during a confirm is the merchant's responsibility. Not built: `get`, `validate`, and the other events. The sections below are the target.
 
 ```ts
 interface ElementsOptions {

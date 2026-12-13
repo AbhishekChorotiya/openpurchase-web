@@ -165,7 +165,7 @@ export function createHostLink(port: MessagePort, onReject?: OnReject): HostLink
 
 ## 6. Message catalog (protocol v1)
 
-Implemented: `session.init`, `payment.retrieve`, `session.snapshot`, `session.confirm`, `session.refresh`, `session.event` (only `paymentmethodschange`), `frame.expect`, `frame.gone`, `frame.focus`, `session.view`, `secure_input.collect`, `field.state`, `field.context`, `element.ready`, `element.changed`, `element.resize`, `element.focus` and `element.advance`. The other messages are added with their features. `SessionSnapshot` carries the masked `savedPaymentMethods` (strict, at most 200 items, every string length-capped).
+Implemented: `session.init`, `payment.retrieve`, `session.snapshot`, `session.confirm`, `session.refresh`, `session.event` (`statuschange`, `expire`, `paymentmethodschange`), `frame.expect`, `frame.gone`, `frame.focus`, `session.view`, `secure_input.collect`, `field.state`, `field.context`, `element.ready`, `element.changed`, `element.resize`, `element.focus` and `element.advance`. The other messages are added with their features. `SessionSnapshot` carries the masked `savedPaymentMethods` (strict, at most 200 items, every string length-capped).
 
 ### Loader ↔ Controller (host link)
 
@@ -192,16 +192,17 @@ Implemented: `session.init`, `payment.retrieve`, `session.snapshot`, `session.co
 | `overlay.request` | C→L | Request `{ view: 'three_ds_challenge' \| 'redirect' }` (an enum only; what the view shows travels on the controller-overlay link) → `{ accepted }`. Honoured only while a `confirm()` is in flight. The loader creates the overlay lazily, and replies after the overlay's sibling link is up (`overlay.ready`) and the dialog is shown. The controller waits up to 60 s |
 | `overlay.release` | C→L | `{}` (event), once per confirm from the confirm handler's `finally`, so the frame is reused across hops. The loader removes the overlay, restores scroll and focus, and sends `frame.gone` for the `ov_` id. It honours a release even with no confirm in flight; an RPC timeout or `session.destroy` removes the overlay in the loader's own `finally` |
 | `frame.focus` | C→L | `{ frameId }` (event): focus the first invalid field after a failed collect |
-| `session.event` | C→L | Built: `{ type: 'paymentmethodschange' }` only, sent after the `session.snapshot` that holds the new lists (the loader builds the change from its mirrored snapshot). Later: `statuschange`, `expire`, `error` |
+| `session.event` | C→L | Built: strict `{ type: 'statuschange' \| 'expire' \| 'paymentmethodschange' }`. The wire carries only the type, never a status or a list: the loader builds `{ status, previous }` and the list detail from its mirrored snapshots. Ordering (M2 step 2): the controller sends `session.snapshot` first, then one `session.event` per derived event (order `statuschange`, `expire`, `paymentmethodschange`, computed by `deriveSessionEvents(previous, next)` in core), then the views. The loader assigns its mirror before any listener runs. No event is sent for the first snapshot (init). There is no `error` event |
 
 ### Loader ↔ Element (host link)
 
 | Type | Dir | Payload |
 |---|---|---|
-| `element.configure` / `element.update` | L→E | Loose object (a shape check and a 32 KiB cap on both ends; the frame validates everything). `configure` is sent right after the host link opens, even with only `{ locale }`, and carries the given `appearance`, `fonts`, `localeOverrides` and always `locale` (the matched requested tag, else the first valid tag, else `en`). `update` carries only the changed keys, plus the re-resolved `locale` when it was given. The frame renders after the first apply. |
+| `element.configure` / `element.update` / `element.options` | L→E | Loose object (a shape check and a 32 KiB cap on both ends; the frame validates everything). `configure` is sent right after the host link opens, even with only `{ locale }`, and carries the given `appearance`, `fonts`, `localeOverrides` and always `locale` (the matched requested tag, else the first valid tag, else `en`). `update` carries only the changed keys, plus the re-resolved `locale` when it was given. The frame renders after the first apply. `element.options` carries the full effective options of the element (never `brand`: the frame keeps the boot `brand` pinned, so CVC length and saved-CVC mode cannot change) and replaces the frame's options; the loader sends it after `element.update()` on the merchant side, and once right after `element.configure` when options changed before the frame linked. `showBrandIcon` is part of the options and the boot params. |
 | `element.warnings` | E→L | Strict `{ warnings: string[] }` (at most 20 strings of 120 characters, names only, no values). The loader logs them with `console.warn` |
 | `element.focus` | L→E | `{}`. Built: focuses the element's input (used by auto-advance) |
-| `element.blur` / `.clear` | L→E | not built yet |
+| `element.blur` | L→E | `{}`. Built: blurs the input only when it is the active element inside the frame root; the loader also blurs the iframe element in the host document |
+| `element.clear` | L→E | Strict `{}`. Built: clears the value through the existing clear handles and resets errors; `change` fires only when the value changed |
 | `element.advance` | E→L | `{}`. Sent only when typing at the end completes number, expiry or an unbranded CVC; never on paste, with `autoAdvance: false`, for the cardholder name or for a branded CVC. The loader focuses the next frame in mount order (`iframe.focus()` + `element.focus`); no wrap, no backward move |
 | `element.ready` (sent once the sibling link is up and the first `session.view` arrived) | E→L | `{}` |
 | `element.resize` | E→L | `{ height }`: integer 0..2000; the loader applies it to the iframe (the iframe cannot size itself) |
@@ -236,7 +237,7 @@ Implemented: `session.init`, `payment.retrieve`, `session.snapshot`, `session.co
 
 Events only, public and free of card data and credentials: `overlay.configure` (L→O, the same loose presentation object as `element.configure`, capped at 32 KiB; sent when the link opens, before the wait for `overlay.ready`, and again after every `Elements.update` while the overlay lives, always as the whole presentation; the overlay renders after the first apply, or after 1 s as a failure path), `overlay.ready` (O→L, sent once the overlay's controller link is up and its `view.show` listener is registered; the loader shows the dialog and answers `overlay.request` after it), `overlay.shown` (L→O) and `overlay.escape` (L→O). The loader owns the dialog: top layer, scroll lock, focus capture and restore. The `<dialog>` `cancel` event is not prevented; the dialog closes, the loader forwards `overlay.escape`, and the overlay turns it into `dismissed { reason: 'escape' }`. `overlay.hidden` is not a message: the loader hides the dialog itself.
 
-The overlay message maps (`controllerToOverlay`, `overlayToController`) are not re-exported from the shared barrel the loader imports, so the loader bundle (13.8 kB brotli of the 15 kB limit) carries only the host-overlay events.
+The overlay message maps (`controllerToOverlay`, `overlayToController`) are not re-exported from the shared barrel the loader imports, so the loader bundle (13.8 kB brotli at that time; the limit is 20 kB since M2 step 2, [15 §3](./15-performance-and-bundle.md#3-size-tracking-guardrails)) carries only the host-overlay events.
 
 ## 7. User activation (gestures)
 

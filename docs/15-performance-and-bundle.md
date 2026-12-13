@@ -28,11 +28,12 @@ Sizes are brotli-compressed, as size-limit measures them.
 
 | Artifact | Guardrail | Notes |
 |---|---|---|
-| `openpurchase.js` (merchant page) | 15 kB | **Hard limit.** It runs on every merchant page. Raising it needs maintainer approval. Minified with terser on the written file (ADR-036): 14.77 kB in the development build, 14.70 kB in a release build |
+| `openpurchase.js` (merchant page) | 20 kB | **Hard limit.** It runs on every merchant page. Raised from 15 kB to 20 kB by the owner on 2026-12-13 (ADR-040) because M2 step 2 adds about 0.65 to 0.9 kB. Raising it again needs maintainer approval. Minified with terser on the written file (ADR-036). Measured 15.67 kB (dev build, `pnpm --filter @openpurchase/sdk run size`) and 15.60 kB (release build) after M2 step 2 |
 | Controller (engine, XState, Zod, gateway, resolvers, telemetry) | 90 kB (hard) | Hidden, loads in parallel with the API calls |
 | Element and overlay runtime (React, React Aria subset, Tailwind CSS, theme, i18n) | 140 kB (hard) | Shared by all element types; cached across merchants (same CDN URL). Moved from a ~120 kB guardrail to a hard 140 kB `size-limit` after M1 step 3: React + React Aria + FormatJS (`createIntl`, precompiled catalogs, no-parser alias) measured about 133 kB (element) and 129 kB (overlay) brotli as size-limit counts them, including the lazy `ui-theme` chunk (9.04 kB) and `ui-locale-ar` (1.03 kB). `@formatjs/intl` costs about 7 to 8 kB. Trimming back toward 120 kB is tracked for M5 |
 | `@openpurchase/react` (merchant bundle, ESM, all files) | 6.6 kB | Measured 5.42 kB brotli (M1 step 4), limit about 25% above. React and `@openpurchase/js` are peers, not counted. Not a hard limit |
-| Loader after M1 step 3 | 15 kB | 14.88 kB (was 13.78 kB); about 120 B of headroom. Further growth means cutting the `ar` titles (about 140 B) or more trimming |
+| Loader after M1 step 3 | 15 kB (old limit) | 14.88 kB (was 13.78 kB). Superseded by the 20 kB limit above |
+| Loader after M2 step 2 | 20 kB | 15.67 kB dev, 15.60 kB release. Session reactivity, element methods and the shared emitter add about 0.65 to 0.9 kB over M1 step 3. New loader code stays compact (deduplication over naming-only helpers) |
 | Payment element shell + form renderer | ~50 kB | |
 | Each payment-method / wallet / next-action chunk | ~20 kB | Excluding vendor SDKs |
 | Each locale | ~10 kB | |

@@ -71,9 +71,9 @@ function PayButton() {
 ```
 
 **Status (M1 step 4).** The snippet above builds today (`Card` replaces the payment element, which is M2). Built: `OpProvider`, `PaymentSessionProvider`, `Card`, `CardNumber`, `CardExpiry`, `CardCvc`, `CardholderName`, `useOpenPurchase`, `usePaymentSession`, `usePaymentMethods`. The rules below are the target; the gaps are:
-- `usePaymentSession().state` is read on init and on `paymentmethodschange` only. Core has no `statuschange` event and no `subscribe` / `getSnapshot` yet, so a state change by another actor does not re-render. Outcomes come from `ConfirmResult`, not from `state`.
-- No `PaymentElement`, `OpResourceHints` or element `update()`. A `CardCvc` `brand` change recreates the element; other option changes are not applied (use `key`). `elementsOptions` changes call `elements.update()`.
-- The server snapshot is a constant `loading`, but it is built with `useState` and effects, not `useSyncExternalStore` over the session.
+- `usePaymentSession().state` is live (M2 step 2): `useSyncExternalStore` over `session.subscribe` / `getSnapshot`; the provider `error` state wins, and the server snapshot is the provider's state. It shows `'busy'` during every confirm. `usePaymentSession().snapshot` is the `PaymentSessionSnapshot` or `null`. Outcomes still come from `ConfirmResult`.
+- No `PaymentElement` or `OpResourceHints`. Element components apply changes to `placeholder`, `disabled`, `autoAdvance` and `showBrandIcon` through `element.update()` without a remount (no `key` needed); a `CardCvc` `brand` change still recreates the element. `elementsOptions` changes call `elements.update()`.
+- The server snapshot is the provider's state (`loading` before the session exists); the client value reads the live session.
 - `fallbackHeight` is a `min-height` on the element container for its whole life.
 
 **SSR rules in the React package:**
