@@ -5,10 +5,11 @@ import ar from "@openpurchase/assets/locales/ar.forms.json";
 import { describe, expect, it, vi } from "vitest";
 
 import { createFormLabels } from "../messages/form-labels.js";
+import { fakeEngine } from "../test-utils/fake-engine.js";
 import { createFormSchemaHandler } from "./form-schema.js";
 import { createFormValidateHandler } from "./form-validate.js";
 
-const schema = {
+const schema: InternalFormSchema = {
   version: 1,
   paymentMethodType: "card",
   requiresSecureCardFields: true,
@@ -23,10 +24,10 @@ const schema = {
       rules: [],
     },
   ],
-} as unknown as InternalFormSchema;
+};
 
 const engineWith = (parts: Partial<SessionEngine>): (() => SessionEngine) => {
-  return () => parts as SessionEngine;
+  return () => fakeEngine(parts);
 };
 
 describe("createFormSchemaHandler", () => {

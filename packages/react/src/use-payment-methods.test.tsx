@@ -9,7 +9,9 @@ import { createFakeOp, CARD_METHOD } from "./test-utils/fake-op.js";
 import { flush } from "./test-utils/wait.js";
 import { usePaymentMethods } from "./use-payment-methods.js";
 
-const saved = [{ id: "pm_1" }] as unknown as readonly SavedPaymentMethod[];
+const saved: readonly SavedPaymentMethod[] = [
+  { id: "pm_1", type: "card", isDefault: false, requiresCvc: false },
+];
 
 describe("usePaymentMethods", () => {
   it("is empty before the session is ready, then follows the session", async () => {

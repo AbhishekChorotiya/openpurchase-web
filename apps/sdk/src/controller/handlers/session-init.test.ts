@@ -1,4 +1,10 @@
 // Tests for the session.init host-link handler: one credential claim, allowlisted origin, claim before engine.
+import type {
+  AvailablePaymentMethod,
+  PaymentSessionSnapshot,
+  PaymentStatus,
+  SessionState,
+} from "@openpurchase/core/public";
 import { createSessionEngine, type SessionEngine } from "@openpurchase/core/session";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -25,23 +31,38 @@ const request = {
 };
 
 function fakeEngine() {
-  const states = [{ id: "s1", state: "ready", paymentMethods: [], savedPaymentMethods: [] }];
-  let listener: ((snapshot: unknown, previous: unknown) => void) | undefined;
-  const engine = {
+  const initial = snapshotOf();
+  let listener:
+    ((snapshot: PaymentSessionSnapshot, previous: PaymentSessionSnapshot) => void) | undefined;
+  const engine: SessionEngine = {
     snapshot: {
-      getState: () => states[0],
-      subscribe: (callback: (snapshot: unknown, previous: unknown) => void) => {
+      getState: () => initial,
+      subscribe: (callback) => {
         listener = callback;
+        return vi.fn();
       },
     },
-  } as unknown as SessionEngine;
+    confirm: vi.fn(),
+    refresh: vi.fn(),
+    sdkConfig: vi.fn(),
+    destroy: vi.fn(),
+    formSchema: vi.fn(),
+    validateForm: vi.fn(),
+  };
   return {
     engine,
-    publish: (snapshot: unknown, previous: unknown) => listener?.(snapshot, previous),
+    publish: (snapshot: PaymentSessionSnapshot, previous: PaymentSessionSnapshot) =>
+      listener?.(snapshot, previous),
   };
 }
 
-function snapshotOf(over: { state?: string; status?: string; paymentMethods?: unknown[] } = {}) {
+function snapshotOf(
+  over: {
+    state?: SessionState;
+    status?: PaymentStatus;
+    paymentMethods?: AvailablePaymentMethod[];
+  } = {},
+): PaymentSessionSnapshot {
   return {
     id: "s1",
     state: over.state ?? "ready",
@@ -140,7 +161,7 @@ describe("createSessionInitHandler", () => {
     const error = { type: "api_error", code: "internal_error", message: "x", isRetryable: true };
     vi.mocked(createSessionEngine).mockResolvedValue({ ok: false, error } as never);
     const { handler, engineHolder } = setup();
-    await expect(handler(request)).rejects.toBe(error);
+    await expect(handler(request)).rejects.toMatchObject({ opError: error });
     expect(engineHolder.get()).toBeUndefined();
   });
 
@@ -152,7 +173,10 @@ describe("createSessionInitHandler", () => {
     const base = snapshotOf();
     publish(base, base);
     expect(host.emit.mock.calls).toEqual([["session.snapshot", base]]);
-    const changed = snapshotOf({ paymentMethods: [{ type: "card" }], status: "succeeded" });
+    const changed = snapshotOf({
+      paymentMethods: [{ type: "card", category: "card", saveSupport: "yes", experience: ["sdk"] }],
+      status: "succeeded",
+    });
     publish(changed, base);
     expect(host.emit.mock.calls.slice(1)).toEqual([
       ["session.snapshot", changed],

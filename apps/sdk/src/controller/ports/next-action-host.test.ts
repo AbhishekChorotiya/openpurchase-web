@@ -1,7 +1,6 @@
 // Tests for the controller's NextActionHost in jsdom: navigate over the link and the hidden DDC frame lifecycle.
 // @vitest-environment jsdom
 import type { ClockPort } from "@openpurchase/core/ports";
-import type { Logger } from "@openpurchase/core/telemetry";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createNextActionHost } from "./next-action-host.js";
@@ -33,7 +32,7 @@ function fakeClock() {
 function setup(request = vi.fn()) {
   const { clock, timers, fireAll } = fakeClock();
   const log = vi.fn();
-  const logger = { log } as unknown as Logger;
+  const logger = { log, flush: vi.fn(), destroy: vi.fn() };
   const host = createNextActionHost({ link: { request }, clock, logger, sdkOrigin: SDK_ORIGIN });
   return { host, request, log, timers, fireAll };
 }

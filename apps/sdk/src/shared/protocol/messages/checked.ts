@@ -20,3 +20,12 @@ export type Checked<T, S extends z.ZodMiniType> = [z.output<S>] extends [Deep<T,
     ? z.ZodMiniType<T, T>
     : { __schemaMismatch: T }
   : { __schemaMismatch: T };
+
+/** Identity at runtime; `checked<T>()(shape)` types the schema as `T`, or as a non-schema when it drifts from `T`. */
+export function checked<T>() {
+  function check<S extends z.ZodMiniType>(shape: S): Checked<T, S>;
+  function check(shape: unknown): unknown {
+    return shape;
+  }
+  return check;
+}

@@ -1,4 +1,5 @@
-// Tests for the host-link and sibling-link handshakes.
+// Tests for the host-link and sibling-link handshakes (jsdom, for a real iframe).
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { FrameBootParams } from "./boot-params.js";
@@ -54,24 +55,26 @@ function asEvent(event: {
   data?: unknown;
   ports?: readonly MessagePort[];
 }): MessageEvent {
-  return { source: null, ports: [], ...event } as unknown as MessageEvent;
+  return { source: null, ports: [], ...event } as MessageEvent;
 }
 
 function createFakeFrame() {
-  const postMessage =
-    vi.fn<(data: unknown, origin: string, transfer?: readonly MessagePort[]) => void>();
-  const contentWindow = { postMessage };
-  const iframe = { contentWindow, addEventListener: vi.fn(), removeEventListener: vi.fn() };
-  return { iframe: iframe as unknown as HTMLIFrameElement, contentWindow, postMessage };
+  const iframe = document.body.appendChild(document.createElement("iframe"));
+  const contentWindow = iframe.contentWindow;
+  if (!contentWindow) throw new Error("jsdom iframe has no window");
+  const postMessage = vi.spyOn(contentWindow, "postMessage").mockImplementation(() => undefined);
+  return { iframe, contentWindow, postMessage };
 }
 
 function createFakePort() {
-  const postMessage = vi.fn<(data: unknown) => void>();
-  const close = vi.fn();
-  return { port: { postMessage, close } as unknown as MessagePort, postMessage, close };
+  const port = new MessageChannel().port1;
+  const postMessage = vi.spyOn(port, "postMessage").mockImplementation(() => undefined);
+  const close = vi.spyOn(port, "close").mockImplementation(() => undefined);
+  return { port, postMessage, close };
 }
 
 afterEach(() => {
+  document.body.replaceChildren();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -107,14 +110,11 @@ describe("connectFrame", () => {
     windowFake.dispatch({ origin: sdkOrigin, source: contentWindow, data: hello });
     await expect(linked).resolves.toBeInstanceOf(MessagePort);
     expect(postMessage).toHaveBeenCalledTimes(1);
-    const [initCall] = postMessage.mock.calls;
-    expect(initCall?.[0]).toEqual({
-      protocol: PROTOCOL_VERSION,
-      type: "frame.init",
-      frameId: boot.frameId,
-    });
-    expect(initCall?.[1]).toBe(sdkOrigin);
-    expect(initCall?.[2]).toHaveLength(1);
+    expect(postMessage.mock.calls[0]).toEqual([
+      { protocol: PROTOCOL_VERSION, type: "frame.init", frameId: boot.frameId },
+      sdkOrigin,
+      [expect.any(MessagePort)],
+    ]);
     expect(windowFake.listenerCount()).toBe(0);
     (await linked).close();
   });
@@ -123,7 +123,7 @@ describe("connectFrame", () => {
     const windowFake = createFakeWindow();
     vi.stubGlobal("window", windowFake.win);
     const { iframe } = createFakeFrame();
-    Object.defineProperty(iframe, "contentWindow", { value: null });
+    iframe.remove();
     const linked = connectFrame(iframe, { sdkOrigin, boot, signal: undefined });
     windowFake.dispatch({ origin: sdkOrigin, source: null, data: hello });
     expect(windowFake.listenerCount()).toBe(1);

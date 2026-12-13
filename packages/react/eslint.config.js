@@ -33,9 +33,4 @@ export default [
     files: ["src/**/*.test.{ts,tsx}", "src/test-utils/**"],
     rules: { "no-restricted-globals": "off", "no-restricted-imports": "off" },
   },
-  {
-    // The type test's subject is the package entry itself.
-    files: ["src/types.test-d.ts"],
-    rules: { "openpurchase/no-relative-index-import": "off" },
-  },
 ];

@@ -146,8 +146,10 @@ describe("parsePresentation", () => {
       Object.defineProperty(withGetter, 0, { enumerable: true, get: getter });
       expect(failure({ fonts: withGetter }).code).toBe("invalid_option");
       expect(getter).not.toHaveBeenCalled();
-      // eslint-disable-next-line no-sparse-arrays
-      expect(failure({ fonts: [{ family: "A" }, , { family: "B" }] }).code).toBe("invalid_option");
+      const withHole: unknown[] = [];
+      withHole[0] = { family: "A" };
+      withHole[2] = { family: "B" };
+      expect(failure({ fonts: withHole }).code).toBe("invalid_option");
     });
 
     it("still copies a plain array", () => {

@@ -6,7 +6,7 @@ import { createFrameRegistry } from "./frame-registry.js";
 
 const fakeLink = (): { link: ElementSiblingLink; close: ReturnType<typeof vi.fn> } => {
   const close = vi.fn();
-  return { link: { close } as unknown as ElementSiblingLink, close };
+  return { link: { close, request: vi.fn(), emit: vi.fn(), handle: vi.fn(), on: vi.fn() }, close };
 };
 
 describe("createFrameRegistry", () => {

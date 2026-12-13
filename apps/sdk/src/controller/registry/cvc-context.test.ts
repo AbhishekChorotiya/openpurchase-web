@@ -1,7 +1,6 @@
 // Tests for the brand forwarding from the number field to unbranded security code fields.
 import { describe, expect, it, vi } from "vitest";
 
-import type { ElementSiblingLink } from "../../shared/protocol/links.js";
 import { createCvcContext } from "./cvc-context.js";
 import { createFrameRegistry } from "./frame-registry.js";
 
@@ -19,7 +18,10 @@ function setup() {
       emit: (event: string, payload: unknown) => {
         (emits[id] ??= []).push([event, payload]);
       },
-    } as unknown as ElementSiblingLink);
+      request: vi.fn(),
+      handle: vi.fn(),
+      on: vi.fn(),
+    });
   };
   return { registry, emits, add, context: createCvcContext(registry) };
 }

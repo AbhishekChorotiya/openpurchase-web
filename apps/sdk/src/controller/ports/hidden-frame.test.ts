@@ -1,7 +1,6 @@
 // Tests for the shared hidden-frame runner and the 3DS method and authorize host methods built on it (jsdom).
 // @vitest-environment jsdom
 import type { ClockPort } from "@openpurchase/core/ports";
-import type { Logger } from "@openpurchase/core/telemetry";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createNextActionHost } from "./next-action-host.js";
@@ -38,7 +37,7 @@ function setup() {
   const host = createNextActionHost({
     link: { request: vi.fn() },
     clock,
-    logger: { log } as unknown as Logger,
+    logger: { log, flush: vi.fn(), destroy: vi.fn() },
     sdkOrigin: SDK_ORIGIN,
   });
   return { host, log, timers, fireAll };
@@ -157,7 +156,7 @@ describe("runThreeDsMethod", () => {
     const { host } = setup();
     const outcome = host.runThreeDsMethod(method("load"), { timeoutMs: 10_000, signal: signal() });
     const iframe = frame();
-    const win = iframe?.contentWindow as unknown as { location?: { href: string } };
+    const win = iframe?.contentWindow as { location?: { href: string } };
     win.location = { href: "about:blank" };
     iframe?.dispatchEvent(new Event("load"));
     expect(frame()).not.toBeNull();

@@ -4,7 +4,7 @@ import type { SessionSnapshot } from "@openpurchase/core/session";
 import * as z from "zod/mini";
 
 import { cardBrandSchema } from "../protocol/messages/card-brand.js";
-import { type Checked } from "../protocol/messages/checked.js";
+import { checked } from "../protocol/messages/checked.js";
 import { type Messages } from "../protocol/messages/maps.js";
 import { opErrorSchema } from "../protocol/envelope.js";
 import { secureFieldTypeSchema } from "../protocol/messages/field-types.js";
@@ -62,7 +62,7 @@ const savedPaymentMethodSchema = z.strictObject({
   requiresCvc: z.boolean(),
 });
 
-// Cast lets the schema's input type satisfy the NoSensitive check on the sending side.
+// `checked` lets the schema's input type satisfy the NoSensitive check on the sending side.
 const sessionSnapshotShape = z.object({
   id: z.string(),
   state: sessionStateSchema,
@@ -70,12 +70,9 @@ const sessionSnapshotShape = z.object({
   paymentMethods: z.array(paymentMethodSchema).check(z.maxLength(MAX_LIST_ITEMS)),
   savedPaymentMethods: z.array(savedPaymentMethodSchema).check(z.maxLength(MAX_LIST_ITEMS)),
 });
-const sessionSnapshotSchema = sessionSnapshotShape as unknown as Checked<
-  SessionSnapshot,
-  typeof sessionSnapshotShape
->;
+const sessionSnapshotSchema = checked<SessionSnapshot>()(sessionSnapshotShape);
 
-// Cast lets the schema's output type be the public ConfirmResult, whose `error` is tied to `status`.
+// `checked` lets the schema's output type be the public ConfirmResult, whose `error` is tied to `status`.
 const confirmResultShape = z.union([
   z.object({
     status: z.enum(["succeeded", "requires_capture", "processing"]),
@@ -87,26 +84,17 @@ const confirmResultShape = z.union([
     error: opErrorSchema,
   }),
 ]);
-const confirmResultSchema = confirmResultShape as unknown as Checked<
-  ConfirmResult,
-  typeof confirmResultShape
->;
+const confirmResultSchema = checked<ConfirmResult>()(confirmResultShape);
 
-// Cast lets the schema's output type carry the public `OpError`, whose `type` is a union.
+// `checked` lets the schema's output type carry the public `OpError`, whose `type` is a union.
 const refreshResultShape = z.strictObject({
   error: z.exactOptional(opErrorSchema),
 });
-const refreshResultSchema = refreshResultShape as unknown as Checked<
-  { error?: OpError },
-  typeof refreshResultShape
->;
+const refreshResultSchema = checked<{ error?: OpError }>()(refreshResultShape);
 
-// Cast: `RetrievePaymentResult` is the confirm result or a bare error.
+// `checked`: `RetrievePaymentResult` is the confirm result or a bare error.
 const retrieveResultShape = z.union([confirmResultSchema, z.object({ error: opErrorSchema })]);
-const retrieveResultSchema = retrieveResultShape as unknown as Checked<
-  RetrievePaymentResult,
-  typeof retrieveResultShape
->;
+const retrieveResultSchema = checked<RetrievePaymentResult>()(retrieveResultShape);
 
 // Frame ids are `el_` (element) or `ov_` (overlay) plus 16 to 32 lowercase hex characters; the patterns below are spelled inline, not shared, to keep the loader bundle small.
 const frameRefSchema = z.object({

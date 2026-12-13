@@ -7,6 +7,7 @@ import {
 } from "@openpurchase/core/session";
 import type { Logger } from "@openpurchase/core/telemetry";
 
+import { OpFailure } from "../../shared/protocol/rpc-channel.js";
 import type { createHostLink } from "../../shared/host-link/links.js";
 import { CLIENT_INFO, createBasePorts } from "../client-info.js";
 import type { EngineHolder } from "../engine-holder.js";
@@ -87,9 +88,8 @@ export function createSessionInitHandler(
         },
       }),
     });
-    // `OpError` is a value; thrown here it crosses the link and rejects initPaymentSession.
-    // eslint-disable-next-line @typescript-eslint/only-throw-error
-    if (!result.ok) throw result.error;
+    // The `OpError` crosses the link as a value and rejects initPaymentSession.
+    if (!result.ok) throw new OpFailure(result.error);
     engineHolder.set(result.value);
     publishSnapshots(result.value, host, registry);
     return result.value.snapshot.getState();

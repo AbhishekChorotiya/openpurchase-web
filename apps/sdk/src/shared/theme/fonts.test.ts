@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // Tests font validation: allowed origins, URL shape, reserved names, duplicates and loading failures.
 import { describe, expect, it, vi } from "vitest";
 
@@ -81,12 +82,13 @@ describe("loadFonts", () => {
   it("reports a font that fails to load and keeps the others", async () => {
     const added: unknown[] = [];
     const deleted: unknown[] = [];
-    const doc = {
-      fonts: {
-        add: (face: unknown) => added.push(face),
-        delete: (face: unknown) => deleted.push(face),
+    const doc = document.implementation.createHTMLDocument("");
+    Object.defineProperty(doc, "fonts", {
+      value: {
+        add: (face: FontFace) => added.push(face),
+        delete: (face: FontFace) => deleted.push(face),
       },
-    } as unknown as Document;
+    });
     vi.stubGlobal(
       "FontFace",
       class {

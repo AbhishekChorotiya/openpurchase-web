@@ -8,20 +8,11 @@ import { createThemeApplier } from "./presentation.js";
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  document.documentElement.removeAttribute("style");
 });
 
-// A document without constructable stylesheets, backed by jsdom's root element for the CSSOM writes.
+// A document without a window has no constructable stylesheets, so it takes the token-only CSSOM path.
 function legacyDocument(): Document {
-  return {
-    defaultView: {
-      CSSStyleSheet: class {
-        readonly isLegacy = true;
-      },
-    },
-    documentElement: document.documentElement,
-    fonts: { add: () => undefined, delete: () => undefined },
-  } as unknown as Document;
+  return document.implementation.createHTMLDocument("");
 }
 
 describe("applyTheme", () => {
@@ -30,58 +21,47 @@ describe("applyTheme", () => {
       tokens: { "color.action.primary": "#0a5" },
       parts: { input: { color: "red" } },
     });
-    const note = applyTheme(legacyDocument(), sheet, vars);
+    const doc = legacyDocument();
+    const note = applyTheme(doc, sheet, vars);
     expect(note).toContain("only token overrides");
-    expect(document.documentElement.style.getPropertyValue("--op-color-action-primary")).toBe(
-      "#0a5",
-    );
+    expect(doc.documentElement.style.getPropertyValue("--op-color-action-primary")).toBe("#0a5");
     // Parts are not applied: the fallback never creates a style element or a style rule.
-    expect(document.querySelectorAll("style")).toHaveLength(0);
-    expect(document.documentElement.getAttribute("style")).not.toContain("color: red");
-    expect(document.documentElement.getAttribute("style")).toBe("--op-color-action-primary: #0a5;");
+    expect(doc.querySelectorAll("style")).toHaveLength(0);
+    expect(doc.documentElement.getAttribute("style")).not.toContain("color: red");
+    expect(doc.documentElement.getAttribute("style")).toBe("--op-color-action-primary: #0a5;");
   });
 
   it("removes a token that a later update no longer sets", () => {
     const doc = legacyDocument();
     applyTheme(doc, "", new Map([["--op-radius-control", "1px"]]));
     applyTheme(doc, "", new Map());
-    expect(document.documentElement.style.getPropertyValue("--op-radius-control")).toBe("");
+    expect(doc.documentElement.style.getPropertyValue("--op-radius-control")).toBe("");
   });
 
   it("keeps one adopted sheet and replaces its text", () => {
-    const replaced: string[] = [];
-    class FakeSheet {
-      replaceSync(text: string) {
-        replaced.push(text);
-      }
-    }
-    const adopted: unknown[] = [];
-    const fakeDoc = {
-      defaultView: { CSSStyleSheet: FakeSheet },
-      get adoptedStyleSheets() {
-        return adopted;
-      },
-      set adoptedStyleSheets(value: unknown[]) {
-        adopted.splice(0, adopted.length, ...value);
-      },
-    } as unknown as Document;
-    expect(applyTheme(fakeDoc, "a", new Map())).toBeUndefined();
-    expect(applyTheme(fakeDoc, "b", new Map())).toBeUndefined();
-    expect(adopted).toHaveLength(1);
-    expect(replaced).toEqual(["a", "b"]);
+    const frame = document.body.appendChild(document.createElement("iframe"));
+    const doc = frame.contentDocument;
+    if (!doc) throw new Error("jsdom iframe has no document");
+    expect(applyTheme(doc, ".a { color: red }", new Map())).toBeUndefined();
+    expect(applyTheme(doc, ".b { color: blue }", new Map())).toBeUndefined();
+    expect(doc.adoptedStyleSheets).toHaveLength(1);
+    expect(doc.adoptedStyleSheets[0]?.cssRules).toHaveLength(1);
+    expect(doc.adoptedStyleSheets[0]?.cssRules[0]?.cssText).toContain(".b");
+    frame.remove();
   });
 });
 
 describe("createThemeApplier", () => {
   it("does nothing for an empty presentation until something was applied", async () => {
-    const applier = createThemeApplier(legacyDocument(), []);
+    const doc = legacyDocument();
+    const applier = createThemeApplier(doc, []);
     expect(await applier.apply({})).toEqual([]);
-    expect(document.documentElement.getAttribute("style")).toBeNull();
+    expect(doc.documentElement.getAttribute("style")).toBeNull();
     await applier.apply({ appearance: { tokens: { "radius.control": "2px" } } });
-    expect(document.documentElement.style.getPropertyValue("--op-radius-control")).toBe("2px");
+    expect(doc.documentElement.style.getPropertyValue("--op-radius-control")).toBe("2px");
     // `{}` resets: the earlier override is gone.
     await applier.apply({ appearance: {} });
-    expect(document.documentElement.style.getPropertyValue("--op-radius-control")).toBe("");
+    expect(doc.documentElement.style.getPropertyValue("--op-radius-control")).toBe("");
   });
 
   it("reports dropped items by name", async () => {

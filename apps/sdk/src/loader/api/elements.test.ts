@@ -533,7 +533,7 @@ describe("element update, focus, blur and clear", () => {
         element.update(bad as never);
       }).toThrow(expect.objectContaining({ code: "invalid_option" }) as Error);
     }
-    const expiry = setup().elements.create("cardExpiry") as unknown as {
+    const expiry = setup().elements.create("cardExpiry") as {
       update(o: object): void;
     };
     expect(() => {
@@ -577,7 +577,7 @@ describe("element update, focus, blur and clear", () => {
 
   it("focus reaches the iframe and the element, and does nothing while disabled", async () => {
     const setUp = setup();
-    const element = setUp.elements.create("cardNumber") as unknown as {
+    const element = setUp.elements.create("cardNumber") as {
       update(o: object): void;
       mount(t: string): void;
       focus(): void;
@@ -600,7 +600,7 @@ describe("element update, focus, blur and clear", () => {
 
   it("keeps a focus() made before linking and applies it once, after configure and options", async () => {
     const setUp = setup();
-    const element = setUp.elements.create("cardNumber") as unknown as {
+    const element = setUp.elements.create("cardNumber") as {
       update(o: object): void;
       mount(t: string): void;
       focus(): void;
@@ -625,7 +625,7 @@ describe("element update, focus, blur and clear", () => {
       },
     ]) {
       const setUp = setup();
-      const element = setUp.elements.create("cardNumber") as unknown as {
+      const element = setUp.elements.create("cardNumber") as {
         update(o: object): void;
         destroy(): void;
         mount(t: string): void;
@@ -687,14 +687,14 @@ describe("element update, focus, blur and clear", () => {
   it("skips an element that update disabled when auto-advancing", async () => {
     const setUp = setup();
     const a = setUp.elements.create("cardNumber");
-    const b = setUp.elements.create("cardExpiry") as unknown as { update(o: object): void };
+    const b = setUp.elements.create("cardExpiry") as { update(o: object): void };
     const c = setUp.elements.create("cardCvc");
     for (const [element, target] of [
       [a, "#a"],
       [b, "#b"],
       [c, "#c"],
     ] as const) {
-      (element as unknown as { mount(t: string): void }).mount(target);
+      (element as { mount(t: string): void }).mount(target);
     }
     await vi.waitFor(() => {
       expect(setUp.frames.map((frame) => frame.presented.length)).toEqual([1, 1, 1]);

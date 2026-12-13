@@ -5,12 +5,12 @@ import * as z from "zod/mini";
 
 import { cardBrandSchema } from "./card-brand.js";
 import { securePartSchema } from "./field-types.js";
-import type { Checked } from "./checked.js";
+import { checked } from "./checked.js";
 import type { Messages } from "./maps.js";
 import { sessionStateSchema } from "./session-state.js";
 import { cardValidationCodeSchema } from "./validation-codes.js";
 
-// Cast marks the card as Sensitive, so only a sibling link (both ends on the SDK origin) can carry it.
+// `checked` marks the card as Sensitive, so only a sibling link (both ends on the SDK origin) can carry it.
 const cardShape = z.strictObject({
   number: z.string().check(z.maxLength(32)),
   expiryMonth: z.string().check(z.maxLength(2)),
@@ -18,9 +18,9 @@ const cardShape = z.strictObject({
   cvc: z.string().check(z.maxLength(4)),
   holderName: z.exactOptional(z.string().check(z.maxLength(128))),
 });
-const cardSchema = cardShape as unknown as Checked<Sensitive<CardDetails>, typeof cardShape>;
+const cardSchema = checked<Sensitive<CardDetails>>()(cardShape);
 
-// SECURITY: same Sensitive cast; a split element answers only the parts it renders.
+// SECURITY: same Sensitive brand; a split element answers only the parts it renders.
 const partsShape = z.strictObject({
   cardNumber: z.exactOptional(z.string().check(z.maxLength(32))),
   cardExpiry: z.exactOptional(
@@ -32,7 +32,7 @@ const partsShape = z.strictObject({
   cardCvc: z.exactOptional(z.string().check(z.maxLength(4))),
   cardholderName: z.exactOptional(z.string().check(z.maxLength(128))),
 });
-const partsSchema = partsShape as unknown as Checked<Sensitive<SecureParts>, typeof partsShape>;
+const partsSchema = checked<Sensitive<SecureParts>>()(partsShape);
 
 const fieldErrorSchema = z.strictObject({
   field: securePartSchema,

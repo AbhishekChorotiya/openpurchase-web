@@ -20,7 +20,10 @@ import type {
 } from "@openpurchase/js";
 import { vi } from "vitest";
 
-type Listener = (event?: CardFieldChangeEvent) => void;
+interface Events {
+  ready: () => void;
+  change: (event: CardFieldChangeEvent) => void;
+}
 
 interface FakeElement {
   readonly type: SecureFieldType;
@@ -33,7 +36,8 @@ interface FakeElement {
   readonly focus: ReturnType<typeof vi.fn<() => void>>;
   readonly blur: ReturnType<typeof vi.fn<() => void>>;
   readonly clear: ReturnType<typeof vi.fn<() => void>>;
-  emit(type: "ready" | "change", event?: CardFieldChangeEvent): void;
+  emit(type: "ready"): void;
+  emit(type: "change", event: CardFieldChangeEvent): void;
 }
 
 interface FakeSession {
@@ -95,16 +99,21 @@ const FAKE_FORM_SCHEMA: FormSchema = {
   ],
 };
 
-export const CARD_METHOD = {
+export const CARD_METHOD: AvailablePaymentMethod = {
   type: "card",
-  experience: "inline",
-} as unknown as AvailablePaymentMethod;
+  category: "card",
+  saveSupport: "yes",
+  experience: ["sdk"],
+};
 
 function createFakeElement(
   type: SecureFieldType,
   options: CardCvcOptions | undefined,
 ): FakeElement {
-  const listeners = { ready: new Set<Listener>(), change: new Set<Listener>() };
+  const listeners: { [K in keyof Events]: Set<Events[K]> } = {
+    ready: new Set(),
+    change: new Set(),
+  };
   const unsubscribe = vi.fn<() => void>();
   const mount = vi.fn<(target: string | MountTarget) => void>();
   const destroy = vi.fn<() => void>();
@@ -112,7 +121,15 @@ function createFakeElement(
   const focus = vi.fn<() => void>();
   const blur = vi.fn<() => void>();
   const clear = vi.fn<() => void>();
-  const handle = {
+  function on<K extends keyof Events>(eventType: K, listener: Events[K]): () => void {
+    const set: Set<Events[K]> = listeners[eventType];
+    set.add(listener);
+    return () => {
+      unsubscribe();
+      set.delete(listener);
+    };
+  }
+  const handle: CardElement & CardFieldElement = {
     mount,
     unmount: vi.fn<() => void>(),
     destroy,
@@ -120,14 +137,8 @@ function createFakeElement(
     focus,
     blur,
     clear,
-    on(eventType: "ready" | "change", listener: Listener) {
-      listeners[eventType].add(listener);
-      return () => {
-        unsubscribe();
-        listeners[eventType].delete(listener);
-      };
-    },
-  } as unknown as CardElement & CardFieldElement;
+    on,
+  };
   return {
     type,
     options,
@@ -139,8 +150,9 @@ function createFakeElement(
     focus,
     blur,
     clear,
-    emit(eventType, event) {
-      for (const listener of listeners[eventType]) listener(event);
+    emit(eventType: "ready" | "change", event?: CardFieldChangeEvent) {
+      if (eventType === "ready") for (const listener of listeners.ready) listener();
+      else if (event) for (const listener of listeners.change) listener(event);
     },
   };
 }
@@ -174,7 +186,7 @@ function createFakeSession(): FakeSession {
     return element.handle;
   });
   const update = vi.fn<Elements["update"]>();
-  const elements = { create, update } as unknown as Elements;
+  const elements: Elements = { create, update };
   const elementsCall = vi.fn<PaymentSession["elements"]>(() => elements);
   // Like the real session: destroying notifies subscribers once with state `destroyed`.
   const destroy = vi.fn<() => void>(() => {
@@ -200,7 +212,7 @@ function createFakeSession(): FakeSession {
         return fake.state;
       },
       payment: {} as PaymentSession["payment"],
-      paymentMethods: [CARD_METHOD] as readonly AvailablePaymentMethod[],
+      paymentMethods: [CARD_METHOD],
       savedPaymentMethods: [] as readonly SavedPaymentMethod[],
       elements: elementsCall,
       confirm,

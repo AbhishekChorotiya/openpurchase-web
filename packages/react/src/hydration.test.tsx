@@ -33,7 +33,6 @@ describe("hydration", () => {
       </OpProvider>,
     );
     const container = document.createElement("div");
-    // eslint-disable-next-line openpurchase/no-html-sinks -- the server markup under test
     container.innerHTML = html;
     document.body.append(container);
 
@@ -71,7 +70,6 @@ describe("hydration", () => {
     const html = renderToString(server);
     expect(html).toContain("loading:none");
     const container = document.createElement("div");
-    // eslint-disable-next-line openpurchase/no-html-sinks -- the server markup under test
     container.innerHTML = html;
     document.body.append(container);
     const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -115,7 +113,6 @@ describe("hydration", () => {
       </OpProvider>
     );
     const container = document.createElement("div");
-    // eslint-disable-next-line openpurchase/no-html-sinks -- the server markup under test
     container.innerHTML = renderToString(
       <OpProvider op={Promise.resolve(null)}>
         <PaymentSessionProvider options={{ clientSecret: "secret_a" }}>

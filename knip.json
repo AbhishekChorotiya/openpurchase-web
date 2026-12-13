@@ -18,8 +18,7 @@
         ".storybook/*.ts",
         "src/**/*.stories.tsx"
       ],
-      "vite": false,
-      "ignoreDependencies": ["@formatjs/cli"]
+      "vite": false
     },
     "packages/react": {
       "entry": ["src/index.ts", "scripts/*.js", "*.config.js"],

@@ -1,6 +1,13 @@
 // Page-level watchers shared by the example specs.
 import { type Page, type Request } from "@playwright/test";
 
+declare global {
+  interface Window {
+    /** CSP violations the init script below records in the page. */
+    __cspViolations: string[];
+  }
+}
+
 /** Mock E1 (payment methods list): GET /payments/<id>/client on the mock backend. */
 const E1_PATH = /^\/payments\/[^/]+\/client$/;
 
@@ -52,7 +59,6 @@ export async function watchProblems(page: Page): Promise<PageProblems> {
   return {
     consoleErrors,
     pageErrors,
-    cspViolations: () =>
-      page.evaluate(() => (window as unknown as { __cspViolations: string[] }).__cspViolations),
+    cspViolations: () => page.evaluate(() => window.__cspViolations),
   };
 }

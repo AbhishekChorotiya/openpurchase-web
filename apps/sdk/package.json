@@ -28,7 +28,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@formatjs/cli": "catalog:",
+    "@formatjs/icu-messageformat-parser": "catalog:",
     "@openpurchase/js": "workspace:*",
     "@repo/eslint-config": "workspace:*",
     "@repo/tsconfig": "workspace:*",

@@ -75,9 +75,9 @@ export function connectFrame(
     };
     const onAbort = (): void => {
       cleanup();
-      // Like fetch: an aborted call rejects with the signal's reason.
-      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
-      reject(signal?.reason);
+      // Like fetch: an aborted call rejects with the signal's reason, whatever it is.
+      const reason: unknown = signal?.reason;
+      reject(reason);
     };
     const onMessage = (event: MessageEvent): void => {
       // Extracting this guard into a named function costs loader bytes, so it stays inline.
@@ -154,8 +154,7 @@ function postLinkHello(
   port: MessagePort,
 ): void {
   // Named child frames are reachable through a cross-origin parent (HTML WindowProxy rules).
-  const siblings = window.parent as unknown as Record<string, Window | undefined>;
-  siblings[`op-ctl-${boot.controllerId}`]?.postMessage(
+  window.parent[`op-ctl-${boot.controllerId}`]?.postMessage(
     {
       protocol: PROTOCOL_VERSION,
       type: "link.hello",

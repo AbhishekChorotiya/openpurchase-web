@@ -19,18 +19,18 @@ import type {
 import type { CSSProperties, Ref } from "react";
 import { expectTypeOf, test } from "vitest";
 
-import type {
-  CardCvcProps,
-  CardExpiryProps,
-  CardholderNameProps,
-  CardNumberProps,
-  CardProps,
-  OpProviderProps,
-  OpState,
-  PaymentSessionProviderProps,
-  PaymentSessionStatus,
-} from "./index.js";
-import { usePaymentMethods, usePaymentSession, useOpenPurchase } from "./index.js";
+import type { CardProps } from "./card.js";
+import type { CardCvcProps } from "./card-cvc.js";
+import type { CardExpiryProps } from "./card-expiry.js";
+import type { CardholderNameProps } from "./cardholder-name.js";
+import type { CardNumberProps } from "./card-number.js";
+import type { OpState } from "./op-context.js";
+import type { OpProviderProps } from "./op-provider.js";
+import type { PaymentSessionStatus } from "./payment-session-context.js";
+import type { PaymentSessionProviderProps } from "./payment-session-provider.js";
+import { useOpenPurchase } from "./use-open-purchase.js";
+import { usePaymentMethods } from "./use-payment-methods.js";
+import { usePaymentSession } from "./use-payment-session.js";
 
 test("element props forward core's option, event and handle types", () => {
   expectTypeOf<CardProps["options"]>().toEqualTypeOf<CardElementOptions | undefined>();
@@ -41,13 +41,10 @@ test("element props forward core's option, event and handle types", () => {
   expectTypeOf<CardNumberProps["options"]>().toEqualTypeOf<CardNumberOptions | undefined>();
   expectTypeOf<CardNumberProps["ref"]>().toEqualTypeOf<Ref<CardNumberElement> | undefined>();
   expectTypeOf<NonNullable<CardProps["options"]>>().toHaveProperty("showBrandIcon");
-  for (const props of [
-    null as unknown as CardExpiryProps,
-    null as unknown as CardholderNameProps,
-  ]) {
-    expectTypeOf(props.options).toEqualTypeOf<CardFieldOptions | undefined>();
-    expectTypeOf(props.ref).toEqualTypeOf<Ref<CardFieldElement> | undefined>();
-  }
+  expectTypeOf<CardExpiryProps["options"]>().toEqualTypeOf<CardFieldOptions | undefined>();
+  expectTypeOf<CardExpiryProps["ref"]>().toEqualTypeOf<Ref<CardFieldElement> | undefined>();
+  expectTypeOf<CardholderNameProps["options"]>().toEqualTypeOf<CardFieldOptions | undefined>();
+  expectTypeOf<CardholderNameProps["ref"]>().toEqualTypeOf<Ref<CardFieldElement> | undefined>();
   expectTypeOf<CardCvcProps["options"]>().toEqualTypeOf<CardCvcOptions | undefined>();
   expectTypeOf<
     Parameters<NonNullable<CardCvcProps["onChange"]>>[0]

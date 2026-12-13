@@ -18,8 +18,8 @@ catalog:
   # Browser E2E (apps/e2e). 1.66.0 is newer than the 3-day release age.
   "@playwright/test": 1.65.2
   "@csstools/css-tokenizer": ^4.0.3
-  # 6.23.4 is newer than the 3-day release age.
-  "@formatjs/cli": 6.23.3
+  # The build parses catalogs with the same parser version intl-messageformat uses at runtime.
+  "@formatjs/icu-messageformat-parser": 3.5.23
   "@formatjs/intl": ^6.2.1
   "@size-limit/file": ^14.3.0
   # Storybook packages move together; exact pins keep them on one release.

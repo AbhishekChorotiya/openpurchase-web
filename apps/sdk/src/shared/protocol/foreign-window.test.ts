@@ -7,8 +7,8 @@ import { listenToForeignWindow } from "./foreign-window.js";
 
 const schema = z.strictObject({ ok: z.literal(true) });
 const origin = "https://ddc.example";
-const source = { name: "frame" } as unknown as Window;
-const other = { name: "other" } as unknown as Window;
+const source = { name: "frame" } as Window;
+const other = { name: "other" } as Window;
 const controllers: AbortController[] = [];
 
 function listen(extra: Partial<Parameters<typeof listenToForeignWindow>[0]> = {}) {
@@ -56,7 +56,7 @@ describe("listenToForeignWindow", () => {
   });
 
   it("refuses to listen without a source window, so a null event.source cannot match", () => {
-    const { onMessage, onReject } = listen({ source: null as unknown as Window });
+    const { onMessage, onReject } = listen({ source: null });
     post({ ok: true }, null);
     expect(onMessage).not.toHaveBeenCalled();
     expect(onReject).toHaveBeenCalledWith("source");

@@ -1,8 +1,9 @@
 // Vite build for the controller, element and overlay HTML frames, output into the SDK's version folder.
-import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 
+import { parse } from "@formatjs/icu-messageformat-parser";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
@@ -13,10 +14,9 @@ const require = createRequire(import.meta.url);
 const CATALOG_IMPORT = /^@openpurchase\/assets\/locales\/(en|ar)\.json$/;
 const VIRTUAL_CATALOG = "\0op-catalog:";
 
-// The catalogs are parsed at build time (`formatjs compile --ast`, which also rejects malformed ICU), so the
+// The catalogs are parsed at build time (the ICU parser throws on malformed ICU), keyed in sorted order, so the
 // frames ship no ICU parser: the parser import inside intl-messageformat is pointed at its no-parser entry.
 function precompiledCatalogs() {
-  const formatjs = resolve(import.meta.dirname, "node_modules/.bin/formatjs");
   return {
     name: "op-precompiled-catalogs",
     enforce: "pre",
@@ -37,10 +37,13 @@ function precompiledCatalogs() {
         `@openpurchase/assets/locales/${id.slice(VIRTUAL_CATALOG.length)}.json`,
       );
       this.addWatchFile(file);
-      const ast = execFileSync(formatjs, ["compile", file, "--ast", "--format", "simple"], {
-        encoding: "utf8",
-      });
-      return `export default ${JSON.stringify(JSON.parse(ast))};`;
+      const messages = JSON.parse(readFileSync(file, "utf8"));
+      const ast = Object.fromEntries(
+        Object.keys(messages)
+          .sort()
+          .map((key) => [key, parse(messages[key])]),
+      );
+      return `export default ${JSON.stringify(ast)};`;
     },
   };
 }

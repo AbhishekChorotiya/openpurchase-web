@@ -3,7 +3,6 @@ import type { NextActionView, PresenterOutcome } from "@openpurchase/core/ports"
 import { markSensitive } from "@openpurchase/core/lib";
 import { describe, expect, it, vi } from "vitest";
 
-import type { OverlaySiblingLink } from "../../shared/protocol/links.js";
 import { createOverlayRegistry } from "../registry/overlay-registry.js";
 import { createOverlayPresenter } from "./overlay-presenter.js";
 
@@ -30,7 +29,9 @@ function setup(request = vi.fn().mockResolvedValue({ accepted: true })) {
       return off;
     }),
     close: vi.fn(),
-  } as unknown as OverlaySiblingLink;
+    request: vi.fn(),
+    handle: vi.fn(),
+  };
   registry.link("ov_a", link);
   const hostEmit = vi.fn();
   const presenter = createOverlayPresenter({ host: { request, emit: hostEmit }, registry });

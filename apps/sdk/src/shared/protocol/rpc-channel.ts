@@ -1,6 +1,11 @@
 // Wraps a MessagePort into a typed, schema-validated request/response + event channel.
 import type { NoSensitive } from "@openpurchase/core/lib";
-import { IntegrationError, type IntegrationErrorCode, isOpError } from "@openpurchase/core/public";
+import {
+  IntegrationError,
+  type IntegrationErrorCode,
+  isOpError,
+  type OpError,
+} from "@openpurchase/core/public";
 import type * as z from "zod/mini";
 
 import {
@@ -225,9 +230,9 @@ export function createRpcChannel<
         }, timeoutMs);
         const onAbort = (): void => {
           settle(() => {
-            // Like fetch: an aborted request rejects with the signal's reason.
-            // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
-            rejectRequest(signal?.reason);
+            // Like fetch: an aborted request rejects with the signal's reason, whatever it is.
+            const reason: unknown = signal?.reason;
+            rejectRequest(reason);
           });
         };
         const settle = (done: () => void): void => {
@@ -299,7 +304,15 @@ export class RpcError extends Error {
   }
 }
 
-function toErrorPayload(error: unknown): ErrorPayload {
+/** An expected failure thrown by a handler: it crosses the link as the `OpError` value and rejects the caller with it. */
+export class OpFailure extends Error {
+  constructor(readonly opError: OpError) {
+    super(opError.message);
+  }
+}
+
+function toErrorPayload(thrown: unknown): ErrorPayload {
+  const error = thrown instanceof OpFailure ? thrown.opError : thrown;
   if (error instanceof IntegrationError) {
     return { error: { code: error.code, message: error.message, name: error.name } };
   }
