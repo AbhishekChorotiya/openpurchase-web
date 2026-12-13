@@ -2,7 +2,8 @@
 import { IntegrationError } from "@openpurchase/core/public";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createHostLink, HandshakeError } from "../../shared/index.js";
+import { HandshakeError } from "../../shared/index.js";
+import { createHostLink } from "../../shared/protocol/host-links.js";
 import { retrievePayment } from "./retrieve-payment.js";
 
 const payment = { id: "pay_1", status: "succeeded", amount: 100, kind: "payment" } as const;

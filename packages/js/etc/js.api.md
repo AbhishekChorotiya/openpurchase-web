@@ -90,6 +90,7 @@ export type CardNumberUpdateOptions = ElementUpdateOptions<CardNumberOptions>;
 
 // @public
 export interface ConfirmParams {
+    readonly fields?: FormValues;
     readonly paymentMethod?: PaymentMethodInput;
     readonly returnUrl?: string;
     readonly signal?: AbortSignal;
@@ -134,6 +135,9 @@ export type ElementUpdateOptions<T> = {
 };
 
 // @public
+export type FieldId = string;
+
+// @public
 export interface FontSource {
     // (undocumented)
     readonly display?: "auto" | "block" | "swap" | "fallback" | "optional";
@@ -145,6 +149,85 @@ export interface FontSource {
     readonly style?: string;
     // (undocumented)
     readonly weight?: string;
+}
+
+// @public
+export type FormErrors = Readonly<Record<FieldId, FormFieldError>>;
+
+// @public
+export interface FormField {
+    readonly autocomplete?: string;
+    readonly composes?: readonly FieldId[];
+    readonly group?: "name" | "address" | "phone" | "shipping_address" | "shipping_phone";
+    // (undocumented)
+    readonly id: FieldId;
+    // (undocumented)
+    readonly kind: FormFieldKind;
+    readonly label: string;
+    // (undocumented)
+    readonly maxLength?: number;
+    readonly options?: readonly {
+        readonly value: string;
+        readonly label?: string;
+    }[];
+    // (undocumented)
+    readonly placeholder?: string;
+    // (undocumented)
+    readonly required: boolean;
+    // (undocumented)
+    readonly rules: readonly FormFieldRule[];
+}
+
+// @public
+export interface FormFieldError {
+    // (undocumented)
+    readonly code: "field_required" | "field_invalid";
+    // (undocumented)
+    readonly message: string;
+    readonly rule?: string;
+}
+
+// @public
+export type FormFieldKind = "name" | "text" | "email" | "phone" | "phone_country_code" | "country" | "state" | "select" | "date_of_birth";
+
+// @public
+export type FormFieldRule = {
+    readonly rule: "required";
+} | {
+    readonly rule: "max_length";
+    readonly value: number;
+} | {
+    readonly rule: "regex";
+    readonly pattern: string;
+} | {
+    readonly rule: "email";
+} | {
+    readonly rule: "phone";
+} | {
+    readonly rule: "name";
+} | {
+    readonly rule: "date_of_birth";
+};
+
+// @public
+export interface FormSchema {
+    readonly complete: boolean;
+    readonly dependsOnCountry?: FieldId;
+    readonly fields: readonly FormField[];
+    // (undocumented)
+    readonly paymentMethodType: PaymentMethodType;
+    readonly requiresSecureCardFields: boolean;
+    // (undocumented)
+    readonly version: 1;
+}
+
+// @public
+export type FormValues = Readonly<Record<FieldId, string>>;
+
+// @public
+export interface GetFormSchemaOptions {
+    readonly billingCountry?: string;
+    readonly savedPaymentMethodId?: string;
 }
 
 // @public
@@ -261,6 +344,7 @@ export interface PaymentSession {
     confirm(params?: ConfirmParams): Promise<ConfirmResult>;
     destroy(): void;
     elements(options?: ElementsOptions): Elements;
+    getFormSchema(paymentMethodType: PaymentMethodType, options?: GetFormSchemaOptions): Promise<FormSchema>;
     getSnapshot(): PaymentSessionSnapshot;
     readonly id: string;
     on(type: "paymentmethodschange", listener: (change: PaymentMethodsChange) => void): () => void;
@@ -276,6 +360,7 @@ export interface PaymentSession {
     readonly savedPaymentMethods: readonly SavedPaymentMethod[];
     readonly state: SessionState;
     subscribe(listener: () => void): () => void;
+    validateForm(paymentMethodType: PaymentMethodType, values: FormValues, options?: Pick<GetFormSchemaOptions, "savedPaymentMethodId">): Promise<FormErrors>;
 }
 
 // @public

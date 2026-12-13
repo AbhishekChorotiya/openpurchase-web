@@ -19,19 +19,19 @@ export {
 } from "./protocol/handshake.js";
 export { type ForeignRejection, listenToForeignWindow } from "./protocol/foreign-window.js";
 export {
-  createControllerLink,
   createControllerOverlayLink,
   createControllerSiblingLink,
   createElementHostLink,
   createElementSiblingLink,
   createHostElementLink,
-  createHostLink,
   createHostOverlayLink,
   createOverlayControllerLink,
   createOverlayHostLink,
   type ElementSiblingLink,
   type OverlaySiblingLink,
 } from "./protocol/links.js";
+// Type-only: the values live in protocol/host-links.ts so the host message schemas stay out of the shared chunk.
+export type { createControllerLink, createHostLink } from "./protocol/host-links.js";
 export {
   BACKEND_MESSAGE_MAX_BYTES,
   backendWireMessageSchema,

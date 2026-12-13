@@ -168,10 +168,25 @@ export function createRpcChannel<
     for (const listener of listeners.get(envelope.type) ?? []) listener(parsed.data);
   };
 
+  // An oversized request with an id gets an error reply, so the caller fails now, not on its timer.
+  // Only declared requests are answered, never replies or events; the payload is not read.
+  const replyTooLarge = (data: unknown, type: string): void => {
+    if (!lookup(incoming.requests, type)) return;
+    const { id, replyTo } = data as { id?: unknown; replyTo?: unknown };
+    if (typeof id !== "number" || replyTo !== undefined) return;
+    post(
+      replyError(
+        { protocol: PROTOCOL_VERSION, type, id, payload: undefined },
+        { error: { code: "too_large", message: `${type} is too large` } },
+      ),
+    );
+  };
+
   const onMessage = (event: MessageEvent): void => {
     const type = typeOf(event.data);
     if (isTooLarge(event.data, lookup(maxBytesByType, type) ?? MAX_MESSAGE_BYTES)) {
       report(type, "too_large");
+      replyTooLarge(event.data, type);
       return;
     }
     const envelope = envelopeSchema.safeParse(event.data);

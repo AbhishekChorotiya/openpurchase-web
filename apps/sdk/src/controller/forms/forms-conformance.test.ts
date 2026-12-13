@@ -269,7 +269,8 @@ async function start(connectors: readonly string[], options: StartOptions = {}):
           ),
         ),
     },
-    ...(options.isEnforced !== undefined && { enforceRequiredFields: options.isEnforced }),
+    // These cases are not about enforcement unless a test turns it on.
+    enforceRequiredFields: options.isEnforced ?? false,
   });
   if (!result.ok) throw new Error("expected the engine to load");
   const { value: engine } = result;

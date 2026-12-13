@@ -99,6 +99,7 @@ describe("the session engine with the recorded E1 and E2", () => {
         },
       },
       nextId: () => "req-1",
+      enforceRequiredFields: false,
       logger: { log: () => undefined, flush: () => undefined, destroy: () => undefined },
     };
     const result = await createSessionEngine(config);

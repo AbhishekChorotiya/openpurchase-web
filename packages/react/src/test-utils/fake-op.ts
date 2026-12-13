@@ -6,6 +6,8 @@ import type {
   CardFieldChangeEvent,
   CardFieldElement,
   Elements,
+  FormErrors,
+  FormSchema,
   MountTarget,
   OpenPurchase,
   PaymentMethodsChange,
@@ -61,6 +63,37 @@ export interface FakeSession {
   /** Publishes a new snapshot with the current fields (a refresh with equal content included). */
   publish(): void;
 }
+
+/** A realistic card billing form: an email and a country, both required. */
+export const FAKE_FORM_SCHEMA: FormSchema = {
+  version: 1,
+  paymentMethodType: "card",
+  requiresSecureCardFields: true,
+  complete: true,
+  dependsOnCountry: "billing.address.country",
+  fields: [
+    {
+      id: "email",
+      kind: "email",
+      required: true,
+      label: "Email",
+      autocomplete: "email",
+      rules: [{ rule: "required" }, { rule: "email" }],
+    },
+    {
+      id: "billing.address.country",
+      kind: "country",
+      required: true,
+      label: "Country",
+      options: [
+        { value: "US", label: "United States" },
+        { value: "DE", label: "Germany" },
+      ],
+      autocomplete: "country",
+      rules: [{ rule: "required" }],
+    },
+  ],
+};
 
 export const CARD_METHOD = {
   type: "card",
@@ -171,6 +204,22 @@ export function createFakeSession(): FakeSession {
       savedPaymentMethods: [] as readonly SavedPaymentMethod[],
       elements: elementsCall,
       confirm,
+      getFormSchema: vi.fn<PaymentSession["getFormSchema"]>(() =>
+        Promise.resolve(FAKE_FORM_SCHEMA),
+      ),
+      // A field with no value is `field_required`; the fake checks nothing else.
+      validateForm: vi.fn<PaymentSession["validateForm"]>((...[, values]) =>
+        Promise.resolve(
+          Object.fromEntries(
+            FAKE_FORM_SCHEMA.fields
+              .filter((field) => field.required && !values[field.id])
+              .map((field) => [
+                field.id,
+                { code: "field_required", message: "This field is required." },
+              ]),
+          ) as FormErrors,
+        ),
+      ),
       refresh: vi.fn(() => Promise.resolve({})),
       // A plain function: React passes it unbound, like the real session's.
       subscribe(listener) {

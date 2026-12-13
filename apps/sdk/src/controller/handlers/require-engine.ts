@@ -4,7 +4,7 @@ import type { SessionEngine } from "@openpurchase/core/session";
 
 export function requireEngine(
   getEngine: () => SessionEngine | undefined,
-  caller: "session.confirm" | "session.refresh",
+  caller: "session.confirm" | "session.refresh" | "form.schema" | "form.validate",
 ): SessionEngine {
   const engine = getEngine();
   if (!engine) {

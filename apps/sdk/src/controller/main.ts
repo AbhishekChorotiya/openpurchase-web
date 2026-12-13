@@ -5,20 +5,23 @@ import { createIdGenerator } from "@openpurchase/core/lib";
 
 import {
   acceptHostLink,
-  createHostLink,
   type FrameBootParams,
   isAllowedApiOrigin,
   parseBootParams,
   type RejectedMessage,
 } from "../shared/index.js";
+import { createHostLink } from "../shared/protocol/host-links.js";
 import { CLIENT_INFO, createBasePorts } from "./client-info.js";
 import { createEngineHolder } from "./engine-holder.js";
 import { browserClock, browserRandom } from "./ports/browser-ports.js";
 import { createCredentialClaim } from "./handlers/credential-claim.js";
+import { createFormSchemaHandler } from "./handlers/form-schema.js";
+import { createFormValidateHandler } from "./handlers/form-validate.js";
 import { createPaymentRetrieveHandler } from "./handlers/payment-retrieve.js";
 import { createSessionConfirmHandler } from "./handlers/session-confirm.js";
 import { createSessionInitHandler } from "./handlers/session-init.js";
 import { createSessionRefreshHandler } from "./handlers/session-refresh.js";
+import { createFormLabels } from "./messages/form-labels.js";
 import { createOverlayPresenter } from "./providers/overlay-presenter.js";
 import { createCvcContext } from "./registry/cvc-context.js";
 import { createFrameRegistry } from "./registry/frame-registry.js";
@@ -77,19 +80,23 @@ function startController(boot: FrameBootParams): void {
     const host = createHostLink(port, reportRejection);
     const presenter = createOverlayPresenter({ host, registry: overlayRegistry });
 
-    host.handle(
-      "session.init",
-      createSessionInitHandler({
-        host,
-        presenter,
-        registry,
-        engineHolder,
-        claimCredential,
-        nextId,
-        logger,
-        sdkOrigin,
-      }),
-    );
+    // Form texts follow the locale of the session that was created; English until then.
+    let formMessages = createFormLabels("en");
+    const initSession = createSessionInitHandler({
+      host,
+      presenter,
+      registry,
+      engineHolder,
+      claimCredential,
+      nextId,
+      logger,
+      sdkOrigin,
+    });
+    host.handle("session.init", async (request) => {
+      const snapshot = await initSession(request);
+      formMessages = createFormLabels(request.locale);
+      return snapshot;
+    });
 
     // SECURITY: a credential-carrying message like session.init; the shared claim keeps it to one use per frame.
     host.handle(
@@ -118,12 +125,25 @@ function startController(boot: FrameBootParams): void {
 
     host.handle(
       "session.confirm",
-      createSessionConfirmHandler(engineHolder.get, registry, () => {
-        presenter.release();
-      }),
+      createSessionConfirmHandler(
+        engineHolder.get,
+        registry,
+        () => formMessages,
+        () => {
+          presenter.release();
+        },
+      ),
     );
 
     host.handle("session.refresh", createSessionRefreshHandler(engineHolder.get));
+    host.handle(
+      "form.schema",
+      createFormSchemaHandler(engineHolder.get, () => formMessages),
+    );
+    host.handle(
+      "form.validate",
+      createFormValidateHandler(engineHolder.get, () => formMessages),
+    );
 
     host.on("frame.gone", ({ frameId }) => {
       siblingLinks.forget(frameId);

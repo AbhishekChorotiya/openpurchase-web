@@ -180,6 +180,7 @@ describe("session-init with the real engine", () => {
     vi.mocked(createSessionEngine).mockImplementation((config) =>
       real.createSessionEngine({
         ...config,
+        enforceRequiredFields: false,
         ports: {
           ...config.ports,
           http: {

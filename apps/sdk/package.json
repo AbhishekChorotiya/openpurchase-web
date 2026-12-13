@@ -12,7 +12,7 @@
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint .",
     "test": "vitest run",
-    "size": "size-limit",
+    "size": "size-limit && node scripts/check-chunks.js",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build --quiet"
   },

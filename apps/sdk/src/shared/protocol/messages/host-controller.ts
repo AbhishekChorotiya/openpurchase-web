@@ -6,6 +6,7 @@ import * as z from "zod/mini";
 import { opErrorSchema } from "../envelope.js";
 import { cardBrandSchema } from "./card-brand.js";
 import { secureFieldTypeSchema } from "./field-types.js";
+import { fieldValuesSchema, formRequests } from "./host-controller-forms.js";
 import type { Messages } from "./maps.js";
 import { sessionStateSchema } from "./session-state.js";
 
@@ -142,6 +143,7 @@ export const hostToController = {
             cvcFrameId: z.exactOptional(z.string().check(z.regex(/^el_[0-9a-f]{16,32}$/))),
           }),
         ),
+        fields: z.exactOptional(fieldValuesSchema),
       }),
       response: confirmResultSchema,
     },
@@ -149,6 +151,7 @@ export const hostToController = {
       request: z.strictObject({}),
       response: refreshResultSchema,
     },
+    ...formRequests,
   },
   events: {
     "frame.gone": frameRefSchema,

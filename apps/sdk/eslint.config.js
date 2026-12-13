@@ -82,6 +82,11 @@ export default [
       shared: [],
     },
     policies: [
+      // The link factories carry the host message schemas, so they stay out of the shared barrel (and its chunk); the barrel re-exports only their types.
+      {
+        from: { element: { type: ["loader", "controller"] } },
+        allow: { to: { element: { type: "shared", fileInternalPath: "protocol/host-links.ts" } } },
+      },
       // The catalog-list sync test compares i18n's list with the loader's; nothing else may cross.
       {
         from: { element: { type: "i18n", fileInternalPath: "resolve.test.ts" } },

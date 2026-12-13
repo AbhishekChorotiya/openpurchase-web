@@ -9,7 +9,6 @@ import {
   overlayToController,
   VIEW_SHOW_MAX_BYTES,
 } from "./messages/controller-overlay.js";
-import { controllerToHost, hostToController } from "./messages/host-controller.js";
 import { elementToHost, hostToElement } from "./messages/host-element.js";
 import { hostToOverlay, overlayToHost } from "./messages/host-overlay.js";
 import { PRESENTATION_MAX_BYTES } from "./messages/presentation.js";
@@ -36,25 +35,7 @@ export type OverlaySiblingLink = RpcChannel<
   true
 >;
 
-// Host links are NoSensitive; sibling links (both ends on the SDK origin) may carry Sensitive.
-export function createControllerLink(port: MessagePort, onReject?: OnReject) {
-  return createRpcChannel<typeof controllerToHost, typeof hostToController>(port, {
-    name: "host-controller",
-    incoming: controllerToHost,
-    outgoing: hostToController,
-    onReject,
-  });
-}
-
-export function createHostLink(port: MessagePort, onReject?: OnReject) {
-  return createRpcChannel<typeof hostToController, typeof controllerToHost>(port, {
-    name: "host-controller",
-    incoming: hostToController,
-    outgoing: controllerToHost,
-    onReject,
-  });
-}
-
+// The host ↔ controller link lives in host-links.ts. Sibling links (both ends on the SDK origin) may carry Sensitive.
 // The loader's end of the link to an element frame; `createElementHostLink` is the frame's end.
 export function createHostElementLink(port: MessagePort, onReject?: OnReject) {
   return createRpcChannel<typeof elementToHost, typeof hostToElement>(port, {

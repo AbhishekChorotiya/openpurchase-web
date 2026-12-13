@@ -26,7 +26,7 @@ afterEach(() => {
   for (const cleanup of cleanups.splice(0)) cleanup();
 });
 
-function createPair() {
+function createPair(responderMaxBytes?: Readonly<Record<string, number>>) {
   const { port1, port2 } = new MessageChannel();
   const callerRejections: RejectedMessage[] = [];
   const responderRejections: RejectedMessage[] = [];
@@ -40,6 +40,7 @@ function createPair() {
     name: "responder",
     incoming: callerSends,
     outgoing: responderSends,
+    ...(responderMaxBytes && { maxBytesByType: responderMaxBytes }),
     onReject: (rejection) => responderRejections.push(rejection),
   });
   cleanups.push(() => {
@@ -292,6 +293,51 @@ describe("createRpcChannel", () => {
           { channel: "raw-peer", type: "note.sent", reason: "too_large" },
         ]);
     }
+  });
+
+  it("rejects an oversized request within 1 s instead of waiting for its timer", async () => {
+    const { caller, responder, responderRejections } = createPair({ "math.add": 10 });
+    const handler = vi.fn(() => ({ sum: 0 }));
+    responder.handle("math.add", handler);
+    const started = Date.now();
+    await expect(caller.request("math.add", { a: 1, b: 2 }, { timeoutMs: 60_000 })).rejects.toThrow(
+      expect.objectContaining({ code: "too_large" }) as Error,
+    );
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(handler).not.toHaveBeenCalled();
+    expect(responderRejections).toEqual([
+      { channel: "responder", type: "math.add", reason: "too_large" },
+    ]);
+  });
+
+  it("does not answer an oversized event or reply", async () => {
+    const { channel, peer } = createRawPair({ "note.sent": 10, "math.add": 10 });
+    const received: unknown[] = [];
+    peer.onmessage = (event: MessageEvent) => received.push(event.data);
+    channel.handle("math.add", () => ({ sum: 0 }));
+    peer.postMessage({
+      protocol: PROTOCOL_VERSION,
+      type: "note.sent",
+      id: 1,
+      payload: { text: "x" },
+    });
+    peer.postMessage({
+      protocol: PROTOCOL_VERSION,
+      type: "math.add",
+      id: 2,
+      replyTo: 9,
+      payload: {},
+    });
+    peer.postMessage({
+      protocol: PROTOCOL_VERSION,
+      type: "math.add",
+      id: 3,
+      payload: { a: 1, b: 2 },
+    });
+    await vi.waitFor(() => {
+      expect(received).toHaveLength(1);
+    });
+    expect(received[0]).toMatchObject({ type: "math.add", replyTo: 3, isError: true });
   });
 
   it("reports unserializable data as too_large", async () => {

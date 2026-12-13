@@ -1,8 +1,8 @@
 // Tests for the session proxy: confirm (request shape, saved card, timeout, abort), refresh, events and saved methods.
-import { IntegrationError, type PaymentStatus } from "@openpurchase/core/public";
+import { IntegrationError, type FormSchema, type PaymentStatus } from "@openpurchase/core/public";
 import { afterEach, describe, expect, it, type Mock, vi } from "vitest";
 
-import { createHostLink } from "../../shared/index.js";
+import { createHostLink } from "../../shared/protocol/host-links.js";
 import type { PresentationStore } from "../presentation/presentation-store.js";
 import { initPaymentSession } from "./payment-session-proxy.js";
 
@@ -654,5 +654,220 @@ describe("session.subscribe() and getSnapshot()", () => {
         expect.objectContaining({ code: "invalid_option" }) as Error,
       );
     }
+  });
+});
+
+const schema: FormSchema = {
+  version: 1,
+  paymentMethodType: "card",
+  requiresSecureCardFields: true,
+  complete: true,
+  fields: [],
+};
+const invalidOption = expect.objectContaining({ code: "invalid_option" }) as Error;
+const SENTINEL = "sentinel-value-7731";
+
+describe("session.getFormSchema()", () => {
+  it("sends only the options that were given", async () => {
+    const session = await open();
+    const seen: unknown[] = [];
+    end().handle("form.schema", (request) => {
+      seen.push(request);
+      return schema;
+    });
+    await session.getFormSchema("card");
+    await session.getFormSchema("card", { billingCountry: undefined } as never);
+    await session.getFormSchema("card", { billingCountry: "DE", savedPaymentMethodId: "tok_1" });
+    expect(seen).toEqual([
+      { paymentMethodType: "card" },
+      { paymentMethodType: "card" },
+      { paymentMethodType: "card", billingCountry: "DE", savedPaymentMethodId: "tok_1" },
+    ]);
+    expect(Object.hasOwn(seen[1] as object, "billingCountry")).toBe(false);
+  });
+
+  it("refuses an unknown, empty or non-string option, naming the option and never the value", async () => {
+    const session = await open();
+    const handler = vi.fn(() => schema);
+    end().handle("form.schema", handler);
+    const calls = [
+      { fields: { email: SENTINEL } },
+      { billingCountry: "" },
+      { billingCountry: 5 },
+      { savedPaymentMethodId: {} },
+    ];
+    for (const options of calls) {
+      const error: unknown = await session
+        .getFormSchema("card", options as never)
+        .catch((e: unknown) => e as Error);
+      expect(error).toMatchObject({ code: "invalid_option" });
+      expect((error as Error).message).not.toContain(SENTINEL);
+    }
+    await expect(session.getFormSchema("card", { billingCountry: "" })).rejects.toThrow(
+      "billingCountry",
+    );
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("throws session_destroyed after destroy()", async () => {
+    const session = await open();
+    session.destroy();
+    await expect(session.getFormSchema("card")).rejects.toMatchObject({
+      code: "session_destroyed",
+    });
+  });
+
+  it("throws session_destroyed, not a retryable error, when destroy() runs during the wait", async () => {
+    const session = await open();
+    end().handle("form.schema", () => new Promise<never>(() => undefined));
+    const pending = session.getFormSchema("card");
+    session.destroy();
+    await expect(pending).rejects.toMatchObject({ code: "session_destroyed" });
+  });
+
+  it("maps a too_large reply to invalid_option", async () => {
+    const session = await open();
+    // Over the 64 KiB cap of form.schema, so the controller link answers `too_large`.
+    await expect(session.getFormSchema("x".repeat(70_000) as never)).rejects.toMatchObject({
+      code: "invalid_option",
+    });
+  });
+
+  it("gives up after FORM_TIMEOUT_MS as a retryable internal error", async () => {
+    vi.useFakeTimers();
+    const session = await open();
+    end().handle("form.schema", () => new Promise(() => undefined));
+    const pending = session.getFormSchema("card");
+    const outcome = expect(pending).rejects.toMatchObject({
+      code: "internal_error",
+      isRetryable: true,
+    });
+    await vi.advanceTimersByTimeAsync(15_000);
+    await outcome;
+  });
+});
+
+describe("session.validateForm()", () => {
+  it("sends the values and the saved card id and returns the errors", async () => {
+    const session = await open();
+    const seen: unknown[] = [];
+    end().handle("form.validate", (request) => {
+      seen.push(request);
+      return { email: { code: "field_invalid", message: "m" } };
+    });
+    await expect(
+      session.validateForm("card", { email: "x" }, { savedPaymentMethodId: "tok_1" }),
+    ).resolves.toEqual({ email: { code: "field_invalid", message: "m" } });
+    expect(seen).toEqual([
+      {
+        paymentMethodType: "card",
+        savedPaymentMethodId: "tok_1",
+        values: { email: "x" },
+      },
+    ]);
+  });
+
+  it("refuses bad values without sending, and never echoes a key or value", async () => {
+    const session = await open();
+    const handler = vi.fn(() => ({}));
+    end().handle("form.validate", handler);
+    const toomany = Object.fromEntries([...Array(33).keys()].map((i) => [`k${String(i)}`, "v"]));
+    const bad: unknown[] = [
+      null,
+      [],
+      new Map(),
+      { email: SENTINEL, other: 5 },
+      { [SENTINEL.repeat(4)]: "v" },
+      { email: SENTINEL.repeat(30) },
+      { "": "v" },
+      toomany,
+      Object.fromEntries([...Array(32).keys()].map((i) => [`k${String(i)}`, '"'.repeat(512)])), // escaping doubles it past the 24 KiB cap
+    ];
+    for (const values of bad) {
+      const error: unknown = await session
+        .validateForm("card", values as never)
+        .catch((e: unknown) => e as Error);
+      expect(error).toEqual(invalidOption);
+      expect((error as Error).message).not.toContain(SENTINEL);
+    }
+    await expect(session.validateForm("card", {}, { bogus: "x" } as never)).rejects.toMatchObject({
+      code: "invalid_option",
+    });
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("sends a __proto__ key as data and rejects an object with another prototype", async () => {
+    const session = await open();
+    const seen: unknown[] = [];
+    end().handle("form.validate", ({ values }) => {
+      seen.push(values);
+      return {};
+    });
+    await session.validateForm("card", JSON.parse('{"__proto__":"x"}') as never);
+    expect(seen).toHaveLength(1);
+    expect(({} as { x?: unknown }).x).toBeUndefined();
+    class Custom {
+      readonly x = 1;
+    }
+    await expect(session.validateForm("card", new Custom() as never)).rejects.toEqual(
+      invalidOption,
+    );
+  });
+});
+
+describe("session.confirm({ fields })", () => {
+  it("sends fields to the controller", async () => {
+    const session = await open();
+    const seen: unknown[] = [];
+    end().handle("session.confirm", (request) => {
+      seen.push(request);
+      return { status: "succeeded", payment };
+    });
+    await session.confirm({ fields: { email: "a@b.c" } });
+    expect(seen).toEqual([{ fields: { email: "a@b.c" } }]);
+  });
+
+  it("refuses bad fields without sending", async () => {
+    const session = await open();
+    const handler = vi.fn(() => ({ status: "succeeded" as const, payment }));
+    end().handle("session.confirm", handler);
+    await expect(session.confirm({ fields: { email: 5 } as never })).rejects.toEqual(invalidOption);
+    await expect(session.confirm({ fields: "x" as never })).rejects.toEqual(invalidOption);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("maps a too_large reply to invalid_option, not payment_outcome_unknown", async () => {
+    const session = await open();
+    // Over the 32 KiB cap of session.confirm, so the controller link answers `too_large`.
+    await expect(
+      session.confirm({ returnUrl: `https://m.example/${"a".repeat(40_000)}` }),
+    ).rejects.toEqual(invalidOption);
+  });
+
+  describe("dev warning", () => {
+    it("names ignored ids that look like field ids, and only counts the others", async () => {
+      const session = await open();
+      end().handle("form.schema", () => ({
+        ...schema,
+        fields: [{ id: "email", kind: "email", required: true, label: "Email", rules: [] }],
+      }));
+      end().handle("session.confirm", () => ({ status: "succeeded", payment }));
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      try {
+        await session.confirm({ fields: { email: "a", nope: "b" } });
+        expect(warn).not.toHaveBeenCalled(); // nothing rendered yet: nothing to compare with
+        await session.getFormSchema("card");
+        await session.confirm({ fields: { email: "a", "billing.zip": "b" } });
+        expect(warn).toHaveBeenCalledTimes(1);
+        expect(String(warn.mock.calls[0]?.[0])).toContain("billing.zip");
+        await session.confirm({ fields: { email: "a", [`Z${SENTINEL}`]: "b" } });
+        expect(String(warn.mock.calls[1]?.[0])).toContain("1 ids");
+        expect(String(warn.mock.calls[1]?.[0])).not.toContain(SENTINEL);
+        await session.confirm({ fields: { email: "a" } });
+        expect(warn).toHaveBeenCalledTimes(2);
+      } finally {
+        warn.mockRestore();
+      }
+    });
   });
 });
