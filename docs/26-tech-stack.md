@@ -130,7 +130,7 @@ There are two kinds of state, and each gets the tool built for it:
 
 Our forms are **built at runtime from server configuration** ([24](./24-form-builder.md)). The framework-neutral part is our own core code, not a library: the provider-neutral form builder (`core/forms`) plans the fields, validates values (`validateForm`) and turns them into request writes, and a field-config provider (Superposition today) supplies the fields (ADR-038). The controller and the headless `validateForm()` use it directly.
 
-- **`react-hook-form`** holds form state in the React frames that render forms (the form frame and `address` element from M2 step 3b, the payment element's method forms in step 4). One `useForm` per rendered form, uncontrolled inputs registered through React Aria components, and a small resolver that calls core `validateForm`, so the UI, the headless API and the confirm-time check use the same rules. Dependent fields (country → state) use `watch`.
+- **`react-hook-form`** (`^7.93.0`, pinned in the web catalog; 12.7 kB brotli in its own `form-rhf` chunk that the element and overlay graphs never load) holds form state in the React frames that render forms (the form frame and `address` element from M2 step 3b, the payment element's method forms in step 4). One `useForm` per rendered form, uncontrolled inputs registered through React Aria components, and a small resolver that calls core `validateForm`, so the UI, the headless API and the confirm-time check use the same rules. Dependent fields (country → state) use `watch`.
 - React Native uses `react-hook-form` too, over the same core engine.
 - The card element keeps its own state for now (masking and secure collection); moving it is a separate decision.
 

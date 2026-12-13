@@ -28,6 +28,8 @@ The unit layer is running in core (lib, readers, credential parsing, failure map
 | Performance | size-limit running; Lighthouse later | size-limit, Lighthouse CI | `openpurchase.js` limit, size regressions, load targets |
 | SSR | Import smoke running (Node 26 + 22.12); example apps later | Node + edge import smoke tests, example apps (doc 27 §9) | server import safety, hydration |
 
+**Address element e2e (M2 step 3b, `apps/e2e/specs/address-element.spec.ts`, 13 tests):** card plus address confirm on a billing-required profile; US shows state, DE hides it; prefilled email hidden and the root email written; refusal with zero confirm POSTs; pay right after a country change (recompile debounce); saved card with a blank element; accessible names, group name, Tab order, error focus; `ar` (dir, lang, Arabic labels, email `dir=ltr`); a PII sentinel recorder on the merchant page. The recorder proves the host link and window messages only (page-side `postMessage`, `MessagePort` and resource URLs); the sibling-link guarantee is the `Sensitive` typing and the unit tests.
+
 ## 3. Mock backend
 
 The playground has a mock backend: part of the playground's Express server (`apps/playground/server/mock-backend.ts`, on the playground origin) that keeps payments in memory and answers with real sandbox responses, recorded by `server/capture.ts` with the headers the SDK sends from Safari (ids, keys and wallet tokens replaced). It will be able to return any `next_action` and any Superposition config (today: E1, E2, E5, wallet session tokens, payment create with a chosen scenario, and the backend's error envelope). This lets us develop every flow without connector access. Unit and component tests may use MSW with the same fixtures.

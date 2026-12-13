@@ -433,9 +433,15 @@ type ConfirmResult =
 
 ### 7.4 Billing precedence (merged, last wins)
 
-`payment.billing` (server) → `element.defaultValues.billing` → values typed in the element → `confirm({ billing })`.
+Per field id, last wins: the server's value → the address element's `defaultValues` → `confirm({ fields })` → what the customer typed or cleared in the address element. The element wins for the ids it renders (ADR-044):
 
-Fields that the server already has are hidden from the form (doc 24 §6).
+- A rendered id the customer changed always wins, including a blank one: an emptied optional field is not refilled from the server's value.
+- A rendered id the customer did not change keeps its seed (the `defaultValues` or the server's value); a `confirm({ fields })` value for that id wins over the seed.
+- `confirm({ fields })` alone supplies the ids the element does not render.
+- A saved card does not use the element: its entries are neither validated nor sent.
+- If the element is mounted but does not answer in time, `confirm` resolves `requires_payment_method` (retryable) instead of paying with defaults.
+
+Fields that the server already has are hidden from the form (doc 24 §6). `confirm({ billing })` is deferred (ADR-044).
 
 ## 8. Errors
 

@@ -124,7 +124,7 @@ apps/
 │     │  └─ api-origin.ts                 allowed API origins (loader and controller both check)
 │     ├─ config/                          build-config.d.ts (build-time defines)
 │     ├─ types/                           ambient types for Apple Pay JS, Google Pay, PayPal, …
-│     └─ html/                            controller.html, element.html, overlay.html (+ build-time prerendered skeletons)
+│     └─ html/                            controller.html, element.html, form.html, overlay.html (+ build-time prerendered skeletons)
 └─ playground/
 packages/
 ├─ js/                                    @openpurchase/js: loadOpenPurchase() + re-export of the public types from @openpurchase/core/public (SSR-safe)

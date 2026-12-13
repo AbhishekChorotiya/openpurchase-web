@@ -44,6 +44,7 @@
 
 - `OP_SDK_ORIGIN=https://pay.example.com OP_API_ORIGINS='{"dev":…,"integ":…,"snd":…,"prd":"https://api.example.com"}' pnpm --filter @openpurchase/sdk build:release` produces a static folder (`apps/sdk/dist/v<version>/`).
 - A self-hosted backend needs its own SDK build: `apiBaseUrl` accepts only the build's `OP_API_ORIGINS`.
+- All four frame documents (`controller.html`, `element.html`, `form.html`, `overlay.html`) get the same CSP and caching headers; the local dev server (`apps/sdk/scripts/dev.js`, `frameCsp()`) and the CDN header path rule treat `form.html` like `element.html`.
 - Header examples (CSP, Permissions-Policy, caching) for nginx, CloudFront and Cloudflare are in `deploy/examples/`.
 - No telemetry leaves the deployment unless an endpoint is configured.
 

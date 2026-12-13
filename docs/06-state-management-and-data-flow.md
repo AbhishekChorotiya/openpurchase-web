@@ -143,7 +143,11 @@ keystroke ─► secure field local state ─► core validation ─► field st
    └─► field.state ─► engine (BIN prefix → eligibility / co-badge, P1)
 ```
 
-### 5.4 Confirm with the payment element
+### 5.4 Confirm with the address element (built, M2 step 3b)
+
+`session.confirm` compiles and validates first (zero requests on a refusal). For a new card with an address element mounted, the controller then asks the form frame (`form.collect`) and merges per id: the server's value, the `defaultValues`, `confirm({ fields })`, then the customer's entries in the element for the ids it renders ([07 §7.4](./07-merchant-api.md#74-billing-precedence-merged-last-wins), ADR-044). The frame validates with the same core `validateForm`; if it refuses, the controller calls `form.errors`, the loader focuses the frame and `confirm` resolves `requires_payment_method` with the first refused field. A live frame that does not answer in time resolves the same way (retryable, no field id); a closed frame is skipped; a saved card never asks. Prefill (the server's billing and email) is the lowest layer and is shown as the frame's defaults only.
+
+### 5.4a Confirm with the payment element (planned, M2 step 4)
 
 ```
 session.confirm() ─► engine collecting:

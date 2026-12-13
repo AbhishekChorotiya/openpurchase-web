@@ -174,6 +174,8 @@ created ──init──► loading ──► ready ⇄ busy(flow) ──► com
 | Next action views | ✓ (only with `nextActionUi: 'merchant'`) | Display data only. No credentials. URLs are validated. |
 | Credentials | ✗ | Held by the engine only |
 
+**The address element is an exception to "projection never reaches the page" in one direction only:** the schema, defaults and entries reach the SDK-origin form frame, never the page; the page sees `complete`, `empty` and an error code with a field id (ADR-044). A merchant who needs the address values uses the headless API above: there is no `getValue()`. Headless state options (`FieldPolicy`) are a known gap, deferred.
+
 **Accepted inferences (M2 step 3a).** (1) Country: when the country field is hidden because it is prefilled, the schema shape (a state field, the zip rule, `dependsOnCountry`) lets a script on the page infer the prefilled country. The prefill is the merchant's own data and the shape is needed to render a correct form, so it is accepted, not engineered away. (2) Defaults: `validateForm` and `confirm` treat a blank shown field that has a server default as satisfied, so a merchant can infer that a default exists; the default is only checked for `required` (type and regex rules apply to typed values), so neither call reveals whether a default is valid. The backend stays the judge of defaults.
 
 ## 8. Extending the engine (checklists)

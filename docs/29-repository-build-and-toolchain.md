@@ -195,7 +195,7 @@ Vite (with its Rolldown bundler and Oxc transforms) builds every JavaScript arti
 | Artifact | Vite mode | Output |
 |---|---|---|
 | `openpurchase.js` loader | library mode, `formats: ['iife']`, single file, no framework | `dist/v{version}/openpurchase.js` |
-| Controller, element, overlay runtimes | multi-page app (`controller.html`, `element.html`, `overlay.html`) with code splitting | hashed chunks + HTML with `modulepreload` |
+| Controller, element, form, overlay runtimes | multi-page app (`controller.html`, `element.html`, `form.html`, `overlay.html`) with code splitting | hashed chunks + HTML with `modulepreload` |
 | Published packages | library mode, `preserveModules`, ESM + CJS | `dist/` per package; `'use client'` directives kept for `react` |
 
 - The loader and the frames are **separate Vite builds** (`apps/sdk/vite.loader.config.js`, `vite.frames.config.js`), so frame chunking never changes the loader.

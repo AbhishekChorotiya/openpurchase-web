@@ -106,7 +106,7 @@ function BillingFields({ values, onChange }: { values: FormValues; onChange: (id
 
 ## 5. Inside the SDK frames
 
-Our own iframes are static HTML files on the CDN (`element.html`, `overlay.html`, `controller.html`):
+Our own iframes are static HTML files on the CDN (`element.html`, `form.html`, `overlay.html`, `controller.html`):
 
 - **Prerendered shells:** at build time, `react-dom/static` `prerender` writes a skeleton for each element type (card row, payment element tabs) into the HTML. The frame paints at once, before JavaScript runs.
 - The runtime then mounts with `createRoot` and replaces the skeleton. Because the skeleton is generic and the real UI depends on the session, we replace instead of hydrate, which avoids mismatches.

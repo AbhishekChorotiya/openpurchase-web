@@ -75,7 +75,7 @@ pnpm example <name>   # run an example app (next-app-router, nuxt, sveltekit, �
 `createConfig` (in `tooling/eslint-config`) turns on the plugin's `recommended` set. Two planned rules are covered another way: platform globals in core by the `platformNeutral` preset ([17 §3](./17-shared-core-and-react-native.md#3-rules-for-core-compatibility)), and sensitive values in telemetry by the `Sensitive` / `SafeAttributes` types ([08 §6](./08-observability.md#6-pii-protection-three-layers)).
 
 **Layer rules** (`boundaries()` helper in `tooling/eslint-config`):
-- In `apps/sdk/src`, `loader`, `controller`, `element` and `overlay` import only `shared`.
+- In `apps/sdk/src`, `loader`, `controller`, `element`, `form` and `overlay` import only `shared`.
 - In core, `public`, `errors`, `lib`, `ports` and `domain` are the lower layers. `api`, `flags` and `providers` build on them, `telemetry` uses `lib`, `ports` and `errors`, and `session` may import all of these.
 - Only `src/api` may import `src/api/wire` ([28 §2](./28-contract-evolution-and-changeability.md#2-architecture-an-anti-corruption-layer)).
 - Imports go to the module that defines the symbol; the helper does not require an `index.ts`, and a shared guard rejects relative `/index.js` imports (ADR-042).

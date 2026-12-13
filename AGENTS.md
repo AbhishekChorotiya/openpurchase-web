@@ -43,7 +43,7 @@ Release builds of the SDK (`pnpm --filter @openpurchase/sdk build:release`) need
 apps/sdk/            CDN artifact; src/loader = openpurchase.js (merchant page)
 apps/playground/     demo merchant page (different origin from the SDK) + merchant server (mock or sandbox, .env)
 packages/js/         @openpurchase/js: loadOpenPurchase() + public types
-packages/react/      @openpurchase/react: providers, card elements, hooks ('use client')
+packages/react/      @openpurchase/react: providers, card and address elements, hooks ('use client')
 examples/nextjs/     Next.js App Router example (mock backend, CSP via proxy.ts)
 examples/vite/       Vite SPA example (mock backend)
 core/                git submodule: openpurchase-core (core packages, wire check, shared tooling)

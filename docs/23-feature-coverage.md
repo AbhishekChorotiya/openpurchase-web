@@ -38,6 +38,7 @@ This SDK is a **new product** with its own API. It is not a migration. This doc 
 | 1 | Most `postMessage` calls used `targetOrigin "*"` | `"*"` is banned. MessageChannel after an authenticated handshake ([05](./05-iframe-communication.md)). |
 | 2 | Client secret and SDK authorization in iframe query strings | Boot data in the URL fragment; credentials only over a port |
 | 3 | The merchant page brokered API data between iframes | Controller iframe owns the data ([02](./02-architecture.md)) |
+| 4a | Billing collected only by merchant-rendered forms | Address element in its own form frame; values never reach the page (ADR-044) |
 | 4 | Fullscreen iframe without sandbox; cross-frame DOM access | Overlay runtime with its own channel |
 | 5 | Unbounded polling; 5× confirm retry mixed with UI | Bounded poll policies; reconciliation state |
 | 6 | Several `next_action` types unhandled | Exhaustive resolver registry |

@@ -58,9 +58,12 @@ Steps run in this order (the form engine first; the remaining next actions are *
      - [ ] Sandbox: a saved card on a billing-required profile decides whether saved-card enforcement turns on (one-line change, same internal predicate; ADR-041 exit criterion). Not run.
      - [ ] Arabic native review of `ar.forms.json` (machine text until then; JSON has no "unreviewed" header).
    - **3b. Form frame, renderer and address element.** A new frame type with its own size-limit budget, React Hook Form (ADR-039) over the core form engine, the React renderer, label and state data, phone pairing. The **`address` element in billing mode is P0 for M2**: without it the owner's goal (billing collected for connectors that need it) has no UI besides merchant-rendered headless forms. Shipping mode stays P1.
+     - [x] Built (ADR-044): `form.html` frame (React Hook Form in its own chunk group, renderer, layout rows, country and state data for US, CA and AU, dial codes), `elements.create('address', { mode: 'billing' })`, `defaultValues`, `change` without values, precedence (the element wins for the ids it renders), `form.project` / `form.collect` / `form.errors`, `@openpurchase/core/forms`, a minimal React `AddressElement`, `forms.cleared`, playground and e2e (13 new tests), doc 15 numbers.
+     - [x] Sizes: loader 17.64 kB of 20, controller 80.33 of 90, element 134.74, overlay 127.42, form 146.90 of 175 (CSS 3.54 kB per frame, not counted); React package 6.38 kB of 6.6.
+     - [ ] Not done: a sandbox run of a saved card with the element mounted; native Arabic review (including the new keys); a check of the subdivision codes against the backend enums; shipping mode; `FieldPolicy` (`billingAddress: 'full'`); `confirm({ billing, shipping })`; address search; the form hooks and `PaymentElement` (step 6).
 4. **Payment element.** Layouts, saved methods, one save-consent mechanism, mandate text, method forms for the P0 non-card methods, the generalized confirm builder, the rules library for the P0 methods.
 5. ~~Remaining next actions~~: **moved out of M2** (below).
-6. **React bindings, examples, docs, exit gate.** `PaymentElement`, `AddressElement`, form hooks, `OpResourceHints`, examples render the address element, coverage matrix.
+6. **React bindings, examples, docs, exit gate.** `PaymentElement`, form hooks (a minimal `AddressElement` is already in 3b; step 6 adds the rest), `OpResourceHints`, examples render the address element, coverage matrix.
 
 - **Exit:** P0 payment methods via the payment element and via merchant-rendered forms; billing-required connectors pay through the address element and headlessly.
 

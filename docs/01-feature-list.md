@@ -56,7 +56,7 @@ API names refer to [07](./07-merchant-api.md). Backend names refer to [10](./10-
 | C13 | `order`, `include`, `exclude`, `fields` policy, `defaultValues`, `readOnly` | P0 |
 | C14 | Wallet buttons at the top of the payment element | P0 |
 | C15 | `elements.validate()` (validate without paying) | P0 |
-| C16 | `address` element (billing or shipping, schema-driven) | P1 |
+| C16 | `address` element (billing or shipping, schema-driven). Billing mode built in M2 step 3b (P0 for M2, ADR-044); shipping mode later | P0 billing, P1 shipping |
 
 ## D. Individual card fields
 

@@ -61,6 +61,7 @@ The browser's only real isolation boundary is the **origin**. So secrets and car
 | **Loader** | host | merchant `<script>` | public API proxies, DOM placement, merchant events, top navigation, headless wallet bridge | hold PAN/CVC, call payment APIs, log PII |
 | **Controller** | SDK | `initPaymentSession` / `initPaymentMethodSession` | session engine, credential, API calls, forms, flows, telemetry batching | render UI |
 | **Element** | SDK | `elements.create()` | UI, secure input, field validation, wallet buttons and sheets (element flows) | call payment APIs directly |
+| **Form** | SDK | `elements.create('address', { mode: 'billing' })` | the address element: schema-driven billing fields (React Hook Form), validation with core `validateForm`; entries leave only on the controller sibling link (ADR-044) | call payment APIs, send a value to the page |
 | **Overlay** | SDK | when a presenter needs it | full-screen next-action views, nested ACS/DDC/redirect frames | decide outcomes |
 
 **Why a dedicated controller?**
@@ -148,7 +149,7 @@ openpurchase-core     (new; pnpm + Turborepo workspace, doc 29; a git submodule 
 
 openpurchase-web      (new; pnpm + Turborepo workspace, doc 29)
   core/                    git submodule → openpurchase-core
-  apps/sdk                 loader + controller + elements + overlay (CDN artifact)
+  apps/sdk                 loader + controller + elements + form frame + overlay (CDN artifact)
   apps/playground          demo merchant + scripted mock backend
   packages/js              @openpurchase/js         loadOpenPurchase() + public types (SSR-safe)
   packages/react, vue, angular, svelte              merchant bindings (doc 27)

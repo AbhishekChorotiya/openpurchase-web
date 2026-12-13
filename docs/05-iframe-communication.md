@@ -44,7 +44,7 @@ Standards used: HTML **`postMessage` / `MessageChannel` / `MessagePort`** (trans
 ```ts
 interface FrameBootParams {
   protocol: 1;
-  runtime: 'controller' | 'element' | 'overlay';
+  runtime: 'controller' | 'element' | 'overlay' | 'form';
   frameId: string;          // ctl_…, el_…, ov_…
   controllerId: string;
   hostOrigin: string;       // location.origin of the host page
@@ -184,7 +184,7 @@ Implemented: `session.init`, `payment.retrieve`, `session.snapshot`, `session.co
 | `wallets.payment_request` | L→C | `{ walletType }` → wallet sheet request (amounts, networks, merchant ids; public) for the headless bridge |
 | `wallet.sealed_token` | L→C | `{ walletType, sealed: string, contacts? }` → continues confirm (**wallet exception**, ADR-017) |
 | `wallet.merchant_validation` | L↔C | Apple Pay `onvalidatemerchant` → merchant session (the session itself is fine to give to the host) |
-| `frame.expect` | L→C | `{ frameId, elementType, isSavedCvc }` → `{}` (request: the loader creates the frame after the reply). Strict; `frameId` is `el_` + hex, `elementType` is `'card'`, `'cardNumber'`, `'cardExpiry'`, `'cardCvc'` or `'cardholderName'`, `isSavedCvc` is true only for a branded `cardCvc`. The controller takes the element type only from here, never from the element's hello. Overlay frames use `overlay.expect` instead |
+| `frame.expect` | L→C | `{ frameId, elementType, isSavedCvc }` → `{}` (request: the loader creates the frame after the reply). Strict; `frameId` is `el_` + hex, `elementType` is `'card'`, `'cardNumber'`, `'cardExpiry'`, `'cardCvc'`, `'cardholderName'` or `'address'` (the form frame, `form.html`), `isSavedCvc` is true only for a branded `cardCvc`. The controller takes the element type only from here, never from the element's hello. Overlay frames use `overlay.expect` instead |
 | `overlay.expect` | L→C | `{ frameId }` → `{}` (request, 10 s). Strict; `frameId` is `ov_` + 16 to 32 hex characters. The loader announces before it creates the frame; the controller's overlay registry then accepts one sibling link for that id (§4.2) |
 | `frame.gone` | L→C | `{ frameId }` (event) |
 | `next_action.view` | C→L | `NextActionView` (only with `nextActionUi: 'merchant'`) → `{ outcome }` |
@@ -219,12 +219,27 @@ Implemented: `session.init`, `payment.retrieve`, `session.snapshot`, `session.co
 |---|---|---|
 | `session.view` | C→E | the projection for this element type: methods, masked saved methods, form schemas **with prefill defaults**, wallet tokens for its wallets |
 | `secure_input.collect` (RPC) | C→E | `{ flowId, parts }` (1 to 4 of `cardNumber`, `cardExpiry`, `cardCvc`, `cardholderName`) → `{ card }` (combined `card` element), `{ parts: { cardNumber?, cardExpiry?: { month, year }, cardCvc?, cardholderName? } }` (split elements, exactly the parts asked) or `{ fieldErrors: { field, code }[] }` (max 4, only the frame's own fields; `code` is a card validation code, `cvc_required`, `field_required` or `field_invalid`). The controller asks only the frames whose type renders the part, with one shared 5 s deadline, merges errors in the order number, expiry, cvc, name, and never returns a half card. A saved-card CVC frame never answers for a new card. Strict schemas with a maximum length on every string. Invalid input is a value, not a throw, so the element can focus the first invalid field. The controller turns `fieldErrors` into a validation `OpError`; a timeout (5 s) or closed link returns a retryable `internal_error` (transport failure wins over field errors from other frames) |
-| `form.collect` (RPC) | C→E | `{ flowId }` → `{ paymentMethodType, values, saveConsent }` |
 | `flow.state` (not built) | C→E | `{ flowId, phase }` |
 | `field.state` | E→C | Built: `{ field, complete, brand? }`. The controller takes the brand only from a `cardNumber` or `card` frame. `binPrefix` is not built |
 | `field.context` | C→E | `{ brand?, cvcLength?: 3 \| 4 }`, sent only to unbranded `cardCvc` frames (also when one links later). A branded `cardCvc` ignores it |
 | `wallet.authorized` | E→C | `Sensitive<WalletAuthorization>` |
 | `wallet.tax_request` (RPC) | E→C | `{ shipping }` → totals |
+
+### Loader ↔ Form frame (host link)
+
+The address element (`runtime: 'form'`, element type `address`; ADR-044) takes the shared element events (`element.configure`, `element.update`, `element.focus`, `element.blur`, `element.clear`) and sends the shared ones back (`element.ready`, `element.resize`, `element.warnings`). `element.options` carries `mode` and `defaultValues` (merchant data on a `NoSensitive` link; they are not in the URL fragment). `element.changed` is strict `{ complete, empty, error?: { code, field } }`: an error code and a field id, never a value or a message that could hold one. `element.focus` before the first projection is kept and applied after it.
+
+### Controller ↔ Form frame (sibling link)
+
+Messages in `shared/protocol/messages/controller-form.ts`, imported by the controller and the form frame only. The frame must call both link helpers (`acceptHostLink`, `acceptSiblingLinks`) and refuses to render when `boot.elementType !== 'address'`.
+
+| Type | Dir | Payload |
+|---|---|---|
+| `session.view` | C→F | the same view as for elements; a `completed` view discards an in-flight projection |
+| `form.project` (RPC) | F→C | `{ country? }` (`Sensitive<string>`, the customer's typed country) → `{ schema, defaults, country?, messages }`: the schema with localized labels, layout and scope, the prefilled values (`Sensitive`) and generic localized error text. Before the engine exists the controller answers with an empty, incomplete schema and the frame retries after 2, 5 and 10 s |
+| `form.stale` | C→F | `{}`: the payment methods changed, ask for a projection again |
+| `form.collect` (RPC) | C→F | `{ flowId, validate }` → `{ values (Sensitive), edited }` (every rendered id, blank when emptied, and the ids the customer changed), or `{ errors }` (ids and codes the frame's own validation found; only when `validate` is true, which the controller sets for a new card), or `{ notReady }`. For a saved card `validate` is false: the frame returns its entries without validating or showing errors, and the controller sends the non-blank ones (ADR-041: a saved card is never refused). The controller treats the reply as untrusted input: ids at most 64 characters, values 512, 32 entries, ids outside the engine's schema ignored |
+| `form.errors` (RPC) | C→F | `{ errors: [{ field, code, message }] }`: the engine's refusal for ids the frame renders, shown before the loader's `frame.focus`. Not on the host link |
 
 ### Controller ↔ Overlay (sibling link)
 
