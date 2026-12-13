@@ -237,7 +237,7 @@ Implemented: `session.init`, `payment.retrieve`, `session.snapshot`, `session.co
 
 Events only, public and free of card data and credentials: `overlay.configure` (L→O, the same loose presentation object as `element.configure`, capped at 32 KiB; sent when the link opens, before the wait for `overlay.ready`, and again after every `Elements.update` while the overlay lives, always as the whole presentation; the overlay renders after the first apply, or after 1 s as a failure path), `overlay.ready` (O→L, sent once the overlay's controller link is up and its `view.show` listener is registered; the loader shows the dialog and answers `overlay.request` after it), `overlay.shown` (L→O) and `overlay.escape` (L→O). The loader owns the dialog: top layer, scroll lock, focus capture and restore. The `<dialog>` `cancel` event is not prevented; the dialog closes, the loader forwards `overlay.escape`, and the overlay turns it into `dismissed { reason: 'escape' }`. `overlay.hidden` is not a message: the loader hides the dialog itself.
 
-The overlay message maps (`controllerToOverlay`, `overlayToController`) are not re-exported from the shared barrel the loader imports, so the loader bundle (13.8 kB brotli at that time; the limit is 20 kB since M2 step 2, [15 §3](./15-performance-and-bundle.md#3-size-tracking-guardrails)) carries only the host-overlay events.
+The overlay message maps (`controllerToOverlay`, `overlayToController`) live in modules the loader does not import, so the loader bundle (13.8 kB brotli at that time; the limit is 20 kB since M2 step 2, [15 §3](./15-performance-and-bundle.md#3-size-tracking-guardrails)) carries only the host-overlay events.
 
 ## 7. User activation (gestures)
 

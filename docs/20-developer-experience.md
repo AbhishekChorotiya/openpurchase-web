@@ -78,6 +78,7 @@ pnpm example <name>   # run an example app (next-app-router, nuxt, sveltekit, โ€
 - In `apps/sdk/src`, `loader`, `controller`, `element` and `overlay` import only `shared`.
 - In core, `public`, `errors`, `lib`, `ports` and `domain` are the lower layers. `api`, `flags` and `providers` build on them, `telemetry` uses `lib`, `ports` and `errors`, and `session` may import all of these.
 - Only `src/api` may import `src/api/wire` ([28 ยง2](./28-contract-evolution-and-changeability.md#2-architecture-an-anti-corruption-layer)).
+- Imports go to the module that defines the symbol; the helper does not require an `index.ts`, and a shared guard rejects relative `/index.js` imports (ADR-042).
 
 ## 3. PR checklist
 

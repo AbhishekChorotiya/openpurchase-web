@@ -5,7 +5,7 @@
 1. **Feature-first, then layer.** Folders name a business capability (`confirm/`, `next-action/`, `forms/`), not a file kind (`utils/`, `helpers/`). This follows "screaming architecture" and feature-sliced design.
 2. **Runtime boundaries are visible in the tree.** Host-page code (`loader/`) is physically separate from SDK-origin code, and lint blocks wrong imports.
 3. **Small modules.** Aim for at most 300 lines. Over 500 lines needs a reason in the PR.
-4. **One public entry per feature** (`index.ts`). Code outside a feature imports only from its entry.
+4. **One public entry per package** (`index.ts`, the file a `package.json` `exports` entry points at). Code inside a package imports the module that defines a symbol, never an `index.ts` (ADR-042).
 5. **Colocation.** Types, schemas, constants and tests (`foo.test.ts` next to `foo.ts`), and later stories, live next to the code they belong to.
 6. Names follow [04](./04-naming-conventions.md): `kebab-case` files, named exports, no `utils` dumping grounds.
 
@@ -27,7 +27,7 @@ packages/
 │     │  ├─ payment-status.ts             IntentStatus classification
 │     │  ├─ payment.ts                    PaymentSummary, AvailablePaymentMethod (domain only; wire mapping lives in api/readers)
 │     │  ├─ address.ts
-│     │  └─ card/                         brands.ts (brand table, reverse lookup from network name), detect-brand.ts, card-number.ts, card-expiry.ts, card-cvc.ts, card-holder-name.ts, mask-card-number.ts, mask-expiry.ts, card-details.ts, index.ts (exported as `@openpurchase/core/domain`)
+│     │  └─ card/                         brands.ts (brand table, reverse lookup from network name), detect-brand.ts, card-number.ts, card-expiry.ts, card-cvc.ts, card-holder-name.ts, mask-card-number.ts, mask-expiry.ts, card-details.ts (the package entry `index.ts` is exported as `@openpurchase/core/domain`)
 │     ├─ validation/                      thin wrappers over card-validator, libphonenumber-js, ibantools, postcode-validator + own checksums (aba-routing.ts, cpf.ts, cnpj.ts, …)
 │     ├─ formatting/                      (planned) general formatting; the card maskers (caret-aware, pure) live in domain/card/ today
 │     ├─ api/                             the ONLY code that knows the backend wire format (doc 28)
@@ -113,7 +113,7 @@ apps/
 │     │  ├─ protocol/                     envelope.ts, rpc-channel.ts, links.ts (one factory per link end),
 │     │  │                                handshake.ts (host + sibling), boot-params.ts, messages/*.ts (foreign-window.ts added with redirect / 3DS, M1)
 │     │  ├─ host-link/                    loader ↔ controller link: links.ts (createHostLink, createControllerLink), messages.ts, forms.ts; own lint area, only loader and controller may import it, so its schemas stay out of the frames' shared chunk
-│     │  ├─ ui/                           design-system components on React Aria + tailwind-variants (today: text-input-field.tsx, field-group.tsx, brand-badge.tsx; index.ts)
+│     │  ├─ ui/                           design-system components on React Aria + tailwind-variants (today: text-input-field.tsx, field-group.tsx, brand-badge.tsx; no barrel)
 │     │  ├─ theme/                        css-value (tokenizer sanitizer), tokens, parts, compile (layers, one sheet), apply (adopted stylesheet or token-only fallback), fonts (FontFace), presentation; lazy `ui-theme` chunk, imports packages only
 │     │  ├─ styles/                       tailwind.css: @layer order, Tailwind parts into layers, tokens.css into op.theme, hand-written @theme inline mapping to var(--op-*)
 │     │  ├─ i18n/                         catalogs.ts (`en` bundled, `ar` lazy), intl.ts (`createIntl`, `message(key)`), resolve.ts (locale match, `dir`), presentation.ts (configure/update merge), provider.tsx (`useMessage`, `useLocaleTag`)
@@ -166,8 +166,8 @@ The target rules (the `boundaries()` lint helper enforces the runtime folders to
 Also enforced:
 - No default exports (`no-restricted-syntax`).
 - No cycles (planned: `dependency-cruiser`).
-- `index.ts` barrels only at feature boundaries. Another feature is imported only through its `index.ts` (`../lib/index.js`); files inside a feature import each other directly (`boundaries/dependencies`).
-- `shared/host-link` (the loader ↔ controller link and its message schemas) is its own area: only `loader` and `controller` may import it, and it imports `shared` through its barrel. `apps/sdk/scripts/check-chunks.js` checks the built chunks too.
+- `index.ts` only as a package entry (a file a `package.json` `exports` entry points at). Another folder is imported through the module that defines the symbol (`../lib/result.js`), never through a folder `index.ts` and never through the package's own entry; a folder barrel adds an import edge that decides chunk placement. Files inside a folder import each other directly. `boundaries/dependencies` restricts who may import whom, and a lint guard rejects relative `/index.js` imports (ADR-042).
+- `shared/host-link` (the loader ↔ controller link and its message schemas) is its own area: only `loader` and `controller` may import it, and it imports `shared` modules directly. `apps/sdk/scripts/check-chunks.js` checks the built chunks too.
 - `loader/**` cannot import `core/api`, `core/confirm` or `core/forms` (it stays small and holds no data).
 - Only `core/api/**` can import `core/api/wire`. Everything else uses domain types ([28 §2](./28-contract-evolution-and-changeability.md#2-architecture-an-anti-corruption-layer)).
 

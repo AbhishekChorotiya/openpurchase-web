@@ -27,7 +27,7 @@ Release builds of the SDK (`pnpm --filter @openpurchase/sdk build:release`) need
 - **Packages are SSR-safe** (doc 27): no DOM access at import time; `loadOpenPurchase()` returns `null` without a DOM.
 - **Public types are authored in `@openpurchase/core/public`** and re-exported by `@openpurchase/js` (doc 07 §11).
 - **Expected failures are values** (`OpError`); integration mistakes throw `IntegrationError` (doc 14).
-- **Imports:** another top-level folder of `src` only through its `index.ts` (`../shared/index.js`); files in the same folder import each other directly. Lint enforces it (doc 03 §5).
+- **Imports:** another top-level folder of `src` through the module that defines the symbol (`../shared/protocol/links.js`), never through an `index.ts`; `index.ts` exists only as a package entry (`package.json` `exports`) and code never imports its own package's entry (ADR-042). Lint enforces it (doc 03 §5).
 - **Names** follow doc 04: kebab-case files, named exports only, no enums, `is/has/can…` booleans.
 - **Unit tests are colocated** (`foo.test.ts` next to `foo.ts`, Vitest); new parsing, mapping or protocol behavior comes with them (doc 18). `pnpm test` runs every package's, core's included.
 - **Normal flow first.** Browser quirks go in a `with<Workaround>` wrapper in a `workarounds/` folder, with a JSDoc that says when to remove it (doc 04 §10).

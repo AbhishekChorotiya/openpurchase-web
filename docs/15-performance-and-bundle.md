@@ -35,6 +35,7 @@ Sizes are brotli-compressed, as size-limit measures them.
 | Loader after M1 step 3 | 15 kB (old limit) | 14.88 kB (was 13.78 kB). Superseded by the 20 kB limit above |
 | Loader after M2 step 2 | 20 kB | 15.67 kB dev, 15.60 kB release. Session reactivity, element methods and the shared emitter add about 0.65 to 0.9 kB over M1 step 3. New loader code stays compact (deduplication over naming-only helpers) |
 | Loader after M2 step 3a | 18.0 kB (step gate), 20 kB hard | 17.15 kB dev, 16.98 kB release (was 15.67 / 15.60; dev sizes re-measured unchanged after the review fixes). Controller 77.45 kB dev, 77.47 kB release (limit 90; step gate 82). Element runtime 134.75 kB and overlay runtime 130.25 kB, the same in both builds (limit 140; step gate 136). `check-chunks.js`: 6 chunks clean, no form schemas in `shared`. Release was built with placeholder origins. |
+| After ADR-042 (folder barrels removed) | 18.0 kB (step gate), 20 kB hard | 17.22 kB dev (+0.07: module order in the IIFE changed, raw bytes -5). Controller 77.21 kB, element 134.48 kB, overlay 129.99 kB. Shared chunks are now named after one of their modules (`links-*`, `frame-url-*`), so `check-chunks.js` scans every chunk except `controller-*`, and the frame-only presentation applier joins the `ui` group so the controller bucket does not count it |
 | Payment element shell + form renderer | ~50 kB | |
 | Each payment-method / wallet / next-action chunk | ~20 kB | Excluding vendor SDKs |
 | Each locale | ~10 kB | |
@@ -74,6 +75,6 @@ session view arrives                     render → 'ready'
 ## 6. Build
 
 - Targets: loader ES2020, frames and packages ES2022 (browser support in [02 §12](./02-architecture.md#12-non-functional-targets)).
-- `sideEffects: false`. Barrel files only at feature boundaries.
+- `sideEffects: false`. Barrel files only as package entries (ADR-042).
 - Source maps go to a private bucket for error symbolication. ❓ Decide whether to also publish them (the code is open source anyway).
 - Every PR gets the size table in its CI job summary (§3). A bundle-visualizer artifact and a size-diff comment come later.
