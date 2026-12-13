@@ -18,7 +18,7 @@ const optionalString = z.exactOptional(z.string());
 
 const paymentSummarySchema = z.object({
   id: z.string(),
-  status: z.string(),
+  status: z.string().check(z.maxLength(64)),
   amount: z.number(),
   currency: optionalString,
   merchantName: optionalString,
@@ -28,10 +28,14 @@ const paymentSummarySchema = z.object({
 });
 
 const paymentMethodSchema = z.object({
-  type: z.string(),
-  category: z.string(),
-  cardNetworks: z.exactOptional(z.array(z.string())),
-  banks: z.exactOptional(z.array(z.string())),
+  type: z.string().check(z.maxLength(64)),
+  category: z.string().check(z.maxLength(64)),
+  cardNetworks: z.exactOptional(
+    z.array(z.string().check(z.maxLength(64))).check(z.maxLength(MAX_LIST_ITEMS)),
+  ),
+  banks: z.exactOptional(
+    z.array(z.string().check(z.maxLength(128))).check(z.maxLength(MAX_LIST_ITEMS)),
+  ),
   saveSupport: z.enum(["yes", "some-connectors", "no"]),
   experience: z.array(z.enum(["redirect", "sdk", "qr", "one-click", "wait-screen", "payment-app"])),
 });
@@ -169,8 +173,10 @@ export const controllerToHost = {
   },
   events: {
     "session.snapshot": sessionSnapshotSchema,
-    // Sent after the snapshot that carries the new lists, so the loader reads them from its mirror.
-    "session.event": z.strictObject({ type: z.literal("paymentmethodschange") }),
+    // Sent after the snapshot that carries the change, so the loader reads it from its mirror; the type only, the loader derives any detail.
+    "session.event": z.strictObject({
+      type: z.enum(["statuschange", "expire", "paymentmethodschange"]),
+    }),
     // The first invalid element after a failed collect; the loader focuses its iframe.
     "frame.focus": frameRefSchema,
     // The confirm is over: the loader removes the overlay, restores scroll and focus.

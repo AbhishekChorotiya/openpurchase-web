@@ -213,6 +213,59 @@ describe("element.focus / element.advance", () => {
   });
 });
 
+describe("element.options / element.blur / element.clear", () => {
+  const options = hostToElement.events["element.options"];
+
+  it("options accepts every combination without brand and rejects the rest", () => {
+    expect(options.safeParse({}).success).toBe(true);
+    expect(
+      options.safeParse({
+        placeholder: "",
+        disabled: true,
+        autoAdvance: false,
+        showBrandIcon: false,
+      }).success,
+    ).toBe(true);
+    expect(options.safeParse({ brand: "amex" }).success).toBe(false);
+    expect(options.safeParse({ nope: 1 }).success).toBe(false);
+    expect(options.safeParse({ showBrandIcon: "yes" }).success).toBe(false);
+    expect(options.safeParse({ placeholder: "x".repeat(65) }).success).toBe(false);
+  });
+
+  it("blur and clear carry no payload", () => {
+    for (const name of ["element.blur", "element.clear"] as const) {
+      expect(hostToElement.events[name].safeParse({}).success).toBe(true);
+      expect(hostToElement.events[name].safeParse({ x: 1 }).success).toBe(false);
+    }
+  });
+});
+
+describe("snapshot caps", () => {
+  const snapshot = controllerToHost.events["session.snapshot"];
+  const method = {
+    type: "card",
+    category: "card",
+    saveSupport: "yes",
+    experience: ["sdk"],
+  };
+  const base = { id: "pay_1", state: "ready", payment, savedPaymentMethods: [] };
+
+  it("rejects an over-long status and over-long payment method strings", () => {
+    const ok = { ...base, paymentMethods: [method] };
+    expect(snapshot.safeParse(ok).success).toBe(true);
+    expect(
+      snapshot.safeParse({ ...ok, payment: { ...payment, status: "x".repeat(65) } }).success,
+    ).toBe(false);
+    expect(
+      snapshot.safeParse({ ...ok, paymentMethods: [{ ...method, type: "x".repeat(65) }] }).success,
+    ).toBe(false);
+    expect(
+      snapshot.safeParse({ ...ok, paymentMethods: [{ ...method, banks: ["x".repeat(129)] }] })
+        .success,
+    ).toBe(false);
+  });
+});
+
 describe("session.refresh / session.event / frame.focus", () => {
   const refresh = hostToController.requests["session.refresh"];
   const event = controllerToHost.events["session.event"];
@@ -227,9 +280,14 @@ describe("session.refresh / session.event / frame.focus", () => {
     expect(refresh.response.safeParse({ error: "x" }).success).toBe(false);
   });
 
-  it("the session event names only paymentmethodschange", () => {
-    expect(event.safeParse({ type: "paymentmethodschange" }).success).toBe(true);
+  it("the session event names the three types and carries nothing else", () => {
+    for (const type of ["statuschange", "expire", "paymentmethodschange"]) {
+      expect(event.safeParse({ type }).success).toBe(true);
+    }
     expect(event.safeParse({ type: "error" }).success).toBe(false);
+    expect(event.safeParse({ type: "statuschange", status: "x", previous: "y" }).success).toBe(
+      false,
+    );
     expect(event.safeParse({ type: "paymentmethodschange", savedPaymentMethods: [] }).success).toBe(
       false,
     );

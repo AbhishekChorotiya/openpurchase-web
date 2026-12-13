@@ -56,7 +56,7 @@
     {
       "name": "openpurchase.js (loader, merchant page)",
       "path": "dist/v*/openpurchase.js",
-      "limit": "15 kB"
+      "limit": "20 kB"
     },
     {
       "name": "controller",

@@ -11,6 +11,7 @@ import {
   createControllerSiblingLink,
   createElementHostLink,
   type FrameBootParams,
+  type FrameElementOptions,
   parseBootParams,
   waitForFirstPresentation,
 } from "../shared/index.js";
@@ -46,7 +47,9 @@ async function startElement(
   ]);
   const host = createElementHostLink(hostPort);
   const controller = createControllerSiblingLink(controllerPort);
-  const options = boot.options ?? {};
+  let options: FrameElementOptions = boot.options ?? {};
+  // SECURITY: the brand fixes the security code length and the saved-card mode, so no later message changes it.
+  const pinnedBrand = boot.options?.brand;
   let remeasure: (() => void) | undefined;
   const { schedule, hasFirstApplied } = createPresentationQueue({
     createTheme: async () => (await themeModule).createThemeApplier(document, __OP_FONT_ORIGINS__),
@@ -61,6 +64,8 @@ async function startElement(
   let context: CvcContext = {};
   let root: Root | undefined;
   let lastStateKey = "";
+  // A focus request that arrives before the first render is applied right after it.
+  let isFocusPending = false;
 
   // SECURITY: card values leave this frame only as this reply on the sibling link to the controller.
   controller.handle("secure_input.collect", (request) =>
@@ -68,7 +73,26 @@ async function startElement(
   );
 
   host.on("element.focus", () => {
-    active.current?.focus();
+    if (active.current) active.current.focus();
+    else isFocusPending = true;
+  });
+
+  // Only an element inside this frame's root is blurred, never the document body.
+  host.on("element.blur", () => {
+    isFocusPending = false;
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement && rootNode.contains(focused)) focused.blur();
+  });
+
+  // The change event fires only when the cleared value differs from the last one reported.
+  host.on("element.clear", () => {
+    active.current?.clear();
+  });
+
+  // The full effective options; before the first render this only stores them.
+  host.on("element.options", (payload) => {
+    options = { ...payload, ...(pinnedBrand !== undefined && { brand: pinnedBrand }) };
+    render();
   });
 
   // Both listeners are registered in the same turn as the link, so the loader's first message is never missed.
@@ -105,7 +129,12 @@ async function startElement(
     if (!root) return;
     const element =
       elementType === "card"
-        ? createElement(CardElement, { ref: card, onChange, disabled: options.disabled === true })
+        ? createElement(CardElement, {
+            ref: card,
+            onChange,
+            disabled: options.disabled === true,
+            showBrandIcon: options.showBrandIcon !== false,
+          })
         : createElement<ComponentProps<typeof SplitFieldElement>>(SplitFieldElement, {
             ref: field,
             part: elementType,
@@ -136,6 +165,10 @@ async function startElement(
     void waitForFirstPresentation(hasFirstApplied).then(() => {
       root = createRoot(rootNode);
       render();
+      if (isFocusPending) {
+        isFocusPending = false;
+        active.current?.focus();
+      }
       remeasure = observeHeight(rootNode, (height) => {
         host.emit("element.resize", { height });
       });

@@ -6,10 +6,12 @@ import { PROTOCOL_VERSION } from "./envelope.js";
 import { secureFieldTypeSchema } from "./messages/field-types.js";
 
 // The merchant's creation-time options; the loader validates them and the element validates them again.
-const elementOptionsSchema = z.strictObject({
+export const elementOptionsSchema = z.strictObject({
   placeholder: z.exactOptional(z.string().check(z.maxLength(64))),
   disabled: z.exactOptional(z.boolean()),
   autoAdvance: z.exactOptional(z.boolean()),
+  // `card` and `cardNumber` only; the loader rejects it on the other types.
+  showBrandIcon: z.exactOptional(z.boolean()),
   brand: z.exactOptional(cardBrandSchema),
 });
 

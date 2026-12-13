@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createEngineHolder } from "../engine-holder.js";
 import { createFrameRegistry } from "../registry/frame-registry.js";
+import { sendView } from "../sibling-links.js";
 import { createCredentialClaim } from "./credential-claim.js";
 import { createSessionInitHandler } from "./session-init.js";
 
@@ -11,6 +12,8 @@ vi.mock("@openpurchase/core/session", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   createSessionEngine: vi.fn(),
 }));
+
+vi.mock("../sibling-links.js", () => ({ sendView: vi.fn() }));
 
 const request = {
   publishableKey: "pk_snd_x",
@@ -21,36 +24,55 @@ const request = {
 
 function fakeEngine() {
   const states = [{ id: "s1", state: "ready", paymentMethods: [], savedPaymentMethods: [] }];
-  let listener: ((snapshot: unknown) => void) | undefined;
+  let listener: ((snapshot: unknown, previous: unknown) => void) | undefined;
   const engine = {
     snapshot: {
       getState: () => states[0],
-      subscribe: (callback: (snapshot: unknown) => void) => {
+      subscribe: (callback: (snapshot: unknown, previous: unknown) => void) => {
         listener = callback;
       },
     },
   } as unknown as SessionEngine;
-  return { engine, publish: (snapshot: unknown) => listener?.(snapshot) };
+  return {
+    engine,
+    publish: (snapshot: unknown, previous: unknown) => listener?.(snapshot, previous),
+  };
+}
+
+function snapshotOf(over: { state?: string; status?: string; paymentMethods?: unknown[] } = {}) {
+  return {
+    id: "s1",
+    state: over.state ?? "ready",
+    payment: {
+      id: "p1",
+      status: over.status ?? "requires_payment_method",
+      amount: 1,
+      kind: "payment",
+    },
+    paymentMethods: over.paymentMethods ?? [],
+    savedPaymentMethods: [],
+  };
 }
 
 function setup(callOrder: string[] = []) {
   const host = { emit: vi.fn(), request: vi.fn() };
   const engineHolder = createEngineHolder();
+  const registry = createFrameRegistry();
   const claim = createCredentialClaim();
   const handler = createSessionInitHandler({
     host: host as never,
     presenter: {} as never,
-    registry: createFrameRegistry(),
+    registry,
     engineHolder,
     claimCredential: (message) => {
       callOrder.push("claim");
       claim(message);
     },
     nextId: () => "id",
-    logger: {} as never,
+    logger: { log: () => undefined, flush: () => undefined, destroy: () => undefined },
     sdkOrigin: "https://sdk.example",
   });
-  return { handler, host, engineHolder };
+  return { handler, host, engineHolder, registry };
 }
 
 describe("createSessionInitHandler", () => {
@@ -104,19 +126,128 @@ describe("createSessionInitHandler", () => {
     expect(engineHolder.get()).toBeUndefined();
   });
 
-  it("publishes each snapshot, and a payment methods change after it", async () => {
+  it("publishes each snapshot, then the events derived from it (no events for an equal snapshot)", async () => {
     const { engine, publish } = fakeEngine();
     vi.mocked(createSessionEngine).mockResolvedValue({ ok: true, value: engine } as never);
     const { handler, host } = setup();
     await handler(request);
-    const same = { id: "s1", paymentMethods: [], savedPaymentMethods: [] };
-    publish(same);
-    expect(host.emit.mock.calls).toEqual([["session.snapshot", same]]);
-    const changed = { ...same, paymentMethods: [{ type: "card" }] };
-    publish(changed);
+    const base = snapshotOf();
+    publish(base, base);
+    expect(host.emit.mock.calls).toEqual([["session.snapshot", base]]);
+    const changed = snapshotOf({ paymentMethods: [{ type: "card" }], status: "succeeded" });
+    publish(changed, base);
     expect(host.emit.mock.calls.slice(1)).toEqual([
       ["session.snapshot", changed],
+      ["session.event", { type: "statuschange" }],
       ["session.event", { type: "paymentmethodschange" }],
     ]);
+  });
+
+  it("sends the expire event after the snapshot, and the views after the events", async () => {
+    const { engine, publish } = fakeEngine();
+    vi.mocked(createSessionEngine).mockResolvedValue({ ok: true, value: engine } as never);
+    const { handler, host, registry } = setup();
+    const order: string[] = [];
+    host.emit.mockImplementation((name: string) => void order.push(name));
+    registry.linked = () => [{ link: {} }] as never;
+    await handler(request);
+    vi.mocked(sendView).mockImplementation(() => void order.push("view"));
+    const base = snapshotOf();
+    publish(snapshotOf({ state: "expired", status: "expired" }), base);
+    expect(order).toEqual(["session.snapshot", "session.event", "session.event", "view"]);
+  });
+});
+
+// The real engine, with fake http and clock: the order and the by-value rules hold end to end.
+describe("session-init with the real engine", () => {
+  const entry = (type: string) => ({
+    payment_method: "card",
+    payment_method_type: type,
+    card_networks: [type === "credit" ? "Visa" : "Mastercard"],
+    customer_acceptance_support: "supported",
+  });
+  const body = (status: string, types: string[]) =>
+    JSON.stringify({
+      payment_methods_enabled: types.map(entry),
+      intent_data: { payment_id: "pay_1", status, amount: 1000 },
+    });
+
+  async function start(initial: string) {
+    const real = await vi.importActual<{ createSessionEngine: typeof createSessionEngine }>(
+      "@openpurchase/core/session",
+    );
+    let next = initial;
+    vi.mocked(createSessionEngine).mockImplementation((config) =>
+      real.createSessionEngine({
+        ...config,
+        ports: {
+          ...config.ports,
+          http: {
+            send: (req) =>
+              Promise.resolve(
+                req.url.includes("/v1/sdk/configs/")
+                  ? { status: 500, headers: {}, body: "{}" }
+                  : { status: 200, headers: {}, body: next },
+              ),
+          },
+          clock: {
+            now: () => 1_700_000_000_000,
+            setTimeout: () => 0,
+            clearTimeout: () => undefined,
+          },
+        },
+      }),
+    );
+    const { handler, host, engineHolder } = setup();
+    await handler({ ...request, clientSecret: "pay_1_secret_x" }); // gitleaks:allow
+    const engine = engineHolder.get();
+    if (!engine) throw new Error("expected an engine");
+    return {
+      engine,
+      host,
+      respondWith: (value: string) => {
+        next = value;
+      },
+      sent: (): [string, string | undefined][] =>
+        (host.emit.mock.calls as [string, { type?: string }][]).map(([name, payload]) => [
+          name,
+          payload.type,
+        ]),
+    };
+  }
+
+  it("sends no event for a refresh with equal content, and the events after the snapshot for a change", async () => {
+    const run = await start(body("requires_payment_method", ["credit"]));
+    run.host.emit.mockClear();
+    await run.engine.refresh();
+    const names = run.sent().map(([name]) => name);
+    expect(names).toContain("session.snapshot");
+    expect(names).not.toContain("session.event");
+
+    run.host.emit.mockClear();
+    run.respondWith(body("requires_payment_method", ["credit", "debit"]));
+    await run.engine.refresh();
+    const sent = run.sent();
+    const eventIndex = sent.findIndex(([name]) => name === "session.event");
+    expect(sent[eventIndex]).toEqual(["session.event", "paymentmethodschange"]);
+    expect(sent.slice(0, eventIndex).every(([name]) => name === "session.snapshot")).toBe(true);
+    expect(sent.slice(eventIndex + 1).some(([name]) => name === "session.event")).toBe(false);
+    run.engine.destroy();
+  });
+
+  it("sends statuschange after the snapshot that carries the new status", async () => {
+    const run = await start(body("requires_payment_method", ["credit"]));
+    run.host.emit.mockClear();
+    run.respondWith(body("processing", ["credit"]));
+    await run.engine.refresh();
+    const sent = run.sent();
+    const eventIndex = sent.findIndex(([name]) => name === "session.event");
+    expect(sent[eventIndex]).toEqual(["session.event", "statuschange"]);
+    const snapshotBefore = run.host.emit.mock.calls
+      .slice(0, eventIndex)
+      .filter(([name]) => name === "session.snapshot")
+      .map(([, payload]) => (payload as { payment: { status: string } }).payment.status);
+    expect(snapshotBefore.at(-1)).toBe("processing");
+    run.engine.destroy();
   });
 });

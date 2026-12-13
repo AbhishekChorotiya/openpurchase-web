@@ -13,10 +13,10 @@ afterEach(cleanup);
 const VISA = "4242424242424242"; // gitleaks:allow
 const YEAR = String((new Date().getUTCFullYear() + 2) % 100).padStart(2, "0");
 
-function setup() {
+function setup(props: { showBrandIcon?: boolean; disabled?: boolean } = {}) {
   const onChange = vi.fn<(change: CardChange) => void>();
   const handle = createRef<CardElementHandle>();
-  render(<CardElement ref={handle} onChange={onChange} />);
+  render(<CardElement ref={handle} onChange={onChange} {...props} />);
   const number = screen.getByRole<HTMLInputElement>("textbox", { name: "Card number" });
   const expiry = screen.getByRole<HTMLInputElement>("textbox", { name: "Expiry date" });
   const cvc = screen.getByRole<HTMLInputElement>("textbox", { name: "Security code" });
@@ -185,6 +185,32 @@ describe("CardElement collect", () => {
       handle.current?.clear();
     });
     expect([number.value, expiry.value, cvc.value]).toEqual(["", "", ""]);
+  });
+});
+
+describe("CardElement options", () => {
+  it("shows the brand badge by default and hides it with showBrandIcon false", () => {
+    setup();
+    expect(screen.getByRole("img", { name: "Card" })).toBeTruthy();
+    cleanup();
+    setup({ showBrandIcon: false });
+    expect(screen.queryByRole("img")).toBeNull();
+  });
+
+  it("clear() reports an empty change once and resets the shown error", () => {
+    const { onChange, handle, type, number } = setup();
+    type(number, "378282246310006");
+    expect(number.getAttribute("aria-invalid")).toBe("true");
+    act(() => {
+      handle.current?.clear();
+    });
+    expect(number.getAttribute("aria-invalid")).not.toBe("true");
+    expect(onChange.mock.calls.at(-1)?.[0]).toEqual({ complete: false, empty: true });
+    const calls = onChange.mock.calls.length;
+    act(() => {
+      handle.current?.clear();
+    });
+    expect(onChange.mock.calls).toHaveLength(calls);
   });
 });
 

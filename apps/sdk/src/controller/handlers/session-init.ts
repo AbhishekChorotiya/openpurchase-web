@@ -1,6 +1,7 @@
 // Host-link handler for session.init: creates the one session engine of this frame and publishes its snapshots.
 import {
   createSessionEngine,
+  deriveSessionEvents,
   type SessionEngine,
   type SessionSnapshot,
 } from "@openpurchase/core/session";
@@ -17,7 +18,6 @@ import { createElementSecureInput } from "../providers/element-secure-input.js";
 import type { FrameRegistry } from "../registry/frame-registry.js";
 import { sendView } from "../sibling-links.js";
 import { assertAllowedApiOrigin } from "./assert-allowed-api-origin.js";
-import { createPaymentMethodsChangeDetector } from "./payment-methods-change.js";
 
 interface InitRequest {
   publishableKey: string;
@@ -84,17 +84,21 @@ export function createSessionInitHandler(
   };
 }
 
-/** Sends every snapshot to the host, and the session view to each linked element frame. */
+/**
+ * Sends every snapshot to the host, then the typed events it derives (the wire carries only the type), then the
+ * session view to each linked element frame. The order is the contract: the loader's mirror holds the new snapshot
+ * before any event arrives, and the link is FIFO.
+ */
 function publishSnapshots(
   engine: SessionEngine,
   host: Pick<ReturnType<typeof createHostLink>, "emit">,
   registry: FrameRegistry,
 ): void {
-  const hasListsChanged = createPaymentMethodsChangeDetector(engine.snapshot.getState());
-  engine.snapshot.subscribe((snapshot) => {
+  engine.snapshot.subscribe((snapshot, previous) => {
     host.emit("session.snapshot", snapshot);
-    // After the snapshot, so the loader's mirror already holds the new lists.
-    if (hasListsChanged(snapshot)) host.emit("session.event", { type: "paymentmethodschange" });
+    for (const { type } of deriveSessionEvents(previous, snapshot)) {
+      host.emit("session.event", { type });
+    }
     for (const { link } of registry.linked()) sendView(link, snapshot);
   });
 }

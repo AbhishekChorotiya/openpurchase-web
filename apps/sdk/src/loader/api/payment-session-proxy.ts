@@ -10,11 +10,13 @@ import {
   type PaymentMethodsChange,
   type PaymentSession,
   type PaymentSessionOptions,
+  type PaymentSessionSnapshot,
+  type PaymentStatus,
+  type PaymentStatusChange,
   type PaymentSummary,
   type SavedPaymentMethod,
   type SessionState,
 } from "@openpurchase/core/public";
-import type { SessionSnapshot } from "@openpurchase/core/session";
 
 import { createControllerLink } from "../../shared/index.js";
 import { createControllerFrame } from "../frames/create-controller-frame.js";
@@ -25,6 +27,7 @@ import { createOverlayManager } from "../overlay/overlay-manager.js";
 import { createPresentationStore } from "../presentation/presentation-store.js";
 import { isNoAnswerError, toErrorResult, toPublicError } from "./controller-errors.js";
 import { pickCredential } from "./credentials.js";
+import { createEmitter, type Emitter } from "./emitter.js";
 import { createElements } from "./elements.js";
 import { frameIdOf } from "./field-element.js";
 
@@ -98,12 +101,14 @@ export async function initPaymentSession(
   link.on("overlay.release", () => {
     overlay.release();
   });
-  let snapshot: SessionSnapshot;
+  let snapshot: PaymentSessionSnapshot;
   try {
-    snapshot = await link.request(
-      "session.init",
-      { ...sessionPage, ...credential },
-      { signal, timeoutMs: SESSION_INIT_TIMEOUT_MS },
+    snapshot = Object.freeze(
+      await link.request(
+        "session.init",
+        { ...sessionPage, ...credential },
+        { signal, timeoutMs: SESSION_INIT_TIMEOUT_MS },
+      ),
     );
   } catch (error) {
     overlay.destroy();
@@ -112,17 +117,35 @@ export async function initPaymentSession(
     throw toPublicError(error);
   }
 
-  const changeListeners = new Set<(change: PaymentMethodsChange) => void>();
+  // Listeners are registered after the init reply, in the same turn: the next message cannot arrive before them.
+  const subscribers = createEmitter<undefined>();
+  const emitters = {
+    statuschange: createEmitter<PaymentStatusChange>(),
+    expire: createEmitter<undefined>(),
+    paymentmethodschange: createEmitter<PaymentMethodsChange>(),
+  };
+  let isDestroyed = false;
+  let previousStatus: PaymentStatus = snapshot.payment.status;
+  // The mirror is assigned before any listener runs, so every listener reads the snapshot that caused it.
   link.on("session.snapshot", (next) => {
-    snapshot = next;
+    if (isDestroyed) return;
+    previousStatus = snapshot.payment.status;
+    snapshot = Object.freeze(next);
+    subscribers.emit(undefined);
   });
-  // The controller sends this after the snapshot that holds the new lists, so the mirror is already current.
-  link.on("session.event", () => {
-    const change = {
-      paymentMethods: snapshot.paymentMethods,
-      savedPaymentMethods: snapshot.savedPaymentMethods,
-    };
-    for (const listener of changeListeners) listener(change);
+  // Sent after the snapshot that carries the change, so the mirror is current; the detail is read from it here.
+  link.on("session.event", ({ type }) => {
+    if (isDestroyed) return;
+    if (type === "statuschange") {
+      emitters.statuschange.emit({ status: snapshot.payment.status, previous: previousStatus });
+    } else if (type === "expire") {
+      emitters.expire.emit(undefined);
+    } else {
+      emitters.paymentmethodschange.emit({
+        paymentMethods: snapshot.paymentMethods,
+        savedPaymentMethods: snapshot.savedPaymentMethods,
+      });
+    }
   });
 
   const elements = createElements({
@@ -134,13 +157,12 @@ export async function initPaymentSession(
   link.on("frame.focus", ({ frameId }) => {
     elements.focusFrame(frameId);
   });
-  let isDestroyed = false;
   const session: PaymentSession = {
     get id(): string {
       return snapshot.id;
     },
     get state(): SessionState {
-      return isDestroyed ? "destroyed" : snapshot.state;
+      return snapshot.state;
     },
     get payment(): PaymentSummary {
       return snapshot.payment;
@@ -171,12 +193,23 @@ export async function initPaymentSession(
         return toErrorResult(error);
       }
     },
+    // Wrapped: the listener gets no arguments, as `useSyncExternalStore` expects.
+    subscribe: (listener) =>
+      subscribers.add(() => {
+        listener();
+      }),
+    getSnapshot: () => snapshot,
     on(type, listener) {
-      if ((type as string) !== "paymentmethodschange") {
+      if (!Object.hasOwn(emitters, type)) {
         throw new IntegrationError("invalid_option", "on(): unknown event type.");
       }
-      changeListeners.add(listener);
-      return () => changeListeners.delete(listener);
+      if (typeof listener !== "function") {
+        throw new IntegrationError("invalid_option", "on(): the listener must be a function.");
+      }
+      // Wrapped per registration, like `subscribe`: a function added twice is two listeners with their own unsubscribe.
+      return (emitters[type] as Emitter<unknown>).add((data) => {
+        (listener as (data: unknown) => void)(data);
+      });
     },
     async confirm(params?: ConfirmParams): Promise<ConfirmResult> {
       if (isDestroyed) {
@@ -203,12 +236,31 @@ export async function initPaymentSession(
     destroy() {
       if (isDestroyed) return;
       isDestroyed = true;
-      elements.destroy();
-      changeListeners.clear();
-      overlay.destroy();
-      // Removing the iframe ends the controller; its `pagehide` handler flushes telemetry.
-      link.close();
-      frame.remove();
+      // Teardown first, each step guarded: one that throws must not leak the controller frame or skip the rest.
+      try {
+        try {
+          elements.destroy();
+        } finally {
+          try {
+            overlay.destroy();
+          } finally {
+            try {
+              // Closing the link and removing the iframe ends the controller; its `pagehide` handler flushes telemetry.
+              link.close();
+            } finally {
+              frame.remove();
+            }
+          }
+        }
+      } finally {
+        snapshot = Object.freeze({ ...snapshot, state: "destroyed" });
+        try {
+          subscribers.emit(undefined);
+        } finally {
+          subscribers.clear();
+          for (const emitter of Object.values(emitters)) emitter.clear();
+        }
+      }
     },
   };
   return Object.freeze(session);

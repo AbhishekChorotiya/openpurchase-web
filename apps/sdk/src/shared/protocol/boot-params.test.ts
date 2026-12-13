@@ -76,14 +76,20 @@ describe("toFrameUrl / parseBootParams", () => {
   );
 
   it("round-trips validated element options and rejects bad ones", () => {
-    const options = { placeholder: "Card", disabled: true, autoAdvance: false, brand: "amex" };
+    const options = {
+      placeholder: "Card",
+      disabled: true,
+      autoAdvance: false,
+      showBrandIcon: false,
+      brand: "amex",
+    };
     const withOptions = { ...boot, elementType: "cardCvc" as const, options };
     expect(parseBootParams(fragmentOf(withOptions))).toEqual(withOptions);
     for (const bad of [
       { brand: "bitcoin" },
       { placeholder: "x".repeat(65) },
       { disabled: "yes" },
-      { showBrandIcon: true },
+      { showBrandIcon: "yes" },
     ]) {
       expect(parseBootParams(fragmentOf({ ...boot, options: bad }))).toBeUndefined();
     }

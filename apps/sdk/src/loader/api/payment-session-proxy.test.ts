@@ -1,5 +1,5 @@
 // Tests for the session proxy: confirm (request shape, saved card, timeout, abort), refresh, events and saved methods.
-import { IntegrationError } from "@openpurchase/core/public";
+import { IntegrationError, type PaymentStatus } from "@openpurchase/core/public";
 import { afterEach, describe, expect, it, type Mock, vi } from "vitest";
 
 import { createHostLink } from "../../shared/index.js";
@@ -29,13 +29,16 @@ const snapshot = {
 };
 
 const controllerEnds: ReturnType<typeof createHostLink>[] = [];
+const controllerRemoves: Mock[] = [];
 vi.mock("../frames/create-controller-frame.js", () => ({
   createControllerFrame: () => {
     const { port1, port2 } = new MessageChannel();
     const end = createHostLink(port2);
     end.handle("session.init", () => snapshot);
     controllerEnds.push(end);
-    return Promise.resolve({ port: port1, controllerId: "ctl_1", remove: vi.fn() });
+    const remove = vi.fn();
+    controllerRemoves.push(remove);
+    return Promise.resolve({ port: port1, controllerId: "ctl_1", remove });
   },
 }));
 
@@ -56,6 +59,7 @@ vi.mock("../frames/create-overlay-frame.js", () => ({
 
 afterEach(() => {
   overlayFrames.length = 0;
+  controllerRemoves.length = 0;
   overlayPresentations.length = 0;
   for (const end of controllerEnds.splice(0)) end.close();
   vi.useRealTimers();
@@ -447,5 +451,208 @@ describe("session.confirm({ paymentMethod })", () => {
     await expect(
       session.confirm({ paymentMethod: { savedPaymentMethodId: "tok_1", cvc } }),
     ).rejects.toMatchObject({ code: "required_field_missing" });
+  });
+});
+
+const withStatus = (status: PaymentStatus, extra: object = {}) => ({
+  ...snapshot,
+  payment: { ...payment, status },
+  ...extra,
+});
+const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 20));
+
+describe("session.subscribe() and getSnapshot()", () => {
+  it("returns the init snapshot, frozen, and the same object until the next snapshot", async () => {
+    const session = await open();
+    const first = session.getSnapshot();
+    expect(first).toEqual(snapshot);
+    expect(Object.isFrozen(first)).toBe(true);
+    expect(session.getSnapshot()).toBe(first);
+    end().emit("session.snapshot", { ...snapshot });
+    await vi.waitFor(() => {
+      expect(session.getSnapshot()).not.toBe(first);
+    });
+    expect(session.getSnapshot()).toEqual(first);
+  });
+
+  it("calls listeners after the mirror changed, not at subscribe, with no arguments, and works unbound", async () => {
+    const session = await open();
+    const subscribe = session.subscribe.bind(null);
+    const seen: string[] = [];
+    const listener = vi.fn((...args: unknown[]) => {
+      expect(args).toEqual([]);
+      seen.push(session.getSnapshot().state);
+    });
+    const off = subscribe(listener);
+    expect(listener).not.toHaveBeenCalled();
+    end().emit("session.snapshot", { ...snapshot, state: "busy" });
+    await vi.waitFor(() => {
+      expect(seen).toEqual(["busy"]);
+    });
+    off();
+    end().emit("session.snapshot", { ...snapshot, state: "ready" });
+    await tick();
+    expect(seen).toEqual(["busy"]);
+  });
+
+  it("runs subscribers before the typed events of the same snapshot, snapshot first", async () => {
+    const session = await open();
+    const order: string[] = [];
+    session.subscribe(() => {
+      order.push(`sub:${session.payment.status}`);
+    });
+    session.on("statuschange", (change) => {
+      order.push(`status:${change.previous}>${change.status}`);
+    });
+    end().emit("session.snapshot", withStatus("failed"));
+    end().emit("session.event", { type: "statuschange" });
+    await vi.waitFor(() => {
+      expect(order).toEqual(["sub:failed", "status:succeeded>failed"]);
+    });
+  });
+
+  it("reports the previous status of each snapshot to statuschange", async () => {
+    const session = await open();
+    const changes: unknown[] = [];
+    session.on("statuschange", (change) => changes.push(change));
+    for (const status of ["processing", "failed"] as const) {
+      end().emit("session.snapshot", withStatus(status));
+      end().emit("session.event", { type: "statuschange" });
+    }
+    await vi.waitFor(() => {
+      expect(changes).toEqual([
+        { status: "processing", previous: "succeeded" },
+        { status: "failed", previous: "processing" },
+      ]);
+    });
+  });
+
+  it("fires expire, and a snapshot that arrives right after the init reply is not lost", async () => {
+    const session = await open();
+    const onExpire = vi.fn();
+    session.on("expire", onExpire);
+    end().emit("session.snapshot", { ...snapshot, state: "expired" });
+    end().emit("session.event", { type: "expire" });
+    await vi.waitFor(() => {
+      expect(onExpire).toHaveBeenCalledOnce();
+    });
+    expect(session.state).toBe("expired");
+  });
+
+  it("keeps calling the others when a listener throws, and reports the error", async () => {
+    const reported: unknown[] = [];
+    vi.stubGlobal("reportError", (error: unknown) => reported.push(error));
+    const session = await open();
+    const after = vi.fn();
+    const afterTyped = vi.fn();
+    session.subscribe(() => {
+      throw new Error("boom");
+    });
+    session.subscribe(after);
+    session.on("expire", () => {
+      throw new Error("boom2");
+    });
+    session.on("expire", afterTyped);
+    end().emit("session.snapshot", { ...snapshot, state: "expired" });
+    end().emit("session.event", { type: "expire" });
+    await vi.waitFor(() => {
+      expect(afterTyped).toHaveBeenCalledOnce();
+    });
+    expect(after).toHaveBeenCalledOnce();
+    expect(reported.map((error) => (error as Error).message)).toEqual(["boom", "boom2"]);
+    vi.unstubAllGlobals();
+  });
+
+  it("lets a listener unsubscribe itself while being called", async () => {
+    const session = await open();
+    const second = vi.fn();
+    const off = session.subscribe(() => {
+      off();
+    });
+    session.subscribe(second);
+    end().emit("session.snapshot", { ...snapshot });
+    end().emit("session.snapshot", { ...snapshot });
+    await vi.waitFor(() => {
+      expect(second).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it("destroy() notifies subscribers once with state destroyed, then clears every listener", async () => {
+    const session = await open();
+    const states: string[] = [];
+    const typed = vi.fn();
+    session.subscribe(() => states.push(session.getSnapshot().state));
+    session.on("statuschange", typed);
+    session.destroy();
+    session.destroy();
+    expect(states).toEqual(["destroyed"]);
+    expect(session.state).toBe("destroyed");
+    expect(session.getSnapshot()).toMatchObject({ id: "pay_1", state: "destroyed" });
+    expect(Object.isFrozen(session.getSnapshot())).toBe(true);
+    end().emit("session.snapshot", withStatus("failed"));
+    end().emit("session.event", { type: "statuschange" });
+    await tick();
+    expect(states).toEqual(["destroyed"]);
+    expect(typed).not.toHaveBeenCalled();
+    expect(session.getSnapshot().payment.status).toBe("succeeded");
+  });
+
+  it("tears everything down before notifying, so a throwing or re-entrant listener leaks nothing", async () => {
+    vi.stubGlobal("reportError", vi.fn());
+    const session = await open();
+    session.subscribe(() => {
+      session.destroy();
+      throw new Error("boom");
+    });
+    session.destroy();
+    expect(session.state).toBe("destroyed");
+    vi.unstubAllGlobals();
+  });
+
+  it("still removes the frame, notifies once and clears listeners when a teardown step throws", async () => {
+    const session = await open();
+    const states: string[] = [];
+    const typed = vi.fn();
+    session.subscribe(() => {
+      states.push(session.getSnapshot().state);
+      session.destroy();
+    });
+    session.on("expire", typed);
+    controllerRemoves[0]?.mockImplementation(() => {
+      throw new Error("remove failed");
+    });
+    expect(() => {
+      session.destroy();
+    }).toThrow("remove failed");
+    expect(controllerRemoves[0]).toHaveBeenCalledTimes(1);
+    expect(states).toEqual(["destroyed"]);
+    expect(session.state).toBe("destroyed");
+    end().emit("session.event", { type: "expire" });
+    await tick();
+    expect(typed).not.toHaveBeenCalled();
+  });
+
+  it("gives a listener of the typed events the same behaviour for duplicates and removal", async () => {
+    const session = await open();
+    const listener = vi.fn();
+    const off = session.on("expire", listener);
+    session.on("expire", listener);
+    off();
+    end().emit("session.event", { type: "expire" });
+    await vi.waitFor(() => {
+      expect(listener).toHaveBeenCalledTimes(1);
+    });
+    expect(() => session.on("expire", "x" as never)).toThrow(
+      expect.objectContaining({ code: "invalid_option" }) as Error,
+    );
+  });
+
+  it("rejects unknown event names, including inherited keys", async () => {
+    const session = await open();
+    for (const type of ["error", "toString", "constructor"]) {
+      expect(() => session.on(type as never, vi.fn())).toThrow(
+        expect.objectContaining({ code: "invalid_option" }) as Error,
+      );
+    }
   });
 });

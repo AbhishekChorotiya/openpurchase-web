@@ -188,7 +188,11 @@ export function SplitFieldElement({
           },
         }),
       }}
-      adornment={part === "cardNumber" ? <CardBrandBadge brand={brand} /> : undefined}
+      adornment={
+        part === "cardNumber" && options.showBrandIcon !== false ? (
+          <CardBrandBadge brand={brand} />
+        ) : undefined
+      }
     />
   );
 }

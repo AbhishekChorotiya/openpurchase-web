@@ -11,7 +11,7 @@ import { parseElementOptions } from "../../shared/index.js";
 import type { CreateElementFrame } from "../frames/create-element-frame.js";
 import { parsePresentation } from "../presentation/parse-presentation.js";
 import type { PresentationStore } from "../presentation/presentation-store.js";
-import { createFieldElement } from "./field-element.js";
+import { assertOptionFits, createFieldElement } from "./field-element.js";
 import { createFocusRing } from "./focus-ring.js";
 import type { ControllerLink } from "./controller-link.js";
 
@@ -44,12 +44,10 @@ export function createElements(deps: {
         throw new IntegrationError("invalid_option", "elements.create(): unknown element type.");
       }
       const frameOptions = parseElementOptions(options ?? {});
-      if (frameOptions === undefined || (frameOptions.brand !== undefined && type !== "cardCvc")) {
-        throw new IntegrationError(
-          "invalid_option",
-          "elements.create(): invalid options. `brand` is only for `cardCvc`.",
-        );
+      if (frameOptions === undefined) {
+        throw new IntegrationError("invalid_option", "elements.create(): invalid options.");
       }
+      assertOptionFits(type, frameOptions, "elements.create()");
       const slot = type === "cardCvc" && frameOptions.brand !== undefined ? SAVED_CVC_SLOT : type;
       // One new-card set: the combined element or the split fields, never both; a field type at most once.
       const isCardSetTaken =

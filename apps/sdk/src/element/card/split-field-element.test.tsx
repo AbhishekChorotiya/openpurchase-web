@@ -39,6 +39,16 @@ function setup(part: SecurePart, options: FrameElementOptions = {}, context?: Cv
   return { onChange, onAdvance, handle, input, type, rerender };
 }
 
+describe("SplitFieldElement showBrandIcon", () => {
+  it("hides the brand badge only for cardNumber with showBrandIcon false", () => {
+    setup("cardNumber");
+    expect(screen.getByRole("img")).toBeTruthy();
+    cleanup();
+    setup("cardNumber", { showBrandIcon: false });
+    expect(screen.queryByRole("img")).toBeNull();
+  });
+});
+
 describe("SplitFieldElement rendering", () => {
   it("renders only the one field for each type", () => {
     for (const part of ["cardNumber", "cardExpiry", "cardCvc", "cardholderName"] as const) {

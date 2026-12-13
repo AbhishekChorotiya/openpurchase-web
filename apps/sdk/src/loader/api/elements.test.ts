@@ -21,7 +21,7 @@ afterEach(() => {
 // Messages cross MessageChannel ports, so positive checks wait with vi.waitFor; `settle` only backs "nothing happened" checks.
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 20));
 
-function setup() {
+function setup(onCreateFrame?: () => void) {
   const { port1, port2 } = new MessageChannel();
   const controller = createControllerLink(port1);
   const controllerEnd = createHostLink(port2);
@@ -46,10 +46,13 @@ function setup() {
     options: object;
     focused: number;
     focusMessages: number;
+    blurred: number;
+    messages: { type: string; payload: unknown }[];
     presented: { type: string; payload: unknown }[];
   }[] = [];
   const createFrame: CreateElementFrame = ({ frameId, elementType, options }) => {
     log.push(`iframe:${frameId}`);
+    onCreateFrame?.();
     const channel = new MessageChannel();
     const frame = {
       frameId,
@@ -60,6 +63,8 @@ function setup() {
       options,
       focused: 0,
       focusMessages: 0,
+      blurred: 0,
+      messages: [] as { type: string; payload: unknown }[],
       presented: [] as { type: string; payload: unknown }[],
     };
     frames.push(frame);
@@ -71,6 +76,11 @@ function setup() {
     frame.elementEnd.on("element.focus", () => {
       frame.focusMessages += 1;
     });
+    for (const type of ["element.options", "element.blur", "element.clear"] as const) {
+      frame.elementEnd.on(type, (payload) => {
+        frame.messages.push({ type, payload });
+      });
+    }
     cleanups.push(() => {
       frame.elementEnd.close();
     });
@@ -79,6 +89,9 @@ function setup() {
       resize: (height) => frame.heights.push(height),
       focus: () => {
         frame.focused += 1;
+      },
+      blur: () => {
+        frame.blurred += 1;
       },
       remove: () => {
         frame.removed = true;
@@ -216,7 +229,8 @@ describe("elements.create(type, options)", () => {
     const { elements } = setup();
     for (const call of [
       () => elements.create("iban" as never),
-      () => elements.create("cardNumber", { showBrandIcon: true } as never),
+      () => elements.create("cardExpiry", { showBrandIcon: true } as never),
+      () => elements.create("cardCvc", { showBrandIcon: true } as never),
       () => elements.create("cardNumber", { placeholder: 5 } as never),
       () => elements.create("cardCvc", { brand: "bitcoin" } as never),
       () => elements.create("cardNumber", { brand: "visa" } as never),
@@ -460,5 +474,235 @@ describe("auto-advance and focus requests", () => {
         elements.update({ nope: 1 } as never);
       }).toThrow(expect.objectContaining({ code: "invalid_option" }) as Error);
     });
+  });
+});
+
+describe("element update, focus, blur and clear", () => {
+  async function mounted(type: "card" | "cardNumber" | "cardCvc" = "cardNumber", options?: object) {
+    const setUp = setup();
+    const element = setUp.elements.create(type as never, options) as ReturnType<
+      typeof setUp.elements.create
+    > & {
+      update(options: object): void;
+      focus(): void;
+      blur(): void;
+      clear(): void;
+    };
+    element.mount("#f");
+    await vi.waitFor(() => {
+      expect(setUp.frames[0]?.presented).toHaveLength(1);
+    });
+    return { ...setUp, element };
+  }
+
+  it("sends the full effective options without brand, and deletes a key set to undefined", async () => {
+    const { element, frames } = await mounted("cardCvc", { brand: "visa", placeholder: "CVC" });
+    element.update({ disabled: true });
+    element.update({ placeholder: undefined });
+    await vi.waitFor(() => {
+      expect(frames[0]?.messages).toHaveLength(2);
+    });
+    expect(frames[0]?.messages).toEqual([
+      { type: "element.options", payload: { placeholder: "CVC", disabled: true } },
+      { type: "element.options", payload: { disabled: true } },
+    ]);
+  });
+
+  it("accepts showBrandIcon on card and cardNumber, and treats {} as a message-free update", async () => {
+    const { element, frames } = await mounted("card");
+    element.update({});
+    element.update({ showBrandIcon: false });
+    await vi.waitFor(() => {
+      expect(frames[0]?.messages).toHaveLength(2);
+    });
+    expect(frames[0]?.messages[1]?.payload).toEqual({ showBrandIcon: false });
+  });
+
+  it("rejects unknown keys, wrong types, brand and options the type lacks, and changes nothing", async () => {
+    const { element, frames } = await mounted("cardNumber");
+    for (const bad of [
+      { nope: 1 },
+      { nope: undefined },
+      { placeholder: 5 },
+      { brand: "visa" },
+      { brand: undefined },
+      "text",
+    ]) {
+      expect(() => {
+        element.update(bad as never);
+      }).toThrow(expect.objectContaining({ code: "invalid_option" }) as Error);
+    }
+    const expiry = setup().elements.create("cardExpiry") as unknown as {
+      update(o: object): void;
+    };
+    expect(() => {
+      expiry.update({ showBrandIcon: true });
+    }).toThrow(expect.objectContaining({ code: "invalid_option" }) as Error);
+    await settle();
+    expect(frames[0]?.messages).toEqual([]);
+  });
+
+  it("throws element_destroyed after destroy, and focus, blur and clear are then no-ops", async () => {
+    const { element, frames } = await mounted();
+    element.destroy();
+    expect(() => {
+      element.update({ disabled: true });
+    }).toThrow(expect.objectContaining({ code: "element_destroyed" }) as Error);
+    element.focus();
+    element.blur();
+    element.clear();
+    await settle();
+    expect(frames[0]?.focused).toBe(0);
+    expect(frames[0]?.messages).toEqual([]);
+  });
+
+  it("keeps an update made before mount, and sends one made while the frame links right after configure", async () => {
+    let isCreating = false;
+    const setUp = setup(() => {
+      // The frame exists but is not linked yet: its boot options are already fixed.
+      if (isCreating) element.update({ placeholder: "B", disabled: true });
+    });
+    const element = setUp.elements.create("cardNumber");
+    element.update({ placeholder: "A" });
+    isCreating = true;
+    element.mount("#f");
+    await vi.waitFor(() => {
+      expect(setUp.frames[0]?.messages).toHaveLength(1);
+    });
+    expect(setUp.frames[0]?.options).toEqual({ placeholder: "A" });
+    expect(setUp.frames[0]?.messages[0]?.payload).toEqual({ placeholder: "B", disabled: true });
+    expect(setUp.frames[0]?.presented[0]?.type).toBe("element.configure");
+  });
+
+  it("focus reaches the iframe and the element, and does nothing while disabled", async () => {
+    const setUp = setup();
+    const element = setUp.elements.create("cardNumber") as unknown as {
+      update(o: object): void;
+      mount(t: string): void;
+      focus(): void;
+    };
+    element.mount("#f");
+    await vi.waitFor(() => {
+      expect(setUp.frames[0]?.presented).toHaveLength(1);
+    });
+    element.focus();
+    await vi.waitFor(() => {
+      expect(setUp.frames[0]?.focusMessages).toBe(1);
+    });
+    expect(setUp.frames[0]?.focused).toBe(1);
+    element.update({ disabled: true });
+    element.focus();
+    await settle();
+    expect(setUp.frames[0]?.focused).toBe(1);
+    expect(setUp.frames[0]?.focusMessages).toBe(1);
+  });
+
+  it("keeps a focus() made before linking and applies it once, after configure and options", async () => {
+    const setUp = setup();
+    const element = setUp.elements.create("cardNumber") as unknown as {
+      update(o: object): void;
+      mount(t: string): void;
+      focus(): void;
+    };
+    element.focus();
+    element.focus();
+    element.mount("#f");
+    await vi.waitFor(() => {
+      expect(setUp.frames[0]?.focusMessages).toBe(1);
+    });
+    expect(setUp.frames[0]?.focused).toBe(1);
+    expect(setUp.frames[0]?.presented[0]?.type).toBe("element.configure");
+  });
+
+  it("drops a pending focus when disabled, destroyed or unmounted before linking", async () => {
+    for (const cancel of [
+      (e: { update(o: object): void }) => {
+        e.update({ disabled: true });
+      },
+      (e: { destroy(): void }) => {
+        e.destroy();
+      },
+    ]) {
+      const setUp = setup();
+      const element = setUp.elements.create("cardNumber") as unknown as {
+        update(o: object): void;
+        destroy(): void;
+        mount(t: string): void;
+        focus(): void;
+      };
+      element.mount("#f");
+      element.focus();
+      cancel(element);
+      await settle();
+      expect(setUp.frames[0]?.focused ?? 0).toBe(0);
+      expect(setUp.frames[0]?.focusMessages ?? 0).toBe(0);
+    }
+  });
+
+  it("update({ disabled: true }) blurs the iframe element, and update rejects an array", async () => {
+    const { element, frames } = await mounted();
+    expect(() => {
+      element.update([["disabled", true]] as never);
+    }).toThrow(expect.objectContaining({ code: "invalid_option" }) as Error);
+    element.update({ disabled: true });
+    expect(frames[0]?.blurred).toBe(1);
+  });
+
+  it("registers a listener per on() call, with its own unsubscribe, and rejects a non-function", async () => {
+    const { element, frames } = await mounted();
+    const listener = vi.fn();
+    const off1 = element.on("ready", listener);
+    element.on("ready", listener);
+    frames[0]?.elementEnd.emit("element.ready", {});
+    await vi.waitFor(() => {
+      expect(listener).toHaveBeenCalledTimes(2);
+    });
+    off1();
+    frames[0]?.elementEnd.emit("element.ready", {});
+    await vi.waitFor(() => {
+      expect(listener).toHaveBeenCalledTimes(3);
+    });
+    expect(() => element.on("ready", "x" as never)).toThrow(
+      expect.objectContaining({ code: "invalid_option" }) as Error,
+    );
+    expect(() => element.on("change", undefined as never)).toThrow(
+      expect.objectContaining({ code: "invalid_option" }) as Error,
+    );
+  });
+
+  it("blur takes focus off the iframe element and tells the frame; clear tells the frame", async () => {
+    const { element, frames } = await mounted();
+    element.blur();
+    element.clear();
+    await vi.waitFor(() => {
+      expect(frames[0]?.messages.map((message) => message.type)).toEqual([
+        "element.blur",
+        "element.clear",
+      ]);
+    });
+    expect(frames[0]?.blurred).toBe(1);
+  });
+
+  it("skips an element that update disabled when auto-advancing", async () => {
+    const setUp = setup();
+    const a = setUp.elements.create("cardNumber");
+    const b = setUp.elements.create("cardExpiry") as unknown as { update(o: object): void };
+    const c = setUp.elements.create("cardCvc");
+    for (const [element, target] of [
+      [a, "#a"],
+      [b, "#b"],
+      [c, "#c"],
+    ] as const) {
+      (element as unknown as { mount(t: string): void }).mount(target);
+    }
+    await vi.waitFor(() => {
+      expect(setUp.frames.map((frame) => frame.presented.length)).toEqual([1, 1, 1]);
+    });
+    b.update({ disabled: true });
+    setUp.frames[0]?.elementEnd.emit("element.advance", {});
+    await vi.waitFor(() => {
+      expect(setUp.frames[2]?.focusMessages).toBe(1);
+    });
+    expect(setUp.frames[1]?.focused).toBe(0);
   });
 });

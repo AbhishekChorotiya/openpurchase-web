@@ -1,6 +1,7 @@
 // Message schemas for the loader ↔ element host link.
 import * as z from "zod/mini";
 
+import { elementOptionsSchema } from "../boot-params.js";
 import { cardBrandSchema } from "./card-brand.js";
 import type { Messages } from "./maps.js";
 import { presentationSchema } from "./presentation.js";
@@ -15,6 +16,10 @@ export const hostToElement = {
     "element.configure": presentationSchema,
     // Only the keys that changed: an omitted key stays, a given key replaces.
     "element.update": presentationSchema,
+    // The full effective options, not a delta; `brand` is pinned at boot and never travels here.
+    "element.options": z.omit(elementOptionsSchema, { brand: true }),
+    "element.blur": z.strictObject({}),
+    "element.clear": z.strictObject({}),
   },
 } satisfies Messages;
 

@@ -40,13 +40,18 @@ export interface CardCvcOptions extends CardFieldOptions {
 }
 
 // @public
-export type CardElement = SecureFieldElement<CardElementChangeEvent>;
+export type CardElement = SecureFieldElement<CardElementChangeEvent, CardElementUpdateOptions>;
 
 // @public
 export type CardElementChangeEvent = CardFieldChangeEvent;
 
 // @public
-export type CardElementOptions = CardFieldOptions;
+export interface CardElementOptions extends CardFieldOptions {
+    readonly showBrandIcon?: boolean;
+}
+
+// @public
+export type CardElementUpdateOptions = ElementUpdateOptions<CardElementOptions>;
 
 // @public
 export interface CardFieldChangeEvent {
@@ -68,6 +73,20 @@ export interface CardFieldOptions {
     readonly disabled?: boolean;
     readonly placeholder?: string;
 }
+
+// @public
+export type CardFieldUpdateOptions = ElementUpdateOptions<CardFieldOptions>;
+
+// @public
+export type CardNumberElement = SecureFieldElement<CardFieldChangeEvent, CardNumberUpdateOptions>;
+
+// @public
+export interface CardNumberOptions extends CardFieldOptions {
+    readonly showBrandIcon?: boolean;
+}
+
+// @public
+export type CardNumberUpdateOptions = ElementUpdateOptions<CardNumberOptions>;
 
 // @public
 export interface ConfirmParams {
@@ -93,7 +112,8 @@ export type DesignTokens = Readonly<Record<string, unknown>>;
 // @public
 export interface Elements {
     create(type: "card", options?: CardElementOptions): CardElement;
-    create(type: "cardNumber" | "cardExpiry" | "cardholderName", options?: CardFieldOptions): CardFieldElement;
+    create(type: "cardNumber", options?: CardNumberOptions): CardNumberElement;
+    create(type: "cardExpiry" | "cardholderName", options?: CardFieldOptions): CardFieldElement;
     create(type: "cardCvc", options?: CardCvcOptions): CardFieldElement;
     update(options: ElementsOptions): void;
 }
@@ -107,6 +127,11 @@ export interface ElementsOptions {
     readonly locale?: string;
     readonly localeOverrides?: Readonly<Record<string, Readonly<Record<string, string>>>>;
 }
+
+// @public
+export type ElementUpdateOptions<T> = {
+    readonly [K in Exclude<keyof T, "brand">]?: T[K] | undefined;
+};
 
 // @public
 export interface FontSource {
@@ -236,8 +261,11 @@ export interface PaymentSession {
     confirm(params?: ConfirmParams): Promise<ConfirmResult>;
     destroy(): void;
     elements(options?: ElementsOptions): Elements;
+    getSnapshot(): PaymentSessionSnapshot;
     readonly id: string;
     on(type: "paymentmethodschange", listener: (change: PaymentMethodsChange) => void): () => void;
+    on(type: "statuschange", listener: (change: PaymentStatusChange) => void): () => void;
+    on(type: "expire", listener: () => void): () => void;
     readonly payment: PaymentSummary;
     readonly paymentMethods: readonly AvailablePaymentMethod[];
     refresh(options?: {
@@ -247,6 +275,7 @@ export interface PaymentSession {
     }>;
     readonly savedPaymentMethods: readonly SavedPaymentMethod[];
     readonly state: SessionState;
+    subscribe(listener: () => void): () => void;
 }
 
 // @public
@@ -257,7 +286,29 @@ export interface PaymentSessionOptions {
 }
 
 // @public
+export interface PaymentSessionSnapshot {
+    // (undocumented)
+    readonly id: string;
+    // (undocumented)
+    readonly payment: PaymentSummary;
+    // (undocumented)
+    readonly paymentMethods: readonly AvailablePaymentMethod[];
+    // (undocumented)
+    readonly savedPaymentMethods: readonly SavedPaymentMethod[];
+    // (undocumented)
+    readonly state: SessionState;
+}
+
+// @public
 export type PaymentStatus = "succeeded" | "failed" | "cancelled" | "cancelled_post_capture" | "processing" | "requires_customer_action" | "requires_merchant_action" | "requires_payment_method" | "requires_confirmation" | "requires_capture" | "partially_captured" | "partially_captured_and_capturable" | "partially_authorized_and_requires_capture" | "partially_captured_and_processing" | "conflicted" | "expired" | "review";
+
+// @public
+export interface PaymentStatusChange {
+    // (undocumented)
+    readonly previous: PaymentStatus;
+    // (undocumented)
+    readonly status: PaymentStatus;
+}
 
 // @public
 export interface PaymentSummary {
@@ -297,12 +348,16 @@ export interface SavedPaymentMethod {
 }
 
 // @public
-export interface SecureFieldElement<TChange> {
+export interface SecureFieldElement<TChange, TUpdate = CardFieldUpdateOptions> {
+    blur(): void;
+    clear(): void;
     destroy(): void;
+    focus(): void;
     mount(target: string | MountTarget): void;
     on(type: "ready", listener: () => void): () => void;
     on(type: "change", listener: (event: TChange) => void): () => void;
     unmount(): void;
+    update(options: TUpdate): void;
 }
 
 // @public

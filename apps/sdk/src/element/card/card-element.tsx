@@ -48,6 +48,8 @@ export interface CardElementProps {
   /** Called only when the public change differs from the last one; it never carries values. */
   readonly onChange: (change: CardChange) => void;
   readonly disabled?: boolean;
+  /** Shows the detected brand next to the number; true by default. */
+  readonly showBrandIcon?: boolean;
 }
 
 const NEXT_FIELD: Partial<Record<CardField, CardField>> = {
@@ -57,7 +59,12 @@ const NEXT_FIELD: Partial<Record<CardField, CardField>> = {
 
 const EMPTY_CHANGE_KEY = JSON.stringify({ complete: false, empty: true });
 
-export function CardElement({ ref, onChange, disabled = false }: CardElementProps) {
+export function CardElement({
+  ref,
+  onChange,
+  disabled = false,
+  showBrandIcon = true,
+}: CardElementProps) {
   const message = useMessage();
   const locale = useLocaleTag();
   // SECURITY: card values live only in this component's state; they are never logged or sent to the host.
@@ -200,7 +207,7 @@ export function CardElement({ ref, onChange, disabled = false }: CardElementProp
             });
           },
         }}
-        adornment={<CardBrandBadge brand={brand} />}
+        adornment={showBrandIcon ? <CardBrandBadge brand={brand} /> : undefined}
       />
       <TextInputField
         {...fieldProps("cardExpiry")}

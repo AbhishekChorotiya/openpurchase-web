@@ -94,6 +94,20 @@ describe("element frame", () => {
     expect(iframe.referrerPolicy).toBe("no-referrer");
     expect(iframe.name).toBe("op-el-el_1");
   });
+
+  it("focuses without scrolling, and blur and remove act on the iframe element", async () => {
+    shared.connectFrame.mockResolvedValue(new MessageChannel().port1);
+    const frame = await createElementFrame(options());
+    const iframe = queryIframe();
+    const focus = vi.spyOn(iframe, "focus");
+    const blur = vi.spyOn(iframe, "blur");
+    frame.focus();
+    frame.blur();
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    expect(blur).toHaveBeenCalledOnce();
+    frame.remove();
+    expect(document.querySelector("iframe")).toBeNull();
+  });
 });
 
 describe("overlay frame", () => {
