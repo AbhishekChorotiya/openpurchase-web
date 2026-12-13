@@ -29,6 +29,9 @@ test("checkout loads cleanly, lists payment methods once and pays", async ({ pag
   await fillCombinedCard(cardFrame(page));
   await payButton.click();
   await expect(page.getByRole("status")).toHaveText("Payment succeeded.");
+  await expect(page.getByTestId("session-state")).toContainText(
+    "Session state: completed, payment status: succeeded",
+  );
 
   expect(listCount()).toBe(1);
   expect(configCount()).toBe(1);

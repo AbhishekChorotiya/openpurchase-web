@@ -24,6 +24,15 @@ export const elements = {
   seedStatus: document.querySelector<HTMLElement>("#seed-status"),
   appearanceForm: document.querySelector<HTMLFormElement>("#appearance-form"),
   appearanceStatus: document.querySelector<HTMLPreElement>("#appearance-status"),
+  sessionState: document.querySelector<HTMLOutputElement>("#session-state"),
+  sessionEvents: document.querySelector<HTMLPreElement>("#session-events"),
+  elementTarget: document.querySelector<HTMLSelectElement>("#element-target"),
+  elementPatch: document.querySelector<HTMLInputElement>("#element-patch"),
+  elementStatus: document.querySelector<HTMLPreElement>("#element-status"),
+  elementUpdate: document.querySelector<HTMLButtonElement>("#element-update"),
+  elementFocus: document.querySelector<HTMLButtonElement>("#element-focus"),
+  elementBlur: document.querySelector<HTMLButtonElement>("#element-blur"),
+  elementClear: document.querySelector<HTMLButtonElement>("#element-clear"),
   partsSampleButton: document.querySelector<HTMLButtonElement>("#parts-sample"),
 };
 

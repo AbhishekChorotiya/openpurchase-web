@@ -2,6 +2,7 @@ import type { PaymentSession } from "@openpurchase/js";
 
 import { readElementsOptions } from "./appearance.js";
 import { elements, showIn } from "./dom.js";
+import { clearTargets, registerTarget } from "./element-methods.js";
 
 // Mounted new-card elements (one combined, or four split).
 let fieldElements: { destroy(): void }[] = [];
@@ -23,6 +24,7 @@ export const mountNewCard = (next: PaymentSession): void => {
         showIn(elements.cardEvents, { [type]: event });
       });
       element.mount(selector);
+      registerTarget(type, element);
       fieldElements.push(element);
     }
   } else {
@@ -31,6 +33,7 @@ export const mountNewCard = (next: PaymentSession): void => {
       showIn(elements.cardEvents, event);
     });
     element.mount("#card");
+    registerTarget("card", element);
     fieldElements.push(element);
   }
 };
@@ -38,4 +41,5 @@ export const mountNewCard = (next: PaymentSession): void => {
 export const destroyNewCard = (): void => {
   for (const element of fieldElements) element.destroy();
   fieldElements = [];
+  clearTargets();
 };

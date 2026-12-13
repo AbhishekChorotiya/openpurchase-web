@@ -13,8 +13,10 @@ import { ConfirmOutcome, confirmOutcome } from "./confirm-outcome.js";
 import type { Outcome } from "./confirm-outcome.js";
 
 export function PayPanel() {
-  const { session, state, error } = usePaymentSession();
+  const { session, state, snapshot, error } = usePaymentSession();
   const [isSplit, setIsSplit] = useState(false);
+  // Controlled option: a change reaches the mounted field with `element.update()`, so typed digits stay.
+  const [placeholder, setPlaceholder] = useState("Card number");
   const [isPaying, setIsPaying] = useState(false);
   const [outcome, setOutcome] = useState<Outcome>();
 
@@ -50,13 +52,26 @@ export function PayPanel() {
       {isSplit ? (
         <div>
           <CardholderName fallbackHeight={44} />
-          <CardNumber fallbackHeight={44} />
+          <CardNumber options={{ placeholder }} fallbackHeight={44} />
           <CardExpiry fallbackHeight={44} />
           <CardCvc fallbackHeight={44} />
         </div>
       ) : (
         <Card fallbackHeight={44} />
       )}
+      {isSplit && (
+        <button
+          type="button"
+          onClick={() => {
+            setPlaceholder((current) => (current === "Card number" ? "Your card" : "Card number"));
+          }}
+        >
+          Change number placeholder
+        </button>
+      )}
+      <p data-testid="session-state">
+        Session state: {state}, payment status: {snapshot?.payment.status ?? "none"}
+      </p>
       <button
         type="button"
         disabled={isPaying}

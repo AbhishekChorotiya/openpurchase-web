@@ -31,6 +31,8 @@ export interface StartOptions {
   readonly locale?: "en" | "ar";
   readonly appearance?: string;
   readonly customerId?: string;
+  /** Seconds until the mock payment expires. */
+  readonly sessionExpiry?: number;
 }
 
 /**
@@ -48,6 +50,9 @@ export async function startSession(page: Page, options: StartOptions): Promise<v
   await createForm.locator("[name=scenario]").selectOption(options.scenario);
   if (options.customerId !== undefined) {
     await createForm.locator("[name=customerId]").fill(options.customerId);
+  }
+  if (options.sessionExpiry !== undefined) {
+    await createForm.locator("[name=sessionExpiry]").fill(String(options.sessionExpiry));
   }
   await createForm.locator("#create").click();
   await expect(sessionForm.locator("[name=clientSecret]")).not.toHaveValue("");

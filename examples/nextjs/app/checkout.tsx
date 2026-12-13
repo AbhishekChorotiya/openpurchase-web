@@ -34,7 +34,7 @@ export function Checkout({ clientSecret, publishableKey }: CheckoutProps) {
 }
 
 function PayButton() {
-  const { session, state } = usePaymentSession();
+  const { session, state, snapshot } = usePaymentSession();
   const [message, setMessage] = useState<string>();
 
   async function pay() {
@@ -50,6 +50,9 @@ function PayButton() {
       <button type="button" disabled={state !== "ready"} onClick={() => void pay()}>
         {state === "busy" ? "Processing" : "Pay"}
       </button>
+      <p data-testid="session-state">
+        Session state: {state}, payment status: {snapshot?.payment.status ?? "none"}
+      </p>
       {message !== undefined && <p role="status">{message}</p>}
     </>
   );

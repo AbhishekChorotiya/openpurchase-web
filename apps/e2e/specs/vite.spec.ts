@@ -15,6 +15,10 @@ test("one list request per load; the combined card pays", async ({ page }) => {
   await fillCombinedCard(cardFrame(page));
   await page.getByRole("button", { name: "Pay", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText("Payment succeeded.");
+  // The hook follows the session: completed, with the payment's status from the snapshot.
+  await expect(page.getByTestId("session-state")).toContainText(
+    "Session state: completed, payment status: succeeded",
+  );
   expect(listCount()).toBe(1);
   // The example runs in StrictMode: E2 is still requested exactly once, next to E1.
   expect(configCount()).toBe(1);
@@ -34,6 +38,25 @@ test("split fields mount four frames and pay", async ({ page }) => {
   await typeInto(page.frameLocator('iframe[title="Card security code"]'), "cvc", "123");
   await page.getByRole("button", { name: "Pay", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText("Payment succeeded.");
+});
+
+test("a controlled placeholder updates the mounted field without a remount", async ({ page }) => {
+  await page.goto(`${APP}/`);
+  await page.getByLabel("Split fields").check();
+  const number = page
+    .frameLocator('iframe[title="Card number"]')
+    .locator('input[name="cardnumber"]');
+  await expect(number).toHaveAttribute("placeholder", "Card number");
+  await typeInto(page.frameLocator('iframe[title="Card number"]'), "cardnumber", "4242");
+  // A marker on the iframe element survives only if the element is not replaced.
+  await page.locator('iframe[title="Card number"]').evaluate((el) => {
+    el.setAttribute("data-kept", "1");
+  });
+  await page.getByRole("button", { name: "Change number placeholder" }).click();
+  await expect(number).toHaveAttribute("placeholder", "Your card");
+  // Same iframe element, and what the customer typed stays.
+  await expect(page.locator('iframe[title="Card number"]')).toHaveAttribute("data-kept", "1");
+  await expect(number).toHaveValue("4242");
 });
 
 test("saved cards list an expired card; a saved card with its CVC pays", async ({ page }) => {

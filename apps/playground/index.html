@@ -89,7 +89,7 @@
           <label>Customer id <input name="customerId" placeholder="guest" size="24" /></label>
           <label>
             Session expiry (s)
-            <input name="sessionExpiry" type="number" min="60" placeholder="900" />
+            <input name="sessionExpiry" type="number" min="1" placeholder="900" />
           </label>
         </p>
         <button type="submit" id="create">Create payment</button>
@@ -197,6 +197,26 @@
         <p>
           <button type="button" id="refresh">session.refresh()</button>
         </p>
+        <fieldset id="element-methods">
+          <legend>Element methods</legend>
+          <p>
+            <label>
+              Target
+              <select id="element-target"></select>
+            </label>
+            <label>
+              update() patch (JSON, null means undefined)
+              <input id="element-patch" size="40" value='{"placeholder":"Card number"}' />
+            </label>
+            <button type="button" id="element-update">update()</button>
+            <button type="button" id="element-focus">focus()</button>
+            <button type="button" id="element-blur">blur()</button>
+            <button type="button" id="element-clear">clear()</button>
+          </p>
+          <pre id="element-status" aria-live="polite"></pre>
+        </fieldset>
+        <p>Session state: <output id="session-state"></output></p>
+        <pre id="session-events" aria-live="polite"></pre>
         <pre id="card-events" aria-live="polite"></pre>
         <pre id="confirm-result" aria-live="polite"></pre>
       </section>

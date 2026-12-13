@@ -2,11 +2,13 @@
 import type { PaymentSession } from "@openpurchase/js";
 
 import { SAMPLE_APPEARANCE, readElementsOptions } from "./appearance.js";
+import { wireElementMethods } from "./element-methods.js";
 import { elements, input, setValue, show, showIn, value } from "./dom.js";
 import { createPayment, getBackends, seedSavedCard } from "./merchant-api.js";
 import type { BackendName, Backends } from "./merchant-api.js";
 import { destroyNewCard, mountNewCard } from "./new-card.js";
 import { handleReturnFromRedirect } from "./return-flow.js";
+import { clearEventsLog, watchSession } from "./session-events.js";
 import { clearSavedSelection, destroyCvc, renderSaved, savedConfirmParams } from "./saved-cards.js";
 import { describeError, loadSdk, rememberConnection } from "./session.js";
 
@@ -231,6 +233,7 @@ const startSession = async (): Promise<void> => {
   show("Loading…");
   teardownCard();
   session?.destroy();
+  clearEventsLog();
 
   rememberConnection();
   try {
@@ -239,7 +242,10 @@ const startSession = async (): Promise<void> => {
       clientSecret: value(sessionForm, "clientSecret"),
     });
     session = next;
-    if (next) mountPayment(next);
+    if (next) {
+      watchSession(next);
+      mountPayment(next);
+    }
     show({
       id: next?.id,
       state: next?.state,
@@ -263,4 +269,5 @@ destroyButton?.addEventListener("click", () => {
   show({ state: session?.state });
 });
 
+wireElementMethods();
 handleReturnFromRedirect();
