@@ -35,7 +35,7 @@ This SDK will be maintained for years, by many contributors and with AI coding a
 | Forms | **React Hook Form** (`react-hook-form`) for form state in React; the form engine itself is our own core code (ADR-038, ADR-039) | ~20M | Frames, RN |
 | Schema validation | **Zod v4** (`zod/mini` in the loader, which has a hard size limit) | ~470M | Core, loader, frames |
 | Backend types + HTTP client | Hand-written wire types checked against the Hyperswitch OpenAPI specs with **openapi-typescript** (ADR-025) + a small own client over `HttpPort` (ADR-024) | ~20M | Core |
-| i18n | **FormatJS**: `@formatjs/intl` (`createIntl`, frames), `@formatjs/cli` (build precompile); core has no intl library yet | ~6M | Core, frames, RN |
+| i18n | **FormatJS**: `@formatjs/intl` (`createIntl`, frames), `@formatjs/icu-messageformat-parser` (build precompile); core has no intl library yet | ~6M | Core, frames, RN |
 | Dates | **`@internationalized/date`** (used by React Aria) | – | Core, frames |
 | Card brands and Luhn | **credit-card-type** + **card-validator** (Braintree), extended with our network table | ~2.3M / ~1.8M | Core |
 | Phone numbers | **libphonenumber-js** (`/min` metadata) | ~48M | Core |
@@ -176,7 +176,7 @@ Rules arrive from server config as **serializable references** (`{ rule: 'iban' 
 *Built (M1 step 3), with deviations (ADR-033):* frames format with `createIntl` from `@formatjs/intl` and a small React context (`apps/sdk/src/shared/i18n`); `react-intl` is installed but unused (a knip ignore entry hides it until it is removed from `apps/sdk/package.json`). The controller uses plain per-locale error maps generated from the catalogs, not an intl library. A CSS value tokenizer, `@csstools/css-tokenizer`, was added for the appearance sanitizer (doc 16 §3.2).
 
 - Messages use **ICU MessageFormat**, which every translation platform supports.
-- **`@formatjs/cli`** precompiles catalogs to ASTs at build time (`compile --ast --format simple`, run by a Vite plugin that also rejects malformed ICU). The `@formatjs/icu-messageformat-parser` import is aliased to an empty module in the frame build, so no parsing happens in the browser. Vitest and Storybook parse at runtime.
+- **`@formatjs/icu-messageformat-parser`** precompiles catalogs to ASTs at build time: a Vite plugin parses each message (keys sorted, the parser throws on malformed ICU), pinned to the version `intl-messageformat` uses at runtime. This replaced `@formatjs/cli`, whose `compile --ast --format simple` output it matches byte for byte. In the frames the parser import is aliased to an empty module in the frame build, so no parsing happens in the browser. Vitest and Storybook parse at runtime.
 - **`@formatjs/intl`** (`createIntl`) in frames. **Deviation from the plan** (`react-intl` in frames): with `react-intl` the element frame measured 133.78 kB brotli, with `createIntl` 133.05 kB, against the ~120 kB guardrail in doc 15. Tree-shaking had already removed most of `react-intl`, so the switch saved about 0.7 kB and the guardrail is still missed (see doc 15 §3). RN's choice is open again.
 - Catalogs load by dynamic `import()` (`en` bundled, `ar` lazy), not `fetch`.
 - Numbers, currencies, dates, country names and plurals come from the platform `Intl` APIs.

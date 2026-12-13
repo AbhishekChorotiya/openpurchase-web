@@ -81,6 +81,7 @@ OpenPurchase was formerly called the Hyperswitch Web SDK; Hyperswitch is its bac
 | 27 | [Frameworks, SSR and SSG](./27-frameworks-ssr-ssg.md) | `loadOpenPurchase`, React/Vue/Angular/Svelte bindings, SSR/SSG recipes |
 | 28 | [Contract evolution and changeability](./28-contract-evolution-and-changeability.md) | Absorbing backend changes; changing SDK flows safely |
 | 29 | [Repository, build and toolchain](./29-repository-build-and-toolchain.md) | Monorepo layout, pnpm, Turborepo, Vite, TypeScript, releases, CI |
+| 30 | [Structure over exceptions](./30-structure-over-exceptions.md) | No lint, type or tool exceptions: definition, playbook, allowed categories, review checklist |
 
 ## Starting work
 

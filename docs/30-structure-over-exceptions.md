@@ -1,0 +1,94 @@
+# 30 · Structure over exceptions
+
+Read this before you add anything that makes a check pass for one place only. Decision: [ADR-043](./21-decision-log.md). Written for agents and reviewers; it applies to both repos (`openpurchase-web` and `core/`).
+
+## 1. The rule
+
+**No exceptions.** When a lint rule, boundary, type or build check blocks you, the code or its structure is wrong. Change the structure so the check passes everywhere. If no structural change works, stop and ask the owner. Do not add the exception "for now".
+
+Every exception we removed so far (ADR-042 and the exception audit) existed because something was in the wrong place, had no owner, or was written down twice.
+
+## 2. What counts as an exception
+
+- **Inline directives:** `eslint-disable*`, `eslint-enable`, `/* eslint rule: ... */`, `/* global */`, `@ts-ignore`, `@ts-nocheck`, `@ts-expect-error` in non-test code.
+- **Lint config for one place:** boundaries `policies`; `files: ["src/foo.ts"]` overrides; `allowedFiles` naming one file outside the capability's home area; `ignores` for hand-written source.
+- **Type escapes:** `as unknown as X`, `as any as X`, `any` used to get past a type.
+- **Tool ignores for hand-written code:** knip `ignore` / `ignoreIssues`, tsconfig `exclude` of source, vitest or size-limit carve-outs.
+- **Logic special cases standing in for missing structure:** branching on string shape (`id.includes(".")`, `endsWith(".country")`), the same fact in two places kept in step by a test or a comment, test seams or flags in production code, chunk or file naming used to steer a tool.
+
+## 3. Decision procedure
+
+1. **Read the failing check.** What does it protect (a layer, a bundle, a type contract, a security rule)?
+2. **Find the structural fact that forces the conflict.** Code in the wrong folder, a missing area, a type owned by the wrong layer, one fact stored twice, information thrown away and later guessed back.
+3. **Pick the matching pattern in §4** and apply it. Prefer moving code and adding a named module or area over adding configuration.
+4. **If none fits, ask.** Describe the check, the conflict and the options you rejected. Do not add the exception while you wait.
+
+## 4. Pattern catalogue (real cases)
+
+| Symptom | Fix | Case in this repo |
+|---|---|---|
+| Two layers need one module but the boundary forbids it, so a one-file policy or a deep import was added | Give the capability its own lint area; list who may import it | `shared/host-link` (the loader to controller link) replaced a one-file policy and a type-only barrel re-export (commit 2339d2b). `shared/locales` is a constants-only leaf area that imports nothing; `loader`, `i18n` and `shared` import it, so the locale list exists once and no test keeps two lists equal. A lint area is the answer whenever a folder needs a different allow-list than its parent area. |
+| Folder `index.ts` re-exports, and lint or chunk placement fights it | Delete the barrel. `index.ts` only where `package.json` `exports` points; import the defining module | ADR-042: 505493c in web, 8fad562 in core. Importing a barrel gave every importer an edge to every re-exported module and decided chunk placement. |
+| A lower layer needs a type that lives in a higher layer (policy for a type-only import) | Let the layer that owns the contract own the shape; the upper layer's types must fit it | `ports/telemetry-transport.ts` defines the batch, record and value shapes the transport port sends; `telemetry/` builds values that fit them, so there is no ports to telemetry policy. |
+| A fact is written in two places and a test or comment keeps them equal | One source of truth, imported by the other | Supported UI locales (`shared/locales`). The same applies to any list or limit the loader and a frame both need. |
+| An error or value is patched afterwards by guessing from a string | Produce it correctly at the origin | Confirm errors for form fields (`field_required`, `field_invalid`) got the localized form message where the engine builds them, so the controller no longer decides by `field === "email" \|\| field.includes(".")`. |
+| Code re-derives a kind from an id shape | Carry the data the planner already had | The form plan stores each field's `kind` next to its targets; the patcher reads it instead of `id.endsWith(".country") ? "country" : "text"`. |
+| A flag exists only so tests can switch behaviour off | Delete the flag; give the fixtures valid input | `enforceRequiredFields` in the session engine: production always enforces; shared fixtures now supply complete values. |
+| A domain type is hidden behind a wire import | Domain owns its type; the wire layer maps into it | The next-action domain type is separate from the `api/wire` type, so only `api/**` imports wire ([28 §2](./28-contract-evolution-and-changeability.md#2-architecture-an-anti-corruption-layer)). |
+| A tool is steered by chunk names or a scan by exclusion | Name the module that is meant to be a chunk; scan by the module graph or a source map, not by names | `check-chunks.js` starts at the element and overlay pages and follows their script, preload and import links; chunk names play no part. |
+| A schema needs a type the schema library cannot infer, so `as unknown as` was used | A checked identity helper whose signature enforces the relation | `checked<T>()(shape)` for the `Checked` message schemas: an overload whose declared return is `Checked<T, S>` and whose implementation returns the schema as is, so no cast is needed. A `Sensitive` brand is minted and revealed by one assertion each (`markSensitive`, `revealSensitive`), the only place the brand is added or removed. |
+| A test reaches into another area's fixtures | Import the defining module; share fixtures from a module the area owns, not through its barrel or a policy | Fixtures are imported from their defining modules; there is no testing barrel and no per-file override. |
+| A value typed `any` (for example `AbortSignal.reason`) is rejected or thrown and a rule objects | Give it the type it really has instead of changing what is thrown: read it as `unknown`; the preset allows rejecting `unknown`, as `fetch` does | `rpc-channel.ts` and `handshake.ts` reject with `const reason: unknown = signal?.reason`, so an aborted call still rejects with the caller's reason unchanged. |
+| A parent window's named child frame is looked up with a cast | Type the name pattern once, in an ambient declaration | `shared/protocol/window-frames.d.ts` declares `Window[`op-ctl-${string}`]`, so `window.parent[`op-ctl-${id}`]` needs no cast. |
+| A test double needs a cast, so the production signature was widened | Keep the real type in production; build the double type-correctly | `fakeEngine()` in `controller/test-utils` returns a full `SessionEngine` of mocks; handshake tests use a real jsdom iframe and `fonts` tests a real jsdom `Document`. A narrower interface is accepted only when it is the better design, and then it is stated as such. |
+| A global declaration for a test or e2e helper is silenced | Declare it with `declare global` in that package's support file | `apps/e2e/support/watch.ts` declares `Window.__cspViolations`. |
+
+## 5. What is allowed (decided once, by category)
+
+These are not exceptions, because they apply to a file **category** in the shared presets (`core/tooling`, through `createConfig` and `boundaries`), never to a file name:
+
+- test files (`**/*.test.{ts,tsx}`, `**/test-utils/**`) and type tests (`**/*.test-d.ts`; `@ts-expect-error` with a description is allowed there, since negative type tests are their purpose);
+- generated code (`**/generated/**`);
+- framework-mandated files (Next.js app router files, Storybook stories and config: default exports);
+- build, config and scripts (`*.config.js`, `scripts/**`) and declaration files (`**/*.d.ts`);
+- a rule scoped to the area that owns the capability (message listeners in `shared/protocol/**`, navigation in `loader/navigation/**`);
+- code owned by another repository (the `core/` submodule): core's own CI lints and checks it, so web tooling scopes it out (knip `ignoreWorkspaces` and `ignore` for `core/**`, and `ignoreIssues` for the catalog entries only core packages use);
+- a global rule option that encodes a codebase-wide decision, with an ADR.
+
+If you want to change this list, that is an ADR, not a PR comment.
+
+## 6. Enforcement
+
+- `openpurchase/no-eslint-directives` reports every eslint directive comment.
+- `@typescript-eslint/ban-ts-comment` bans `ts-ignore`, `ts-nocheck` and `ts-check` everywhere; `ts-expect-error` only in tests and type tests, with a description.
+- `openpurchase/no-double-assertion` reports `as unknown as T` and the same through `any`, `never`, `object`, `{}` and `satisfies`, and `<T><unknown>x`. No allowlist. It is syntactic: a generic `cast<T>(value: unknown): T` helper is not detected, so review any new function that returns a type parameter it did not receive.
+- `boundaries()` takes no `policies`; areas and their allowed targets are the only model.
+
+## 7. Reviewer checklist
+
+Run in both repos; each must return nothing except generated code, the rule implementations and their tests, docs, and the `core/` submodule scoping in web's `knip.json`:
+
+```sh
+git grep -nE "eslint-disable|eslint-enable|@ts-ignore|@ts-nocheck| as unknown as | as any as | as never as " -- '*.ts' '*.tsx' '*.js'
+git grep -n "policies" -- '**/eslint.config.js'
+git grep -nE '"ignore(Issues|Dependencies|Binaries|Workspaces)?"' -- 'knip.json'
+git grep -nE 'files: \["(src|apps|packages)/[^*]*\.(ts|tsx)"\]' -- '**/eslint.config.js'
+git grep -nE "includes\(\"\.\"\)|endsWith\(\"\.[a-z]+\"\)" -- apps packages ':!*.test.ts' ':!*/scripts/*'
+```
+
+Then ask of the diff:
+
+- Does any new config line name a single file, or a folder only to let one file through?
+- Is the same constant, list or shape written twice? Is there a comment such as "keep in step with"?
+- Is a value guessed from a string that the producer could have carried?
+- Is there a parameter, flag or export that only tests use?
+- Does a type live in a layer that only wants to depend on it from below?
+
+Any yes means the structure is wrong: use §3.
+
+## 8. Known gaps
+
+Not exceptions, but not yet structural either; fix them the next time the area is touched:
+
+- `buildConfirmRequest` accumulates the body as `Record<string, unknown>` and narrows it with a guard that checks `payment_method` and `browser_info`. The form-patch contributor writes the form engine's open paths (`metadata`, `order_details`, …) that `PaymentsConfirmRequestWire` does not list, so a fully typed accumulator needs those paths in the wire type first.
+- `no-double-assertion` cannot see a generic `cast<T>(value: unknown): T` helper (syntactic rule).

@@ -123,6 +123,8 @@ The merchant API follows **web platform conventions** first (they are what every
 
 ## 10. Exceptions, quirks and workarounds
 
+A workaround is a documented deviation in behaviour, not a way past a lint or type check. Lint, type and tool exceptions are not allowed ([30](./30-structure-over-exceptions.md), ADR-043).
+
 The **normal flow is written first, as if every browser, connector and backend behaved to spec.** Every deviation is isolated:
 
 1. It lives in a function wrapper or decorator named `with<Workaround>`, for example `withSafari16ApplePayBridge(runtime)` or `withDelayedApplePaySession(provider)`. A higher-order function is the idiomatic TS way to add behaviour without branching the main path.
