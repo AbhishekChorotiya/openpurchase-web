@@ -1,6 +1,7 @@
 "use client";
 
 // Public entry point: providers, card element components and hooks. Re-exports nothing from `@openpurchase/js`.
+export { AddressElement, type AddressElementProps } from "./address-element.js";
 export { Card, type CardProps } from "./card.js";
 export { CardCvc, type CardCvcProps } from "./card-cvc.js";
 export { CardExpiry, type CardExpiryProps } from "./card-expiry.js";

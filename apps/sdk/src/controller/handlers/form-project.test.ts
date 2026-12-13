@@ -1,0 +1,83 @@
+// Tests for the form.project handler: the engine call, the locale of the labels and the answer before session.init.
+import { markSensitive, revealSensitive } from "@openpurchase/core/lib";
+import type { InternalFormSchema } from "@openpurchase/core/session";
+import { describe, expect, it, vi } from "vitest";
+
+import ar from "@openpurchase/assets/locales/ar.forms.json";
+import { fakeEngine } from "../test-utils/fake-engine.js";
+import { createFormProjectHandler } from "./form-project.js";
+
+const schema: InternalFormSchema = {
+  version: 1,
+  paymentMethodType: "card",
+  requiresSecureCardFields: true,
+  complete: true,
+  dependsOnCountry: "billing.address.country",
+  fields: [
+    {
+      id: "billing.address.country",
+      kind: "country",
+      required: true,
+      label: { text: "Country" },
+      options: [{ value: "DE" }, { value: "AT" }],
+      rules: [],
+      scope: "billing",
+      layout: { row: "r1", weight: 2 },
+    },
+  ],
+};
+
+const projection = { schema, defaults: markSensitive({ "billing.address.city": "Berlin" }) };
+
+describe("createFormProjectHandler", () => {
+  it("passes the mode and the revealed country to the engine, and keeps the layout and defaults", async () => {
+    const formProjection = vi.fn().mockResolvedValue(projection);
+    const handler = createFormProjectHandler(() => fakeEngine({ formProjection }));
+    const reply = await handler({ mode: "billing", country: markSensitive("DE"), locale: "en" });
+    expect(formProjection).toHaveBeenCalledWith({ mode: "billing", country: "DE" });
+    expect(reply.schema.fields[0]).toMatchObject({
+      label: "Country",
+      layout: { row: "r1", weight: 2 },
+    });
+    expect(revealSensitive(reply.defaults)).toEqual({ "billing.address.city": "Berlin" });
+    expect(reply.messages.field_required).toBeTruthy();
+  });
+
+  it("sends no country key when the frame has none", async () => {
+    const formProjection = vi.fn().mockResolvedValue(projection);
+    await createFormProjectHandler(() => fakeEngine({ formProjection }))({
+      mode: "billing",
+      locale: "en",
+    });
+    expect(formProjection).toHaveBeenCalledWith({ mode: "billing" });
+  });
+
+  it("localizes the labels and the messages per request locale", async () => {
+    const formProjection = vi.fn().mockResolvedValue(projection);
+    const handler = createFormProjectHandler(() => fakeEngine({ formProjection }));
+    const en = await handler({ mode: "billing", locale: "en" });
+    const arabic = await handler({ mode: "billing", locale: "ar" });
+    expect(arabic.messages.field_required).toBe(ar["form.error.field_required"]);
+    expect(arabic.messages.field_required).not.toBe(en.messages.field_required);
+    expect(arabic.schema.fields[0]?.options?.[0]?.label).not.toBe(
+      en.schema.fields[0]?.options?.[0]?.label,
+    );
+  });
+
+  it("answers an incomplete empty form before session.init, so the frame retries", async () => {
+    const reply = await createFormProjectHandler(() => undefined)({
+      mode: "billing",
+      locale: "en",
+    });
+    expect(reply.schema).toMatchObject({ complete: false, fields: [] });
+    expect(revealSensitive(reply.defaults)).toEqual({});
+  });
+
+  it("lets the engine's session_destroyed error through", async () => {
+    const error = new Error("destroyed");
+    const handler = createFormProjectHandler(() =>
+      fakeEngine({ formProjection: vi.fn().mockRejectedValue(error) }),
+    );
+    await expect(handler({ mode: "billing", locale: "en" })).rejects.toBe(error);
+  });
+});

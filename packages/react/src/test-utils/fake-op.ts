@@ -1,5 +1,8 @@
 // Typed fakes of the core public API: `satisfies` makes a core type change break these tests' build.
 import type {
+  AddressElement,
+  AddressElementChangeEvent,
+  AddressElementOptions,
   AvailablePaymentMethod,
   CardCvcOptions,
   CardElement,
@@ -14,21 +17,30 @@ import type {
   PaymentSession,
   PaymentSessionOptions,
   PaymentSessionSnapshot,
+  ElementType,
   SavedPaymentMethod,
-  SecureFieldType,
   SessionState,
 } from "@openpurchase/js";
 import { vi } from "vitest";
 
+/** The change payload of any fake element; a test emits the one its element type has. */
+type ChangeEvent = CardFieldChangeEvent | AddressElementChangeEvent;
+
+/** Creation options of any fake element type. */
+type FakeOptions = CardCvcOptions | AddressElementOptions;
+
+/** A fake handle serves every element type, so one `create` fits all of `Elements.create`'s overloads. */
+type FakeHandle = CardElement & CardFieldElement & AddressElement;
+
 interface Events {
   ready: () => void;
-  change: (event: CardFieldChangeEvent) => void;
+  change: (event: ChangeEvent) => void;
 }
 
 interface FakeElement {
-  readonly type: SecureFieldType;
-  readonly options: CardCvcOptions | undefined;
-  readonly handle: CardElement & CardFieldElement;
+  readonly type: ElementType;
+  readonly options: FakeOptions | undefined;
+  readonly handle: FakeHandle;
   readonly mount: ReturnType<typeof vi.fn<(target: string | MountTarget) => void>>;
   readonly destroy: ReturnType<typeof vi.fn<() => void>>;
   readonly unsubscribe: ReturnType<typeof vi.fn<() => void>>;
@@ -37,7 +49,7 @@ interface FakeElement {
   readonly blur: ReturnType<typeof vi.fn<() => void>>;
   readonly clear: ReturnType<typeof vi.fn<() => void>>;
   emit(type: "ready"): void;
-  emit(type: "change", event: CardFieldChangeEvent): void;
+  emit(type: "change", event: ChangeEvent): void;
 }
 
 interface FakeSession {
@@ -45,9 +57,7 @@ interface FakeSession {
   readonly elements: Elements;
   readonly created: FakeElement[];
   readonly create: ReturnType<
-    typeof vi.fn<
-      (type: SecureFieldType, options?: CardCvcOptions) => CardElement & CardFieldElement
-    >
+    typeof vi.fn<(type: ElementType, options?: FakeOptions) => FakeHandle>
   >;
   readonly update: ReturnType<typeof vi.fn<Elements["update"]>>;
   readonly elementsCall: ReturnType<typeof vi.fn<PaymentSession["elements"]>>;
@@ -106,10 +116,7 @@ export const CARD_METHOD: AvailablePaymentMethod = {
   experience: ["sdk"],
 };
 
-function createFakeElement(
-  type: SecureFieldType,
-  options: CardCvcOptions | undefined,
-): FakeElement {
+function createFakeElement(type: ElementType, options: FakeOptions | undefined): FakeElement {
   const listeners: { [K in keyof Events]: Set<Events[K]> } = {
     ready: new Set(),
     change: new Set(),
@@ -129,7 +136,7 @@ function createFakeElement(
       set.delete(listener);
     };
   }
-  const handle: CardElement & CardFieldElement = {
+  const handle: FakeHandle = {
     mount,
     unmount: vi.fn<() => void>(),
     destroy,
@@ -150,7 +157,7 @@ function createFakeElement(
     focus,
     blur,
     clear,
-    emit(eventType: "ready" | "change", event?: CardFieldChangeEvent) {
+    emit(eventType: "ready" | "change", event?: ChangeEvent) {
       if (eventType === "ready") for (const listener of listeners.ready) listener();
       else if (event) for (const listener of listeners.change) listener(event);
     },
@@ -177,7 +184,7 @@ function createFakeSession(): FakeSession {
     snapshot = makeSnapshot();
     for (const listener of [...snapshotListeners]) listener();
   };
-  const create = vi.fn((type: SecureFieldType, options?: CardCvcOptions) => {
+  const create = vi.fn((type: ElementType, options?: FakeOptions) => {
     const element = createFakeElement(type, options);
     element.mount.mockImplementation(() => {
       if (fake.mountError) throw fake.mountError;

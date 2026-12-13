@@ -1,40 +1,30 @@
-// Build check: the headless forms code and catalog live in the controller only, so the frame runtimes must not carry them.
+// Build check: the headless forms code and catalog live in the controller only, so the frame runtimes must not carry them,
+// and the form frame's own messages stay out of the card and overlay frames.
 // Usage: node scripts/check-chunks.js [dist-dir] (default: every dist/v*). Run after `build`, from `pnpm size`.
-// The scan follows the module graph: every script and preload an element or overlay page names, then the chunks those
-// import (statically or lazily). Chunk names play no part; the loader (not in assets/) and the controller carry these
-// strings by design and are not reachable from a frame page.
-import { readdirSync, readFileSync } from "node:fs";
+// The scan follows the module graph of each frame page (see frame-graph.js), lazy chunks included. The loader (not in
+// assets/) and the controller carry these strings by design and are not reachable from a frame page.
+import { readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-const FRAME_PAGES = ["element.html", "overlay.html"];
-const PAGE_ASSET = /(?:src|href)="[^"]*\/assets\/([^"/]+\.js)"/g;
-const CHUNK_IMPORT = /(?:from|import)\s*\(?\s*["']\.\/([^"'/]+\.js)["']/g;
-
-const matches = (text, pattern) => Array.from(text.matchAll(pattern), (match) => match[1]);
-
-function reachableChunks(dir) {
-  const assets = join(dir, "assets");
-  const pending = FRAME_PAGES.flatMap((page) =>
-    matches(readFileSync(join(dir, page), "utf8"), PAGE_ASSET),
-  );
-  const chunks = new Map();
-  for (const name of pending) {
-    if (chunks.has(name)) continue;
-    const text = readFileSync(join(assets, name), "utf8");
-    chunks.set(name, text);
-    pending.push(...matches(text, CHUNK_IMPORT));
-  }
-  return chunks;
-}
+import { frameGraph } from "./frame-graph.js";
 
 // Message types of the forms RPC, and keys of the forms catalog (en.forms.json); none may reach a frame runtime.
-const SENTINELS = [
+const CONTROLLER_ONLY = [
   "form.schema",
   "form.validate",
   "billing.address.first_name",
   "billing.address.line1",
   "shipping.address.zip",
 ];
+// Message types of the form frame's link; only the controller and the form frame may carry them.
+const FORM_ONLY = ["form.project", "form.collect", "form.errors", "form.stale"];
+
+// The strings each frame page's graph must not contain.
+const PAGE_SENTINELS = {
+  "element.html": [...CONTROLLER_ONLY, ...FORM_ONLY],
+  "overlay.html": [...CONTROLLER_ONLY, ...FORM_ONLY],
+  "form.html": CONTROLLER_ONLY,
+};
 
 const root = resolve(process.argv[2] ?? "dist");
 const dirs = process.argv[2]
@@ -46,10 +36,14 @@ const dirs = process.argv[2]
 const hits = [];
 let scanned = 0;
 for (const dir of dirs) {
-  for (const [name, text] of reachableChunks(dir)) {
-    scanned += 1;
-    for (const sentinel of SENTINELS)
-      if (text.includes(sentinel)) hits.push(`${name}: ${sentinel}`);
+  for (const [page, sentinels] of Object.entries(PAGE_SENTINELS)) {
+    for (const [name, bytes] of frameGraph(dir, page)) {
+      if (!name.endsWith(".js")) continue;
+      scanned += 1;
+      const text = bytes.toString("utf8");
+      for (const sentinel of sentinels)
+        if (text.includes(sentinel)) hits.push(`${page} ${name}: ${sentinel}`);
+    }
   }
 }
 
@@ -58,9 +52,7 @@ if (scanned === 0) {
   process.exit(1);
 }
 if (hits.length > 0) {
-  console.error(
-    `check-chunks: forms code or catalog found outside the controller:\n${hits.join("\n")}`,
-  );
+  console.error(`check-chunks: forms code or catalog found outside its frame:\n${hits.join("\n")}`);
   process.exit(1);
 }
 console.log(`check-chunks: ${scanned} chunks clean`);

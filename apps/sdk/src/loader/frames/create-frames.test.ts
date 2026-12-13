@@ -77,8 +77,8 @@ describe("element frame", () => {
   const options = () => ({
     frameId: "el_1",
     controllerId: "ctl_1",
-    elementType: "cardNumber" as never,
-    options: {},
+    elementType: "cardNumber" as const,
+    boot: { runtime: "element" as const, elementType: "cardNumber" as const },
     locale: "en",
     target: document.body,
     signal: new AbortController().signal,

@@ -7,9 +7,10 @@ import { cardBrandSchema } from "../protocol/messages/card-brand.js";
 import { checked } from "../protocol/messages/checked.js";
 import { type Messages } from "../protocol/messages/maps.js";
 import { opErrorSchema } from "../protocol/envelope.js";
-import { secureFieldTypeSchema } from "../protocol/messages/field-types.js";
+import { elementTypeSchema } from "../protocol/messages/field-types.js";
+import { fieldValuesSchema } from "../protocol/messages/field-values.js";
 import { sessionStateSchema } from "../protocol/messages/session-state.js";
-import { fieldValuesSchema, formRequests } from "./forms.js";
+import { formRequests } from "./forms.js";
 
 // Caps on host-link payloads that appear more than once. Single-use caps (return url 2048, navigate url 8192) stay inline: a named constant costs loader bytes.
 const MAX_LIST_ITEMS = 200;
@@ -129,7 +130,7 @@ export const hostToController = {
     "frame.expect": {
       request: z.strictObject({
         frameId: z.string().check(z.regex(/^el_[0-9a-f]{16,32}$/)),
-        elementType: secureFieldTypeSchema,
+        elementType: elementTypeSchema,
         // A security code field that belongs to a saved card: the only one `session.confirm` may name.
         isSavedCvc: z.boolean(),
       }),

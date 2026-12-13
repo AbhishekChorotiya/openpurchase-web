@@ -13,6 +13,7 @@
         "src/controller/main.ts",
         "src/element/main.ts",
         "src/overlay/main.ts",
+        "src/form/main.ts",
         "scripts/*.js",
         "*.config.js",
         ".storybook/*.ts",

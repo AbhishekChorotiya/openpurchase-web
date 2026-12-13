@@ -17,7 +17,7 @@ import { browserClock } from "../ports/browser-ports.js";
 import type { OverlayPresenter } from "../providers/overlay-presenter.js";
 import { createElementSecureInput } from "../providers/element-secure-input.js";
 import type { FrameRegistry } from "../registry/frame-registry.js";
-import { sendView } from "../sibling-links.js";
+import { sendFormView, sendView } from "../sibling-links.js";
 import { assertAllowedApiOrigin } from "./assert-allowed-api-origin.js";
 
 interface InitRequest {
@@ -110,7 +110,12 @@ function publishSnapshots(
     host.emit("session.snapshot", snapshot);
     for (const { type } of deriveSessionEvents(previous, snapshot)) {
       host.emit("session.event", { type });
+      // The address frame asks for a projection again.
+      if (type === "paymentmethodschange") {
+        for (const { link } of registry.linkedForms()) link.emit("form.stale", {});
+      }
     }
     for (const { link } of registry.linked()) sendView(link, snapshot);
+    for (const { link } of registry.linkedForms()) sendFormView(link, snapshot);
   });
 }

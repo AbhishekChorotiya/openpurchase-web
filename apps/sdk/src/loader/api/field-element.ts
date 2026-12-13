@@ -1,16 +1,10 @@
 // The merchant-facing secure field element (card or one split field): owns one element iframe at a time and relays its events.
 import {
-  type CardFieldChangeEvent,
+  type CardFieldUpdateOptions,
   IntegrationError,
   type MountTarget,
   type SecureFieldElement,
-  type SecureFieldType,
 } from "@openpurchase/core/public";
-import { createHostElementLink } from "../../shared/protocol/links.js";
-import {
-  type FrameElementOptions,
-  parseElementOptions,
-} from "../../shared/protocol/boot-params.js";
 import {
   type CreateElementFrame,
   type ElementFrame,
@@ -20,6 +14,7 @@ import {
 import type { PresentationStore } from "../presentation/presentation-store.js";
 import type { FocusRing, RingEntry } from "./focus-ring.js";
 import type { ControllerLink } from "./controller-link.js";
+import type { ElementKind, ElementWire } from "./element-kinds.js";
 import { createEmitter, type Emitter } from "./emitter.js";
 
 export interface FieldElementDeps {
@@ -28,6 +23,8 @@ export interface FieldElementDeps {
   readonly createFrame: CreateElementFrame;
   readonly ring: FocusRing;
   readonly presentation: PresentationStore;
+  /** A security code field that belongs to a saved card. */
+  readonly isSavedCvc: boolean;
   /** Called once the element is destroyed, so the session can create another. */
   readonly onDestroyed: () => void;
 }
@@ -54,44 +51,23 @@ export function frameIdOf(element: object): string {
   return frameId;
 }
 
-// The keys `update()` accepts; `brand` is fixed at creation.
-const UPDATABLE_KEYS: readonly string[] = [
-  "placeholder",
-  "disabled",
-  "autoAdvance",
-  "showBrandIcon",
-];
-
-/** Throws `invalid_option` when `options` do not fit the element type: `brand` is for `cardCvc`, the icon for `card` and `cardNumber`. */
-export function assertOptionFits(
-  type: SecureFieldType,
-  options: FrameElementOptions,
-  caller: string,
-): void {
-  if (
-    (options.brand !== undefined && type !== "cardCvc") ||
-    (options.showBrandIcon !== undefined && type !== "card" && type !== "cardNumber")
-  ) {
-    throw new IntegrationError(
-      "invalid_option",
-      `${caller}: invalid options. \`brand\` is only for \`cardCvc\`, \`showBrandIcon\` only for \`card\` and \`cardNumber\`.`,
-    );
-  }
-}
-
-export function createFieldElement(
-  type: SecureFieldType,
-  initialOptions: FrameElementOptions,
+export function createFieldElement<
+  TOptions extends { readonly disabled?: boolean },
+  TChange,
+  TUpdate = CardFieldUpdateOptions,
+>(
+  kind: ElementKind<TOptions, TChange>,
+  initialOptions: TOptions,
   deps: FieldElementDeps,
-): SecureFieldElement<CardFieldChangeEvent> {
-  const { controller, controllerId, createFrame, ring, presentation, onDestroyed } = deps;
+): SecureFieldElement<TChange, TUpdate> {
+  const { controller, controllerId, createFrame, ring, presentation, isSavedCvc, onDestroyed } =
+    deps;
   const readyListeners = createEmitter<undefined>();
-  const changeListeners = createEmitter<CardFieldChangeEvent>();
+  const changeListeners = createEmitter<TChange>();
   // Replaced, never mutated: `start()` and the link compare it by reference to find an `update()` that came in between.
   let options = initialOptions;
   // What reaches the frame once linked; undefined before that and after the frame ended.
-  let live: { link: ReturnType<typeof createHostElementLink>; frame: ElementFrame } | undefined;
-  const isSavedCvc = type === "cardCvc" && options.brand !== undefined;
+  let live: { wire: ElementWire<TOptions>; frame: ElementFrame } | undefined;
   let isDestroyed = false;
   // A `focus()` that came before the frame was linked; applied right after linking, dropped when the frame ends.
   let hasPendingFocus = false;
@@ -103,18 +79,18 @@ export function createFieldElement(
     teardown = undefined;
   };
   function on(type: "ready", listener: () => void): () => void;
-  function on(type: "change", listener: (event: CardFieldChangeEvent) => void): () => void;
-  function on(type: "ready" | "change", listener: (event: CardFieldChangeEvent) => void) {
+  function on(type: "change", listener: (event: TChange) => void): () => void;
+  function on(type: "ready" | "change", listener: (event: TChange) => void) {
     if (typeof listener !== "function") {
       throw new IntegrationError("invalid_option", "on(): the listener must be a function.");
     }
     // Wrapped per registration: the same function added twice is two listeners, each with its own unsubscribe.
     // A "ready" listener ignores its argument, so the shared signature is safe.
-    return (
-      (type === "ready" ? readyListeners : changeListeners) as Emitter<CardFieldChangeEvent>
-    ).add((event) => {
-      listener(event);
-    });
+    return ((type === "ready" ? readyListeners : changeListeners) as Emitter<TChange>).add(
+      (event) => {
+        listener(event);
+      },
+    );
   }
   const element = {
     mount(target: string | MountTarget) {
@@ -137,11 +113,11 @@ export function createFieldElement(
         typeof patch === "object" && patch !== null && !Array.isArray(patch)
           ? Object.entries(patch)
           : undefined;
-      if (given?.every(([key]) => UPDATABLE_KEYS.includes(key)) !== true) {
+      if (given?.every(([key]) => kind.updatable.includes(key)) !== true) {
         throw new IntegrationError("invalid_option", "update(): invalid options.");
       }
       // A key set to `undefined` goes back to its default; the schema (exact optional) takes no `undefined`, so those are dropped before it checks the merged result.
-      const next = parseElementOptions(
+      const next = kind.parse(
         Object.fromEntries(
           Object.entries<unknown>({ ...options, ...Object.fromEntries(given) }).filter(
             ([, value]) => value !== undefined,
@@ -151,7 +127,6 @@ export function createFieldElement(
       if (next === undefined) {
         throw new IntegrationError("invalid_option", "update(): invalid options.");
       }
-      assertOptionFits(type, next, "update()");
       options = next;
       if (options.disabled === true) {
         hasPendingFocus = false;
@@ -162,11 +137,11 @@ export function createFieldElement(
     },
     focus: focusFrame,
     blur() {
-      live?.link.emit("element.blur", {});
+      live?.wire.link.emit("element.blur", {});
       live?.frame.blur();
     },
     clear() {
-      live?.link.emit("element.clear", {});
+      live?.wire.link.emit("element.clear", {});
     },
     destroy() {
       if (isDestroyed) return;
@@ -189,14 +164,11 @@ export function createFieldElement(
       return;
     }
     live.frame.focus();
-    live.link.emit("element.focus", {});
+    live.wire.link.emit("element.focus", {});
   }
 
-  // The full effective options, never `brand`: the frame keeps the one it booted with.
   function sendOptions(): void {
-    const wire = { ...options };
-    delete wire.brand;
-    live?.link.emit("element.options", wire);
+    live?.wire.options(options);
   }
 
   // The controller must expect the frame before it exists; otherwise its sibling link is refused.
@@ -231,15 +203,15 @@ export function createFieldElement(
     currentFrameId = frameId;
     ring.add(entry);
     try {
-      await controller.request("frame.expect", { frameId, elementType: type, isSavedCvc });
+      await controller.request("frame.expect", { frameId, elementType: kind.type, isSavedCvc });
       if (isEnded()) return;
       // What the frame boots with; an `update()` after this is sent once the link is open.
       const bootOptions = options;
       const created = await createFrame({
         frameId,
         controllerId,
-        elementType: type,
-        options: bootOptions,
+        elementType: kind.type,
+        boot: kind.boot(bootOptions),
         locale: presentation.bootLocale(),
         target,
         signal: abort.signal,
@@ -249,10 +221,21 @@ export function createFieldElement(
         return;
       }
       frame = created;
-      const link = createHostElementLink(created.port);
-      live = { link, frame: created };
+      const wire = kind.connect(created.port, {
+        change: (change) => {
+          changeListeners.emit(change);
+        },
+        advance: () => {
+          ring.advanceFrom(frameId);
+        },
+      });
+      live = { wire, frame: created };
       entry.focus = focusFrame;
-      stopListening = linkElementFrame(link, frameId, created, options !== bootOptions);
+      stopListening = linkElementFrame(
+        wire,
+        created,
+        !kind.bootCarriesOptions || options !== bootOptions,
+      );
       if (hasPendingFocus) {
         hasPendingFocus = false;
         focusFrame();
@@ -265,11 +248,11 @@ export function createFieldElement(
 
   // Sends the element its presentation and relays what it reports; returns what stops all of it.
   function linkElementFrame(
-    link: ReturnType<typeof createHostElementLink>,
-    frameId: string,
+    wire: ElementWire<TOptions>,
     frame: ElementFrame,
     hasNewOptions: boolean,
   ): () => void {
+    const { link } = wire;
     // Before any listener: the frame renders only after `element.configure`, and the store state can't change between.
     link.emit("element.configure", presentation.snapshot());
     // An `update()` made while the frame was loading is not in its boot options.
@@ -284,15 +267,10 @@ export function createFieldElement(
       link.on("element.ready", () => {
         readyListeners.emit(undefined);
       }),
-      link.on("element.changed", (change) => {
-        changeListeners.emit(change);
-      }),
-      link.on("element.advance", () => {
-        ring.advanceFrom(frameId);
-      }),
       link.on("element.resize", ({ height }) => {
         frame.resize(height);
       }),
+      ...wire.off,
     ];
     return () => {
       live = undefined;

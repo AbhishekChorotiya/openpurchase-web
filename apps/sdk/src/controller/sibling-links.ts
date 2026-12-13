@@ -3,6 +3,7 @@ import type { SessionSnapshot } from "@openpurchase/core/session";
 import { type Logger, safe } from "@openpurchase/core/telemetry";
 
 import { acceptSiblingLinks } from "../shared/protocol/handshake.js";
+import { createFormSiblingLink, type FormSiblingLink } from "../shared/protocol/form-links.js";
 import {
   createControllerOverlayLink,
   createElementSiblingLink,
@@ -11,6 +12,7 @@ import {
 import { type FrameBootParams } from "../shared/protocol/boot-params.js";
 import { type RejectedMessage } from "../shared/protocol/rpc-channel.js";
 import type { EngineHolder } from "./engine-holder.js";
+import { createFormProjectHandler } from "./handlers/form-project.js";
 import type { CvcContext } from "./registry/cvc-context.js";
 import type { FrameRegistry } from "./registry/frame-registry.js";
 import type { OverlayRegistry } from "./registry/overlay-registry.js";
@@ -31,6 +33,10 @@ export function sendView(link: ElementSiblingLink, snapshot: SessionSnapshot): v
   link.emit("session.view", { sessionId: snapshot.id, state: snapshot.state });
 }
 
+export function sendFormView(link: FormSiblingLink, snapshot: SessionSnapshot): void {
+  link.emit("session.view", { sessionId: snapshot.id, state: snapshot.state });
+}
+
 /** Accepts the links frames announce, and returns the handle that forgets a frame's nonce. */
 export function startSiblingLinks(
   boot: FrameBootParams,
@@ -41,6 +47,7 @@ export function startSiblingLinks(
     isExpected: (frameId) => isExpectedFrame(frameId, deps),
     onLink: ({ frameId, port }) => {
       if (isOverlayFrameId(frameId)) linkOverlay(frameId, port, deps);
+      else if (deps.registry.isForm(frameId)) linkForm(frameId, port, deps);
       else linkElement(frameId, port, deps);
     },
   });
@@ -93,4 +100,16 @@ function linkElement(
   if (frame) cvcContext.sendTo(frame);
   const engine = engineHolder.get();
   if (engine) sendView(link, engine.snapshot.getState());
+}
+
+function linkForm(
+  frameId: string,
+  port: MessagePort,
+  { registry, engineHolder, reportRejection }: SiblingLinkDeps,
+): void {
+  const link = createFormSiblingLink(port, reportRejection);
+  registry.linkForm(frameId, link);
+  link.handle("form.project", createFormProjectHandler(engineHolder.get));
+  const engine = engineHolder.get();
+  if (engine) sendFormView(link, engine.snapshot.getState());
 }

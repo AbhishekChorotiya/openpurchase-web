@@ -4,6 +4,7 @@ const exportedFunctions = [
   "OpProvider",
   "PaymentSessionProvider",
   "Card",
+  "AddressElement",
   "CardNumber",
   "CardExpiry",
   "CardCvc",

@@ -13,7 +13,7 @@ const hostHandlers = new Map<string, Handler>();
 const emitted: [string, unknown][] = [];
 const controllerHandlers = new Map<string, Handler>();
 
-vi.mock("./presentation-queue.js", () => ({
+vi.mock("../shared/frame/presentation-queue.js", () => ({
   createPresentationQueue: () => ({ schedule: vi.fn(), hasFirstApplied: Promise.resolve() }),
 }));
 

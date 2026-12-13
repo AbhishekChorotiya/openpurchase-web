@@ -12,7 +12,7 @@ import ar from "@openpurchase/assets/locales/ar.forms.json";
 import { createEngineHolder } from "../engine-holder.js";
 import { createFormLabels } from "../messages/form-labels.js";
 import { createFrameRegistry } from "../registry/frame-registry.js";
-import { sendView } from "../sibling-links.js";
+import { sendFormView, sendView } from "../sibling-links.js";
 import { createCredentialClaim } from "./credential-claim.js";
 import { createSessionInitHandler } from "./session-init.js";
 
@@ -21,7 +21,7 @@ vi.mock("@openpurchase/core/session", async (importOriginal) => ({
   createSessionEngine: vi.fn(),
 }));
 
-vi.mock("../sibling-links.js", () => ({ sendView: vi.fn() }));
+vi.mock("../sibling-links.js", () => ({ sendView: vi.fn(), sendFormView: vi.fn() }));
 
 const request = {
   publishableKey: "pk_snd_x",
@@ -47,6 +47,7 @@ function fakeEngine() {
     sdkConfig: vi.fn(),
     destroy: vi.fn(),
     formSchema: vi.fn(),
+    formProjection: vi.fn(),
     validateForm: vi.fn(),
   };
   return {
@@ -197,6 +198,22 @@ describe("createSessionInitHandler", () => {
     const base = snapshotOf();
     publish(snapshotOf({ state: "expired", status: "expired" }), base);
     expect(order).toEqual(["session.snapshot", "session.event", "session.event", "view"]);
+  });
+
+  it("sends the view to address frames, and form.stale only on a payment methods change", async () => {
+    const { engine, publish } = fakeEngine();
+    vi.mocked(createSessionEngine).mockResolvedValue({ ok: true, value: engine } as never);
+    const { handler, registry } = setup();
+    const emit = vi.fn();
+    registry.linkedForms = () => [{ frameId: "el_a", link: { emit } }] as never;
+    await handler(request);
+    const base = snapshotOf();
+    publish(snapshotOf({ status: "processing" }), base);
+    expect(emit).not.toHaveBeenCalled();
+    expect(sendFormView).toHaveBeenCalledTimes(1);
+    publish({ ...base, paymentMethods: [{ type: "card" } as AvailablePaymentMethod] }, base);
+    expect(emit).toHaveBeenCalledExactlyOnceWith("form.stale", {});
+    expect(sendFormView).toHaveBeenCalledTimes(2);
   });
 });
 

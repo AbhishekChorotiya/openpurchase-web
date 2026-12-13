@@ -1,5 +1,8 @@
 // Type tests: each props type forwards the exact core type it wraps (vitest `typecheck`).
 import type {
+  AddressElement,
+  AddressElementChangeEvent,
+  AddressElementOptions,
   CardCvcOptions,
   CardElement,
   CardElementChangeEvent,
@@ -19,6 +22,7 @@ import type {
 import type { CSSProperties, Ref } from "react";
 import { expectTypeOf, test } from "vitest";
 
+import type { AddressElementProps } from "./address-element.js";
 import type { CardProps } from "./card.js";
 import type { CardCvcProps } from "./card-cvc.js";
 import type { CardExpiryProps } from "./card-expiry.js";
@@ -51,6 +55,15 @@ test("element props forward core's option, event and handle types", () => {
   >().toEqualTypeOf<CardFieldChangeEvent>();
   expectTypeOf<CardProps["style"]>().toEqualTypeOf<CSSProperties | undefined>();
   expectTypeOf<CardProps["fallbackHeight"]>().toEqualTypeOf<number | undefined>();
+});
+
+test("address element props forward core's option, event and handle types", () => {
+  expectTypeOf<AddressElementProps["options"]>().toEqualTypeOf<AddressElementOptions>();
+  expectTypeOf<AddressElementProps["ref"]>().toEqualTypeOf<Ref<AddressElement> | undefined>();
+  expectTypeOf<
+    Parameters<NonNullable<AddressElementProps["onChange"]>>[0]
+  >().toEqualTypeOf<AddressElementChangeEvent>();
+  expectTypeOf<AddressElementProps["fallbackHeight"]>().toEqualTypeOf<number | undefined>();
 });
 
 test("provider props", () => {

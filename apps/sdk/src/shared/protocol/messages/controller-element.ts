@@ -34,6 +34,12 @@ const partsShape = z.strictObject({
 });
 const partsSchema = checked<Sensitive<SecureParts>>()(partsShape);
 
+// The view of the session an element needs; the form frame takes the same one (controller-form.ts).
+export const sessionViewSchema = z.object({
+  sessionId: z.string(),
+  state: sessionStateSchema,
+});
+
 const fieldErrorSchema = z.strictObject({
   field: securePartSchema,
   code: cardValidationCodeSchema,
@@ -55,10 +61,7 @@ export const controllerToElement = {
     },
   },
   events: {
-    "session.view": z.object({
-      sessionId: z.string(),
-      state: sessionStateSchema,
-    }),
+    "session.view": sessionViewSchema,
     // SECURITY: the minimal projection an unbranded security code field needs (doc 06): no BIN, no digits.
     "field.context": z.strictObject({
       brand: z.exactOptional(cardBrandSchema),

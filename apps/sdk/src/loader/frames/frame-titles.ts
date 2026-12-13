@@ -1,7 +1,7 @@
 // Iframe titles for screen readers; the loader cannot import the catalogs, so these mirror `loader.title.*` and `overlay.label`.
-import type { SecureFieldType } from "@openpurchase/core/public";
+import type { ElementType } from "@openpurchase/core/public";
 
-type Titles = Readonly<Record<SecureFieldType | "overlay", string>>;
+type Titles = Readonly<Record<ElementType | "overlay", string>>;
 
 const EN: Titles = {
   card: "Card payment details",
@@ -9,6 +9,7 @@ const EN: Titles = {
   cardExpiry: "Card expiry date",
   cardCvc: "Card security code",
   cardholderName: "Name on card",
+  address: "Billing address",
   overlay: "Payment verification",
 };
 
@@ -20,11 +21,12 @@ const TITLES: Readonly<Record<string, Titles>> = {
     cardExpiry: "تاريخ انتهاء البطاقة",
     cardCvc: "رمز أمان البطاقة",
     cardholderName: "الاسم على البطاقة",
+    address: "عنوان الفوترة",
     overlay: "التحقق من الدفع",
   },
 };
 
 /** The title of a frame in a supported locale; any other locale gets English. */
-export function frameTitle(locale: string, part: SecureFieldType | "overlay"): string {
+export function frameTitle(locale: string, part: ElementType | "overlay"): string {
   return (TITLES[locale] ?? EN)[part];
 }

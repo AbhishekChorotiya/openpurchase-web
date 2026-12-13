@@ -19,10 +19,8 @@ import type { CardChange } from "./card/card-fields.js";
 import { markSensitive } from "@openpurchase/core/lib";
 import { SplitFieldElement, type SplitFieldHandle } from "./card/split-field-element.jsx";
 import type { CvcContext } from "./card/split-field-rules.js";
-import { createPresentationQueue } from "./presentation-queue.js";
-
-// The iframe reports at most this content height to the host.
-const MAX_REPORTED_HEIGHT_PX = 2000;
+import { observeHeight } from "../shared/frame/observe-height.js";
+import { createPresentationQueue } from "../shared/frame/presentation-queue.js";
 
 const boot = parseBootParams(location.hash);
 const rootNode = document.getElementById("root");
@@ -190,18 +188,4 @@ function answerCollect(
     return { parts: markSensitive({}) };
   }
   return handles.field.current.collect();
-}
-
-// The iframe cannot size itself, so the host is told the content height.
-function observeHeight(node: HTMLElement, onHeight: (height: number) => void): () => void {
-  let last = -1;
-  const report = (): void => {
-    const height = Math.min(Math.ceil(node.getBoundingClientRect().height), MAX_REPORTED_HEIGHT_PX);
-    if (height === last) return;
-    last = height;
-    onHeight(height);
-  };
-  new ResizeObserver(report).observe(node);
-  report();
-  return report;
 }

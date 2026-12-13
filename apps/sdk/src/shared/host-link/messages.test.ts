@@ -31,6 +31,10 @@ describe("frame.expect", () => {
     );
     expect(expectFrame.request.safeParse({ ...ok, extra: 1 }).success).toBe(false);
   });
+
+  it("accepts the address element", () => {
+    expect(expectFrame.request.safeParse({ ...ok, elementType: "address" }).success).toBe(true);
+  });
 });
 
 describe("session.confirm", () => {

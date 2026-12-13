@@ -2,6 +2,7 @@
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { AddressElement } from "./address-element.js";
 import { Card } from "./card.js";
 import { CardCvc } from "./card-cvc.js";
 import { OpProvider } from "./op-provider.js";
@@ -18,6 +19,7 @@ function renderTree(): string {
       <PaymentSessionProvider options={{ clientSecret: "secret_a" }}>
         <Card fallbackHeight={44} />
         <CardCvc options={{ brand: "visa" }} fallbackHeight={40} />
+        <AddressElement options={{ mode: "billing" }} />
         <Methods />
       </PaymentSessionProvider>
     </OpProvider>,
@@ -53,6 +55,8 @@ describe("server rendering", () => {
     expect(html).toContain('data-op-element="card"');
     expect(html).toContain("min-height:44px");
     expect(html).toContain('data-op-element="cardCvc"');
+    expect(html).toContain('data-op-element="address"');
+    expect(html).toContain("min-height:220px");
     expect(html).toContain('data-count="0"');
     expect(html).not.toContain("<iframe");
     expect(html).not.toContain("secret_a");

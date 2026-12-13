@@ -1,7 +1,10 @@
 // Tests for the sibling link wiring: which frames may link, and what a rejected hello logs.
+import { markSensitive } from "@openpurchase/core/lib";
 import { safe } from "@openpurchase/core/telemetry";
 import { describe, expect, it, vi } from "vitest";
 
+import { createControllerFormLink } from "../shared/protocol/form-links.js";
+import { fakeEngine } from "./test-utils/fake-engine.js";
 import { createEngineHolder } from "./engine-holder.js";
 import { createCvcContext } from "./registry/cvc-context.js";
 import { createFrameRegistry } from "./registry/frame-registry.js";
@@ -22,7 +25,7 @@ vi.mock("../shared/protocol/handshake.js", async (importOriginal) => ({
   },
 }));
 
-function setup() {
+function setup(engineHolder = createEngineHolder()) {
   const logger = { log: vi.fn() };
   const overlayRegistry = createOverlayRegistry();
   const registry = createFrameRegistry();
@@ -32,7 +35,7 @@ function setup() {
     registry,
     overlayRegistry,
     cvcContext: createCvcContext(registry),
-    engineHolder: createEngineHolder(),
+    engineHolder,
     reportRejection: vi.fn(),
   });
   if (!captured) throw new Error("acceptSiblingLinks was not called");
@@ -66,5 +69,79 @@ describe("startSiblingLinks", () => {
       },
       "WARN",
     );
+  });
+
+  it("asks the frame registry about address frames too", () => {
+    const { options, registry } = setup();
+    registry.expectForm("el_f");
+    expect(options.isExpected("el_f")).toBe(true);
+  });
+
+  describe("an address frame's link", () => {
+    const engine = () =>
+      fakeEngine({
+        snapshot: { getState: () => ({ id: "s1", state: "ready" }), subscribe: vi.fn() } as never,
+        formProjection: vi.fn().mockResolvedValue({
+          schema: {
+            version: 1,
+            paymentMethodType: "card",
+            requiresSecureCardFields: true,
+            complete: true,
+            fields: [],
+          },
+          defaults: markSensitive({}),
+        }),
+      });
+
+    it("links a hello of an announced address frame, sends the view and answers form.project", async () => {
+      const holder = createEngineHolder();
+      holder.set(engine());
+      const { options, registry } = setup(holder);
+      registry.expectForm("el_f");
+      const { port1, port2 } = new MessageChannel();
+      const frameEnd = createControllerFormLink(port2);
+      const view = new Promise((resolve) => frameEnd.on("session.view", resolve));
+      options.onLink({ frameId: "el_f", port: port1 });
+      expect(registry.linkedForms().map((frame) => frame.frameId)).toEqual(["el_f"]);
+      expect(registry.linked()).toEqual([]);
+      await expect(view).resolves.toEqual({ sessionId: "s1", state: "ready" });
+      const reply = await frameEnd.request("form.project", { mode: "billing", locale: "en" });
+      expect(reply.schema.complete).toBe(true);
+      frameEnd.close();
+      registry.forget("el_f");
+    });
+
+    it("drops a projection reply when the frame is forgotten while the engine works, without an unhandled rejection", async () => {
+      let finish: (value: unknown) => void = () => undefined;
+      const holder = createEngineHolder();
+      holder.set(
+        fakeEngine({
+          snapshot: { getState: () => ({ id: "s1", state: "ready" }), subscribe: vi.fn() } as never,
+          formProjection: vi.fn(() => new Promise((resolve) => (finish = resolve))) as never,
+        }),
+      );
+      const { options, registry } = setup(holder);
+      registry.expectForm("el_f");
+      const { port1, port2 } = new MessageChannel();
+      const frameEnd = createControllerFormLink(port2);
+      options.onLink({ frameId: "el_f", port: port1 });
+      const pending = frameEnd.request("form.project", { mode: "billing", locale: "en" });
+      const outcome = expect(pending).rejects.toBeDefined();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      registry.forget("el_f");
+      finish({
+        schema: {
+          version: 1,
+          paymentMethodType: "card",
+          requiresSecureCardFields: true,
+          complete: true,
+          fields: [],
+        },
+        defaults: markSensitive({}),
+      });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      frameEnd.close();
+      await outcome;
+    });
   });
 });

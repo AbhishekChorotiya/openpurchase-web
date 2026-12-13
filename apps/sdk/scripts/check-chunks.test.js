@@ -10,15 +10,16 @@ import { afterEach, describe, expect, it } from "vitest";
 const script = fileURLToPath(new URL("check-chunks.js", import.meta.url));
 const dirs = [];
 
-// `entries` are the chunks the element and overlay pages load; chunks they import follow by the graph.
-function run(files, entries = []) {
+// `entries` are the chunks every frame page loads; `pages` overrides that for single pages. Chunks they import follow by the graph.
+function run(files, entries = [], pages = {}) {
   const dist = mkdtempSync(join(tmpdir(), "check-chunks-"));
   dirs.push(dist);
   mkdirSync(join(dist, "assets"));
   for (const [name, text] of Object.entries(files)) writeFileSync(join(dist, "assets", name), text);
-  const scripts = entries.map((name) => `<script type="module" src="/v1/assets/${name}"></script>`);
-  for (const page of ["element.html", "overlay.html"])
-    writeFileSync(join(dist, page), scripts.join("\n"));
+  const scriptTags = (names) =>
+    names.map((name) => `<script type="module" src="/v1/assets/${name}"></script>`).join("\n");
+  for (const page of ["element.html", "overlay.html", "form.html"])
+    writeFileSync(join(dist, page), scriptTags(pages[page] ?? entries));
   return spawnSync(process.execPath, [script, dist], { encoding: "utf8" });
 }
 
@@ -54,6 +55,34 @@ describe("check-chunks", () => {
       ["overlay-a.js"],
     );
     expect(lazy.status).toBe(1);
+  });
+
+  it("fails when a lazy chunk imported with a backtick carries a sentinel", () => {
+    const result = run(
+      { "element-a.js": "import(`./lazy-a.js`)", "lazy-a.js": 'send("form.validate")' },
+      ["element-a.js"],
+    );
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("lazy-a.js: form.validate");
+  });
+
+  it("keeps the form frame's link messages out of the card and overlay frames only", () => {
+    const files = { "form-a.js": 'send("form.project","form.collect")', "element-a.js": "x()" };
+    const clean = run(files, [], { "form.html": ["form-a.js"], "element.html": ["element-a.js"] });
+    expect(clean.status).toBe(0);
+    const polluted = run(files, ["form-a.js"], { "form.html": ["form-a.js"] });
+    expect(polluted.status).toBe(1);
+    expect(polluted.stderr).toContain("element.html form-a.js: form.project");
+    expect(polluted.stderr).toContain("overlay.html form-a.js: form.collect");
+    expect(polluted.stderr).not.toContain("form.html form-a.js");
+  });
+
+  it("fails when the form frame carries controller-only strings", () => {
+    const result = run({ "form-a.js": 'x("billing.address.line1")' }, [], {
+      "form.html": ["form-a.js"],
+    });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("form.html form-a.js: billing.address.line1");
   });
 
   it("fails when there is nothing to scan", () => {

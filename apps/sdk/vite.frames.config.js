@@ -1,4 +1,4 @@
-// Vite build for the controller, element and overlay HTML frames, output into the SDK's version folder.
+// Vite build for the controller, element, overlay and form HTML frames, output into the SDK's version folder.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
@@ -58,21 +58,29 @@ export default defineConfig(({ mode }) => ({
     outDir: resolve(import.meta.dirname, OUT_DIR),
     emptyOutDir: true,
     sourcemap: true,
-    // One build for all three entries, so they share hashed chunks.
+    // One build for all the entries, so they share hashed chunks.
     rolldownOptions: {
       input: {
         controller: resolve(import.meta.dirname, "src/html/controller.html"),
         element: resolve(import.meta.dirname, "src/html/element.html"),
         overlay: resolve(import.meta.dirname, "src/html/overlay.html"),
+        form: resolve(import.meta.dirname, "src/html/form.html"),
       },
       output: {
-        // React, React Aria and the shared visible-frame code (ui, i18n, a11y, the presentation applier) are for the element and overlay frames only; a stable name keeps the controller's size bucket honest.
+        // React, React Aria and the shared visible-frame code (ui, i18n, a11y, the presentation applier) are for the visible frames only (element, overlay, form); a stable name keeps the controller's size bucket honest.
         advancedChunks: {
           groups: [
             // Lazy chunks, named `ui-*` so the controller's size bucket leaves them out: the appearance compiler
             // with its tokenizer, and the Arabic catalog.
             { name: "ui-theme", test: /@csstools\/css-tokenizer|src\/shared\/theme\// },
             { name: "ui-locale-ar", test: /op-catalog:ar/ },
+            // React Hook Form is for the form frame only, so the element and overlay graphs never reach it. It comes before `ui`, whose pattern also matches this package's name.
+            {
+              name: "form-rhf",
+              test: /node_modules\/react-hook-form\/|\.pnpm\/react-hook-form@[^/]+\/node_modules\/react-hook-form\//,
+              // React is imported by it but belongs to `ui`.
+              includeDependenciesRecursively: false,
+            },
             {
               name: "ui",
               test: /node_modules\/(\.pnpm\/)?(react|react-dom|scheduler|react-aria-components|@react-aria|@react-stately|@react-types|@internationalized|tailwind-variants|tailwind-merge)|src\/shared\/((ui|i18n|a11y)\/|frame\/presentation-apply\.ts)/,

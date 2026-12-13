@@ -1,12 +1,8 @@
 // Creates one element iframe inside the merchant's mount target and links to it.
-import type { SecureFieldType } from "@openpurchase/core/public";
+import type { ElementType } from "@openpurchase/core/public";
 
 import { connectFrame } from "../../shared/protocol/handshake.js";
-import {
-  type FrameBootParams,
-  type FrameElementOptions,
-  toFrameUrl,
-} from "../../shared/protocol/boot-params.js";
+import { type FrameBootParams, toFrameUrl } from "../../shared/protocol/boot-params.js";
 import { PROTOCOL_VERSION } from "../../shared/protocol/envelope.js";
 import { randomHex } from "../../shared/random-hex.js";
 import { frameTitle } from "./frame-titles.js";
@@ -31,8 +27,9 @@ export interface ElementFrame {
 export type CreateElementFrame = (options: {
   frameId: string;
   controllerId: string;
-  elementType: SecureFieldType;
-  options: FrameElementOptions;
+  elementType: ElementType;
+  /** The runtime and, for the card frame, the element type and options its URL fragment carries. */
+  boot: Pick<FrameBootParams, "runtime" | "elementType" | "options">;
   /** The supported UI locale, for `lang`, `dir` and the title before the first paint. */
   locale: string;
   target: Element;
@@ -56,14 +53,12 @@ export const createElementFrame: CreateElementFrame = async (options) => {
   const { frameId, controllerId, elementType, locale, target, signal } = options;
   const boot: FrameBootParams = {
     protocol: PROTOCOL_VERSION,
-    runtime: "element",
+    ...options.boot,
     frameId,
     controllerId,
     hostOrigin: location.origin,
     bootNonce: randomHex(16),
-    elementType,
     locale,
-    ...(Object.keys(options.options).length > 0 && { options: options.options }),
   };
 
   const iframe = document.createElement("iframe");

@@ -2,7 +2,7 @@
   "name": "@openpurchase/sdk",
   "version": "0.0.0",
   "private": true,
-  "description": "CDN artifact: openpurchase.js loader, controller, element and overlay runtimes",
+  "description": "CDN artifact: openpurchase.js loader, controller, element, overlay and form runtimes",
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
@@ -12,7 +12,7 @@
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint .",
     "test": "vitest run",
-    "size": "size-limit && node scripts/check-chunks.js",
+    "size": "size-limit && node scripts/check-chunks.js && node scripts/check-sizes.js",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build --quiet"
   },
@@ -24,6 +24,7 @@
     "react": "catalog:",
     "react-aria-components": "catalog:",
     "react-dom": "catalog:",
+    "react-hook-form": "catalog:",
     "tailwind-variants": "catalog:",
     "zod": "catalog:"
   },
@@ -57,34 +58,12 @@
       "name": "openpurchase.js (loader, merchant page)",
       "path": "dist/v*/openpurchase.js",
       "limit": "20 kB"
-    },
-    {
-      "name": "controller",
-      "path": [
-        "dist/v*/assets/*.js",
-        "!dist/v*/assets/element-*.js",
-        "!dist/v*/assets/overlay-*.js",
-        "!dist/v*/assets/ui-*.js"
-      ],
-      "limit": "90 kB"
-    },
-    {
-      "name": "element runtime",
-      "path": [
-        "dist/v*/assets/*.js",
-        "!dist/v*/assets/controller-*.js",
-        "!dist/v*/assets/overlay-*.js"
-      ],
-      "limit": "140 kB"
-    },
-    {
-      "name": "overlay runtime",
-      "path": [
-        "dist/v*/assets/*.js",
-        "!dist/v*/assets/controller-*.js",
-        "!dist/v*/assets/element-*.js"
-      ],
-      "limit": "140 kB"
     }
-  ]
+  ],
+  "frameBudgets": {
+    "controller": 90,
+    "element": 140,
+    "overlay": 140,
+    "form": 175
+  }
 }

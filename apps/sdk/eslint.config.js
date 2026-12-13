@@ -38,10 +38,14 @@ export default [
       controller: "src/controller",
       element: "src/element",
       overlay: "src/overlay",
+      // The address form frame: the only place that imports react-hook-form.
+      form: "src/form",
       // The loader ↔ controller link: its message schemas must stay out of the chunk the visible frames share.
       // Importers reach `links.ts` directly (there is no barrel), so only the loader and the controller import it.
       hostLink: "src/shared/host-link",
       ui: "src/shared/ui",
+      // The visible frames' shared runtime code (presentation, height); it comes before `shared` so it matches first.
+      frame: "src/shared/frame",
       // Constants only (the shipped locale list), so the loader and the catalog code share one copy.
       locales: "src/shared/locales",
       // Imports only packages (no `shared`), so it can be loaded lazily on its own.
@@ -54,8 +58,10 @@ export default [
       loader: ["shared", "hostLink", "locales"],
       controller: ["shared", "hostLink"],
       hostLink: ["shared"],
-      element: ["shared", "ui", "theme", "i18n", "a11y"],
-      overlay: ["shared", "ui", "theme", "i18n", "a11y"],
+      element: ["shared", "frame", "ui", "theme", "i18n", "a11y"],
+      overlay: ["shared", "frame", "ui", "theme", "i18n", "a11y"],
+      form: ["shared", "frame", "ui", "theme", "i18n", "a11y"],
+      frame: ["shared", "theme", "i18n"],
       ui: ["shared", "i18n", "a11y"],
       theme: [],
       locales: [],

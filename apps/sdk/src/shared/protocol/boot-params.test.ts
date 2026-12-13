@@ -75,6 +75,22 @@ describe("toFrameUrl / parseBootParams", () => {
     },
   );
 
+  it("accepts the form runtime for the address element", () => {
+    const url = toFrameUrl("https://sdk.example", "1.2.3", { ...boot, runtime: "form" });
+    expect(url.startsWith("https://sdk.example/v1.2.3/form.html#")).toBe(true);
+    expect(parseBootParams(new URL(url).hash)?.runtime).toBe("form");
+  });
+
+  // SECURITY: the fragment is page-readable; address options travel on element.options only.
+  it("rejects address options in the fragment", () => {
+    for (const options of [
+      { mode: "billing" },
+      { defaultValues: { "billing.address.line1": "x" } },
+    ]) {
+      expect(parseBootParams(fragmentOf({ ...boot, runtime: "form", options }))).toBeUndefined();
+    }
+  });
+
   it("round-trips validated element options and rejects bad ones", () => {
     const options = {
       placeholder: "Card",

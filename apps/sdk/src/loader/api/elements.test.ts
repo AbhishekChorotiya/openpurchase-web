@@ -51,7 +51,7 @@ function setup(onCreateFrame?: () => void) {
     messages: { type: string; payload: unknown }[];
     presented: { type: string; payload: unknown }[];
   }[] = [];
-  const createFrame: CreateElementFrame = ({ frameId, elementType, options }) => {
+  const createFrame: CreateElementFrame = ({ frameId, elementType, boot }) => {
     log.push(`iframe:${frameId}`);
     onCreateFrame?.();
     const channel = new MessageChannel();
@@ -61,7 +61,7 @@ function setup(onCreateFrame?: () => void) {
       heights: [] as number[],
       removed: false,
       elementType,
-      options,
+      options: boot.options ?? {},
       focused: 0,
       focusMessages: 0,
       blurred: 0,

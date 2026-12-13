@@ -5,8 +5,9 @@ import { cardBrandSchema } from "./messages/card-brand.js";
 import { PROTOCOL_VERSION } from "./envelope.js";
 import { secureFieldTypeSchema } from "./messages/field-types.js";
 
-// The merchant's creation-time options; the loader validates them and the element validates them again.
-export const elementOptionsSchema = z.strictObject({
+// The card element options the URL fragment may carry; the loader validates the merchant's options with it and the element validates them again.
+// SECURITY: the fragment is page-readable, so address options (`mode`, `defaultValues`) are not here: they travel on `element.options` only (address-options.ts).
+export const bootOptionsSchema = z.strictObject({
   placeholder: z.exactOptional(z.string().check(z.maxLength(64))),
   disabled: z.exactOptional(z.boolean()),
   autoAdvance: z.exactOptional(z.boolean()),
@@ -18,19 +19,19 @@ export const elementOptionsSchema = z.strictObject({
 // SECURITY: never put secrets here; the host page chooses the URL fragment and can read it.
 const bootParamsSchema = z.strictObject({
   protocol: z.literal(PROTOCOL_VERSION),
-  runtime: z.enum(["controller", "element", "overlay"]),
+  runtime: z.enum(["controller", "element", "overlay", "form"]),
   frameId: z.string().check(z.regex(/^(ctl|el|ov)_[0-9a-f]{16,32}$/)),
   controllerId: z.string().check(z.regex(/^ctl_[0-9a-f]{16,32}$/)),
   hostOrigin: z.url({ protocol: /^https?$/ }),
   bootNonce: z.string().check(z.regex(/^[0-9a-f]{32}$/)),
-  // Only the element runtime reads these; the controller learns an element's type from `frame.expect`, not from here.
+  // Only the element runtime reads these (the form runtime is the address element); the controller learns an element's type from `frame.expect`, not from here.
   elementType: z.exactOptional(secureFieldTypeSchema),
-  options: z.exactOptional(elementOptionsSchema),
+  options: z.exactOptional(bootOptionsSchema),
   // The supported locale the loader resolved, so `lang` and `dir` are right before the first paint.
   locale: z.exactOptional(z.string().check(z.regex(/^[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}$/))),
 });
 
-export type FrameElementOptions = z.output<typeof elementOptionsSchema>;
+export type FrameElementOptions = z.output<typeof bootOptionsSchema>;
 export type FrameBootParams = z.output<typeof bootParamsSchema>;
 
 export function toFrameUrl(sdkOrigin: string, version: string, params: FrameBootParams): string {
@@ -53,6 +54,6 @@ export function parseBootParams(hash: string): FrameBootParams | undefined {
 
 /** Validates the options a merchant passed to `elements.create`; undefined when they are not valid. */
 export function parseElementOptions(options: unknown): FrameElementOptions | undefined {
-  const result = elementOptionsSchema.safeParse(options);
+  const result = bootOptionsSchema.safeParse(options);
   return result.success ? result.data : undefined;
 }

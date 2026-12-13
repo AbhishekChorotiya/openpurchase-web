@@ -4,6 +4,9 @@
 
 ```ts
 
+import type { AddressElement as AddressElement_2 } from '@openpurchase/js';
+import type { AddressElementChangeEvent } from '@openpurchase/js';
+import type { AddressElementOptions } from '@openpurchase/js';
 import type { AvailablePaymentMethod } from '@openpurchase/js';
 import type { CardCvcOptions } from '@openpurchase/js';
 import type { CardElement } from '@openpurchase/js';
@@ -24,6 +27,22 @@ import { ReactNode } from 'react';
 import type { Ref } from 'react';
 import type { SavedPaymentMethod } from '@openpurchase/js';
 import type { SessionState } from '@openpurchase/js';
+
+// @public
+export function AddressElement(input: AddressElementProps): ReactElement;
+
+// @public
+export interface AddressElementProps {
+    // (undocumented)
+    readonly className?: string | undefined;
+    readonly fallbackHeight?: number | undefined;
+    readonly onChange?: ((event: AddressElementChangeEvent) => void) | undefined;
+    readonly onReady?: (() => void) | undefined;
+    readonly options: AddressElementOptions;
+    readonly ref?: Ref<AddressElement_2> | undefined;
+    // (undocumented)
+    readonly style?: CSSProperties | undefined;
+}
 
 // @public
 export function Card(props: CardProps): ReactElement;

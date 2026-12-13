@@ -18,7 +18,9 @@ import { createPaymentRetrieveHandler } from "./handlers/payment-retrieve.js";
 import { createSessionConfirmHandler } from "./handlers/session-confirm.js";
 import { createSessionInitHandler } from "./handlers/session-init.js";
 import { createSessionRefreshHandler } from "./handlers/session-refresh.js";
+import { createErrorMessages } from "./messages/error-messages.js";
 import { createFormLabels } from "./messages/form-labels.js";
+import { createFormCollect } from "./providers/form-collect.js";
 import { createOverlayPresenter } from "./providers/overlay-presenter.js";
 import { createCvcContext } from "./registry/cvc-context.js";
 import { createFrameRegistry } from "./registry/frame-registry.js";
@@ -79,6 +81,7 @@ function startController(boot: FrameBootParams): void {
 
     // Form texts follow the locale of the session that was created; English until then.
     let formMessages = createFormLabels("en");
+    let errorMessages = createErrorMessages("en");
     const initSession = createSessionInitHandler({
       host,
       presenter,
@@ -93,6 +96,7 @@ function startController(boot: FrameBootParams): void {
     host.handle("session.init", async (request) => {
       const snapshot = await initSession(request);
       formMessages = createFormLabels(request.locale);
+      errorMessages = createErrorMessages(request.locale);
       return snapshot;
     });
 
@@ -117,14 +121,25 @@ function startController(boot: FrameBootParams): void {
     });
 
     host.handle("frame.expect", ({ frameId, elementType, isSavedCvc }) => {
-      registry.expect(frameId, { type: elementType, isSavedCvc });
+      if (elementType === "address") registry.expectForm(frameId);
+      else registry.expect(frameId, { type: elementType, isSavedCvc });
       return {};
     });
 
     host.handle(
       "session.confirm",
-      createSessionConfirmHandler(engineHolder.get, registry, () => {
-        presenter.release();
+      createSessionConfirmHandler({
+        getEngine: engineHolder.get,
+        registry,
+        forms: createFormCollect({ registry, nextId }),
+        messages: (code) => errorMessages(code),
+        formMessages: (code) => formMessages.error(code),
+        focusFrame: (frameId) => {
+          host.emit("frame.focus", { frameId });
+        },
+        onSettled: () => {
+          presenter.release();
+        },
       }),
     );
 

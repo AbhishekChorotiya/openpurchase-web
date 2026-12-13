@@ -10,6 +10,7 @@ export function fakeEngine(parts: Partial<SessionEngine> = {}): SessionEngine {
     sdkConfig: vi.fn(),
     destroy: vi.fn(),
     formSchema: vi.fn(),
+    formProjection: vi.fn(),
     validateForm: vi.fn(),
     ...parts,
   };

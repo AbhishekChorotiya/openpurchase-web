@@ -5,6 +5,30 @@
 ```ts
 
 // @public
+export type AddressElement = SecureFieldElement<AddressElementChangeEvent, AddressElementUpdateOptions>;
+
+// @public
+export interface AddressElementChangeEvent {
+    readonly complete: boolean;
+    readonly empty: boolean;
+    readonly error?: {
+        readonly code: "field_required" | "field_invalid";
+        readonly field: FieldId;
+        readonly message: string;
+    };
+}
+
+// @public
+export interface AddressElementOptions {
+    readonly defaultValues?: FormValues;
+    readonly disabled?: boolean;
+    readonly mode: "billing";
+}
+
+// @public
+export type AddressElementUpdateOptions = ElementUpdateOptions<Omit<AddressElementOptions, "mode">>;
+
+// @public
 export type AllowedCssProperty = "color" | "backgroundColor" | "caretColor" | "accentColor" | "fontFamily" | "fontSize" | "fontWeight" | "fontStyle" | "lineHeight" | "letterSpacing" | "textTransform" | "textDecoration" | "border" | "borderColor" | "borderWidth" | "borderStyle" | "borderRadius" | "padding" | "paddingBlock" | "paddingBlockStart" | "paddingBlockEnd" | "paddingInline" | "paddingInlineStart" | "paddingInlineEnd" | "boxShadow" | "outline" | "outlineColor" | "outlineWidth" | "outlineStyle" | "outlineOffset" | "transition" | "transitionDuration" | "transitionTimingFunction";
 
 // @public
@@ -116,6 +140,7 @@ export interface Elements {
     create(type: "cardNumber", options?: CardNumberOptions): CardNumberElement;
     create(type: "cardExpiry" | "cardholderName", options?: CardFieldOptions): CardFieldElement;
     create(type: "cardCvc", options?: CardCvcOptions): CardFieldElement;
+    create(type: "address", options: AddressElementOptions): AddressElement;
     update(options: ElementsOptions): void;
 }
 
@@ -128,6 +153,9 @@ export interface ElementsOptions {
     readonly locale?: string;
     readonly localeOverrides?: Readonly<Record<string, Readonly<Record<string, string>>>>;
 }
+
+// @public
+export type ElementType = SecureFieldType | "address";
 
 // @public
 export type ElementUpdateOptions<T> = {

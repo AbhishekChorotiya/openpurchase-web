@@ -1,9 +1,12 @@
 // Tests for the session.confirm host-link handler.
-import { revealSensitive } from "@openpurchase/core/lib";
+import { markSensitive, revealSensitive } from "@openpurchase/core/lib";
 import { IntegrationError } from "@openpurchase/core/public";
 import type { SessionEngine } from "@openpurchase/core/session";
 import { describe, expect, it, vi } from "vitest";
 
+import { RpcError } from "../../shared/protocol/rpc-channel.js";
+import { fakeFormLink } from "../test-utils/fake-form-link.js";
+import { createFormCollect, type FormCollect } from "../providers/form-collect.js";
 import { createFrameRegistry, type FrameRegistry } from "../registry/frame-registry.js";
 import { createSessionConfirmHandler } from "./session-confirm.js";
 
@@ -17,15 +20,38 @@ function fakeEngine(confirm: SessionEngine["confirm"]): SessionEngine {
     destroy: vi.fn(),
     sdkConfig: () => ({ status: "pending" }),
     formSchema: vi.fn(),
+    formProjection: vi.fn(),
     validateForm: vi.fn(),
-    snapshot: {} as SessionEngine["snapshot"],
+    snapshot: { getState: () => ({ payment }), subscribe: vi.fn() } as never,
   };
+}
+
+const noForms: FormCollect = {
+  collect: () => Promise.resolve(undefined),
+  showErrors: () => Promise.resolve(undefined),
+};
+
+// The handler with the pieces a test does not care about filled in.
+function handlerOf(
+  getEngine: () => SessionEngine | undefined,
+  frames: FrameRegistry,
+  extra: { onSettled?: () => void; forms?: FormCollect; focusFrame?: (id: string) => void } = {},
+) {
+  return createSessionConfirmHandler({
+    getEngine,
+    registry: frames,
+    forms: extra.forms ?? noForms,
+    messages: (code) => `m:${code}`,
+    formMessages: (code) => `f:${code}`,
+    focusFrame: extra.focusFrame ?? vi.fn(),
+    ...(extra.onSettled && { onSettled: extra.onSettled }),
+  });
 }
 
 describe("createSessionConfirmHandler", () => {
   it("passes returnUrl to the engine and returns its result", async () => {
     const confirm = vi.fn().mockResolvedValue({ status: "succeeded", payment });
-    const handler = createSessionConfirmHandler(() => fakeEngine(confirm), registry);
+    const handler = handlerOf(() => fakeEngine(confirm), registry);
     await expect(handler({ returnUrl: "https://m.example/done" })).resolves.toEqual({
       status: "succeeded",
       payment,
@@ -35,47 +61,42 @@ describe("createSessionConfirmHandler", () => {
 
   it("calls onSettled after the confirm resolved, and after it rejected", async () => {
     const onSettled = vi.fn();
-    const ok = createSessionConfirmHandler(
+    const ok = handlerOf(
       () => fakeEngine(() => Promise.resolve({ status: "succeeded", payment })),
       registry,
-      onSettled,
+      {
+        onSettled,
+      },
     );
     await ok({});
     expect(onSettled).toHaveBeenCalledOnce();
-    const failing = createSessionConfirmHandler(
-      () => fakeEngine(() => Promise.reject(new Error("boom"))),
-      registry,
+    const failing = handlerOf(() => fakeEngine(() => Promise.reject(new Error("boom"))), registry, {
       onSettled,
-    );
+    });
     await expect(failing({})).rejects.toThrow("boom");
     expect(onSettled).toHaveBeenCalledTimes(2);
   });
 
   it("passes no returnUrl key when the request has none", async () => {
     const confirm = vi.fn().mockResolvedValue({ status: "succeeded", payment });
-    await createSessionConfirmHandler(() => fakeEngine(confirm), registry)({});
+    await handlerOf(() => fakeEngine(confirm), registry)({});
     expect(confirm).toHaveBeenCalledWith({});
   });
 
   it("lets an IntegrationError from the engine through", async () => {
     const error = new IntegrationError("unknown_payment_method", "mount first");
-    const handler = createSessionConfirmHandler(
-      () => fakeEngine(() => Promise.reject(error)),
-      registry,
-    );
+    const handler = handlerOf(() => fakeEngine(() => Promise.reject(error)), registry);
     await expect(handler({})).rejects.toBe(error);
   });
 
-  it("throws before session.init has created the engine", () => {
-    expect(() => createSessionConfirmHandler(() => undefined, registry)({})).toThrow(
-      IntegrationError,
-    );
+  it("rejects before session.init has created the engine", async () => {
+    await expect(handlerOf(() => undefined, registry)({})).rejects.toThrow(IntegrationError);
   });
 
   describe("fields", () => {
     it("passes the fields as the form values and passes them on", async () => {
       const confirm = vi.fn().mockResolvedValue({ status: "succeeded", payment });
-      await createSessionConfirmHandler(
+      await handlerOf(
         () => fakeEngine(confirm),
         registry,
       )({
@@ -90,17 +111,242 @@ describe("createSessionConfirmHandler", () => {
     it("keeps an own __proto__ key as data", async () => {
       const confirm = vi.fn().mockResolvedValue({ status: "succeeded", payment });
       const fields = JSON.parse('{"__proto__":"x"}') as Record<string, string>;
-      await createSessionConfirmHandler(() => fakeEngine(confirm), registry)({ fields });
+      await handlerOf(() => fakeEngine(confirm), registry)({ fields });
       const { forms } = confirm.mock.calls[0]?.[0] as { forms: { values: never } };
       const values = revealSensitive<Record<string, string>>(forms.values);
       expect(Object.hasOwn(values, "__proto__")).toBe(true);
       expect(Object.getPrototypeOf(values)).toBe(Object.prototype);
     });
 
-    it("passes no forms key when the request has no fields", async () => {
+    it("passes no forms key when the request has no fields and no form frame", async () => {
       const confirm = vi.fn().mockResolvedValue({ status: "succeeded", payment });
-      await createSessionConfirmHandler(() => fakeEngine(confirm), registry)({});
+      await handlerOf(() => fakeEngine(confirm), registry)({});
       expect(confirm).toHaveBeenCalledWith({});
+    });
+  });
+
+  describe("address frame", () => {
+    const refusedError = { field: "billing.address.city", code: "field_required" } as const;
+    const succeeded = { status: "succeeded", payment };
+    const forms = (parts: Partial<FormCollect>): FormCollect => ({ ...noForms, ...parts });
+    const valuesOf = (confirm: ReturnType<typeof vi.fn>) =>
+      revealSensitive<Record<string, string>>(
+        (confirm.mock.calls[0]?.[0] as { forms: { values: never } }).forms.values,
+      );
+
+    it("lets the element win per id, and fields fill only the ids it does not render", async () => {
+      const confirm = vi.fn().mockResolvedValue(succeeded);
+      await handlerOf(() => fakeEngine(confirm), registry, {
+        forms: forms({
+          collect: () =>
+            Promise.resolve({
+              kind: "values",
+              values: markSensitive({ "billing.address.country": "DE" }),
+              edited: ["billing.address.country"],
+            }),
+        }),
+      })({
+        fields: { "billing.address.country": "US", "shipping.address.zip": "10115" },
+      });
+      expect(valuesOf(confirm)).toEqual({
+        "billing.address.country": "DE",
+        "shipping.address.zip": "10115",
+      });
+    });
+
+    it("asks the engine with the forms option, and no values, when a dead frame gave none", async () => {
+      const confirm = vi.fn().mockResolvedValue(succeeded);
+      await handlerOf(() => fakeEngine(confirm), registry, {
+        forms: forms({
+          collect: () => Promise.resolve({ kind: "values", values: markSensitive({}), edited: [] }),
+        }),
+      })({});
+      expect(valuesOf(confirm)).toEqual({});
+    });
+
+    it("does not let an own __proto__ key from the frame change the prototype", async () => {
+      const confirm = vi.fn().mockResolvedValue(succeeded);
+      const values = JSON.parse('{"__proto__":"x"}') as Record<string, string>;
+      await handlerOf(() => fakeEngine(confirm), registry, {
+        forms: forms({
+          collect: () =>
+            Promise.resolve({ kind: "values", values: markSensitive(values), edited: [] }),
+        }),
+      })({});
+      expect(Object.getPrototypeOf(valuesOf(confirm))).toBe(Object.prototype);
+    });
+
+    it("refuses with the frame's first error and focuses it, without calling the engine", async () => {
+      const confirm = vi.fn();
+      const focusFrame = vi.fn();
+      const result = await handlerOf(() => fakeEngine(confirm), registry, {
+        focusFrame,
+        forms: forms({
+          collect: () =>
+            Promise.resolve({ kind: "errors", errors: [refusedError], frameId: "el_f" }),
+        }),
+      })({});
+      expect(confirm).not.toHaveBeenCalled();
+      expect(focusFrame).toHaveBeenCalledWith("el_f");
+      expect(result).toMatchObject({
+        status: "requires_payment_method",
+        payment,
+        error: { field: "billing.address.city", message: "f:field_required" },
+      });
+    });
+
+    it("asks the address element without validation for a saved card, and sends only its non-blank entries", async () => {
+      const confirm = vi.fn().mockResolvedValue(succeeded);
+      const collect = vi.fn().mockResolvedValue({
+        kind: "values",
+        values: markSensitive({ "billing.address.city": "Berlin", "billing.address.zip": " " }),
+        edited: ["billing.address.city", "billing.address.zip"],
+      });
+      await handlerOf(() => fakeEngine(confirm), registry, { forms: forms({ collect }) })({
+        paymentMethod: { savedPaymentMethodId: "tok_1" },
+      });
+      expect(collect).toHaveBeenCalledWith({ validate: false });
+      expect(valuesOf(confirm)).toEqual({ "billing.address.city": "Berlin" });
+      const { forms: sent } = confirm.mock.calls[0]?.[0] as { forms: { cleared: string[] } };
+      expect(sent.cleared).toEqual([]);
+    });
+
+    it("pays with a saved card although the frame did not answer, and never focuses it", async () => {
+      const confirm = vi.fn().mockResolvedValue(succeeded);
+      const focusFrame = vi.fn();
+      const result = await handlerOf(() => fakeEngine(confirm), registry, {
+        focusFrame,
+        forms: forms({ collect: () => Promise.resolve({ kind: "unavailable", frameId: "el_f" }) }),
+      })({ paymentMethod: { savedPaymentMethodId: "tok_1" } });
+      expect(result).toBe(succeeded);
+      expect(focusFrame).not.toHaveBeenCalled();
+    });
+
+    it("keeps the request's fields for a saved card when the element left that id blank", async () => {
+      const confirm = vi.fn().mockResolvedValue(succeeded);
+      await handlerOf(() => fakeEngine(confirm), registry, {
+        forms: forms({
+          collect: () =>
+            Promise.resolve({
+              kind: "values",
+              values: markSensitive({ "billing.address.zip": "" }),
+              edited: ["billing.address.zip"],
+            }),
+        }),
+      })({
+        paymentMethod: { savedPaymentMethodId: "tok_1" },
+        fields: { "billing.address.zip": "99999" },
+      });
+      expect(valuesOf(confirm)).toEqual({ "billing.address.zip": "99999" });
+    });
+
+    it("refuses with a retryable error and focuses the frame when a live frame did not answer", async () => {
+      const confirm = vi.fn();
+      const focusFrame = vi.fn();
+      const result = await handlerOf(() => fakeEngine(confirm), registry, {
+        focusFrame,
+        forms: forms({ collect: () => Promise.resolve({ kind: "unavailable", frameId: "el_f" }) }),
+      })({ fields: { "billing.address.city": "SENTINEL_CITY" } });
+      expect(confirm).not.toHaveBeenCalled();
+      expect(focusFrame).toHaveBeenCalledWith("el_f");
+      expect(result).toMatchObject({
+        status: "requires_payment_method",
+        error: { code: "field_invalid", isRetryable: true, message: "f:field_invalid" },
+      });
+      expect(JSON.stringify(result)).not.toContain("SENTINEL_CITY");
+    });
+
+    it("lets an emptied field win over fields and marks it cleared, and lets fields win over an untouched seed", async () => {
+      const confirm = vi.fn().mockResolvedValue(succeeded);
+      await handlerOf(() => fakeEngine(confirm), registry, {
+        forms: forms({
+          collect: () =>
+            Promise.resolve({
+              kind: "values",
+              values: markSensitive({
+                "billing.address.line2": "",
+                "billing.address.zip": "10115",
+                "billing.address.city": "Berlin",
+              }),
+              edited: ["billing.address.line2"],
+            }),
+        }),
+      })({
+        fields: {
+          "billing.address.line2": "Flat 4",
+          "billing.address.zip": "99999",
+        },
+      });
+      expect(valuesOf(confirm)).toEqual({
+        "billing.address.line2": "",
+        "billing.address.zip": "99999",
+        "billing.address.city": "Berlin",
+      });
+      const { forms: sent } = confirm.mock.calls[0]?.[0] as { forms: { cleared: string[] } };
+      expect(sent.cleared).toEqual(["billing.address.line2"]);
+    });
+
+    it("shows the engine's refusal in the frame before the result returns, then focuses it", async () => {
+      const order: string[] = [];
+      const confirm = vi.fn((options: { forms?: { onRefused?: (e: never) => void } }) => {
+        options.forms?.onRefused?.([refusedError] as never);
+        return Promise.resolve({ status: "requires_payment_method", payment });
+      });
+      const result = await handlerOf(() => fakeEngine(confirm as never), registry, {
+        focusFrame: () => void order.push("focus"),
+        forms: forms({
+          collect: () => Promise.resolve({ kind: "values", values: markSensitive({}), edited: [] }),
+          showErrors: async (errors) => {
+            await Promise.resolve();
+            order.push(`errors:${String(errors.length)}`);
+            return "el_f";
+          },
+        }),
+      })({});
+      expect(order).toEqual(["errors:1", "focus"]);
+      expect(result.status).toBe("requires_payment_method");
+    });
+
+    it("shows nothing for a result that is not a form refusal", async () => {
+      const showErrors = vi.fn();
+      await handlerOf(() => fakeEngine(vi.fn().mockResolvedValue(succeeded)), registry, {
+        forms: forms({
+          collect: () => Promise.resolve({ kind: "values", values: markSensitive({}), edited: [] }),
+          showErrors,
+        }),
+      })({});
+      expect(showErrors).not.toHaveBeenCalled();
+    });
+
+    it("waits for the collect, so a confirm during a recompile gets the new entries", async () => {
+      const confirm = vi.fn().mockResolvedValue(succeeded);
+      let answer: (value: Awaited<ReturnType<FormCollect["collect"]>>) => void = () => undefined;
+      const pending = handlerOf(() => fakeEngine(confirm), registry, {
+        forms: forms({ collect: () => new Promise((resolve) => (answer = resolve)) }),
+      })({});
+      await Promise.resolve();
+      expect(confirm).not.toHaveBeenCalled();
+      answer({
+        kind: "values",
+        values: markSensitive({ "billing.address.state": "CA" }),
+        edited: [],
+      });
+      await pending;
+      expect(valuesOf(confirm)).toEqual({ "billing.address.state": "CA" });
+    });
+
+    it("continues without entries when the frame is destroyed during the collect", async () => {
+      const confirm = vi.fn().mockResolvedValue(succeeded);
+      const frames = createFrameRegistry();
+      frames.expectForm("el_f");
+      const link = fakeFormLink({
+        request: vi.fn(() => Promise.reject(new RpcError("rpc_closed", "closed"))),
+      });
+      frames.linkForm("el_f", link);
+      await handlerOf(() => fakeEngine(confirm), frames, {
+        forms: createFormCollect({ registry: frames, nextId: () => "flow_1" }),
+      })({});
+      expect(valuesOf(confirm)).toEqual({});
     });
   });
 
@@ -113,7 +359,7 @@ describe("createSessionConfirmHandler", () => {
     };
     const run = (frames: FrameRegistry, cvcFrameId?: string) => {
       const confirm = vi.fn().mockResolvedValue({ status: "succeeded", payment });
-      const result = createSessionConfirmHandler(
+      const result = handlerOf(
         () => fakeEngine(confirm),
         frames,
       )({
@@ -136,22 +382,22 @@ describe("createSessionConfirmHandler", () => {
       expect(confirm).toHaveBeenCalledWith({ paymentMethod: { savedPaymentMethodId: "tok_1" } });
     });
 
-    it("rejects an unknown frame, a new-card cvc frame and a non-cvc frame", () => {
+    it("rejects an unknown frame, a new-card cvc frame and a non-cvc frame", async () => {
       for (const frames of [
         createFrameRegistry(),
         linked("cardCvc", false),
         linked("cardNumber", true),
       ]) {
-        expect(() => run(frames, "el_cvc")).toThrow(
-          expect.objectContaining({ code: "invalid_option" }) as Error,
-        );
+        await expect(run(frames, "el_cvc").result).rejects.toMatchObject({
+          code: "invalid_option",
+        });
       }
     });
 
-    it("rejects a saved-card cvc frame that has no live link", () => {
-      expect(() => run(linked("cardCvc", true, false), "el_cvc")).toThrow(
-        expect.objectContaining({ code: "required_field_missing" }) as Error,
-      );
+    it("rejects a saved-card cvc frame that has no live link", async () => {
+      await expect(run(linked("cardCvc", true, false), "el_cvc").result).rejects.toMatchObject({
+        code: "required_field_missing",
+      });
     });
   });
 });

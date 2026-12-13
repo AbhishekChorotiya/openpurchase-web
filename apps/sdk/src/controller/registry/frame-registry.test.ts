@@ -53,4 +53,56 @@ describe("createFrameRegistry", () => {
     expect(registry.get("el_a")).toBeUndefined();
     expect(registry.forget("el_a")).toBeUndefined();
   });
+
+  describe("address frames", () => {
+    const fakeFormLink = () => ({ close: vi.fn() }) as never;
+
+    it("lists address frames apart from card frames", () => {
+      const registry = createFrameRegistry();
+      registry.expect("el_a", { type: "card", isSavedCvc: false });
+      registry.expectForm("el_f");
+      registry.link("el_a", fakeLink().link);
+      registry.linkForm("el_f", fakeFormLink());
+      expect(registry.linked().map((frame) => frame.frameId)).toEqual(["el_a"]);
+      expect(registry.linkedForms().map((frame) => frame.frameId)).toEqual(["el_f"]);
+      expect(registry.isForm("el_f")).toBe(true);
+      expect(registry.isForm("el_a")).toBe(false);
+      expect(registry.get("el_f")).toBeUndefined();
+    });
+
+    it("keeps the first announcement across kinds, so an id cannot be both", () => {
+      const registry = createFrameRegistry();
+      registry.expect("el_a", { type: "card", isSavedCvc: false });
+      registry.expectForm("el_a");
+      registry.expectForm("el_f");
+      registry.expect("el_f", { type: "cardNumber", isSavedCvc: false });
+      expect(registry.isForm("el_a")).toBe(false);
+      expect(registry.isForm("el_f")).toBe(true);
+      expect(registry.get("el_f")).toBeUndefined();
+    });
+
+    it("refuses a link of the wrong kind", () => {
+      const registry = createFrameRegistry();
+      registry.expectForm("el_f");
+      registry.link("el_f", fakeLink().link);
+      expect(registry.linkedForms()).toEqual([]);
+      registry.expect("el_a", { type: "card", isSavedCvc: false });
+      registry.linkForm("el_a", fakeFormLink());
+      expect(registry.linked()).toEqual([]);
+    });
+
+    it("closes the old link on a new nonce and the link when forgotten", () => {
+      const registry = createFrameRegistry();
+      const first = fakeFormLink() as { close: ReturnType<typeof vi.fn> };
+      const second = fakeFormLink() as { close: ReturnType<typeof vi.fn> };
+      registry.expectForm("el_f");
+      registry.linkForm("el_f", first as never);
+      registry.linkForm("el_f", second as never);
+      expect(first.close).toHaveBeenCalledOnce();
+      expect(registry.forget("el_f")).toBeUndefined();
+      expect(second.close).toHaveBeenCalledOnce();
+      expect(registry.linkedForms()).toEqual([]);
+      expect(registry.isExpected("el_f")).toBe(false);
+    });
+  });
 });

@@ -2,6 +2,14 @@
 
 React bindings for OpenPurchase: `OpProvider`, `PaymentSessionProvider`, the card elements and `usePaymentSession()`. See the docs in the repository (`docs/27-frameworks-ssr-ssg.md`).
 
+## Address element
+
+`<AddressElement options={{ mode: 'billing' }} />` shows the billing fields the payment needs in an SDK frame; the address never reaches your page, and `confirm()` sends it. `onChange` receives `{ complete, empty, error? }` only. Values you pass in `defaultValues` apply with `element.update()`. One per session.
+
+```tsx
+<AddressElement options={{ mode: "billing" }} onChange={(e) => setReady(e.complete)} />
+```
+
 ## Billing fields (headless)
 
 There is no form hook yet. Read the schema from the session in an effect, render your own inputs, and pass the values to `confirm`:

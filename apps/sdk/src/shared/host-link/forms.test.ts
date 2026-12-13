@@ -3,7 +3,7 @@ import type { FormField, FormSchema } from "@openpurchase/core/public";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { serializedLength } from "../protocol/message-size.js";
-import { FORM_SCHEMA_MAX_BYTES } from "./forms.js";
+import { FORM_SCHEMA_MAX_BYTES } from "../protocol/messages/form-field.js";
 import { createControllerLink, createHostLink } from "./links.js";
 import { hostToController } from "./messages.js";
 

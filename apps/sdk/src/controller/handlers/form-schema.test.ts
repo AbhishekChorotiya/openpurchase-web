@@ -22,6 +22,7 @@ const schema: InternalFormSchema = {
       label: { text: "Country" },
       options: [{ value: "DE" }, { value: "AT" }],
       rules: [],
+      scope: "billing",
     },
   ],
 };
