@@ -65,7 +65,7 @@ export function createSnapshotStore(initial: SessionSnapshot) {
   - React / React Native: `useStore(store, selector)` from `zustand` and `useSelector(actor, selector)` from `@xstate/react`, wrapped in `@openpurchase/core-react` hooks.
   - Merchant bindings for other frameworks: `subscribe` + `getSnapshot` ([27](./27-frameworks-ssr-ssg.md)).
   - Vanilla JS: `subscribe`.
-- **Form values** are held by one TanStack `FormApi` per rendered form, created through `createFormController(schema)` ([26 §7](./26-tech-stack.md#7-forms-tanstack-form)). The element owns it; the engine reads it only through `form.collect`.
+- **Form values** are held by one React Hook Form `useForm` per rendered form in the frame that renders it ([26 §7](./26-tech-stack.md#7-forms-react-hook-form-owner-decision-adr-039)). The element owns it; the engine reads it only through `form.collect`.
 
 ## 4. Machines
 

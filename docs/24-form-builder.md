@@ -325,7 +325,7 @@ function validateForm(schema: FormSchema, values: Record<FieldId, string>): Reco
 
 ## 9. Renderers
 
-- **Web (React):** `renderForm(schema)` maps `kind` to React Aria-based components from the design system, bound to a TanStack form controller ([16](./16-theming-localization-accessibility.md)): `TextField`, `SelectField`, `PhoneField`, `CountryField`, `DateField`, `BankField`. Rows use CSS grid with `span`. All labels, errors and ARIA come from the schema.
+- **Web (React):** `renderForm(schema)` maps `kind` to React Aria-based components from the design system, bound to React Hook Form (`useForm` with a resolver that calls core `validateForm`, ADR-039) ([16](./16-theming-localization-accessibility.md)): `TextField`, `SelectField`, `PhoneField`, `CountryField`, `DateField`, `BankField`. Rows use CSS grid with `span`. All labels, errors and ARIA come from the schema.
 - **React Native:** the same mapping table with RN components. This is the only per-platform code.
 - **Headless:** the merchant receives the `FormSchema` and renders it with any UI. See [25 §5](./25-headless-architecture.md#5-headless-forms-non-card-payment-methods).
 

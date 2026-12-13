@@ -40,15 +40,11 @@ packages/
 │     │  ├─ map-api-failure.ts            error envelope / transport failure → OpError
 │     │  └─ contract.ts                   readers + endpoints for contract-manifest.json
 │     ├─ session/                         create-session-engine.ts, session-machine.ts (XState), snapshot-store.ts (Zustand)
-│     ├─ forms/                           (doc 24)
-│     │  ├─ cac/                          compile-cac-config.ts, evaluate-cac.ts
-│     │  ├─ sources/                      superposition-source.ts, required-fields-source.ts
-│     │  ├─ decode-field-spec.ts, merge-field-specs.ts, plan-visibility.ts, compile-form-schema.ts
-│     │  ├─ field-kinds/                  registry.ts, full-name.ts, email.ts, phone.ts, country.ts, state.ts, …
-│     │  ├─ rules/                        registry.ts: RuleRef → Zod schema, using validation/*
-│     │  ├─ request-path.ts               parse + allowlist + write
-│     │  ├─ form-controller.ts            createFormController(schema) over TanStack form-core
-│     │  └─ validate-form.ts
+│     ├─ forms/                           provider-neutral form builder (doc 24, ADR-038): types.ts (FieldSpec,
+│     │                                   FieldConfigProvider), plan.ts, semantics.ts, patch.ts, validate.ts,
+│     │                                   write-path.ts (denylist), regex-guard.ts, sealed.ts (redacting holders)
+│     ├─ field-config/                    field-config providers; never imported by forms/
+│     │  └─ superposition/                provider.ts, cac/, dimensions.ts, connectors.ts, decode/, merge.ts
 │     ├─ payment-methods/                 registry.ts, card.ts, wallet.ts, bank-redirect.ts, bank-debit.ts, …
 │     ├─ confirm/                         run-confirm.ts, confirm-machine.ts (XState), reconcile.ts
 │     ├─ tokenize/                        run-tokenize.ts

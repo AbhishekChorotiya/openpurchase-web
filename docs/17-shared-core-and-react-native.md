@@ -8,7 +8,7 @@
 | Validation and masking | ✓ | | |
 | API client, auth strategies, gateways, request contributors, readers, errors, remote flags | ✓ | | |
 | Session engine (machine, snapshots, events) | ✓ | | |
-| Form compiler (CAC evaluator, field kinds, rules, request paths) + TanStack form controller | ✓ | React renderer | RN renderer |
+| Form engine (provider-neutral builder, field-config providers, rules, request paths) | ✓ | React renderer (React Hook Form) | RN renderer (React Hook Form) |
 | Confirm / tokenize pipelines | ✓ | | |
 | Next-action resolvers + poll policies | ✓ | Overlay / merchant presenters | Native presenter (+ 3DS SDK) |
 | Wallet token parsing, sheet requests, `sdk_next_action` routing | ✓ | Apple Pay JS / Google Pay JS runtimes | PassKit / Google Pay native runtimes |

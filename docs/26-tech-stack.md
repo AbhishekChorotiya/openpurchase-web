@@ -32,7 +32,7 @@ This SDK will be maintained for years, by many contributors and with AI coding a
 | Design-token build | **Style Dictionary v5** (DTCG) | ~3.5M | Build |
 | Flow state (session lifecycle; flows report into it, ADR-035) | **XState v5** | ~9M | Core |
 | App / UI state | **Zustand v5** (`zustand/vanilla` in core) | ~100M | Core, frames |
-| Forms | **TanStack Form** (`@tanstack/form-core` + `@tanstack/react-form`) | ~7.7M | Core, frames, RN |
+| Forms | **React Hook Form** (`react-hook-form`) for form state in React; the form engine itself is our own core code (ADR-038, ADR-039) | ~20M | Frames, RN |
 | Schema validation | **Zod v4** (`zod/mini` in the loader, which has a hard size limit) | ~470M | Core, loader, frames |
 | Backend types + HTTP client | Hand-written wire types checked against the Hyperswitch OpenAPI specs with **openapi-typescript** (ADR-025) + a small own client over `HttpPort` (ADR-024) | ~20M | Core |
 | i18n | **FormatJS**: `@formatjs/intl` (`createIntl`, frames), `@formatjs/cli` (build precompile); core has no intl library yet | ~6M | Core, frames, RN |
@@ -64,7 +64,7 @@ This SDK will be maintained for years, by many contributors and with AI coding a
 
 | Option | Verdict |
 |---|---|
-| Preact | Smaller (~5 KB), but `preact/compat` edge cases with libraries like React Aria and TanStack Form, less AI training data, and no direct code sharing with RN. Size is not worth these costs. |
+| Preact | Smaller (~5 KB), but `preact/compat` edge cases with libraries like React Aria and React Hook Form, less AI training data, and no direct code sharing with RN. Size is not worth these costs. |
 | Solid, Svelte, Vue | Good frameworks, but smaller talent pool for this kind of SDK and no sharing with RN. |
 | Lit / web components | Shadow DOM adds nothing inside our own iframe. Weaker ecosystem for accessible form controls. |
 
@@ -126,15 +126,15 @@ There are two kinds of state, and each gets the tool built for it:
 
 **Considered:** Redux Toolkit (heavier and more boilerplate for per-frame state), Jotai (atom sprawl makes ownership unclear), MobX (implicit reactivity is harder to review), our own store (more code with no benefit).
 
-## 7. Forms: TanStack Form
+## 7. Forms: React Hook Form (owner decision, ADR-039)
 
-Our forms are **built at runtime from server configuration** ([24](./24-form-builder.md)), so the form library must handle dynamic fields well and should not be tied to the web.
+Our forms are **built at runtime from server configuration** ([24](./24-form-builder.md)). The framework-neutral part is our own core code, not a library: the provider-neutral form builder (`core/forms`) plans the fields, validates values (`validateForm`) and turns them into request writes, and a field-config provider (Superposition today) supplies the fields (ADR-038). The controller and the headless `validateForm()` use it directly.
 
-- **`@tanstack/form-core`** is framework-agnostic and lives in core. `createFormController(schema)` wraps a `FormApi`. Field validators come from our rule registry (§8.2). Dependent fields (country → state) use `onChangeListenTo`.
-- **`@tanstack/react-form`** drives the React renderer in frames. The RN team uses the same adapter.
-- Fully typed, supports async validation and **Standard Schema** validators (Zod), SSR-safe, and actively maintained.
+- **`react-hook-form`** holds form state in the React frames that render forms (the form frame and `address` element from M2 step 3b, the payment element's method forms in step 4). One `useForm` per rendered form, uncontrolled inputs registered through React Aria components, and a small resolver that calls core `validateForm`, so the UI, the headless API and the confirm-time check use the same rules. Dependent fields (country → state) use `watch`.
+- React Native uses `react-hook-form` too, over the same core engine.
+- The card element keeps its own state for now (masking and secure collection); moving it is a separate decision.
 
-**Considered:** React Hook Form, which is excellent and the most popular. It is a close second. We chose TanStack Form because its core is not tied to React. That lets the same form logic run in the controller, in frames and in RN, and back the headless `validateForm()`.
+**Considered:** TanStack Form (the earlier choice, framework-agnostic core). Not needed now that the framework-neutral form logic is our own core engine; React Hook Form is the most used React form library, small, and well known to contributors and assistants.
 
 ## 8. Validation: Zod v4
 
@@ -145,7 +145,7 @@ Zod schemas validate every untrusted input:
 - **iframe messages:** one schema per message type ([05](./05-iframe-communication.md)).
 - **Merchant options:** typos produce a clear `IntegrationError`.
 
-**Why Zod:** the most used TypeScript validation library, so assistants know it best. Its types are excellent, it implements **Standard Schema** (TanStack Form uses it directly), and `zod/mini` exists if a chunk ever needs to be smaller.
+**Why Zod:** the most used TypeScript validation library, so assistants know it best. Its types are excellent, it implements **Standard Schema**, and `zod/mini` exists if a chunk ever needs to be smaller.
 
 **Considered:** Valibot (smaller, but less adoption and AI fluency), ArkType, TypeBox.
 
@@ -224,14 +224,14 @@ Rules arrive from server config as **serializable references** (`{ rule: 'iban' 
 Choosing mainstream libraries is half of it. The repositories also make the conventions explicit:
 
 - **`AGENTS.md`** at each repo root, and in key folders such as `core/forms`, `shared/protocol` and `loader`. It covers the architecture rules, naming, the security rules ([09 §10](./09-security-and-privacy.md#10-pr-security-checklist)), the "normal flow first, `with*` for exceptions" rule, and how to run checks.
-- **One way to do each thing:** machines in XState, stores in Zustand, forms through `createFormController`, schemas in Zod, styling with Tailwind + tailwind-variants. Lint rules stop alternative patterns.
+- **One way to do each thing:** machines in XState, stores in Zustand, forms through the core form engine plus React Hook Form in the frames, schemas in Zod, styling with Tailwind + tailwind-variants. Lint rules stop alternative patterns.
 - **Types as documentation:** spec-checked wire types, Zod-inferred types, typed telemetry catalog, typed message catalog. Mistakes show up as compile errors.
 - **Small files** in feature folders ([03](./03-repository-and-folder-structure.md)), with a reference skeleton for each common task (payment method, next action, field kind, wallet) in `CONTRIBUTING.md`.
 - **Fast feedback:** `pnpm check` runs types, lint, unit tests and package checks in one command.
 
 ## 14. React Native (mobile team)
 
-- **Shared unchanged:** `@openpurchase/core` (XState machines, Zustand stores, TanStack form core, Zod schemas, rules, FormatJS messages) and `@openpurchase/assets`.
+- **Shared unchanged:** `@openpurchase/core` (XState machines, Zustand stores, the form engine, Zod schemas, rules, FormatJS messages) and `@openpurchase/assets`.
 - **Shared hooks:** `@openpurchase/core-react` (React bindings for core). It works in React DOM and React Native.
 - **Per platform:** visual components (RN components vs React DOM + React Aria) and native providers (secure input, PassKit / Google Pay, 3DS SDK).
 - Tokens: Style Dictionary emits CSS variables / Tailwind theme for web and JS objects for RN from the same DTCG files.
