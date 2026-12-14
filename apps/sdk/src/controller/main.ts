@@ -21,11 +21,13 @@ import { createSessionRefreshHandler } from "./handlers/session-refresh.js";
 import { createErrorMessages } from "./messages/error-messages.js";
 import { createFormLabels } from "./messages/form-labels.js";
 import { createFormCollect } from "./providers/form-collect.js";
+import { createPaymentCollect } from "./providers/payment-collect.js";
 import { createOverlayPresenter } from "./providers/overlay-presenter.js";
 import { createCvcContext } from "./registry/cvc-context.js";
 import { createFrameRegistry } from "./registry/frame-registry.js";
 import { createOverlayRegistry } from "./registry/overlay-registry.js";
-import { startSiblingLinks } from "./sibling-links.js";
+import { createSelectionContext } from "./registry/selection-context.js";
+import { sendPaymentStale, startSiblingLinks } from "./sibling-links.js";
 import { createTelemetryTransport, noTelemetry } from "./ports/telemetry-transport.js";
 
 const boot = parseBootParams(location.hash);
@@ -39,6 +41,7 @@ function startController(boot: FrameBootParams): void {
   const registry = createFrameRegistry();
   const overlayRegistry = createOverlayRegistry();
   const cvcContext = createCvcContext(registry);
+  const selections = createSelectionContext();
   const claimCredential = createCredentialClaim();
   const engineHolder = createEngineHolder();
 
@@ -86,6 +89,7 @@ function startController(boot: FrameBootParams): void {
       host,
       presenter,
       registry,
+      selections,
       engineHolder,
       claimCredential,
       nextId,
@@ -122,6 +126,7 @@ function startController(boot: FrameBootParams): void {
 
     host.handle("frame.expect", ({ frameId, elementType, isSavedCvc }) => {
       if (elementType === "address") registry.expectForm(frameId);
+      else if (elementType === "payment") registry.expectPayment(frameId);
       else registry.expect(frameId, { type: elementType, isSavedCvc });
       return {};
     });
@@ -132,6 +137,9 @@ function startController(boot: FrameBootParams): void {
         getEngine: engineHolder.get,
         registry,
         forms: createFormCollect({ registry, nextId }),
+        payments: createPaymentCollect({ registry, nextId }),
+        selections,
+        logger,
         messages: (code) => errorMessages(code),
         formMessages: (code) => formMessages.error(code),
         focusFrame: (frameId) => {
@@ -156,7 +164,10 @@ function startController(boot: FrameBootParams): void {
     host.on("frame.gone", ({ frameId }) => {
       siblingLinks.forget(frameId);
       overlayRegistry.forget(frameId);
+      const isForm = registry.isForm(frameId);
       const gone = registry.forget(frameId);
+      // The ids the address element rendered are the payment frame's to render now.
+      if (isForm) sendPaymentStale(registry);
       if (gone?.type === "cardNumber") cvcContext.clear();
     });
   }

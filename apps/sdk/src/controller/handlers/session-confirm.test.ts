@@ -7,7 +7,9 @@ import { describe, expect, it, vi } from "vitest";
 import { RpcError } from "../../shared/protocol/rpc-channel.js";
 import { fakeFormLink } from "../test-utils/fake-form-link.js";
 import { createFormCollect, type FormCollect } from "../providers/form-collect.js";
+import { createPaymentCollect } from "../providers/payment-collect.js";
 import { createFrameRegistry, type FrameRegistry } from "../registry/frame-registry.js";
+import { createSelectionContext } from "../registry/selection-context.js";
 import { createSessionConfirmHandler } from "./session-confirm.js";
 
 const registry = createFrameRegistry();
@@ -19,6 +21,7 @@ function fakeEngine(confirm: SessionEngine["confirm"]): SessionEngine {
     refresh: vi.fn(),
     destroy: vi.fn(),
     sdkConfig: () => ({ status: "pending" }),
+    consentIntent: () => ({ hasMandate: false, isGuest: false }),
     formSchema: vi.fn(),
     formProjection: vi.fn(),
     validateForm: vi.fn(),
@@ -41,6 +44,9 @@ function handlerOf(
     getEngine,
     registry: frames,
     forms: extra.forms ?? noForms,
+    payments: createPaymentCollect({ registry: frames, nextId: () => "flow_1" }),
+    selections: createSelectionContext(),
+    logger: { log: vi.fn() },
     messages: (code) => `m:${code}`,
     formMessages: (code) => `f:${code}`,
     focusFrame: extra.focusFrame ?? vi.fn(),

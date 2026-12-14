@@ -25,6 +25,8 @@ export interface SelectFieldProps {
   readonly errorMessage?: string | undefined;
   readonly isDisabled?: boolean;
   readonly name?: string;
+  /** The field's kind (`country`, `state`, `bank`...), exposed as `data-kind`; never a value. */
+  readonly kind?: string;
   readonly autoComplete?: string;
   readonly dir?: "ltr";
   /** Option labels are English text (a subdivision list), whatever the frame's language. */
@@ -42,6 +44,7 @@ export function SelectField({
   errorMessage,
   isDisabled,
   isEnglish,
+  kind,
   selectRef,
   ...attributes
 }: SelectFieldProps) {
@@ -60,6 +63,7 @@ export function SelectField({
         ref={selectRef}
         className={styles.select()}
         data-part="select"
+        data-kind={kind}
         value={value}
         disabled={isDisabled}
         aria-invalid={isInvalid}

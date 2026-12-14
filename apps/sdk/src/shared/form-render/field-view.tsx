@@ -46,6 +46,7 @@ export function FieldView({ field, control, isDisabled, onEdit }: FieldViewProps
     errorMessage,
     isDisabled,
     name: field.id,
+    kind: field.kind,
     ...(field.autocomplete !== undefined && { autoComplete: field.autocomplete }),
   };
   if (field.options !== undefined && field.options.length > 0) {

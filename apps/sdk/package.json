@@ -64,6 +64,7 @@
     "controller": 90,
     "element": 140,
     "overlay": 140,
-    "form": 175
+    "form": 175,
+    "payment": 210
   }
 }

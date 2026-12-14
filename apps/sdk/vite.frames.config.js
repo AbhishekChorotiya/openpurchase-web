@@ -1,4 +1,4 @@
-// Vite build for the controller, element, overlay and form HTML frames, output into the SDK's version folder.
+// Vite build for the controller, element, overlay, form and payment HTML frames, output into the SDK's version folder.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
@@ -48,6 +48,15 @@ function precompiledCatalogs() {
   };
 }
 
+// The React Aria modules only the payment frame uses (tabs, disclosure, radio group, checkbox and what they pull in), matched by module path: the packages are consolidated (`react-aria`, `react-stately`, `react-aria-components`), so no `@react-aria/<name>` paths exist. Each part is listed, never a whole directory: `collections/Hidden` is also used by the text fields in `ui`, and claiming it would make `ui` import this chunk and leak it into the element, overlay and form frames.
+const PAYMENT_ARIA = [
+  /react-aria-components\/dist\/private\/(Tabs|Disclosure|RadioGroup|Checkbox|Collection|Heading|SharedElementTransition|SelectionIndicator)\./,
+  /(react-aria|react-stately)\/dist\/private\/(tabs|disclosure|radio|checkbox|toggle|selection|list)\//,
+  /(react-aria|react-stately)\/dist\/private\/collections\/(BaseCollection|Document|useCachedChildren|CollectionBuilder|getChildNodes|useCollection)\./,
+  /react-aria\/dist\/private\/(utils\/(constants|keyboard|useEvent|isScrollable|getScrollParents|scrollIntoView|useDescription|useSlot|inertValue|animation|useUpdateLayoutEffect|shadowdom\/ShadowTreeWalker)|focus\/(virtualFocus|FocusScope|useHasTabbableChild)|visually-hidden\/|interactions\/useLongPress)/,
+  /use-sync-external-store\//,
+];
+
 export default defineConfig(({ mode }) => ({
   root: "src/html",
   base: `/v${VERSION}/`,
@@ -65,9 +74,10 @@ export default defineConfig(({ mode }) => ({
         element: resolve(import.meta.dirname, "src/html/element.html"),
         overlay: resolve(import.meta.dirname, "src/html/overlay.html"),
         form: resolve(import.meta.dirname, "src/html/form.html"),
+        payment: resolve(import.meta.dirname, "src/html/payment.html"),
       },
       output: {
-        // React, React Aria and the shared visible-frame code (ui, i18n, a11y, the presentation applier) are for the visible frames only (element, overlay, form); a stable name keeps the controller's size bucket honest.
+        // React, React Aria and the shared visible-frame code (ui, i18n, a11y, the presentation applier) are for the visible frames only (element, overlay, form, payment); a stable name keeps the controller's size bucket honest.
         advancedChunks: {
           groups: [
             // Lazy chunks, named `ui-*` so the controller's size bucket leaves them out: the appearance compiler
@@ -79,6 +89,12 @@ export default defineConfig(({ mode }) => ({
               name: "form-rhf",
               test: /node_modules\/react-hook-form\/|\.pnpm\/react-hook-form@[^/]+\/node_modules\/react-hook-form\//,
               // React is imported by it but belongs to `ui`.
+              includeDependenciesRecursively: false,
+            },
+            // The payment frame's React Aria widgets, ahead of `ui` (which also matches these packages) so the element, overlay and form frames never load them. Not recursive: what they import from `ui` stays there.
+            {
+              name: "payment-aria",
+              test: new RegExp(PAYMENT_ARIA.map((pattern) => pattern.source).join("|")),
               includeDependenciesRecursively: false,
             },
             {

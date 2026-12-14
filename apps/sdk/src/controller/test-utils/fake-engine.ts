@@ -8,6 +8,7 @@ export function fakeEngine(parts: Partial<SessionEngine> = {}): SessionEngine {
     confirm: vi.fn(),
     refresh: vi.fn(),
     sdkConfig: vi.fn(),
+    consentIntent: vi.fn(),
     destroy: vi.fn(),
     formSchema: vi.fn(),
     formProjection: vi.fn(),

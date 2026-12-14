@@ -8,7 +8,12 @@ import {
   createControllerSiblingLink,
   createElementSiblingLink,
 } from "../../shared/protocol/links.js";
+import {
+  createControllerPaymentLink,
+  createPaymentSiblingLink,
+} from "../../shared/protocol/payment-links.js";
 import { createFrameRegistry } from "../registry/frame-registry.js";
+import { createSelectionContext } from "../registry/selection-context.js";
 import { createElementSecureInput } from "./element-secure-input.js";
 
 const cleanups: (() => void)[] = [];
@@ -26,6 +31,7 @@ function setup(
   timeoutMs = 5000,
 ) {
   const registry = createFrameRegistry();
+  const selections = createSelectionContext();
   const elements = new Map<string, Element>();
   for (const { id, type, isSavedCvc = false } of frames) {
     const { port1, port2 } = new MessageChannel();
@@ -42,18 +48,33 @@ function setup(
   const onInvalid = vi.fn();
   const provider = createElementSecureInput({
     registry,
+    selections,
     nextId: () => "flow_1",
     messages: (code: OpErrorCode) => ERROR_MESSAGES_EN[code],
     onInvalid,
     timeoutMs,
   });
+  const payment = (id: string): PaymentFrame => {
+    const { port1, port2 } = new MessageChannel();
+    const link = createPaymentSiblingLink(port1);
+    const frame = createControllerPaymentLink(port2);
+    cleanups.push(() => {
+      link.close();
+      frame.close();
+    });
+    registry.expectPayment(id);
+    registry.linkPayment(id, link);
+    return frame;
+  };
   const answer = (id: string): Element => {
     const element = elements.get(id);
     if (!element) throw new Error(`no frame ${id}`);
     return element;
   };
-  return { provider, answer, onInvalid };
+  return { provider, answer, onInvalid, payment, selections };
 }
+
+type PaymentFrame = ReturnType<typeof createControllerPaymentLink>;
 
 const request = (extra: { optional?: never[]; bindings?: { cardCvc: string } } = {}) => ({
   flowId: "f",
@@ -353,5 +374,126 @@ describe("collect for a saved card", () => {
     await expect(
       provider.collect({ ...saved, bindings: { cardCvc: toSecureFieldRef("el_gone") } }),
     ).rejects.toMatchObject({ code: "required_field_missing" });
+  });
+});
+
+describe("collect with the payment frame", () => {
+  const newCard = { kind: "new" as const, category: "card", type: "card" };
+  const savedKey = { kind: "saved" as const, id: "pm_1" };
+
+  it("asks only the payment frame, with the selection key, for the card parts it renders", async () => {
+    const { provider, payment, selections, answer } = setup([
+      { id: "el_number", type: "cardNumber" },
+    ]);
+    const frame = payment("el_pay");
+    const asked: unknown[] = [];
+    // The card panel is the combined card element: it answers a whole card.
+    frame.handle("secure_input.collect", ({ parts, selection }) => {
+      asked.push(parts, selection);
+      return { card: markSensitive(CARD) };
+    });
+    answer("el_number").handle("secure_input.collect", () => {
+      throw new Error("a card frame must not be asked");
+    });
+    selections.begin({ frameId: "el_pay", key: newCard });
+    const result = await provider.collect(request());
+    // The payment frame has no cardholder name input, so it is not asked for one.
+    expect(asked).toEqual([[...NEW_CARD], newCard]);
+    expect(result.ok && revealSensitive(result.value).cardNumber).toBe(CARD.number);
+  });
+
+  it("asks a saved selection for its security code only", async () => {
+    const { provider, payment, selections } = setup([]);
+    const frame = payment("el_pay");
+    const asked: unknown[] = [];
+    frame.handle("secure_input.collect", ({ parts, selection }) => {
+      asked.push(parts, selection);
+      return { parts: markSensitive({ cardCvc: "123" }) };
+    });
+    selections.begin({ frameId: "el_pay", key: savedKey });
+    const result = await provider.collect({
+      flowId: "f",
+      required: ["cardCvc"],
+      optional: [],
+      bindings: { cardCvc: toSecureFieldRef("el_pay") },
+    });
+    expect(asked).toEqual([["cardCvc"], savedKey]);
+    expect(result.ok && revealSensitive(result.value)).toEqual({ cardCvc: "123" });
+  });
+
+  it("is an internal error, retryable, when the frame is frozen with another selection", async () => {
+    const { provider, payment, selections } = setup([]);
+    payment("el_pay").handle("secure_input.collect", () => ({ notReady: true as const }));
+    selections.begin({ frameId: "el_pay", key: newCard });
+    expect(await provider.collect(request())).toMatchObject({
+      ok: false,
+      error: { code: "internal_error", isRetryable: true },
+    });
+  });
+
+  it("refuses a whole card for a saved selection, which asks the security code only", async () => {
+    const { provider, payment, selections } = setup([]);
+    payment("el_pay").handle("secure_input.collect", () => ({ card: markSensitive(CARD) }));
+    selections.begin({ frameId: "el_pay", key: savedKey });
+    const result = await provider.collect({
+      flowId: "f",
+      required: ["cardCvc"],
+      optional: [],
+      bindings: { cardCvc: toSecureFieldRef("el_pay") },
+    });
+    expect(result).toMatchObject({ ok: false });
+  });
+
+  it("refuses loose parts for a new card, which the card panel answers whole", async () => {
+    const { provider, payment, selections } = setup([]);
+    payment("el_pay").handle("secure_input.collect", () => ({
+      parts: markSensitive({
+        cardNumber: CARD.number,
+        cardExpiry: { month: "12", year: "2030" },
+        cardCvc: CARD.cvc,
+      }),
+    }));
+    selections.begin({ frameId: "el_pay", key: newCard });
+    expect(await provider.collect(request())).toMatchObject({ ok: false });
+  });
+
+  it("shows the frame's field errors and focuses it", async () => {
+    const { provider, payment, selections, onInvalid } = setup([]);
+    payment("el_pay").handle("secure_input.collect", () => ({
+      fieldErrors: [{ field: "cardNumber" as const, code: "card_number_invalid" as const }],
+    }));
+    selections.begin({ frameId: "el_pay", key: newCard });
+    const result = await provider.collect(request());
+    expect(result).toEqual({
+      ok: false,
+      error: [{ field: "cardNumber", code: "card_number_invalid" }],
+    });
+    expect(onInvalid).toHaveBeenCalledWith("el_pay");
+  });
+
+  it("throws required_field_missing when a required part is not in the card panel", async () => {
+    const { provider, payment, selections } = setup([]);
+    payment("el_pay");
+    selections.begin({ frameId: "el_pay", key: newCard });
+    await expect(
+      provider.collect({ ...request(), required: [...NEW_CARD, "cardholderName"] }),
+    ).rejects.toMatchObject({ code: "required_field_missing" });
+  });
+
+  it("throws required_field_missing when the frozen frame is no longer linked", async () => {
+    const { provider, selections } = setup([]);
+    selections.begin({ frameId: "el_gone", key: newCard });
+    await expect(provider.collect(request())).rejects.toMatchObject({
+      code: "required_field_missing",
+    });
+  });
+
+  it("falls back to the card frames when no selection is frozen", async () => {
+    const { provider, payment, answer } = setup([{ id: "el_card", type: "card" }]);
+    payment("el_pay").handle("secure_input.collect", () => {
+      throw new Error("not asked");
+    });
+    answer("el_card").handle("secure_input.collect", () => ({ card: markSensitive(CARD) }));
+    expect((await provider.collect(request())).ok).toBe(true);
   });
 });

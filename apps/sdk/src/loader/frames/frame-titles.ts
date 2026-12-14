@@ -10,6 +10,7 @@ const EN: Titles = {
   cardCvc: "Card security code",
   cardholderName: "Name on card",
   address: "Billing address",
+  payment: "Payment methods",
   overlay: "Payment verification",
 };
 
@@ -22,6 +23,7 @@ const TITLES: Readonly<Record<string, Titles>> = {
     cardCvc: "رمز أمان البطاقة",
     cardholderName: "الاسم على البطاقة",
     address: "عنوان الفوترة",
+    payment: "طرق الدفع",
     overlay: "التحقق من الدفع",
   },
 };

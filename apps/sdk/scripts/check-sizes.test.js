@@ -26,6 +26,7 @@ function run(budgets) {
     Buffer.concat([Buffer.from('import"./shared.js";import(`./lazy.js`);'), chunk(500)]),
   );
   write("lazy.js", chunk(2000));
+  write("payment.js", Buffer.concat([Buffer.from('import"./shared.js";'), chunk(4000)]));
   write("style.css", "body{}");
   const page = (...scripts) =>
     [
@@ -34,6 +35,7 @@ function run(budgets) {
     ].join("\n");
   writeFileSync(join(dist, "element.html"), page("element.js"));
   writeFileSync(join(dist, "form.html"), page("form.js"));
+  writeFileSync(join(dist, "payment.html"), page("payment.js"));
   const manifest = join(dist, "package.json");
   writeFileSync(manifest, JSON.stringify({ frameBudgets: budgets }));
   return spawnSync(process.execPath, [script, dist, manifest], { encoding: "utf8" });
@@ -56,8 +58,24 @@ describe("check-sizes", () => {
   });
 
   it("reports what the form frame adds to the element frame's files", () => {
-    const added = figure(run({ element: 10, form: 10 }).stdout, "element frame's files");
+    const added = figure(
+      run({ element: 10, form: 10 }).stdout,
+      "form frame beyond the element frame's files",
+    );
     expect(added).toBeCloseTo(2.5, 0);
+  });
+
+  it("budgets the payment frame and reports what it adds to the element frame's files", () => {
+    const result = run({ element: 10, form: 10, payment: 10 });
+    expect(result.status).toBe(0);
+    expect(figure(result.stdout, "payment")).toBeCloseTo(7, 0);
+    expect(figure(result.stdout, "payment frame beyond the element frame's files")).toBeCloseTo(
+      4,
+      0,
+    );
+    const over = run({ element: 10, form: 10, payment: 5 });
+    expect(over.status).toBe(1);
+    expect(over.stderr).toContain("payment:");
   });
 
   it("fails when a page is over its budget", () => {

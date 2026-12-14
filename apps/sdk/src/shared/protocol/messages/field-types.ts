@@ -12,7 +12,7 @@ const SECURE_FIELD_TYPES = [
 /** The card element types: what an element frame (`element.html`) renders. */
 export const secureFieldTypeSchema = z.enum(SECURE_FIELD_TYPES);
 
-/** Every element type the host announces with `frame.expect`; `address` is the form frame (`form.html`). */
-export const elementTypeSchema = z.enum([...SECURE_FIELD_TYPES, "address"]);
+/** Every element type the host announces with `frame.expect`; `address` is the form frame (`form.html`), `payment` the payment frame (`payment.html`). */
+export const elementTypeSchema = z.enum([...SECURE_FIELD_TYPES, "address", "payment"]);
 
 export const securePartSchema = z.enum(["cardNumber", "cardExpiry", "cardCvc", "cardholderName"]);

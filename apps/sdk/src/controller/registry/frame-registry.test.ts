@@ -105,4 +105,82 @@ describe("createFrameRegistry", () => {
       expect(registry.isExpected("el_f")).toBe(false);
     });
   });
+
+  describe("the payment frame", () => {
+    const paymentLink = () => ({
+      close: vi.fn(),
+      request: vi.fn(),
+      emit: vi.fn(),
+      handle: vi.fn(),
+      on: vi.fn(),
+    });
+
+    it("is a kind of its own: announced once, linked once, and not a card or address frame", () => {
+      const registry = createFrameRegistry();
+      registry.expectPayment("el_p");
+      registry.expect("el_p", { type: "cardNumber", isSavedCvc: false });
+      registry.expectForm("el_p");
+      expect(registry.isPayment("el_p")).toBe(true);
+      expect(registry.isForm("el_p")).toBe(false);
+      expect(registry.get("el_p")).toBeUndefined();
+      const link = paymentLink();
+      registry.linkPayment("el_p", link);
+      expect(registry.linkedPayments().map((frame) => frame.frameId)).toEqual(["el_p"]);
+      expect(registry.linked()).toEqual([]);
+      expect(registry.linkedForms()).toEqual([]);
+    });
+
+    it("closes the old link on a re-link and the live one on forget", () => {
+      const registry = createFrameRegistry();
+      registry.expectPayment("el_p");
+      const first = paymentLink();
+      const second = paymentLink();
+      registry.linkPayment("el_p", first);
+      registry.linkPayment("el_p", second);
+      expect(first.close).toHaveBeenCalledOnce();
+      registry.forget("el_p");
+      expect(second.close).toHaveBeenCalledOnce();
+      expect(registry.linkedPayments()).toEqual([]);
+    });
+
+    it("ignores a link for an unknown or another kind of frame", () => {
+      const registry = createFrameRegistry();
+      registry.expect("el_a", { type: "cardNumber", isSavedCvc: false });
+      registry.linkPayment("el_a", paymentLink());
+      registry.linkPayment("el_unknown", paymentLink());
+      expect(registry.linkedPayments()).toEqual([]);
+    });
+  });
+
+  describe("the address claim", () => {
+    const formLink = () => ({
+      close: vi.fn(),
+      request: vi.fn(),
+      emit: vi.fn(),
+      handle: vi.fn(),
+      on: vi.fn(),
+    });
+
+    it("is the ids the live address frames rendered, and says whether a record changed", () => {
+      const registry = createFrameRegistry();
+      registry.expectForm("el_f");
+      registry.linkForm("el_f", formLink());
+      expect(registry.setClaim("el_f", ["a", "b"])).toBe(true);
+      expect(registry.setClaim("el_f", ["b", "a"])).toBe(false);
+      expect(registry.claimedIds()).toEqual(new Set(["a", "b"]));
+      expect(registry.setClaim("el_f", ["a"])).toBe(true);
+      expect(registry.claimedIds()).toEqual(new Set(["a"]));
+    });
+
+    it("is gone with the frame, and never set for a frame that is not an address frame", () => {
+      const registry = createFrameRegistry();
+      registry.expectForm("el_f");
+      registry.linkForm("el_f", formLink());
+      registry.setClaim("el_f", ["a"]);
+      registry.forget("el_f");
+      expect(registry.claimedIds().size).toBe(0);
+      registry.expectPayment("el_p");
+      expect(registry.setClaim("el_p", ["a"])).toBe(false);
+    });
+  });
 });

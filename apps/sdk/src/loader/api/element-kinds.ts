@@ -3,6 +3,7 @@ import type {
   AddressElementChangeEvent,
   CardFieldChangeEvent,
   ElementType,
+  PaymentElementChangeEvent,
   SecureFieldType,
 } from "@openpurchase/core/public";
 import type * as z from "zod/mini";
@@ -14,13 +15,15 @@ import {
 } from "../../shared/protocol/boot-params.js";
 import { createHostFormLink } from "../../shared/protocol/form-links.js";
 import { createHostElementLink } from "../../shared/protocol/links.js";
+import { createHostPaymentLink } from "../../shared/protocol/payment-links.js";
 import { addressOptionsSchema } from "../../shared/protocol/messages/address-options.js";
 import type {
   sharedElementToHostEvents,
   sharedHostToElementEvents,
 } from "../../shared/protocol/messages/host-element.js";
+import { paymentOptionsSchema } from "../../shared/protocol/messages/payment-options.js";
 
-/** The card elements share one set (combined or split); the address element is independent of it. */
+/** The card elements share one set (combined or split); the payment element is the other way to take a new card and cannot be combined with it; the address element is independent of both. */
 export const ELEMENT_KINDS = {
   card: "newCard",
   cardNumber: "newCard",
@@ -28,7 +31,8 @@ export const ELEMENT_KINDS = {
   cardCvc: "newCard",
   cardholderName: "newCard",
   address: "address",
-} as const satisfies Record<ElementType, "newCard" | "address">;
+  payment: "payment",
+} as const satisfies Record<ElementType, "newCard" | "address" | "payment">;
 
 // The one security code field that belongs to a saved card sits outside every set.
 export type Slot = ElementType | "savedCvc";
@@ -52,9 +56,11 @@ export interface ElementWire<TOptions> {
   options(options: TOptions): void;
   /** Stops what `connect` subscribed to. */
   readonly off: readonly (() => void)[];
+  /** Closes the open method; only the payment frame has one. */
+  collapse?(): void;
 }
 
-export interface ElementKind<TOptions extends { readonly disabled?: boolean }, TChange> {
+export interface ElementKind<TOptions extends object, TChange> {
   readonly type: ElementType;
   /** True when the URL fragment carries the options, so only a later change needs `element.options`. */
   readonly bootCarriesOptions: boolean;
@@ -114,16 +120,21 @@ export function cardKind(
   };
 }
 
+// The options the schema accepts, or undefined.
+const parseWith =
+  <TSchema extends z.ZodMiniType>(schema: TSchema) =>
+  (options: unknown): z.output<TSchema> | undefined => {
+    const result = schema.safeParse(options);
+    return result.success ? result.data : undefined;
+  };
+
 export type AddressOptions = z.output<typeof addressOptionsSchema>;
 
 export const addressKind: ElementKind<AddressOptions, AddressElementChangeEvent> = {
   type: "address",
   bootCarriesOptions: false,
   updatable: ["disabled", "defaultValues"],
-  parse(options) {
-    const result = addressOptionsSchema.safeParse(options);
-    return result.success ? result.data : undefined;
-  },
+  parse: parseWith(addressOptionsSchema),
   slot: () => "address",
   // SECURITY: the fragment is page-readable; `defaultValues` travel on the host link after the frame is up.
   boot: () => ({ runtime: "form" }),
@@ -135,6 +146,33 @@ export const addressKind: ElementKind<AddressOptions, AddressElementChangeEvent>
         link.emit("element.options", options);
       },
       off: [link.on("address.changed", on.change)],
+    };
+  },
+};
+
+export type PaymentOptions = z.output<typeof paymentOptionsSchema>;
+
+// The gate is the options schema the frame checks `element.options` against (the link needs it anyway, so it costs no extra bytes): known keys, enum values, arrays of strings, one object of strings. The frame reports what the payment's methods make of the contents.
+export const paymentKind: ElementKind<PaymentOptions, PaymentElementChangeEvent> = {
+  type: "payment",
+  bootCarriesOptions: false,
+  // Everything but `layout`, which is fixed at creation.
+  updatable: Object.keys(paymentOptionsSchema.shape).filter((key) => key !== "layout"),
+  parse: parseWith(paymentOptionsSchema),
+  slot: () => "payment",
+  // SECURITY: the fragment is page-readable; the options (`defaultValues`) travel on the host link after the frame is up.
+  boot: () => ({ runtime: "payment" }),
+  connect(port, on) {
+    const link = createHostPaymentLink(port);
+    return {
+      link,
+      options(options) {
+        link.emit("element.options", options);
+      },
+      collapse() {
+        link.emit("element.collapse", {});
+      },
+      off: [link.on("payment.changed", on.change)],
     };
   },
 };

@@ -9,6 +9,9 @@ import {
   type ElementsOptions,
   type ElementType,
   IntegrationError,
+  type PaymentElement,
+  type PaymentElementChangeEvent,
+  type PaymentElementUpdateOptions,
   type SecureFieldElement,
   type SecureFieldType,
 } from "@openpurchase/core/public";
@@ -22,6 +25,8 @@ import {
   cardKind,
   ELEMENT_KINDS,
   type ElementKind,
+  type PaymentOptions,
+  paymentKind,
   type Slot,
 } from "./element-kinds.js";
 import { createFieldElement } from "./field-element.js";
@@ -36,15 +41,24 @@ export function createElements(deps: {
   const ring = createFocusRing();
   const slots = new Map<Slot, { destroy(): void }>();
   function create(type: "address", options: object): AddressElement;
+  function create(type: "payment", options?: object): PaymentElement;
   function create(
     type: SecureFieldType,
     options?: object,
   ): SecureFieldElement<CardFieldChangeEvent>;
-  function create(type: ElementType, options?: object) {
+  function create(
+    type: ElementType,
+    options?: object,
+  ): AddressElement | PaymentElement | SecureFieldElement<CardFieldChangeEvent> {
     // A JS caller may pass anything.
     if (!Object.hasOwn(ELEMENT_KINDS, type)) {
       throw new IntegrationError("invalid_option", "elements.create(): unknown element type.");
     }
+    if (type === "payment")
+      return build<PaymentOptions, PaymentElementChangeEvent, PaymentElementUpdateOptions>(
+        paymentKind,
+        options,
+      );
     return type === "address"
       ? build<AddressOptions, AddressElementChangeEvent, AddressElementUpdateOptions>(
           addressKind,
@@ -65,24 +79,22 @@ export function createElements(deps: {
     },
   };
 
-  function build<
-    TOptions extends { readonly disabled?: boolean },
-    TChange,
-    TUpdate = CardFieldUpdateOptions,
-  >(
+  function build<TOptions extends object, TChange, TUpdate = CardFieldUpdateOptions>(
     kind: ElementKind<TOptions, TChange>,
     options: object | undefined,
-  ): SecureFieldElement<TChange, TUpdate> {
+  ): SecureFieldElement<TChange, TUpdate> & { collapse(): void } {
     const frameOptions = kind.parse(options ?? {});
     if (frameOptions === undefined) {
       throw new IntegrationError("invalid_option", "elements.create(): invalid options.");
     }
     const slot = kind.slot(frameOptions);
-    // One new-card set: the combined element or the split fields, never both; a slot at most once.
+    // One new-card set: the combined element, the split fields or the payment element, never two of them; a slot at most once.
     const isCardSetTaken =
-      ELEMENT_KINDS[kind.type] === "newCard" &&
       slot !== "savedCvc" &&
-      (kind.type === "card" ? hasNewCardSlot() : slots.has("card"));
+      ELEMENT_KINDS[kind.type] !== "address" &&
+      (kind.type === "card" || kind.type === "payment"
+        ? hasNewCardSlot()
+        : slots.has("card") || slots.has("payment"));
     if (isCardSetTaken || slots.has(slot)) {
       throw new IntegrationError(
         "element_conflict",
@@ -91,7 +103,7 @@ export function createElements(deps: {
             ? "a saved-card security code element"
             : slot === "address"
               ? "an address element"
-              : "that field or a conflicting card element"
+              : "that field or a conflicting card or payment element"
         }. Destroy it first.`,
       );
     }
@@ -108,6 +120,6 @@ export function createElements(deps: {
   }
 
   function hasNewCardSlot(): boolean {
-    return [...slots.keys()].some((key) => key !== "savedCvc" && ELEMENT_KINDS[key] === "newCard");
+    return [...slots.keys()].some((key) => key !== "savedCvc" && ELEMENT_KINDS[key] !== "address");
   }
 }

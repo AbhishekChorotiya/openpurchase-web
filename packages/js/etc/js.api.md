@@ -141,6 +141,7 @@ export interface Elements {
     create(type: "cardExpiry" | "cardholderName", options?: CardFieldOptions): CardFieldElement;
     create(type: "cardCvc", options?: CardCvcOptions): CardFieldElement;
     create(type: "address", options: AddressElementOptions): AddressElement;
+    create(type: "payment", options?: PaymentElementOptions): PaymentElement;
     update(options: ElementsOptions): void;
 }
 
@@ -155,7 +156,7 @@ export interface ElementsOptions {
 }
 
 // @public
-export type ElementType = SecureFieldType | "address";
+export type ElementType = SecureFieldType | "address" | "payment";
 
 // @public
 export type ElementUpdateOptions<T> = {

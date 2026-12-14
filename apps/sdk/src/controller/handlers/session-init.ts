@@ -17,7 +17,8 @@ import { browserClock } from "../ports/browser-ports.js";
 import type { OverlayPresenter } from "../providers/overlay-presenter.js";
 import { createElementSecureInput } from "../providers/element-secure-input.js";
 import type { FrameRegistry } from "../registry/frame-registry.js";
-import { sendFormView, sendView } from "../sibling-links.js";
+import type { SelectionContext } from "../registry/selection-context.js";
+import { sendFormView, sendPaymentView, sendView } from "../sibling-links.js";
 import { assertAllowedApiOrigin } from "./assert-allowed-api-origin.js";
 
 interface InitRequest {
@@ -32,6 +33,8 @@ interface SessionInitDeps {
   host: Pick<ReturnType<typeof createHostLink>, "emit" | "request">;
   presenter: OverlayPresenter;
   registry: FrameRegistry;
+  /** The selection a payment frame is frozen with; the secure input provider reads it. */
+  selections: SelectionContext;
   engineHolder: EngineHolder;
   /** Throws when this frame already took a credential (an earlier session.init or a retrieve). */
   claimCredential: (message: string) => void;
@@ -49,6 +52,7 @@ export function createSessionInitHandler(
     host,
     presenter,
     registry,
+    selections,
     engineHolder,
     claimCredential,
     nextId,
@@ -81,6 +85,7 @@ export function createSessionInitHandler(
       formMessages,
       secureInput: createElementSecureInput({
         registry,
+        selections,
         nextId,
         messages: createErrorMessages(request.locale),
         onInvalid: (frameId) => {
@@ -110,12 +115,14 @@ function publishSnapshots(
     host.emit("session.snapshot", snapshot);
     for (const { type } of deriveSessionEvents(previous, snapshot)) {
       host.emit("session.event", { type });
-      // The address frame asks for a projection again.
+      // The address frame asks for a projection again, the payment frame for its view and its projections.
       if (type === "paymentmethodschange") {
         for (const { link } of registry.linkedForms()) link.emit("form.stale", {});
+        for (const { link } of registry.linkedPayments()) link.emit("payment.stale", {});
       }
     }
     for (const { link } of registry.linked()) sendView(link, snapshot);
     for (const { link } of registry.linkedForms()) sendFormView(link, snapshot);
+    for (const { link } of registry.linkedPayments()) sendPaymentView(link, snapshot);
   });
 }

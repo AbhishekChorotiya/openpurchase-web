@@ -62,8 +62,11 @@ function pickLive(options: SecureOptions | undefined): LiveOptions {
   return picked;
 }
 
+// The payment element has no component here yet.
+type SecureElementType = Exclude<ElementType, "payment">;
+
 export interface SecureElementProps<TElement extends AnyElement, TEvent> {
-  readonly type: ElementType;
+  readonly type: SecureElementType;
   readonly options?: SecureOptions | undefined;
   readonly onReady?: (() => void) | undefined;
   readonly onChange?: ((event: TEvent) => void) | undefined;
@@ -75,7 +78,7 @@ export interface SecureElementProps<TElement extends AnyElement, TEvent> {
 
 function createElement(
   elements: Elements,
-  type: ElementType,
+  type: SecureElementType,
   options: SecureOptions | undefined,
 ): AnyElement {
   switch (type) {
@@ -122,7 +125,7 @@ export function SecureElement<
   // The element that reported `ready`, by what created it; the placeholder height applies until then.
   const [readyFor, setReadyFor] = useState<{
     readonly elements: Elements;
-    readonly type: ElementType;
+    readonly type: SecureElementType;
     readonly brand: CardCvcOptions["brand"];
   } | null>(null);
   const isReady =

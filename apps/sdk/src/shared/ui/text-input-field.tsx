@@ -29,6 +29,8 @@ export interface TextInputFieldProps {
   readonly isInvalid?: boolean;
   readonly isDisabled?: boolean;
   readonly name?: string;
+  /** The field's kind (`email`, `name`...), exposed as `data-kind`; never a value. */
+  readonly kind?: string;
   readonly autoComplete?: string;
   readonly inputMode?: "text" | "numeric" | "decimal" | "tel";
   /** Lets a masking element restore the caret after it rewrites the value. */
@@ -52,6 +54,7 @@ export function TextInputField({
   inputProps,
   adornment,
   className,
+  kind,
   ...fieldProps
 }: TextInputFieldProps) {
   const styles = textInputField({ hasAdornment: adornment !== undefined });
@@ -70,7 +73,13 @@ export function TextInputField({
         {label}
       </Label>
       <div className={styles.control()}>
-        <Input {...inputProps} ref={setInput} className={styles.input()} data-part="input" />
+        <Input
+          {...inputProps}
+          ref={setInput}
+          className={styles.input()}
+          data-part="input"
+          data-kind={kind}
+        />
         {adornment !== undefined && <span className={styles.adornment()}>{adornment}</span>}
       </div>
       {errorMessage !== undefined && (

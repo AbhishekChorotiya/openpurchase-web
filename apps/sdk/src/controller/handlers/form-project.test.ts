@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import ar from "@openpurchase/assets/locales/ar.forms.json";
 import { fakeEngine } from "../test-utils/fake-engine.js";
-import { createFormProjectHandler } from "./form-project.js";
+import { createFormProjectHandler, createMethodProjectHandler } from "./form-project.js";
 
 const schema: InternalFormSchema = {
   version: 1,
@@ -79,5 +79,92 @@ describe("createFormProjectHandler", () => {
       fakeEngine({ formProjection: vi.fn().mockRejectedValue(error) }),
     );
     await expect(handler({ mode: "billing", locale: "en" })).rejects.toBe(error);
+  });
+});
+
+describe("createFormProjectHandler claims", () => {
+  it("reports the ids the frame will render", async () => {
+    const onProjected = vi.fn();
+    const formProjection = vi.fn().mockResolvedValue(projection);
+    await createFormProjectHandler(
+      () => fakeEngine({ formProjection }),
+      onProjected,
+    )({
+      mode: "billing",
+      locale: "en",
+    });
+    expect(onProjected).toHaveBeenCalledWith(["billing.address.country"]);
+  });
+});
+
+describe("createMethodProjectHandler", () => {
+  const field = (id: string): InternalFormSchema["fields"][number] => ({
+    id,
+    kind: "text",
+    required: true,
+    label: { text: id },
+    rules: [],
+    scope: "billing",
+  });
+  const methodSchema: InternalFormSchema = {
+    ...schema,
+    paymentMethodType: "ideal",
+    requiresSecureCardFields: false,
+    fields: [field("billing.email"), field("billing.address.city")],
+  };
+  const methodProjection = {
+    schema: methodSchema,
+    defaults: markSensitive({ "billing.email": "a@b.c", "billing.address.city": "Berlin" }),
+  };
+
+  it("asks the engine for the method's form, with the revealed country", async () => {
+    const formProjection = vi.fn().mockResolvedValue(methodProjection);
+    const handler = createMethodProjectHandler(
+      () => fakeEngine({ formProjection }),
+      () => new Set(),
+    );
+    const reply = await handler({
+      category: "bank_redirect",
+      type: "ideal",
+      country: markSensitive("NL"),
+      locale: "en",
+    });
+    expect(formProjection).toHaveBeenCalledWith({
+      mode: "method",
+      category: "bank_redirect",
+      type: "ideal",
+      country: "NL",
+    });
+    expect(reply.schema.fields.map((f) => f.id)).toEqual(["billing.email", "billing.address.city"]);
+  });
+
+  it("leaves out the ids the address element renders, in the schema and in the defaults", async () => {
+    const formProjection = vi.fn().mockResolvedValue(methodProjection);
+    const handler = createMethodProjectHandler(
+      () => fakeEngine({ formProjection }),
+      () => new Set(["billing.address.city"]),
+    );
+    const reply = await handler({ category: "bank_redirect", type: "ideal", locale: "en" });
+    expect(reply.schema.fields.map((f) => f.id)).toEqual(["billing.email"]);
+    expect(revealSensitive(reply.defaults)).toEqual({ "billing.email": "a@b.c" });
+    expect(formProjection).toHaveBeenCalledWith({
+      mode: "method",
+      category: "bank_redirect",
+      type: "ideal",
+    });
+  });
+
+  it("answers an incomplete empty form for the method before session.init", async () => {
+    const handler = createMethodProjectHandler(
+      () => undefined,
+      () => new Set(),
+    );
+    const reply = await handler({ category: "wallet", type: "paypal", locale: "en" });
+    expect(reply.schema).toMatchObject({
+      paymentMethodType: "paypal",
+      requiresSecureCardFields: false,
+      complete: false,
+      fields: [],
+    });
   });
 });

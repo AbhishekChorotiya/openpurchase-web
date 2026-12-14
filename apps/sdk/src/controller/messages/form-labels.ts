@@ -23,7 +23,8 @@ export function createFormLabels(locale: string): FormMessages {
   let collator: Intl.Collator | undefined;
   return {
     label: (id, fallback) => catalog[id] ?? fallback,
-    placeholder: (...[, fallback]) => fallback,
+    // A rendered field is a required one, and the config's own text for a field it also allows empty says "(optional)".
+    placeholder: (id, fallback) => catalog[`${id}.placeholder`] ?? fallback,
     option: (kind, value) => {
       if (kind !== "country") return undefined;
       // Throws for a malformed code; the localizer then leaves that option unnamed.

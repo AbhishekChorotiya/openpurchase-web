@@ -14,6 +14,7 @@
         "src/element/main.ts",
         "src/overlay/main.ts",
         "src/form/main.ts",
+        "src/payment/main.ts",
         "scripts/*.js",
         "*.config.js",
         ".storybook/*.ts",

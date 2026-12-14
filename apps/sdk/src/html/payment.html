@@ -1,0 +1,17 @@
+<!-- Visible payment element frame page: loads the payment runtime script and its external stylesheet. -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>OpenPurchase</title>
+    <link rel="stylesheet" href="../shared/styles/tailwind.css" />
+    <script type="module" src="../payment/main.ts"></script>
+  </head>
+  <body>
+    <!-- The padding keeps the 2px focus outline and its 1px offset inside the frame. -->
+    <div id="root" class="p-[3px]"></div>
+  </body>
+</html>

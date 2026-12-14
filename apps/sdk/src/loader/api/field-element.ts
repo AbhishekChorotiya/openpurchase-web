@@ -51,15 +51,16 @@ export function frameIdOf(element: object): string {
   return frameId;
 }
 
+// The payment element's `collapse()` is on every element built here; only its type exposes it.
 export function createFieldElement<
-  TOptions extends { readonly disabled?: boolean },
+  TOptions extends object,
   TChange,
   TUpdate = CardFieldUpdateOptions,
 >(
   kind: ElementKind<TOptions, TChange>,
   initialOptions: TOptions,
   deps: FieldElementDeps,
-): SecureFieldElement<TChange, TUpdate> {
+): SecureFieldElement<TChange, TUpdate> & { collapse(): void } {
   const { controller, controllerId, createFrame, ring, presentation, isSavedCvc, onDestroyed } =
     deps;
   const readyListeners = createEmitter<undefined>();
@@ -128,7 +129,7 @@ export function createFieldElement<
         throw new IntegrationError("invalid_option", "update(): invalid options.");
       }
       options = next;
-      if (options.disabled === true) {
+      if (isDisabled(options)) {
         hasPendingFocus = false;
         // A disabled input is inert; the iframe must not keep the keyboard.
         live?.frame.blur();
@@ -152,13 +153,17 @@ export function createFieldElement<
       onDestroyed();
     },
     on,
+    // Closes the open method; only the payment frame has one.
+    collapse() {
+      live?.wire.collapse?.();
+    },
   };
   currentFrameIds.set(element, () => currentFrameId);
   return element;
 
   // A disabled input is inert, so focusing its iframe would only park the keyboard on nothing.
   function focusFrame(): void {
-    if (isDestroyed || options.disabled === true) return;
+    if (isDestroyed || isDisabled(options)) return;
     if (live === undefined) {
       hasPendingFocus = true;
       return;
@@ -184,7 +189,7 @@ export function createFieldElement<
       frameId,
       isSavedCvc,
       get isDisabled() {
-        return options.disabled === true;
+        return isDisabled(options);
       },
       focus: () => undefined,
     };
@@ -283,3 +288,6 @@ export function createFieldElement<
 function warnAll(warnings: readonly string[]): void {
   for (const warning of warnings) console.warn(`OpenPurchase: ${warning}`);
 }
+
+// A disabled input is inert; the payment element has no `disabled` (its `readOnly` still takes focus).
+const isDisabled = (options: object): boolean => "disabled" in options && options.disabled === true;

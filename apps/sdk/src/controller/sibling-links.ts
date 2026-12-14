@@ -1,9 +1,13 @@
-// The controller's links to its sibling frames: element frames and the overlay frame.
+// The controller's links to its sibling frames: element frames, the address frame, the payment frame and the overlay frame.
 import type { SessionSnapshot } from "@openpurchase/core/session";
 import { type Logger, safe } from "@openpurchase/core/telemetry";
 
 import { acceptSiblingLinks } from "../shared/protocol/handshake.js";
 import { createFormSiblingLink, type FormSiblingLink } from "../shared/protocol/form-links.js";
+import {
+  createPaymentSiblingLink,
+  type PaymentSiblingLink,
+} from "../shared/protocol/payment-links.js";
 import {
   createControllerOverlayLink,
   createElementSiblingLink,
@@ -12,7 +16,8 @@ import {
 import { type FrameBootParams } from "../shared/protocol/boot-params.js";
 import { type RejectedMessage } from "../shared/protocol/rpc-channel.js";
 import type { EngineHolder } from "./engine-holder.js";
-import { createFormProjectHandler } from "./handlers/form-project.js";
+import { createFormProjectHandler, createMethodProjectHandler } from "./handlers/form-project.js";
+import { createPaymentViewHandler } from "./handlers/payment-view.js";
 import type { CvcContext } from "./registry/cvc-context.js";
 import type { FrameRegistry } from "./registry/frame-registry.js";
 import type { OverlayRegistry } from "./registry/overlay-registry.js";
@@ -37,6 +42,15 @@ export function sendFormView(link: FormSiblingLink, snapshot: SessionSnapshot): 
   link.emit("session.view", { sessionId: snapshot.id, state: snapshot.state });
 }
 
+export function sendPaymentView(link: PaymentSiblingLink, snapshot: SessionSnapshot): void {
+  link.emit("session.view", { sessionId: snapshot.id, state: snapshot.state });
+}
+
+/** Tells every payment frame its view or the ids the address element claims changed. */
+export function sendPaymentStale(registry: FrameRegistry): void {
+  for (const { link } of registry.linkedPayments()) link.emit("payment.stale", {});
+}
+
 /** Accepts the links frames announce, and returns the handle that forgets a frame's nonce. */
 export function startSiblingLinks(
   boot: FrameBootParams,
@@ -48,6 +62,7 @@ export function startSiblingLinks(
     onLink: ({ frameId, port }) => {
       if (isOverlayFrameId(frameId)) linkOverlay(frameId, port, deps);
       else if (deps.registry.isForm(frameId)) linkForm(frameId, port, deps);
+      else if (deps.registry.isPayment(frameId)) linkPayment(frameId, port, deps);
       else linkElement(frameId, port, deps);
     },
   });
@@ -109,7 +124,29 @@ function linkForm(
 ): void {
   const link = createFormSiblingLink(port, reportRejection);
   registry.linkForm(frameId, link);
-  link.handle("form.project", createFormProjectHandler(engineHolder.get));
+  link.handle(
+    "form.project",
+    createFormProjectHandler(engineHolder.get, (ids) => {
+      // The payment frame leaves out what the address element renders, so it asks again when that changes.
+      if (registry.setClaim(frameId, ids)) sendPaymentStale(registry);
+    }),
+  );
   const engine = engineHolder.get();
   if (engine) sendFormView(link, engine.snapshot.getState());
+}
+
+function linkPayment(
+  frameId: string,
+  port: MessagePort,
+  { registry, engineHolder, logger, reportRejection }: SiblingLinkDeps,
+): void {
+  const link = createPaymentSiblingLink(port, reportRejection);
+  registry.linkPayment(frameId, link);
+  link.handle("payment.view", createPaymentViewHandler(engineHolder.get, logger));
+  link.handle(
+    "form.project",
+    createMethodProjectHandler(engineHolder.get, () => registry.claimedIds()),
+  );
+  const engine = engineHolder.get();
+  if (engine) sendPaymentView(link, engine.snapshot.getState());
 }

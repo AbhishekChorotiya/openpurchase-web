@@ -1,0 +1,43 @@
+// A real payment model over fixture replies, for the element's tests and stories: the view and the projections resolve
+// at once, and no request leaves the page. Everything goes through the real store types, not the controller.
+import { createRef } from "react";
+
+import { field, projection, reply } from "../shared/form-render/projection-fixtures.js";
+import type { RenderField } from "../shared/form-render/types.js";
+import type { CardElementHandle } from "../shared/secure-fields/card-element.jsx";
+import type { SplitFieldHandle } from "../shared/secure-fields/split-field-element.jsx";
+import type { PaymentOptions, PaymentView } from "./selection/derive.js";
+import { createPaymentModel } from "./store/payment-model.js";
+
+export const EMAIL = field("billing.email", { kind: "email", label: "Email" });
+export const BANK = field("bank", {
+  kind: "bank",
+  label: "Bank",
+  options: [{ value: "ing" }, { value: "rabobank" }],
+});
+
+export interface FixtureConfig {
+  readonly view: PaymentView;
+  readonly options?: PaymentOptions;
+  /** The fields each method's projection holds, by type; a type not named has none. */
+  readonly fields?: Readonly<Record<string, readonly RenderField[]>>;
+}
+
+export function createFixtureModel({ view, options = {}, fields = {} }: FixtureConfig) {
+  const secure = { card: createRef<CardElementHandle>(), cvc: createRef<SplitFieldHandle>() };
+  const model = createPaymentModel({
+    requestView: () => Promise.resolve(view),
+    requestProject: ({ type }) =>
+      Promise.resolve(reply(fields[type] ?? [], {}, { complete: true })),
+    enrich: (answer) =>
+      Promise.resolve(projection(answer.schema.fields, {}, { complete: answer.schema.complete })),
+    locale: () => "en",
+    report: () => undefined,
+    announce: () => undefined,
+    emitChange: () => undefined,
+    secure,
+  });
+  model.setOptions(options);
+  model.refresh();
+  return { model, secure };
+}

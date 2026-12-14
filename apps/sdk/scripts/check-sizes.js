@@ -50,13 +50,16 @@ for (const dir of dirs) {
     );
     if (js > limit * 1000) failures.push(`${frame}: ${kb(js)} kB is over ${limit} kB`);
   }
-  // What a visitor who already has the card element's files still downloads for the form frame.
-  const { element, form } = pages;
-  if (element && form) {
-    const incremental = Array.from(form.sizes)
+  // What a visitor who already has the card element's files still downloads for the form and payment frames.
+  const { element } = pages;
+  for (const frame of ["form", "payment"]) {
+    if (!element || !pages[frame]) continue;
+    const incremental = Array.from(pages[frame].sizes)
       .filter(([name]) => name.endsWith(".js") && !element.sizes.has(name))
       .reduce((total, [, size]) => total + size, 0);
-    console.log(`check-sizes: form frame beyond the element frame's files ${kb(incremental)} kB`);
+    console.log(
+      `check-sizes: ${frame} frame beyond the element frame's files ${kb(incremental)} kB`,
+    );
   }
 }
 

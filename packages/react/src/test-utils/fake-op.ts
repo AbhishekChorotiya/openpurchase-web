@@ -18,19 +18,22 @@ import type {
   PaymentSessionOptions,
   PaymentSessionSnapshot,
   ElementType,
+  PaymentElement,
+  PaymentElementChangeEvent,
+  PaymentElementOptions,
   SavedPaymentMethod,
   SessionState,
 } from "@openpurchase/js";
 import { vi } from "vitest";
 
 /** The change payload of any fake element; a test emits the one its element type has. */
-type ChangeEvent = CardFieldChangeEvent | AddressElementChangeEvent;
+type ChangeEvent = CardFieldChangeEvent | AddressElementChangeEvent | PaymentElementChangeEvent;
 
 /** Creation options of any fake element type. */
-type FakeOptions = CardCvcOptions | AddressElementOptions;
+type FakeOptions = CardCvcOptions | AddressElementOptions | PaymentElementOptions;
 
 /** A fake handle serves every element type, so one `create` fits all of `Elements.create`'s overloads. */
-type FakeHandle = CardElement & CardFieldElement & AddressElement;
+type FakeHandle = CardElement & CardFieldElement & AddressElement & PaymentElement;
 
 interface Events {
   ready: () => void;
@@ -144,6 +147,7 @@ function createFakeElement(type: ElementType, options: FakeOptions | undefined):
     focus,
     blur,
     clear,
+    collapse: vi.fn<() => void>(),
     on,
   };
   return {

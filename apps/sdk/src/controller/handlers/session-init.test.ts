@@ -12,7 +12,8 @@ import ar from "@openpurchase/assets/locales/ar.forms.json";
 import { createEngineHolder } from "../engine-holder.js";
 import { createFormLabels } from "../messages/form-labels.js";
 import { createFrameRegistry } from "../registry/frame-registry.js";
-import { sendFormView, sendView } from "../sibling-links.js";
+import { createSelectionContext } from "../registry/selection-context.js";
+import { sendFormView, sendPaymentView, sendView } from "../sibling-links.js";
 import { createCredentialClaim } from "./credential-claim.js";
 import { createSessionInitHandler } from "./session-init.js";
 
@@ -21,7 +22,11 @@ vi.mock("@openpurchase/core/session", async (importOriginal) => ({
   createSessionEngine: vi.fn(),
 }));
 
-vi.mock("../sibling-links.js", () => ({ sendView: vi.fn(), sendFormView: vi.fn() }));
+vi.mock("../sibling-links.js", () => ({
+  sendView: vi.fn(),
+  sendFormView: vi.fn(),
+  sendPaymentView: vi.fn(),
+}));
 
 const request = {
   publishableKey: "pk_snd_x",
@@ -45,6 +50,7 @@ function fakeEngine() {
     confirm: vi.fn(),
     refresh: vi.fn(),
     sdkConfig: vi.fn(),
+    consentIntent: vi.fn(),
     destroy: vi.fn(),
     formSchema: vi.fn(),
     formProjection: vi.fn(),
@@ -90,6 +96,7 @@ function setup(
     host: host as never,
     presenter: {} as never,
     registry,
+    selections: createSelectionContext(),
     engineHolder,
     claimCredential: (message) => {
       callOrder.push("claim");
@@ -214,6 +221,22 @@ describe("createSessionInitHandler", () => {
     publish({ ...base, paymentMethods: [{ type: "card" } as AvailablePaymentMethod] }, base);
     expect(emit).toHaveBeenCalledExactlyOnceWith("form.stale", {});
     expect(sendFormView).toHaveBeenCalledTimes(2);
+  });
+
+  it("sends the view to payment frames, and payment.stale only on a payment methods change", async () => {
+    const { engine, publish } = fakeEngine();
+    vi.mocked(createSessionEngine).mockResolvedValue({ ok: true, value: engine } as never);
+    const { handler, registry } = setup();
+    const emit = vi.fn();
+    registry.linkedPayments = () => [{ frameId: "el_p", link: { emit } }] as never;
+    await handler(request);
+    const base = snapshotOf();
+    publish(snapshotOf({ status: "processing" }), base);
+    expect(emit).not.toHaveBeenCalled();
+    expect(sendPaymentView).toHaveBeenCalledTimes(1);
+    publish({ ...base, paymentMethods: [{ type: "card" } as AvailablePaymentMethod] }, base);
+    expect(emit).toHaveBeenCalledExactlyOnceWith("payment.stale", {});
+    expect(sendPaymentView).toHaveBeenCalledTimes(2);
   });
 });
 

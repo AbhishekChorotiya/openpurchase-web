@@ -18,7 +18,7 @@ function run(files, entries = [], pages = {}) {
   for (const [name, text] of Object.entries(files)) writeFileSync(join(dist, "assets", name), text);
   const scriptTags = (names) =>
     names.map((name) => `<script type="module" src="/v1/assets/${name}"></script>`).join("\n");
-  for (const page of ["element.html", "overlay.html", "form.html"])
+  for (const page of ["element.html", "overlay.html", "form.html", "payment.html"])
     writeFileSync(join(dist, page), scriptTags(pages[page] ?? entries));
   return spawnSync(process.execPath, [script, dist], { encoding: "utf8" });
 }
@@ -75,6 +75,37 @@ describe("check-chunks", () => {
     expect(polluted.stderr).toContain("element.html form-a.js: form.project");
     expect(polluted.stderr).toContain("overlay.html form-a.js: form.collect");
     expect(polluted.stderr).not.toContain("form.html form-a.js");
+  });
+
+  it("keeps the payment frame's link messages and React Aria widgets out of the card, overlay and form frames only", () => {
+    const files = {
+      "payment-a.js": 'send("payment.collect","payment.view","element.collapse")',
+      "aria-a.js": 'role("tablist","tabpanel")',
+      "element-a.js": "x()",
+    };
+    const pages = {
+      "payment.html": ["payment-a.js", "aria-a.js"],
+      "element.html": ["element-a.js"],
+      "overlay.html": ["element-a.js"],
+      "form.html": ["element-a.js"],
+    };
+    expect(run(files, [], pages).status).toBe(0);
+    const polluted = run(files, [], { ...pages, "form.html": ["payment-a.js", "aria-a.js"] });
+    expect(polluted.status).toBe(1);
+    expect(polluted.stderr).toContain("form.html payment-a.js: payment.collect");
+    expect(polluted.stderr).toContain("form.html aria-a.js: tablist");
+    expect(polluted.stderr).not.toContain("payment.html payment-a.js");
+    const leaked = run(files, [], { ...pages, "element.html": ["element-a.js", "aria-a.js"] });
+    expect(leaked.status).toBe(1);
+    expect(leaked.stderr).toContain("element.html aria-a.js: tabpanel");
+  });
+
+  it("fails when the payment frame carries controller-only strings", () => {
+    const result = run({ "payment-a.js": 'x("form.validate")' }, [], {
+      "payment.html": ["payment-a.js"],
+    });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("payment.html payment-a.js: form.validate");
   });
 
   it("fails when the form frame carries controller-only strings", () => {

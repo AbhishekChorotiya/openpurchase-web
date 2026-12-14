@@ -4,6 +4,7 @@ import { safe } from "@openpurchase/core/telemetry";
 import { describe, expect, it, vi } from "vitest";
 
 import { createControllerFormLink } from "../shared/protocol/form-links.js";
+import { createControllerPaymentLink } from "../shared/protocol/payment-links.js";
 import { fakeEngine } from "./test-utils/fake-engine.js";
 import { createEngineHolder } from "./engine-holder.js";
 import { createCvcContext } from "./registry/cvc-context.js";
@@ -142,6 +143,109 @@ describe("startSiblingLinks", () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
       frameEnd.close();
       await outcome;
+    });
+  });
+
+  describe("a payment frame's link", () => {
+    const emptySchema = {
+      version: 1 as const,
+      paymentMethodType: "card",
+      requiresSecureCardFields: true,
+      complete: true,
+      fields: [],
+    };
+    const state = { sessionId: "s1", state: "ready" } as const;
+    const formProjection = vi
+      .fn()
+      .mockResolvedValue({ schema: emptySchema, defaults: markSensitive({}) });
+    const engine = () =>
+      fakeEngine({
+        snapshot: {
+          getState: () => ({
+            id: "s1",
+            state: "ready",
+            payment: { id: "s1", status: "requires_payment_method", amount: 1, kind: "payment" },
+            paymentMethods: [
+              { category: "card", type: "card", saveSupport: "yes", experience: [] },
+            ],
+            savedPaymentMethods: [],
+          }),
+          subscribe: vi.fn(),
+        } as never,
+        consentIntent: () => ({ hasMandate: false, isGuest: false }),
+        formProjection,
+      });
+
+    it("links a hello of an announced payment frame, sends the view and answers payment.view and form.project", async () => {
+      const holder = createEngineHolder();
+      holder.set(engine());
+      const { options, registry } = setup(holder);
+      registry.expectPayment("el_p");
+      const { port1, port2 } = new MessageChannel();
+      const frameEnd = createControllerPaymentLink(port2);
+      const view = new Promise((resolve) => frameEnd.on("session.view", resolve));
+      options.onLink({ frameId: "el_p", port: port1 });
+      expect(registry.linkedPayments().map((frame) => frame.frameId)).toEqual(["el_p"]);
+      expect(registry.linked()).toEqual([]);
+      expect(registry.linkedForms()).toEqual([]);
+      await expect(view).resolves.toEqual(state);
+      const listed = await frameEnd.request("payment.view", {});
+      expect(listed).toMatchObject({ hasMandate: false, methods: [{ type: "card" }], saved: [] });
+      const projected = await frameEnd.request("form.project", {
+        category: "bank_redirect",
+        type: "ideal",
+        locale: "en",
+      });
+      expect(projected.schema.complete).toBe(true);
+      frameEnd.close();
+      registry.forget("el_p");
+    });
+
+    it("tells the payment frame when the address frame's rendered ids change, and only then", async () => {
+      const holder = createEngineHolder();
+      holder.set(engine());
+      const { options, registry } = setup(holder);
+      registry.expectForm("el_f");
+      registry.expectPayment("el_p");
+      const stale = vi.fn();
+      const paymentPort = new MessageChannel();
+      const paymentEnd = createControllerPaymentLink(paymentPort.port2);
+      paymentEnd.on("payment.stale", stale);
+      options.onLink({ frameId: "el_p", port: paymentPort.port1 });
+      const formPort = new MessageChannel();
+      const formEnd = createControllerFormLink(formPort.port2);
+      options.onLink({ frameId: "el_f", port: formPort.port1 });
+      await formEnd.request("form.project", { mode: "billing", locale: "en" });
+      // Nothing rendered before and nothing now: no change.
+      await formEnd.request("form.project", { mode: "billing", locale: "en" });
+      // The link is FIFO: once this answer is back, any stale event sent before it has arrived.
+      await paymentEnd.request("payment.view", {});
+      expect(stale).not.toHaveBeenCalled();
+      formProjection.mockResolvedValue({
+        schema: {
+          ...emptySchema,
+          fields: [
+            {
+              id: "billing.address.city",
+              kind: "text",
+              required: true,
+              label: { text: "City" },
+              rules: [],
+              scope: "billing",
+            },
+          ],
+        },
+        defaults: markSensitive({}),
+      });
+      await formEnd.request("form.project", { mode: "billing", locale: "en" });
+      await vi.waitFor(() => {
+        expect(stale).toHaveBeenCalledOnce();
+      });
+      expect(registry.claimedIds()).toEqual(new Set(["billing.address.city"]));
+      formEnd.close();
+      paymentEnd.close();
+      registry.forget("el_f");
+      registry.forget("el_p");
     });
   });
 });

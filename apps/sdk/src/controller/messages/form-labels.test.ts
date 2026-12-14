@@ -28,6 +28,15 @@ describe("createFormLabels", () => {
     expect(labels.placeholder("billing.address.city", "Springfield")).toBe("Springfield");
   });
 
+  it('words the second address line\'s placeholder without "(optional)", since a rendered field is required', () => {
+    expect(createFormLabels("en").placeholder("billing.address.line2", "Apt (optional)")).toBe(
+      en["billing.address.line2.placeholder"],
+    );
+    expect(createFormLabels("ar").placeholder("shipping.address.line2", "x")).toBe(
+      ar["shipping.address.line2.placeholder"],
+    );
+  });
+
   it("names countries in the locale and sorts them by it", () => {
     expect(createFormLabels("en").option("country", "DE")).toBe("Germany");
     expect(createFormLabels("ar").option("country", "DE")).not.toBe("Germany");
