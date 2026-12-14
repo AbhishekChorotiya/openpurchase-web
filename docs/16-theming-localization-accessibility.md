@@ -46,6 +46,8 @@ Tier 3  Component          input.background, input.border, button.background, ta
 | `shadow` | `control`, `container`, `focus` |
 | `motion` | `duration.fast`, `duration.normal`, `easing.standard` |
 
+The designed font-size classes `text-label` and `text-caption` apply to labels, field errors, the overlay close button and hints. Until the frames moved to `tailwind-variants/lite`, `tailwind-merge` treated them as text colours and stripped them whenever a text colour class was present in the same variant, so those elements silently lost their font size. The lite build does not merge classes, so both now render.
+
 ## 3. Public theming API
 
 ```ts

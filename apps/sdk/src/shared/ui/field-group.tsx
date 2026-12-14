@@ -1,7 +1,7 @@
 // A labelled row that lays several fields out side by side and exposes them to assistive tech as one group.
 import type { ReactNode } from "react";
 import { Group } from "react-aria-components";
-import { tv } from "tailwind-variants";
+import { tv } from "tailwind-variants/lite";
 
 const fieldGroup = tv({ base: "flex flex-wrap gap-inline" });
 

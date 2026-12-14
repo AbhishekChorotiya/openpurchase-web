@@ -213,7 +213,7 @@ export function CardElement({
       />
       <TextInputField
         {...fieldProps("cardExpiry")}
-        className="min-w-0 flex-1"
+        className="flex-1"
         label={message("card.expiry.label")}
         name={INPUT_NAMES.cardExpiry}
         autoComplete="cc-exp"
@@ -229,7 +229,7 @@ export function CardElement({
       />
       <TextInputField
         {...fieldProps("cardCvc")}
-        className="min-w-0 flex-1"
+        className="flex-1"
         label={message("card.cvc.label")}
         name={INPUT_NAMES.cardCvc}
         autoComplete="cc-csc"

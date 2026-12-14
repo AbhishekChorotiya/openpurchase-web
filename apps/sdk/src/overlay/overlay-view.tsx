@@ -2,7 +2,7 @@
 import type { BackendMessage, NextActionView, PresenterOutcome } from "@openpurchase/core/ports";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Button } from "react-aria-components";
-import { tv } from "tailwind-variants";
+import { tv } from "tailwind-variants/lite";
 
 import { useMessage } from "../shared/i18n/provider.jsx";
 import { RedirectFrame } from "./redirect-frame.jsx";

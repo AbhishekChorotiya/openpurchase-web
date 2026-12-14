@@ -1,7 +1,7 @@
 // A labelled text input with error text, built on React Aria; the building block of every card field.
 import { type ReactNode, type Ref, useMemo } from "react";
 import { FieldError, Input, type InputProps, Label, TextField } from "react-aria-components";
-import { tv } from "tailwind-variants";
+import { tv } from "tailwind-variants/lite";
 
 import { guardedInputRef } from "./block-value-attribute.js";
 

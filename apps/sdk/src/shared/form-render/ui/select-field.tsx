@@ -1,6 +1,6 @@
 // A labelled native select: the OS list is localized, touch friendly and costs no bytes. Styled like the text input.
 import { type Ref, useId } from "react";
-import { tv } from "tailwind-variants";
+import { tv } from "tailwind-variants/lite";
 
 import type { FieldOption } from "../types.js";
 

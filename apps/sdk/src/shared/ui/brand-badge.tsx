@@ -1,6 +1,6 @@
 // A small card-network badge: the network's own markup when given, else a generic card icon.
 import type { ReactNode } from "react";
-import { tv } from "tailwind-variants";
+import { tv } from "tailwind-variants/lite";
 
 const brandBadge = tv({
   base: "inline-flex h-icon min-w-icon items-center justify-center text-secondary",
