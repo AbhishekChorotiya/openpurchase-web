@@ -19,6 +19,7 @@ import { createOverlayControllerLink, createOverlayHostLink } from "../shared/pr
 import { type FrameBootParams, parseBootParams } from "../shared/protocol/boot-params.js";
 import { createEscapeBus } from "./escape-bus.js";
 import { OverlayView } from "./overlay-view.jsx";
+import { withReactAriaPressableStyle } from "../shared/workarounds/with-react-aria-pressable-style.js";
 
 const boot = parseBootParams(location.hash);
 const rootNode = document.getElementById("root");
@@ -36,6 +37,7 @@ async function startOverlay(boot: FrameBootParams, rootNode: HTMLElement): Promi
   ]);
   const host = createOverlayHostLink(hostPort);
   const controller = createOverlayControllerLink(controllerPort);
+  withReactAriaPressableStyle(document);
   const root = createRoot(rootNode);
   const applyPresentation = createPresentationApplier<Presentation>({
     applyLocale: (next) => configureLocale(document, next),

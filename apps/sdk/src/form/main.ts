@@ -17,6 +17,7 @@ import { enrichProjection } from "../shared/form-render/enrich.js";
 import { createProjectionStore } from "../shared/form-render/projection-store.js";
 import type { AddressChange } from "../shared/form-render/types.js";
 import type * as z from "zod/mini";
+import { withReactAriaPressableStyle } from "../shared/workarounds/with-react-aria-pressable-style.js";
 
 // The engine waits up to 11 s for the field configuration, so a projection may take that long.
 const PROJECT_TIMEOUT_MS = 15_000;
@@ -120,6 +121,7 @@ async function startForm(boot: FrameBootParams, rootNode: HTMLElement): Promise<
       hasOptions.promise,
       () => setAddressLocale(resolveCatalogLocale(currentLocaleTag())),
       () => {
+        withReactAriaPressableStyle(document);
         root = createRoot(rootNode);
         render();
         store.refresh();

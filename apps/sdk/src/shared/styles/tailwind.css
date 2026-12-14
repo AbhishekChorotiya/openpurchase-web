@@ -56,3 +56,11 @@
 
   --default-transition-duration: var(--op-motion-duration-fast);
 }
+
+/* react-aria's own rule for pressables, which it would inject as a <style> (blocked by the frame CSP). Every visible
+   frame claims its style id before rendering: shared/workarounds/with-react-aria-pressable-style.ts. */
+@layer op.base {
+  [data-react-aria-pressable] {
+    touch-action: pan-x pan-y pinch-zoom;
+  }
+}

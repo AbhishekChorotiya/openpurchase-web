@@ -21,6 +21,7 @@ import type { SplitFieldHandle } from "../shared/secure-fields/split-field-eleme
 import { setPaymentLocale } from "./messages.js";
 import { PaymentElement, type PaymentElementHandle } from "./payment-element.jsx";
 import { createPaymentModel } from "./store/payment-model.js";
+import { withReactAriaPressableStyle } from "../shared/workarounds/with-react-aria-pressable-style.js";
 
 // The engine waits up to 11 s for the field configuration, so a projection may take that long.
 const PROJECT_TIMEOUT_MS = 15_000;
@@ -110,6 +111,7 @@ async function startPayment(boot: FrameBootParams, rootNode: HTMLElement): Promi
     // SECURITY: the entries clear after a successful payment (doc 09 §4).
     if (view.state === "completed") model.completed();
     frame.start(hasOptions.promise, loadCatalogs, () => {
+      withReactAriaPressableStyle(document);
       const root = createRoot(rootNode);
       flushSync(() => {
         root.render(

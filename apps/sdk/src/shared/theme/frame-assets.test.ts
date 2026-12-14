@@ -19,6 +19,7 @@ describe("tailwind.css", () => {
       .replace(/@import [^;]+;/g, "")
       .replace(/@source [^;]+;/g, "")
       .replace(/@theme inline \{[^}]*\}/g, "")
+      .replace(/@layer op\.base \{\s*\[data-react-aria-pressable\] \{[^}]*\}\s*\}/g, "")
       .trim();
     expect(rest).toBe("");
     expect(css).toMatch(/@import "@openpurchase\/assets\/tokens\.css" layer\(op\.theme\)/);

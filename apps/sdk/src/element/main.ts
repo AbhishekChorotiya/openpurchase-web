@@ -24,6 +24,7 @@ import {
 import type { CvcContext } from "../shared/secure-fields/split-field-rules.js";
 import { observeHeight } from "../shared/frame/observe-height.js";
 import { createPresentationQueue } from "../shared/frame/presentation-queue.js";
+import { withReactAriaPressableStyle } from "../shared/workarounds/with-react-aria-pressable-style.js";
 
 const boot = parseBootParams(location.hash);
 const rootNode = document.getElementById("root");
@@ -163,6 +164,7 @@ async function startElement(
     isStarting = true;
     // Rendering waits for the first presentation, so the element never shows unthemed or in the wrong language.
     void waitForFirstPresentation(hasFirstApplied).then(() => {
+      withReactAriaPressableStyle(document);
       root = createRoot(rootNode);
       render();
       if (isFocusPending) {
