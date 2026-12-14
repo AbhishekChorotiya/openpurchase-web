@@ -47,6 +47,6 @@ packages/react/      @openpurchase/react: providers, card and address elements, 
 examples/nextjs/     Next.js App Router example (mock backend, CSP via proxy.ts)
 examples/vite/       Vite SPA example (mock backend)
 core/                git submodule: openpurchase-core (core packages, wire check, shared tooling)
-scripts/             ssr-smoke.js, check-catalog-sync.js, core-pin.js, setup-hooks.js
+scripts/             ssr-smoke.js, check-catalog-sync.js, check-coverage-matrix.js, core-pin.js, setup-hooks.js
 docs/                design docs
 ```

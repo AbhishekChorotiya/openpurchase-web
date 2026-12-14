@@ -324,6 +324,8 @@ A method's form is compiled by the same provider for `(category, type)` instead 
 | `ali_pay` | none (the recorded config has no context for it, so the panel only explains the redirect) |
 | `knet`, `benefit` | names, `billing.email`, `billing.phone.*` |
 
+**Headless (M2 step 6, ADR-047).** `session.getFormSchema(type)` and `session.validateForm(type, values)` accept every listed method, not only `card`: they run the same compile as the payment frame for `(category, type)`, so the field ids, labels, catalog placeholders and the country rule are the ones of §7.1 and of the card form. The schema holds every field of the method that is not prefilled, billing, shipping and other scopes included, because a merchant who renders it has no other UI for them; a merchant that also mounts an address element renders only the ids that element does not own (ids are stable, §5). A type the session does not list throws `unknown_payment_method`. React: `useFormSchema` and `useFormValidation` ([07 §6](./07-merchant-api.md#6-elements-ui-layer)). Pay with `confirm({ paymentMethod: { type }, fields })`.
+
 The skeleton of each body is the registry row's (doc 10 §4.1). A mounted address element owns the ids it renders; the payment frame's schema leaves them out (ADR-045).
 
 ## 8. Validation

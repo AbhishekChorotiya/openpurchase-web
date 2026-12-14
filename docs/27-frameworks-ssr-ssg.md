@@ -45,7 +45,7 @@ const opPromise = loadOpenPurchase('pk_snd_…', { profileId: 'pro_…' });
 ```tsx
 'use client';
 import { loadOpenPurchase } from '@openpurchase/js';
-import { OpProvider, PaymentSessionProvider, Card, usePaymentSession } from '@openpurchase/react';
+import { OpProvider, PaymentSessionProvider, AddressElement, PaymentElement, usePaymentSession } from '@openpurchase/react';
 
 const opPromise = loadOpenPurchase(process.env.NEXT_PUBLIC_HYPERSWITCH_PUBLISHABLE_KEY!);
 
@@ -53,7 +53,8 @@ export function Checkout({ clientSecret }: { clientSecret: string }) {
   return (
     <OpProvider op={opPromise}>
       <PaymentSessionProvider options={{ clientSecret }} elementsOptions={{ appearance, locale: 'auto' }}>
-        <Card fallbackHeight={44} />
+        <AddressElement options={{ mode: 'billing' }} />
+        <PaymentElement options={{ layout: 'tabs' }} />
         <PayButton />
       </PaymentSessionProvider>
     </OpProvider>
@@ -70,37 +71,32 @@ function PayButton() {
 }
 ```
 
-**Status (M1 step 4).** The snippet above builds today (`Card` replaces the payment element, which is M2). Built: `OpProvider`, `PaymentSessionProvider`, `Card`, `CardNumber`, `CardExpiry`, `CardCvc`, `CardholderName`, `useOpenPurchase`, `usePaymentSession`, `usePaymentMethods`. The rules below are the target; the gaps are:
+**Status (M2 step 6, ADR-047).** The snippet above builds today. Built: `OpProvider`, `PaymentSessionProvider`, `Card`, `CardNumber`, `CardExpiry`, `CardCvc`, `CardholderName`, `AddressElement`, `PaymentElement`, `OpResourceHints`, `useOpenPurchase`, `usePaymentSession`, `usePaymentMethods`, `usePaymentSessionSelector`, `useFormSchema` and `useFormValidation`. The list is frozen by ADR-047. Facts:
 - `usePaymentSession().state` is live (M2 step 2): `useSyncExternalStore` over `session.subscribe` / `getSnapshot`; the provider `error` state wins, and the server snapshot is the provider's state. It shows `'busy'` during every confirm. `usePaymentSession().snapshot` is the `PaymentSessionSnapshot` or `null`. Outcomes still come from `ConfirmResult`.
-- No `PaymentElement` or `OpResourceHints`. Element components apply changes to `placeholder`, `disabled`, `autoAdvance` and `showBrandIcon` through `element.update()` without a remount (no `key` needed); a `CardCvc` `brand` change still recreates the element. `elementsOptions` changes call `elements.update()`.
+- Element components apply option changes through `element.update()` without a remount (no `key` needed): `placeholder`, `disabled`, `autoAdvance`, `showBrandIcon` and `defaultValues` for the card fields, every `PaymentElement` option except `layout`. A `CardCvc` `brand` change and a `PaymentElement` `layout` change recreate the element; the payment element's selection and typed values are lost. A `PaymentElement` next to a `Card` throws `element_conflict`; an `AddressElement` can sit beside either. `elementsOptions` changes call `elements.update()`.
+- `usePaymentSessionSelector(select, isEqual?)` reads one slice of the snapshot with `useSyncExternalStore`; use it for a status line, and `usePaymentSession()` when you need the whole snapshot or the session. Pass a module-level `select` or a `useCallback`; for an object slice pass `isEqual`.
 - The server snapshot is the provider's state (`loading` before the session exists); the client value reads the live session.
-- `fallbackHeight` is a `min-height` on the element container for its whole life.
+- `fallbackHeight` is a `min-height` on the element container until the element reports `ready`; the frame then sets its own height. `PaymentElement` defaults to 240 px (a tabs layout with a card form; a single-method list is shorter, so set it to your layout's height), `AddressElement` to 220 px. The default is not yet verified visually for every layout.
 
-**Headless billing fields (M2 step 3a).** There is no `useFormSchema` hook; use `session` from `usePaymentSession()` in an effect, and put the country in `values` as well as in `billingCountry`:
+**Headless forms (M2 step 3a, hooks in step 6).** `useFormSchema(type, { billingCountry?, savedPaymentMethodId? })` returns `{ schema, isPending, error }` and `useFormValidation(type)` returns `{ errors, isValidating, validate, reset }`; both work for card and for the nine non-card methods. Put the country in `values` as well as in `billingCountry`:
 
 ```tsx
 function BillingFields({ values, onChange }: { values: FormValues; onChange: (id: string, v: string) => void }) {
-  const { session } = usePaymentSession();
-  const [schema, setSchema] = useState<FormSchema | null>(null);
   const country = values['billing.address.country'];
-  useEffect(() => {
-    let stale = false;
-    session?.getFormSchema('card', country ? { billingCountry: country } : undefined).then((s) => !stale && setSchema(s));
-    return () => { stale = true; };   // Strict Mode and country changes
-  }, [session, country]);
+  const { schema } = useFormSchema('card', country ? { billingCountry: country } : undefined);
   return schema?.fields.map((f) => (
     <label key={f.id}>{f.label}<input data-field={f.id} value={values[f.id] ?? ''} onChange={(e) => onChange(f.id, e.target.value)} /></label>
   ));
 }
-// on pay: const errors = await session.validateForm('card', values); if none, session.confirm({ fields: values })
+// on pay: const errors = await validate(values) (from useFormValidation('card')); if none, session.confirm({ fields: values })
 ```
 
 **SSR rules in the React package:**
 - `useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)`. The binding adds one state, `'loading'`, for the time before `initPaymentSession` resolves; after that `state` mirrors `session.state` ([25 §6](./25-headless-architecture.md#6-session-lifecycle-engine-state-machine)). The server snapshot is a constant `{ state: 'loading' }`, and the first client render uses the same value, so hydration always matches.
-- Element components render a `<div>` with `min-height = fallbackHeight` (or the last known height) on the server and on the first client render. The iframe is created in an effect after hydration, so there is **no layout shift**.
+- Element components render a `<div>` with `min-height = fallbackHeight` on the server and on the first client render. The iframe is created in an effect after hydration, so hydration always matches; layout shift is limited to the difference between `fallbackHeight` and the frame's real height, which is not yet verified for every layout.
 - IDs come from `useId()`. No `Math.random()` or `Date.now()` during render.
 - Works with React Server Components: providers and elements are client components. Pages and layouts stay server components and pass the credential down as a prop.
-- React 19 resource hints: `<OpResourceHints />` (a server-compatible component) calls `preconnect(sdkOrigin)`, `preconnect(apiOrigin)` and `preinit(openpurchase.js)`, so the browser starts connecting while HTML streams.
+- Resource hints (built): `<OpResourceHints version sdkOrigin integrity nonce />` renders a `preconnect` and a script `preload` as plain `<link>` elements, with the URL from `getSdkScriptUrl` of `@openpurchase/js` (the same one `loadOpenPurchase` loads) and the same `crossorigin` as the script tag, so the browser starts connecting while HTML streams; React 19 hoists the links into `<head>`. Pass the CSP nonce, or a `strict-dynamic` policy blocks the preload. It renders nothing for an invalid option. There is no API-origin hint and no `preinit`: the controller frame calls the API and a connection the page warmed is not the one an iframe uses. No benefit is measured; the checked facts are the links in the server HTML, the nonce and no CSP violation. Use it in SSR frameworks; a client-only SPA adds the links after the bundle ran, so it does not help there. The Next example reads the nonce from an `x-nonce` request header set by `proxy.ts` and passes it down; the layout reads no headers, so only the checkout page is dynamic.
 - Strict Mode safe: mount, unmount and mount again reuses the session and destroys elements correctly.
 - **Prop changes:** a new credential in `options` destroys the old session and creates a new one (credentials are never swapped in place, [06 §5.5](./06-state-management-and-data-flow.md#55-refresh)). Changing `elementsOptions` calls `elements.update()`; changing an element's `options` calls `element.update()`.
 
@@ -171,4 +167,5 @@ Then use the API in [07](./07-merchant-api.md) directly.
 
 - **Import smoke test** (`pnpm ssr:smoke`, [29 §9](./29-repository-build-and-toolchain.md#9-quality-tooling)): every published package is imported in Node 26 and 22.12, as ESM and CJS. No errors and no global access. An edge runtime (`workerd` / `edge-runtime`) is added with the framework bindings.
 - **Example apps** (in `examples/`; `nextjs` and `vite` exist and run in the Playwright suite in `apps/e2e` against the mock backend on every CI run) are built and run with Playwright on every release: Next.js App Router (SSR + static page), React Router v7 (SSR), Vite SPA, Nuxt, SvelteKit, Angular SSR, Astro (static), plain HTML.
-- **Hydration check:** the React example runs with hydration error reporting turned on, and any hydration warning fails the job.
+- **Hydration check:** jsdom tests on the React development build spy on `console.error` and `onRecoverableError` for the element placeholders, the selector, `useFormSchema` and `OpResourceHints`; the Next production build runs in Playwright and a console error from the page's own scripts fails the test. The Vite example under StrictMode is the authority for "one payment frame after each layout switch, no `element_conflict`".
+- The react package's tests import `@openpurchase/js` at runtime (`getSdkScriptUrl`), so build it first (`pnpm --filter @openpurchase/js run build`).

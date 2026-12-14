@@ -129,7 +129,7 @@ interface Wallets {
 For non-card methods there is **no PCI constraint**, so the merchant can build the full UI:
 
 ```ts
-const schema = await session.getFormSchema('card', { billingCountry: country });   // built in M2 step 3a; card only: a non-card type returns an empty schema (M2 step 4)
+const schema = await session.getFormSchema('card', { billingCountry: country });   // built in M2 step 3a; any listed method type since M2 step 6 (`'klarna'`, `'ideal'`, ...)
 // schema.fields[] → { id, kind, label, required, options, rules, autocomplete … }, flat and ordered
 renderMyForm(schema);                                       // merchant's components; card number, expiry and CVC stay secure elements
 
@@ -139,10 +139,20 @@ if (Object.keys(errors).length === 0) {
 }
 ```
 
-- **Non-card methods, headless (M2 step 4).** `confirm({ paymentMethod: { type: 'ideal' }, fields })` pays with a new method by type (`NewPaymentMethodInput`, 07 §7.1). The type must be listed and supported (`unknown_payment_method` otherwise; a bare type must name exactly one listed method), a redirect method needs a return URL (`return_url_required`), and the method's own form is compiled and enforced like a new card's (ADR-041): a missing required value resolves `requires_payment_method` with `field_required`. `getFormSchema` and `validateForm` stay card-only, so a merchant that renders a non-card form must know the fields; the payment element is the supported path for the nine P0 methods. The confirm builder is the generalised one of ADR-046; `save` is ignored for a non-card method.
-- `fields` is keyed by `FieldId` ([24 §5](./24-form-builder.md#5-field-identity)). The engine validates it again, applies the server prefill it holds privately, and writes values to their request targets through the denylist. If the schema depends on the country, put the country in `fields` and fetch the schema again when `schema.dependsOnCountry` changes; a missing required value resolves `requires_payment_method` with `field_required` and the field id. Non-card methods return an empty schema until step 4.
+- **Non-card methods, headless (M2 step 4).** `confirm({ paymentMethod: { type: 'ideal' }, fields })` pays with a new method by type (`NewPaymentMethodInput`, 07 §7.1). The type must be listed and supported (`unknown_payment_method` otherwise; a bare type must name exactly one listed method), a redirect method needs a return URL (`return_url_required`), and the method's own form is compiled and enforced like a new card's (ADR-041): a missing required value resolves `requires_payment_method` with `field_required`. Since M2 step 6, `getFormSchema(type)` and `validateForm(type, values)` work for all nine P0 non-card methods (`ideal`, `eps`, `przelewy24`, `klarna`, `afterpay_clearpay`, `paypal`, `ali_pay`, `knet`, `benefit`) with the same field ids, labels and country rule as the payment frame; a type the session does not list throws `unknown_payment_method`. The payment element remains the simplest path. The confirm builder is the generalised one of ADR-046; `save` is ignored for a non-card method.
+- `fields` is keyed by `FieldId` ([24 §5](./24-form-builder.md#5-field-identity)). The engine validates it again, applies the server prefill it holds privately, and writes values to their request targets through the denylist. If the schema depends on the country, put the country in `fields` and fetch the schema again when `schema.dependsOnCountry` changes; a missing required value resolves `requires_payment_method` with `field_required` and the field id. A non-card method's schema is built the same way.
 - `schema.requiresSecureCardFields === true` (cards) means the merchant must use secure field elements for the card part. The non-card parts of the card form (billing, email) can still be merchant-rendered.
 - Prefill that the server already has (`intent_data`) is **not** included in the schema for headless merchants, which keeps the PII exposure small. Fields hidden because they are prefilled are simply absent. The engine adds those values at confirm, after validating them with the field's own rules. **A prefilled value that fails its rule is not trusted:** the field is treated as missing and its whole group appears in the schema, with no value, so the merchant collects it again. The same holds for the email fan-out: if any member of the fan-out is prefilled, the single `email` input is absent and the prefilled value is sent to every member. The schema holds no value of any kind, typed or server-provided.
+
+React hooks (M2 step 6) replace the manual effect: `useFormSchema(type, { billingCountry })` returns `{ schema, isPending, error }` and `useFormValidation(type)` returns `{ errors, isValidating, validate, reset }`.
+
+```tsx
+const { schema } = useFormSchema('klarna', { billingCountry: values['billing.address.country'] });
+const { errors, validate } = useFormValidation('klarna');
+// on pay: if (Object.keys(await validate(values)).length === 0) session.confirm({ paymentMethod: { type: 'klarna' }, fields: values, returnUrl });
+```
+
+The schema is never another type's or session's; while `schema.complete` is `false` the hook asks again after `paymentmethodschange`. The session's lifecycle is observed from React with `usePaymentSession()` (the whole snapshot) or `usePaymentSessionSelector(select, isEqual?)` (one slice, re-renders only when it changes).
 
 ## 6. Session lifecycle (engine state machine)
 

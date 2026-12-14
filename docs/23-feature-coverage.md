@@ -9,7 +9,7 @@ This SDK is a **new product** with its own API. It is not a migration. This doc 
 
 | Capability (ReScript SDK) | New SDK | Where |
 |---|---|---|
-| Payment element (tabs / accordion / list, saved methods, save checkbox) | ✓ redesigned, built in M2 step 4 (React component in step 6) | 07 §6, 13, ADR-045 |
+| Payment element (tabs / accordion / list, saved methods, save checkbox) | ✓ redesigned, built in M2 step 4; React `PaymentElement` built in step 6 (ADR-047) | 07 §6, 13, ADR-045 |
 | P0 redirect methods (iDEAL, EPS, Przelewy24, Klarna, Afterpay/Clearpay, PayPal redirect, Alipay, KNET, Benefit) | ✓ built on the mock in M2 step 4; sandbox run open; every other method P1 | 22, 24 §7.1, ADR-045 |
 | Headless new method by type (`confirm({ paymentMethod: { type } })`) | ✓ M2 step 4 | 07 §7.1, 25 §5 |
 | Individual card fields | ✓ | 13 |
@@ -20,7 +20,7 @@ This SDK is a **new product** with its own API. It is not a migration. This doc 
 | All next actions it handled | ✓ plus the types it did not handle (`wait_screen_information`, `invoke_upi_*`) | 11 |
 | External 3DS, 3DS method, DDC, Redsys-style hidden iframe | ✓ | 11 |
 | Superposition dynamic fields | ✓ via the form compiler | 24 |
-| Merchant-rendered billing fields (headless `getFormSchema` / `validateForm` / `confirm({ fields })`) | ✓ new, M2 step 3a | 07 §5, 24, 25 §5 |
+| Merchant-rendered billing fields (headless `getFormSchema` / `validateForm` / `confirm({ fields })`) | ✓ new, M2 step 3a; React hooks `useFormSchema` / `useFormValidation` and the nine non-card methods in step 6 | 07 §5, 24, 25 §5, ADR-047 |
 | Payment-method session tokenization (v2) | ✓ | 13 |
 | v1 and v2 backends | ✓ chosen at runtime | 10 |
 | Themes, appearance variables and rules | ✓ redesigned on W3C design tokens | 16 |
@@ -74,3 +74,30 @@ There is no compatibility layer in the SDK itself. Merchants move with a short, 
 | Events `paymentComplete`, `confirmTriggered`, … | `session.confirm()` result; element events in [07 §6.2](./07-merchant-api.md#62-element-events) |
 
 A codemod (`npx @openpurchase/migrate`) is planned for the common patterns (P1).
+
+## 4. Verification matrix
+
+What proves each feature today. "Unit" is Vitest, "Mock e2e" is Playwright against the mock backend (`apps/e2e/specs`), "Sandbox" is a run by the owner against the Hyperswitch sandbox; agents never run it. `pnpm check` runs `scripts/check-coverage-matrix.js`, which fails when a file named here does not exist or a spec in `apps/e2e/specs` is not named here. A blank sandbox cell means no sandbox run is planned; S1 to S6 are defined in [22](./22-roadmap.md#m2-exit-gate).
+
+| Feature | Unit | Mock e2e | Sandbox |
+|---|---|---|---|
+| Card, combined and split fields | `apps/sdk/src/element/main.test.tsx` | `playground.spec.ts`, `vite.spec.ts` | S1 (combined) |
+| Saved card with CVC, headless | `core/packages/core/src/session/confirm.test.ts` | `vite.spec.ts` | S4 |
+| Payment element, three layouts | `apps/sdk/src/payment/payment-element.test.tsx` | `payment-element-layouts.spec.ts`, `payment-element-a11y.spec.ts`, `nextjs.spec.ts`, `vite.spec.ts` | S1 |
+| The nine P0 methods (`ideal`, `eps`, `przelewy24`, `klarna`, `afterpay_clearpay`, `paypal`, `ali_pay`, `knet`, `benefit`) | `core/packages/core/src/api/requests/confirm/golden-bodies.test.ts`, `core/packages/core/src/api/requests/confirm/methods/registry.test.ts` | `payment-element-methods.spec.ts` | S2, S5: only the methods the profile lists |
+| Saved cards in the payment element | `apps/sdk/src/payment/selection/reducer.test.ts` | `payment-element-saved.spec.ts` | S4 |
+| Consent and save (`customer_acceptance`, `mandate_data`) | `core/packages/core/src/domain/consent.test.ts` | `payment-element-consent.spec.ts` | S5 |
+| Address element (billing) | `apps/sdk/src/form/main.test.tsx` | `address-element.spec.ts`, `payment-element-address.spec.ts` | S3 |
+| Billing-required connector pays through the address element | `core/packages/core/src/session/forms-confirm.test.ts` | `mock-billing.spec.ts`, `payment-element-revalidation.spec.ts` | S3 |
+| Headless billing: `getFormSchema`, `validateForm`, `confirm({ fields })` | `core/packages/core/src/session/form-api.test.ts` | `headless-forms.spec.ts`, `vite.spec.ts` | S3 |
+| Headless non-card form (all nine methods) | `core/packages/core/src/session/form-api.test.ts` | `vite.spec.ts` (Klarna) | S2 |
+| Required-field enforcement for a saved card | `core/packages/core/src/session/forms-confirm.test.ts` | `vite.spec.ts` (records the mock outcome) | S4 |
+| Element `update`, `focus`, `blur`, `clear`, `collapse` | `apps/sdk/src/loader/api/elements.test.ts` | `element-update.spec.ts` | |
+| Session events, `subscribe`, `getSnapshot` | `core/packages/core/src/session/session-events.test.ts` | `session-events.spec.ts` | |
+| React bindings: components, hooks, selector, hints | `packages/react/src/payment-element.test.tsx`, `packages/react/src/use-form-schema.test.tsx`, `packages/react/src/use-form-validation.test.tsx`, `packages/react/src/use-payment-session-selector.test.tsx`, `packages/react/src/op-resource-hints.test.tsx` | `vite.spec.ts`, `nextjs.spec.ts` | |
+| SSR and hydration | `packages/react/src/hydration.test.tsx`, `packages/react/src/ssr.test.tsx`, `packages/react/src/ssr.production.test.tsx` | `nextjs.spec.ts`, `vite.spec.ts` | |
+| CSP with a nonce and the resource hints | `packages/react/src/op-resource-hints.test.tsx` | `nextjs.spec.ts` | |
+| No customer value on the merchant page | `core/packages/core/src/session/forms-privacy.test.ts` | `payment-element-pii.spec.ts`, `vite.spec.ts`, `nextjs.spec.ts` | |
+| 3DS, redirect, DDC, hidden iframe | `core/packages/core/src/session/confirm.test.ts` | `playground.spec.ts`, `vite.spec.ts`, `nextjs.spec.ts` | Not run (M1 exit item; the M2 exit does not depend on it) |
+
+Not built, so not in the matrix: wallets and express checkout (M3), tokenization (M4), the eleven unsupported next actions (later milestone), shipping mode and `FieldPolicy` (P1).

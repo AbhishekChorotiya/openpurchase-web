@@ -349,6 +349,28 @@ const mandateData = intent.mandatePayment ? { customer_acceptance: acceptance } 
 - This is consent data from the customer, not a server-owned payment fact, so it fits ADR-006. The client cannot change the mandate amount, currency or type.
 - Validation it passes: `validate_mandate` skips the `customer_id` check on confirm; `online` is present; `validate_mandate_data_and_future_usage` requires the intent's `off_session`, which the merchant set.
 
+### 4.5 Sandbox results (M2 exit, owner runs)
+
+The owner runs these in the playground against the sandbox backend (`apps/playground/.env`, the same page CI drives), with the payment element mounted and, for S3 and S4, the address element. Agents never run them and never fill this table. Record key names and outcomes only, never a value, a secret or a card number. S1, S2, S3 and S4/S5 block the M2 exit ([22](./22-roadmap.md#m2-exit-gate)); S6 stays open.
+
+| Run | Date | Profile | Connector | Method | Body keys sent | Result |
+|---|---|---|---|---|---|---|
+| S1 Stripe card through the payment element | | | | | | |
+| S2 One redirect method the profile lists, end to end | | | | | | |
+| S3 Billing-required connector paid with the address element | | | | | | |
+| S4 Saved card on a billing-required profile, address empty, then filled | | | | | | |
+| S5 Save consent ticked, and the methods that do and do not send `payment_experience` | | | | | | |
+| S6 E2 `bank_name` dropdown against E1 `bank_names` (iDEAL, EPS) | | | | | | |
+
+Open request facts these runs answer (the mock accepts every body, so none is verified against the backend yet):
+1. Which methods need `payment_experience` (`klarna`, `afterpay_clearpay` and `paypal` send `redirect_to_url` today), and which must not carry it.
+2. Whether `payment-and-save` needs automatic acceptance, or the `customer_acceptance` of the confirm is enough.
+3. The `payment_method_type` each method needs (`ali_pay` has no registry type because the config enum has `AliPayHk` and no `AliPay`).
+4. Whether the E2 bank dropdown or the E1 `bank_names` list is the source for iDEAL and EPS (S6).
+5. Whether the backend refuses a saved card without billing on a billing-required profile (S4, ADR-041 exit criterion). On the mock, a saved card with the address element empty sends one confirm and the mock answers `Payment failed: ... (field_required)`; that is the mock oracle, not a backend fact.
+
+When an answer arrives, update §4.1 and §4.3 and the backend asks in §9.
+
 ## 5. Endpoints (v2)
 
 | Purpose | Method + path | Notes |
