@@ -61,6 +61,19 @@ describe("TextInputField", () => {
     expect(inputRef.current).toBe(input);
   });
 
+  it("places the adornment in the input's own direction, not the page's", () => {
+    render(
+      <TextInputField
+        label="Card number"
+        value=""
+        onChange={() => undefined}
+        inputProps={{ dir: "ltr" }}
+        adornment={<span data-testid="badge" />}
+      />,
+    );
+    expect(screen.getByTestId("badge").closest("[dir]")?.getAttribute("dir")).toBe("ltr");
+  });
+
   it("reports typed values and exposes the caret on input", () => {
     const onChange = vi.fn();
     const onInput = vi.fn();

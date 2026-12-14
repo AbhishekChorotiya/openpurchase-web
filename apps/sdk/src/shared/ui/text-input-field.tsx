@@ -72,7 +72,8 @@ export function TextInputField({
       <Label className={styles.label()} data-part="label">
         {label}
       </Label>
-      <div className={styles.control()}>
+      {/* The adornment sits at the end of the input's own direction, so it never covers the digits of a `dir="ltr"` input on an RTL page. */}
+      <div className={styles.control()} dir={inputProps?.dir}>
         <Input
           {...inputProps}
           ref={setInput}

@@ -22,19 +22,23 @@ describe("createFormLabels", () => {
     }
   });
 
-  it("falls back to the config text for an id the catalog lacks, and keeps placeholders", () => {
-    const labels = createFormLabels("en");
-    expect(labels.label("billing.custom", "Custom")).toBe("Custom");
-    expect(labels.placeholder("billing.address.city", "Springfield")).toBe("Springfield");
+  it("falls back to the config text for a label the catalog lacks", () => {
+    expect(createFormLabels("en").label("billing.custom", "Custom")).toBe("Custom");
   });
 
-  it('words the second address line\'s placeholder without "(optional)", since a rendered field is required', () => {
-    expect(createFormLabels("en").placeholder("billing.address.line2", "Apt (optional)")).toBe(
+  it("words a placeholder from the catalog only, in the session's locale", () => {
+    expect(createFormLabels("en").placeholder("billing.address.line2")).toBe(
       en["billing.address.line2.placeholder"],
     );
-    expect(createFormLabels("ar").placeholder("shipping.address.line2", "x")).toBe(
+    expect(createFormLabels("ar").placeholder("shipping.address.line2")).toBe(
       ar["shipping.address.line2.placeholder"],
     );
+    expect(createFormLabels("ar").placeholder("email")).toBe(ar["email.placeholder"]);
+  });
+
+  it("has no placeholder for a field the catalog gives none", () => {
+    expect(createFormLabels("en").placeholder("billing.address.first_name")).toBeUndefined();
+    expect(createFormLabels("ar").placeholder("billing.address.city")).toBeUndefined();
   });
 
   it("names countries in the locale and sorts them by it", () => {

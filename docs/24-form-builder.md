@@ -203,6 +203,10 @@ Merge details: `maxLength` is the **minimum** across connectors; every distinct 
 | `language_preference` | **derived**: not rendered; value = resolved locale |
 | `card_*`, `cvc`, `card_network` | **excluded**: card data is collected only by secure card fields ([13](./13-card-fields-and-tokenization.md)). The schema keeps a marker `requiresSecureCardFields: true` |
 
+### 4.4.1 Labels and placeholders
+
+Labels and placeholders come only from our catalogs (`@openpurchase/assets/locales/<locale>.forms.json`), by field id and the session's locale. A label is `<id>`; a placeholder is `<id>.placeholder`. The config's `label.text` is the fallback for a label whose id the catalog lacks. The config's `placeholder.text` (English, and sometimes wrong for the field) is **never shown**: the localizer calls `FormLabels.placeholder(id)`, which returns the catalog text or nothing. A catalog placeholder exists only where it adds information beyond the label (for example the example text of address line 2), in `en` and `ar` with the same keys; every other field has no placeholder.
+
 ### 4.5 Plan: prefill and visibility (§6)
 
 ### 4.6 Output: `FormSchema` and `CompiledForm`
