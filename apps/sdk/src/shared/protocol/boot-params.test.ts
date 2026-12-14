@@ -81,6 +81,15 @@ describe("toFrameUrl / parseBootParams", () => {
     expect(parseBootParams(new URL(url).hash)?.runtime).toBe("form");
   });
 
+  it("accepts the payment runtime for the payment element, and refuses its options in the fragment", () => {
+    const url = toFrameUrl("https://sdk.example", "1.2.3", { ...boot, runtime: "payment" });
+    expect(url.startsWith("https://sdk.example/v1.2.3/payment.html#")).toBe(true);
+    expect(parseBootParams(new URL(url).hash)?.runtime).toBe("payment");
+    expect(
+      parseBootParams(fragmentOf({ ...boot, runtime: "payment", options: { layout: "tabs" } })),
+    ).toBeUndefined();
+  });
+
   // SECURITY: the fragment is page-readable; address options travel on element.options only.
   it("rejects address options in the fragment", () => {
     for (const options of [

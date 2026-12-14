@@ -15,7 +15,10 @@ import { requireEngine } from "./require-engine.js";
 
 interface ConfirmRequest {
   returnUrl?: string | undefined;
-  paymentMethod?: { savedPaymentMethodId: string; cvcFrameId?: string | undefined } | undefined;
+  paymentMethod?:
+    | { savedPaymentMethodId: string; cvcFrameId?: string | undefined }
+    | { type: string; save?: boolean | undefined }
+    | undefined;
   fields?: Record<string, string> | undefined;
 }
 
@@ -140,6 +143,13 @@ function toConfirmOptions(
   { returnUrl, paymentMethod }: ConfirmRequest,
   registry: FrameRegistry,
 ): ConfirmOptions {
+  // Selecting a method by type is wired with the payment element's controller handlers.
+  if (paymentMethod !== undefined && "type" in paymentMethod) {
+    throw new IntegrationError(
+      "unknown_payment_method",
+      "confirm(): paying with a method by type is not available yet.",
+    );
+  }
   return {
     ...(returnUrl !== undefined && { returnUrl }),
     ...(paymentMethod !== undefined && {

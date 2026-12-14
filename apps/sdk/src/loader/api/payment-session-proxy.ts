@@ -332,11 +332,19 @@ function toConfirmRequest(params: ConfirmParams | undefined) {
     ...(fields !== undefined && { fields: pickFields("confirm", fields) }),
     ...(returnUrl !== undefined && { returnUrl }),
     ...(paymentMethod !== undefined && {
-      paymentMethod: {
-        savedPaymentMethodId: paymentMethod.savedPaymentMethodId,
-        // SECURITY: the element handle becomes its frame id; the code itself never reaches this page's JS.
-        ...(paymentMethod.cvc !== undefined && { cvcFrameId: frameIdOf(paymentMethod.cvc) }),
-      },
+      paymentMethod:
+        "type" in paymentMethod
+          ? {
+              type: paymentMethod.type,
+              ...(paymentMethod.save !== undefined && { save: paymentMethod.save }),
+            }
+          : {
+              savedPaymentMethodId: paymentMethod.savedPaymentMethodId,
+              // SECURITY: the element handle becomes its frame id; the code itself never reaches this page's JS.
+              ...(paymentMethod.cvc !== undefined && {
+                cvcFrameId: frameIdOf(paymentMethod.cvc),
+              }),
+            },
     }),
   };
 }

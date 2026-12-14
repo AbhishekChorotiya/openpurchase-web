@@ -2,7 +2,7 @@
 // `localeOverrides` do not apply to these keys; field labels come from the controller with the projection.
 // The hook that reads it is in `address-messages.tsx`.
 import en from "@openpurchase/assets/locales/en.address.json";
-import type { CatalogLocale } from "../shared/i18n/resolve.js";
+import type { CatalogLocale } from "../i18n/resolve.js";
 
 export type AddressMessageKey = keyof typeof en;
 type AddressCatalog = Readonly<Record<AddressMessageKey, string>>;

@@ -65,6 +65,22 @@ describe("session.confirm", () => {
     }
   });
 
+  it("accepts a method that is not saved by type, with an optional save tick, and nothing else", () => {
+    expect(confirm.request.safeParse({ paymentMethod: { type: "ideal" } }).success).toBe(true);
+    expect(confirm.request.safeParse({ paymentMethod: { type: "card", save: true } }).success).toBe(
+      true,
+    );
+    for (const paymentMethod of [
+      { type: "t".repeat(65) },
+      { type: "ideal", save: "yes" },
+      { type: "ideal", savedPaymentMethodId: "tok_1" },
+      { type: "ideal", cvcFrameId: `el_${"b".repeat(16)}` },
+      { type: "ideal", fields: {} },
+    ]) {
+      expect(confirm.request.safeParse({ paymentMethod }).success).toBe(false);
+    }
+  });
+
   it("accepts a success result and a failure result with an error", () => {
     expect(confirm.response.safeParse({ status: "succeeded", payment }).success).toBe(true);
     const error = {

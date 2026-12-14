@@ -1,8 +1,8 @@
 // Types of the address frame: the wire reply of `form.project`, and the projection after the frame added its own option lists.
 import type * as z from "zod/mini";
 
-import type { formToController } from "../shared/protocol/messages/controller-form.js";
-import type { formToHost } from "../shared/protocol/messages/host-form.js";
+import type { formToController } from "../protocol/messages/controller-form.js";
+import type { formToHost } from "../protocol/messages/host-form.js";
 
 type ProjectSpec = (typeof formToController)["requests"]["form.project"];
 export type ProjectReply = z.output<ProjectSpec["response"]>;

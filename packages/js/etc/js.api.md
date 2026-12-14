@@ -115,7 +115,7 @@ export type CardNumberUpdateOptions = ElementUpdateOptions<CardNumberOptions>;
 // @public
 export interface ConfirmParams {
     readonly fields?: FormValues;
-    readonly paymentMethod?: PaymentMethodInput;
+    readonly paymentMethod?: PaymentMethodInput | NewPaymentMethodInput;
     readonly returnUrl?: string;
     readonly signal?: AbortSignal;
 }
@@ -216,7 +216,7 @@ export interface FormFieldError {
 }
 
 // @public
-export type FormFieldKind = "name" | "text" | "email" | "phone" | "phone_country_code" | "country" | "state" | "select" | "date_of_birth";
+export type FormFieldKind = "name" | "text" | "email" | "phone" | "phone_country_code" | "country" | "state" | "select" | "date_of_birth" | "bank";
 
 // @public
 export type FormFieldRule = {
@@ -292,6 +292,12 @@ export interface MountTarget {
 }
 
 // @public
+export interface NewPaymentMethodInput {
+    readonly save?: boolean;
+    readonly type: PaymentMethodType;
+}
+
+// @public
 export interface OpenPurchase {
     initPaymentSession(options: PaymentSessionOptions): Promise<PaymentSession>;
     retrievePayment(options: {
@@ -343,6 +349,43 @@ export type PartState = "hover" | "focus-visible" | "active" | "disabled" | "inv
 
 // @public
 export type PartStyle = Partial<Record<AllowedCssProperty, string | number>>;
+
+// @public
+export interface PaymentElement extends SecureFieldElement<PaymentElementChangeEvent, PaymentElementUpdateOptions> {
+    collapse(): void;
+}
+
+// @public
+export interface PaymentElementChangeEvent {
+    readonly complete: boolean;
+    readonly empty: boolean;
+    readonly error?: {
+        readonly code: "field_required" | "field_invalid";
+        readonly field?: FieldId;
+        readonly message: string;
+    };
+    readonly saveRequested: boolean;
+    readonly selected: {
+        readonly type: PaymentMethodType;
+        readonly savedPaymentMethodId?: string;
+    } | null;
+}
+
+// @public
+export interface PaymentElementOptions {
+    readonly defaultValues?: FormValues;
+    readonly exclude?: readonly PaymentMethodType[];
+    readonly include?: readonly PaymentMethodType[];
+    readonly layout?: "tabs" | "accordion" | "list";
+    readonly order?: readonly PaymentMethodType[];
+    readonly readOnly?: boolean;
+    readonly saveConsent?: "auto" | "hidden";
+    readonly savedPaymentMethods?: "show" | "hide";
+    readonly terms?: "auto" | "merchant-displayed";
+}
+
+// @public
+export type PaymentElementUpdateOptions = ElementUpdateOptions<Omit<PaymentElementOptions, "layout">>;
 
 // @public
 export type PaymentExperience = "redirect" | "sdk" | "qr" | "one-click" | "wait-screen" | "payment-app";

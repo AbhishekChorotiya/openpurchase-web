@@ -11,7 +11,7 @@ import {
 } from "react";
 import { useForm, useWatch } from "react-hook-form";
 
-import { announce } from "../shared/a11y/live-region.js";
+import { announce } from "../a11y/live-region.js";
 import { useAddressMessage } from "./address-messages.jsx";
 import { changeKey, deriveChange, EMPTY_CHANGE_KEY } from "./change-state.js";
 import { FieldView } from "./field-view.jsx";

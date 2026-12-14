@@ -19,12 +19,12 @@ export const bootOptionsSchema = z.strictObject({
 // SECURITY: never put secrets here; the host page chooses the URL fragment and can read it.
 const bootParamsSchema = z.strictObject({
   protocol: z.literal(PROTOCOL_VERSION),
-  runtime: z.enum(["controller", "element", "overlay", "form"]),
+  runtime: z.enum(["controller", "element", "overlay", "form", "payment"]),
   frameId: z.string().check(z.regex(/^(ctl|el|ov)_[0-9a-f]{16,32}$/)),
   controllerId: z.string().check(z.regex(/^ctl_[0-9a-f]{16,32}$/)),
   hostOrigin: z.url({ protocol: /^https?$/ }),
   bootNonce: z.string().check(z.regex(/^[0-9a-f]{32}$/)),
-  // Only the element runtime reads these (the form runtime is the address element); the controller learns an element's type from `frame.expect`, not from here.
+  // Only the element runtime reads these (the form runtime is the address element and the payment runtime the payment element); the controller learns an element's type from `frame.expect`, not from here.
   elementType: z.exactOptional(secureFieldTypeSchema),
   options: z.exactOptional(bootOptionsSchema),
   // The supported locale the loader resolved, so `lang` and `dir` are right before the first paint.

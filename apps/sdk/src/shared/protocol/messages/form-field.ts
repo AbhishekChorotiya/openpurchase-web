@@ -39,6 +39,7 @@ const fieldShape = {
     "state",
     "select",
     "date_of_birth",
+    "bank",
   ]),
   required: z.boolean(),
   label: boundedString(128),

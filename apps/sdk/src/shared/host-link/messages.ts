@@ -3,19 +3,20 @@ import type { ConfirmResult, OpError, RetrievePaymentResult } from "@openpurchas
 import type { SessionSnapshot } from "@openpurchase/core/session";
 import * as z from "zod/mini";
 
-import { cardBrandSchema } from "../protocol/messages/card-brand.js";
 import { checked } from "../protocol/messages/checked.js";
 import { type Messages } from "../protocol/messages/maps.js";
 import { opErrorSchema } from "../protocol/envelope.js";
 import { elementTypeSchema } from "../protocol/messages/field-types.js";
 import { fieldValuesSchema } from "../protocol/messages/field-values.js";
+import {
+  MAX_LIST_ITEMS,
+  MAX_TOKEN_ID_LENGTH,
+  paymentKindSchema,
+  paymentMethodSchema,
+  savedPaymentMethodSchema,
+} from "../protocol/messages/payment-methods.js";
 import { sessionStateSchema } from "../protocol/messages/session-state.js";
 import { formRequests } from "./forms.js";
-
-// Caps on host-link payloads that appear more than once. Single-use caps (return url 2048, navigate url 8192) stay inline: a named constant costs loader bytes.
-const MAX_LIST_ITEMS = 200;
-const MAX_TOKEN_ID_LENGTH = 200;
-const MAX_HOLDER_NAME_LENGTH = 128;
 
 const optionalString = z.exactOptional(z.string());
 
@@ -25,42 +26,9 @@ const paymentSummarySchema = z.object({
   amount: z.number(),
   currency: optionalString,
   merchantName: optionalString,
-  kind: z.enum(["payment", "setup", "payment-and-save", "recurring"]),
+  kind: paymentKindSchema,
   returnUrl: optionalString,
   expiresAt: optionalString,
-});
-
-const paymentMethodSchema = z.object({
-  type: z.string().check(z.maxLength(64)),
-  category: z.string().check(z.maxLength(64)),
-  cardNetworks: z.exactOptional(
-    z.array(z.string().check(z.maxLength(64))).check(z.maxLength(MAX_LIST_ITEMS)),
-  ),
-  banks: z.exactOptional(
-    z.array(z.string().check(z.maxLength(128))).check(z.maxLength(MAX_LIST_ITEMS)),
-  ),
-  saveSupport: z.enum(["yes", "some-connectors", "no"]),
-  experience: z.array(z.enum(["redirect", "sdk", "qr", "one-click", "wait-screen", "payment-app"])),
-});
-
-// SECURITY: masked on purpose (doc 25): the id is the payment token, so it is capped here and never logged.
-const savedPaymentMethodSchema = z.strictObject({
-  id: z.string().check(z.maxLength(MAX_TOKEN_ID_LENGTH)),
-  type: z.string().check(z.maxLength(64)),
-  card: z.exactOptional(
-    z.strictObject({
-      brand: z.exactOptional(cardBrandSchema),
-      last4: z.string().check(z.maxLength(4)),
-      expiryMonth: z.int().check(z.gte(1), z.lte(12)),
-      expiryYear: z.int().check(z.gte(1000), z.lte(9999)),
-      isExpired: z.boolean(),
-      holderName: z.exactOptional(z.string().check(z.maxLength(MAX_HOLDER_NAME_LENGTH))),
-      nickname: z.exactOptional(z.string().check(z.maxLength(MAX_HOLDER_NAME_LENGTH))),
-    }),
-  ),
-  isDefault: z.boolean(),
-  lastUsedAt: z.exactOptional(z.string().check(z.maxLength(64))),
-  requiresCvc: z.boolean(),
 });
 
 // `checked` lets the schema's input type satisfy the NoSensitive check on the sending side.
@@ -139,12 +107,18 @@ export const hostToController = {
     "session.confirm": {
       request: z.strictObject({
         returnUrl: z.exactOptional(z.string().check(z.maxLength(2048))),
-        // The cvc travels as the element's frame id, never as a value.
+        // The cvc travels as the element's frame id, never as a value. The second shape names a method that is not saved.
         paymentMethod: z.exactOptional(
-          z.strictObject({
-            savedPaymentMethodId: z.string().check(z.maxLength(MAX_TOKEN_ID_LENGTH)),
-            cvcFrameId: z.exactOptional(z.string().check(z.regex(/^el_[0-9a-f]{16,32}$/))),
-          }),
+          z.union([
+            z.strictObject({
+              savedPaymentMethodId: z.string().check(z.maxLength(MAX_TOKEN_ID_LENGTH)),
+              cvcFrameId: z.exactOptional(z.string().check(z.regex(/^el_[0-9a-f]{16,32}$/))),
+            }),
+            z.strictObject({
+              type: z.string().check(z.maxLength(64)),
+              save: z.exactOptional(z.boolean()),
+            }),
+          ]),
         ),
         fields: z.exactOptional(fieldValuesSchema),
       }),

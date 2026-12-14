@@ -18,11 +18,11 @@ import { type FrameBootParams, parseBootParams } from "../shared/protocol/boot-p
 import { acceptHostLink, connectToController } from "../shared/protocol/handshake.js";
 import { createControllerFormLink, createFormHostLink } from "../shared/protocol/form-links.js";
 import type { addressOptionsSchema } from "../shared/protocol/messages/address-options.js";
-import { AddressForm, type AddressFormHandle } from "./address-form.jsx";
-import { setAddressLocale } from "./address-catalog.js";
-import { enrichProjection } from "./enrich.js";
-import { createProjectionStore } from "./projection-store.js";
-import type { AddressChange } from "./types.js";
+import { AddressForm, type AddressFormHandle } from "../shared/form-render/address-form.jsx";
+import { setAddressLocale } from "../shared/form-render/address-catalog.js";
+import { enrichProjection } from "../shared/form-render/enrich.js";
+import { createProjectionStore } from "../shared/form-render/projection-store.js";
+import type { AddressChange } from "../shared/form-render/types.js";
 import type * as z from "zod/mini";
 
 // The engine waits up to 11 s for the field configuration, so a projection may take that long.

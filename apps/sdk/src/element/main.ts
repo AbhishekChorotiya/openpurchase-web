@@ -14,11 +14,14 @@ import {
   type FrameElementOptions,
   parseBootParams,
 } from "../shared/protocol/boot-params.js";
-import { CardElement, type CardElementHandle } from "./card/card-element.jsx";
-import type { CardChange } from "./card/card-fields.js";
+import { CardElement, type CardElementHandle } from "../shared/secure-fields/card-element.jsx";
+import type { CardChange } from "../shared/secure-fields/card-fields.js";
 import { markSensitive } from "@openpurchase/core/lib";
-import { SplitFieldElement, type SplitFieldHandle } from "./card/split-field-element.jsx";
-import type { CvcContext } from "./card/split-field-rules.js";
+import {
+  SplitFieldElement,
+  type SplitFieldHandle,
+} from "../shared/secure-fields/split-field-element.jsx";
+import type { CvcContext } from "../shared/secure-fields/split-field-rules.js";
 import { observeHeight } from "../shared/frame/observe-height.js";
 import { createPresentationQueue } from "../shared/frame/presentation-queue.js";
 

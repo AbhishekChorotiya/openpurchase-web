@@ -3,11 +3,11 @@ import { markSensitive, type Sensitive } from "@openpurchase/core/lib";
 import { type Ref, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
-import { announce } from "../../shared/a11y/live-region.js";
-import { focusFirstInvalid } from "../../shared/a11y/focus.js";
-import { useLocaleTag, useMessage } from "../../shared/i18n/provider.jsx";
-import { FieldGroup } from "../../shared/ui/field-group.jsx";
-import { TextInputField } from "../../shared/ui/text-input-field.jsx";
+import { announce } from "../a11y/live-region.js";
+import { focusFirstInvalid } from "../a11y/focus.js";
+import { useLocaleTag, useMessage } from "../i18n/provider.jsx";
+import { FieldGroup } from "../ui/field-group.jsx";
+import { TextInputField } from "../ui/text-input-field.jsx";
 import { CardBrandBadge } from "./card-brand-badge.jsx";
 import { maskPart } from "./mask-field.js";
 import { onNumberBackspace, onNumberPaste } from "./number-key-handlers.js";

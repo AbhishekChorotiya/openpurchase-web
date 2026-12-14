@@ -10,11 +10,11 @@ import { MAX_FIELDS, projectedSchemaSchema } from "./form-field.js";
 import type { Messages } from "./maps.js";
 
 // SECURITY: `checked` marks the entries as Sensitive, so only a sibling link (both ends on the SDK origin) can carry them.
-const valuesSchema = checked<Sensitive<FormValues>>()(fieldValuesSchema);
+export const valuesSchema = checked<Sensitive<FormValues>>()(fieldValuesSchema);
 const countryShape = boundedString(16);
-const countrySchema = checked<Sensitive<string>>()(countryShape);
+export const countrySchema = checked<Sensitive<string>>()(countryShape);
 
-const errorCodeSchema = z.enum(["field_required", "field_invalid"]);
+export const errorCodeSchema = z.enum(["field_required", "field_invalid"]);
 
 // What the frame found wrong in its own fields: ids and codes only, so the controller words it with the session's locale.
 const collectErrorSchema = z.strictObject({
@@ -31,7 +31,7 @@ const shownErrorSchema = z.strictObject({
 });
 
 // The projected schema holds localized labels and the layout, never a value; `defaults` and `country` are Sensitive, so the reply travels on a sibling link only.
-const projectionShape = z.strictObject({
+export const projectionShape = z.strictObject({
   schema: projectedSchemaSchema,
   // Prefilled values of the shown fields, by id.
   defaults: valuesSchema,
