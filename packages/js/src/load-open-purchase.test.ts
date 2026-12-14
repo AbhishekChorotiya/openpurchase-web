@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { OpenPurchase, OpFactory } from "@openpurchase/core/public";
 
+import { SDK_SCRIPT_CROSS_ORIGIN } from "./load-open-purchase.js";
+
 const publishableKey = `pk_snd_${"a".repeat(32)}`;
 const integrationError = { name: "IntegrationError", code: "invalid_option" };
 
@@ -69,6 +71,35 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("getSdkScriptUrl", () => {
+  it("returns the URL loadOpenPurchase loads, without a DOM", async () => {
+    const { getSdkScriptUrl } = await import("./load-open-purchase.js");
+    expect(getSdkScriptUrl()).toBe(`${__OP_DEFAULT_SDK_ORIGIN__}/v1/openpurchase.js`);
+    expect(getSdkScriptUrl({ version: "1.2.3", sdkOrigin: "https://cdn.example.com/x" })).toBe(
+      "https://cdn.example.com/v1.2.3/openpurchase.js",
+    );
+    expect(getSdkScriptUrl({ sdkOrigin: "http://localhost:4000" })).toBe(
+      "http://localhost:4000/v1/openpurchase.js",
+    );
+  });
+
+  it("rejects invalid options", async () => {
+    const { getSdkScriptUrl } = await import("./load-open-purchase.js");
+    expect(() => getSdkScriptUrl({ version: "latest" })).toThrow(
+      expect.objectContaining(integrationError),
+    );
+    expect(() => getSdkScriptUrl({ integrity: "sha384-abc" })).toThrow(
+      expect.objectContaining(integrationError),
+    );
+    expect(() => getSdkScriptUrl({ sdkOrigin: "http://cdn.example.com" })).toThrow(
+      expect.objectContaining(integrationError),
+    );
+    expect(() => getSdkScriptUrl({ sdkOrigin: "nope" })).toThrow(
+      expect.objectContaining(integrationError),
+    );
+  });
+});
+
 describe("loadOpenPurchase", () => {
   it("resolves to null without a DOM (SSR)", async () => {
     const loadOpenPurchase = await freshLoadOpenPurchase();
@@ -128,7 +159,7 @@ describe("loadOpenPurchase", () => {
       const script = appendedScript(dom);
       expect(script.src).toBe(`${__OP_DEFAULT_SDK_ORIGIN__}/v1/openpurchase.js`);
       expect(script.async).toBe(true);
-      expect(script.crossOrigin).toBe("anonymous");
+      expect(script.crossOrigin).toBe(SDK_SCRIPT_CROSS_ORIGIN);
       expect(script.integrity).toBe("");
     });
 

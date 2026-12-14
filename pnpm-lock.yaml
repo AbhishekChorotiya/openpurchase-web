@@ -819,9 +819,6 @@ importers:
       '@repo/vite-config':
         specifier: workspace:*
         version: link:../../core/tooling/vite-config
-      '@size-limit/file':
-        specifier: 'catalog:'
-        version: 14.3.0(size-limit@14.3.0)
       '@testing-library/dom':
         specifier: 'catalog:'
         version: 10.4.2
@@ -858,9 +855,6 @@ importers:
       react-dom:
         specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
-      size-limit:
-        specifier: 'catalog:'
-        version: 14.3.0
       typescript:
         specifier: 'catalog:'
         version: 6.0.3

@@ -8,10 +8,13 @@ import type {
   CardElementOptions,
   CardFieldChangeEvent,
   CardFieldElement,
+  CardFieldOptions,
   CardNumberElement,
   CardNumberOptions,
   Elements,
   ElementType,
+  PaymentElement as PaymentElementHandle,
+  PaymentElementOptions,
   SecureFieldElement,
 } from "@openpurchase/js";
 import {
@@ -28,22 +31,34 @@ import {
 import { PaymentSessionContext } from "./payment-session-context.js";
 
 /** Every element type a component wraps. */
-export type AnyElement = CardElement | CardNumberElement | CardFieldElement | AddressElement;
+export type AnyElement =
+  CardElement | CardNumberElement | CardFieldElement | AddressElement | PaymentElementHandle;
 
 /** An element handle whose `change` event is `TEvent`; `update` options differ per type and are not used by name here. */
 type ElementOf<TEvent> = SecureFieldElement<TEvent, never>;
 
 /** Creation options of any element type; what each type accepts is checked by core. */
 type SecureOptions =
-  CardElementOptions | CardNumberOptions | CardCvcOptions | AddressElementOptions;
+  | CardElementOptions
+  | CardNumberOptions
+  | CardCvcOptions
+  | AddressElementOptions
+  | PaymentElementOptions;
 
-/** The options `element.update()` applies live; `brand` is not one of them (it recreates the element). */
+/** The options `element.update()` applies live; `brand` and `layout` are not (they recreate the element). */
 const LIVE_KEYS = [
   "placeholder",
   "disabled",
   "autoAdvance",
   "showBrandIcon",
   "defaultValues",
+  "readOnly",
+  "savedPaymentMethods",
+  "saveConsent",
+  "terms",
+  "order",
+  "include",
+  "exclude",
 ] as const;
 
 type LiveOptions = Partial<Record<(typeof LIVE_KEYS)[number], unknown>>;
@@ -62,12 +77,11 @@ function pickLive(options: SecureOptions | undefined): LiveOptions {
   return picked;
 }
 
-// The payment element has no component here yet.
-type SecureElementType = Exclude<ElementType, "payment">;
-
 export interface SecureElementProps<TElement extends AnyElement, TEvent> {
-  readonly type: SecureElementType;
+  readonly type: ElementType;
   readonly options?: SecureOptions | undefined;
+  /** What recreates the element when it changes (a saved card's `brand`, the payment element's `layout`); every other option is live. */
+  readonly recreateKey?: string | undefined;
   readonly onReady?: (() => void) | undefined;
   readonly onChange?: ((event: TEvent) => void) | undefined;
   readonly ref?: Ref<TElement> | undefined;
@@ -78,20 +92,22 @@ export interface SecureElementProps<TElement extends AnyElement, TEvent> {
 
 function createElement(
   elements: Elements,
-  type: SecureElementType,
+  type: ElementType,
   options: SecureOptions | undefined,
 ): AnyElement {
   switch (type) {
     case "address":
       return elements.create(type, options as AddressElementOptions);
+    case "payment":
+      return elements.create(type, options as PaymentElementOptions);
     case "card":
-      return elements.create("card", options);
+      return elements.create("card", options as CardElementOptions | undefined);
     case "cardNumber":
-      return elements.create("cardNumber", options);
+      return elements.create("cardNumber", options as CardNumberOptions | undefined);
     case "cardCvc":
-      return elements.create("cardCvc", options);
+      return elements.create("cardCvc", options as CardCvcOptions | undefined);
     default:
-      return elements.create(type, options);
+      return elements.create(type, options as CardFieldOptions | undefined);
   }
 }
 
@@ -110,6 +126,7 @@ export function SecureElement<
 >({
   type,
   options,
+  recreateKey,
   onReady,
   onChange,
   ref,
@@ -120,16 +137,17 @@ export function SecureElement<
   const context = useContext(PaymentSessionContext);
   if (!context) throw new Error("Card elements must be used inside <PaymentSessionProvider>.");
   const elements = context.elements;
-  const brand = (options as CardCvcOptions | undefined)?.brand;
 
   // The element that reported `ready`, by what created it; the placeholder height applies until then.
   const [readyFor, setReadyFor] = useState<{
     readonly elements: Elements;
-    readonly type: SecureElementType;
-    readonly brand: CardCvcOptions["brand"];
+    readonly type: ElementType;
+    readonly recreateKey: string | undefined;
   } | null>(null);
   const isReady =
-    readyFor?.elements === elements && readyFor.type === type && readyFor.brand === brand;
+    readyFor?.elements === elements &&
+    readyFor.type === type &&
+    readyFor.recreateKey === recreateKey;
 
   const containerRef = useRef<HTMLDivElement>(null);
   const elementRef = useRef<TElement | null>(null);
@@ -149,7 +167,7 @@ export function SecureElement<
     applied.current = pickLive(latest.current.options);
     const unsubscribers = [
       element.on("ready", () => {
-        setReadyFor({ elements, type, brand });
+        setReadyFor({ elements, type, recreateKey });
         latest.current.onReady?.();
       }),
       element.on("change", (event: TEvent) => {
@@ -172,13 +190,11 @@ export function SecureElement<
       elementRef.current = null;
       applied.current = null;
     };
-  }, [elements, type, brand]);
+  }, [elements, type, recreateKey]);
 
   // After creation, so a render that created the element finds an empty diff. A removed key goes back to
   // its default (`undefined`). An error from `update()` reaches the nearest error boundary, like creation.
-  const { placeholder, disabled, autoAdvance, showBrandIcon, defaultValues } = (options ??
-    {}) as LiveOptions;
-  const defaultsKey = liveKey(defaultValues);
+  const liveSignature = JSON.stringify(pickLive(options));
   useEffect(() => {
     const element = elementRef.current;
     const previous = applied.current;
@@ -195,7 +211,7 @@ export function SecureElement<
     if (!hasChanged) return;
     applied.current = next;
     (element.update as (options: LiveOptions) => void)(diff);
-  }, [elements, type, brand, placeholder, disabled, autoAdvance, showBrandIcon, defaultsKey]);
+  }, [elements, type, recreateKey, liveSignature]);
 
   // After the effect above, so the element exists; a changed `ref` prop re-assigns it.
   useEffect(() => {
@@ -205,7 +221,7 @@ export function SecureElement<
     return () => {
       assignRef(ref, null);
     };
-  }, [ref, elements, type, brand]);
+  }, [ref, elements, type, recreateKey]);
 
   return (
     <div

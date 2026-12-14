@@ -12,6 +12,9 @@ import type {
   CardFieldOptions,
   CardNumberElement,
   CardNumberOptions,
+  PaymentElement as PaymentElementHandle,
+  PaymentElementChangeEvent,
+  PaymentElementOptions,
   PaymentSessionSnapshot,
   ElementsOptions,
   OpenPurchase,
@@ -28,6 +31,7 @@ import type { CardCvcProps } from "./card-cvc.js";
 import type { CardExpiryProps } from "./card-expiry.js";
 import type { CardholderNameProps } from "./cardholder-name.js";
 import type { CardNumberProps } from "./card-number.js";
+import type { PaymentElementProps } from "./payment-element.js";
 import type { OpState } from "./op-context.js";
 import type { OpProviderProps } from "./op-provider.js";
 import type { PaymentSessionStatus } from "./payment-session-context.js";
@@ -64,6 +68,33 @@ test("address element props forward core's option, event and handle types", () =
     Parameters<NonNullable<AddressElementProps["onChange"]>>[0]
   >().toEqualTypeOf<AddressElementChangeEvent>();
   expectTypeOf<AddressElementProps["fallbackHeight"]>().toEqualTypeOf<number | undefined>();
+});
+
+test("payment element props forward core's option, event and handle types", () => {
+  expectTypeOf<PaymentElementProps["options"]>().toEqualTypeOf<PaymentElementOptions | undefined>();
+  expectTypeOf<PaymentElementProps["ref"]>().toEqualTypeOf<Ref<PaymentElementHandle> | undefined>();
+  expectTypeOf<
+    Parameters<NonNullable<PaymentElementProps["onChange"]>>[0]
+  >().toEqualTypeOf<PaymentElementChangeEvent>();
+  expectTypeOf<PaymentElementProps["fallbackHeight"]>().toEqualTypeOf<number | undefined>();
+  expectTypeOf<NonNullable<PaymentElementProps["options"]>>().toHaveProperty("readOnly");
+  expectTypeOf<NonNullable<PaymentElementProps["options"]>>().not.toHaveProperty("disabled");
+});
+
+test("the payment change event carries no values, brand or last four digits", () => {
+  expectTypeOf<keyof PaymentElementChangeEvent>().toEqualTypeOf<
+    "complete" | "empty" | "selected" | "saveRequested" | "error"
+  >();
+  expectTypeOf<keyof NonNullable<PaymentElementChangeEvent["selected"]>>().toEqualTypeOf<
+    "type" | "savedPaymentMethodId"
+  >();
+});
+
+test("the payment handle has focus, blur, clear and collapse", () => {
+  expectTypeOf<PaymentElementHandle["focus"]>().toEqualTypeOf<() => void>();
+  expectTypeOf<PaymentElementHandle["blur"]>().toEqualTypeOf<() => void>();
+  expectTypeOf<PaymentElementHandle["clear"]>().toEqualTypeOf<() => void>();
+  expectTypeOf<PaymentElementHandle["collapse"]>().toEqualTypeOf<() => void>();
 });
 
 test("provider props", () => {

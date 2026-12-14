@@ -4,6 +4,8 @@ const exportedFunctions = [
   "OpProvider",
   "PaymentSessionProvider",
   "Card",
+  "PaymentElement",
+  "OpResourceHints",
   "AddressElement",
   "CardNumber",
   "CardExpiry",
@@ -12,6 +14,9 @@ const exportedFunctions = [
   "useOpenPurchase",
   "usePaymentSession",
   "usePaymentMethods",
+  "usePaymentSessionSelector",
+  "useFormSchema",
+  "useFormValidation",
 ];
 const browserGlobals = ["window", "document", "navigator"];
 
@@ -41,6 +46,25 @@ export async function check(module, { require }) {
     throw new Error("the server render has no card placeholder");
   }
   if (html.includes("<iframe")) throw new Error("the server render contains an iframe");
+
+  // PaymentElement renders alone (never next to a Card), with the resource hints.
+  const paymentTree = createElement(
+    module.OpProvider,
+    { op: Promise.resolve(null) },
+    createElement(
+      module.PaymentSessionProvider,
+      { options: { clientSecret: "pi_smoke_secret_smoke" } },
+      createElement(module.OpResourceHints, {}),
+      createElement(module.PaymentElement, { fallbackHeight: 90 }),
+    ),
+  );
+  const paymentHtml = withoutBrowserGlobals(() => renderToString(paymentTree));
+  if (!paymentHtml.includes("data-op-element=") || !paymentHtml.includes("min-height:90px")) {
+    throw new Error("the server render has no payment element placeholder");
+  }
+  if (!paymentHtml.includes('rel="preload"'))
+    throw new Error("the server render has no preload hint");
+  if (paymentHtml.includes("<iframe")) throw new Error("the payment element render has an iframe");
 }
 
 function withoutBrowserGlobals(render) {

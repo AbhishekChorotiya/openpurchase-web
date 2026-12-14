@@ -19,7 +19,14 @@ import type { CardNumberElement } from '@openpurchase/js';
 import type { CardNumberOptions } from '@openpurchase/js';
 import type { CSSProperties } from 'react';
 import type { ElementsOptions } from '@openpurchase/js';
+import type { FormErrors } from '@openpurchase/js';
+import type { FormSchema } from '@openpurchase/js';
+import type { FormValues } from '@openpurchase/js';
 import type { OpenPurchase } from '@openpurchase/js';
+import type { PaymentElement as PaymentElement_2 } from '@openpurchase/js';
+import type { PaymentElementChangeEvent } from '@openpurchase/js';
+import type { PaymentElementOptions } from '@openpurchase/js';
+import type { PaymentMethodType } from '@openpurchase/js';
 import type { PaymentSession } from '@openpurchase/js';
 import type { PaymentSessionSnapshot } from '@openpurchase/js';
 import { ReactElement } from 'react';
@@ -135,7 +142,34 @@ export interface OpProviderProps {
 }
 
 // @public
+export function OpResourceHints(input: OpResourceHintsProps): ReactElement | null;
+
+// @public
+export interface OpResourceHintsProps {
+    readonly integrity?: string;
+    readonly nonce?: string;
+    readonly sdkOrigin?: string;
+    readonly version?: string;
+}
+
+// @public
 export type OpState = "loading" | "ready" | "unavailable" | "error";
+
+// @public
+export function PaymentElement(input: PaymentElementProps): ReactElement;
+
+// @public
+export interface PaymentElementProps {
+    // (undocumented)
+    readonly className?: string | undefined;
+    readonly fallbackHeight?: number | undefined;
+    readonly onChange?: ((event: PaymentElementChangeEvent) => void) | undefined;
+    readonly onReady?: (() => void) | undefined;
+    readonly options?: PaymentElementOptions | undefined;
+    readonly ref?: Ref<PaymentElement_2> | undefined;
+    // (undocumented)
+    readonly style?: CSSProperties | undefined;
+}
 
 // @public
 export function PaymentSessionProvider(input: PaymentSessionProviderProps): ReactElement;
@@ -154,6 +188,29 @@ export interface PaymentSessionProviderProps {
 
 // @public
 export type PaymentSessionStatus = "loading" | "error" | SessionState;
+
+// @public
+export function useFormSchema(type: PaymentMethodType, options?: UseFormSchemaOptions): {
+    readonly schema: FormSchema | null;
+    readonly isPending: boolean;
+    readonly error: unknown;
+};
+
+// @public
+export interface UseFormSchemaOptions {
+    readonly billingCountry?: string;
+    readonly savedPaymentMethodId?: string;
+}
+
+// @public
+export function useFormValidation(type: PaymentMethodType, options?: {
+    readonly savedPaymentMethodId?: string;
+}): {
+    readonly errors: FormErrors;
+    readonly isValidating: boolean;
+    readonly validate: (values: FormValues) => Promise<FormErrors>;
+    readonly reset: () => void;
+};
 
 // @public
 export function useOpenPurchase(): {
@@ -175,6 +232,9 @@ export function usePaymentSession(): {
     readonly snapshot: PaymentSessionSnapshot | null;
     readonly error: unknown;
 };
+
+// @public
+export function usePaymentSessionSelector<T>(select: (snapshot: PaymentSessionSnapshot | null) => T, isEqual?: (previous: T, next: T) => boolean): T;
 
 // (No @packageDocumentation comment for this package)
 

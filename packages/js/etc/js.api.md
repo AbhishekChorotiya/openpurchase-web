@@ -260,6 +260,13 @@ export interface GetFormSchemaOptions {
 }
 
 // @public
+export function getSdkScriptUrl(options?: {
+    readonly version?: string | undefined;
+    readonly integrity?: string | undefined;
+    readonly sdkOrigin?: string | undefined;
+}): string;
+
+// @public
 export class IntegrationError extends Error {
     static [Symbol.hasInstance](value: unknown): boolean;
     constructor(code: IntegrationErrorCode, message: string, options?: {
@@ -503,6 +510,9 @@ export interface SavedPaymentMethod {
     readonly requiresCvc: boolean;
     readonly type: PaymentMethodType;
 }
+
+// @public
+export const SDK_SCRIPT_CROSS_ORIGIN = "anonymous";
 
 // @public
 export interface SecureFieldElement<TChange, TUpdate = CardFieldUpdateOptions> {

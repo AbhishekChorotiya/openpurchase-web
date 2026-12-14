@@ -48,16 +48,29 @@ async function createInstance(
 ): Promise<OpenPurchase> {
   const { version, integrity, nonce, sdkOrigin, ...opOptions } = options;
   // Inside the async function, so option errors reject like every other failure.
-  const src = scriptUrl(sdkOrigin ?? __OP_DEFAULT_SDK_ORIGIN__, version, integrity);
+  const src = getSdkScriptUrl({ version, integrity, sdkOrigin });
   const factory = await loadScript(src, { integrity, nonce });
   return factory(publishableKey, opOptions);
 }
 
-function scriptUrl(
-  sdkOrigin: string,
-  version: string | undefined,
-  integrity: string | undefined,
+/**
+ * The `crossorigin` mode of the `openpurchase.js` script tag. A preload hint for the script must use
+ * the same value, or the browser fetches the script twice.
+ */
+export const SDK_SCRIPT_CROSS_ORIGIN = "anonymous";
+
+/**
+ * Returns the URL of `openpurchase.js` that `loadOpenPurchase` loads for the same options. It touches
+ * no browser API, so it is safe during SSR, and throws an `IntegrationError` for an invalid option.
+ */
+export function getSdkScriptUrl(
+  options: {
+    readonly version?: string | undefined;
+    readonly integrity?: string | undefined;
+    readonly sdkOrigin?: string | undefined;
+  } = {},
 ): string {
+  const { version, integrity, sdkOrigin = __OP_DEFAULT_SDK_ORIGIN__ } = options;
   if (version !== undefined && !EXACT_VERSION.test(version)) {
     throw new IntegrationError(
       "invalid_option",
@@ -109,7 +122,7 @@ function injectScript(
     const script = document.createElement("script");
     script.src = src;
     script.async = true;
-    script.crossOrigin = "anonymous";
+    script.crossOrigin = SDK_SCRIPT_CROSS_ORIGIN;
     if (integrity) script.integrity = integrity;
     if (nonce) script.nonce = nonce;
     script.addEventListener("load", () => {

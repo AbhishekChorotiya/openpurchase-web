@@ -10,6 +10,7 @@ import type {
   CardFieldElement,
   Elements,
   FormErrors,
+  FormField,
   FormSchema,
   MountTarget,
   OpenPurchase,
@@ -24,6 +25,7 @@ import type {
   SavedPaymentMethod,
   SessionState,
 } from "@openpurchase/js";
+import { IntegrationError } from "@openpurchase/js";
 import { vi } from "vitest";
 
 /** The change payload of any fake element; a test emits the one its element type has. */
@@ -66,6 +68,8 @@ interface FakeSession {
   readonly elementsCall: ReturnType<typeof vi.fn<PaymentSession["elements"]>>;
   readonly destroy: ReturnType<typeof vi.fn<() => void>>;
   readonly confirm: ReturnType<typeof vi.fn<PaymentSession["confirm"]>>;
+  readonly getFormSchema: ReturnType<typeof vi.fn<PaymentSession["getFormSchema"]>>;
+  readonly validateForm: ReturnType<typeof vi.fn<PaymentSession["validateForm"]>>;
   readonly unsubscribeMethods: ReturnType<typeof vi.fn<() => void>>;
   /** Calls to the unsubscribe function `session.subscribe` returned. */
   readonly unsubscribeSnapshot: ReturnType<typeof vi.fn<() => void>>;
@@ -79,38 +83,83 @@ interface FakeSession {
   setState(state: SessionState): void;
   /** Publishes a new snapshot with the current fields (a refresh with equal content included). */
   publish(): void;
+  /** The next `getFormSchema` call stays pending until the returned handle settles it (a call after it is unaffected). */
+  holdSchema(): { resolve(schema?: FormSchema): void; reject(error: Error): void };
 }
 
-/** A realistic card billing form: an email and a country, both required. */
-const FAKE_FORM_SCHEMA: FormSchema = {
-  version: 1,
-  paymentMethodType: "card",
-  requiresSecureCardFields: true,
-  complete: true,
-  dependsOnCountry: "billing.address.country",
-  fields: [
-    {
-      id: "email",
-      kind: "email",
-      required: true,
-      label: "Email",
-      autocomplete: "email",
-      rules: [{ rule: "required" }, { rule: "email" }],
-    },
-    {
-      id: "billing.address.country",
-      kind: "country",
-      required: true,
-      label: "Country",
-      options: [
-        { value: "US", label: "United States" },
-        { value: "DE", label: "Germany" },
-      ],
-      autocomplete: "country",
-      rules: [{ rule: "required" }],
-    },
-  ],
+const EMAIL_FIELD: FormField = {
+  id: "email",
+  kind: "email",
+  required: true,
+  label: "Email",
+  autocomplete: "email",
+  rules: [{ rule: "required" }, { rule: "email" }],
 };
+
+const COUNTRY_FIELD: FormField = {
+  id: "billing.address.country",
+  kind: "country",
+  required: true,
+  label: "Country",
+  options: [
+    { value: "US", label: "United States" },
+    { value: "DE", label: "Germany" },
+  ],
+  autocomplete: "country",
+  rules: [{ rule: "required" }],
+};
+
+const NAME_FIELDS: readonly FormField[] = [
+  {
+    id: "billing.address.first_name",
+    kind: "name",
+    required: true,
+    label: "First name",
+    autocomplete: "given-name",
+    group: "name",
+    rules: [{ rule: "required" }, { rule: "name" }],
+  },
+  {
+    id: "billing.address.last_name",
+    kind: "name",
+    required: true,
+    label: "Last name",
+    autocomplete: "family-name",
+    group: "name",
+    rules: [{ rule: "required" }, { rule: "name" }],
+  },
+];
+
+/** The P0 methods besides the card, with the fields the engine's method form shows: the card's billing fields, and a name for pay later. */
+const METHOD_FIELDS: Readonly<Record<string, readonly FormField[]>> = {
+  ideal: [EMAIL_FIELD, COUNTRY_FIELD],
+  eps: [EMAIL_FIELD, COUNTRY_FIELD],
+  przelewy24: [EMAIL_FIELD, COUNTRY_FIELD],
+  klarna: [EMAIL_FIELD, ...NAME_FIELDS, COUNTRY_FIELD],
+  afterpay_clearpay: [EMAIL_FIELD, ...NAME_FIELDS, COUNTRY_FIELD],
+  paypal: [EMAIL_FIELD, COUNTRY_FIELD],
+  ali_pay: [EMAIL_FIELD, COUNTRY_FIELD],
+  knet: [EMAIL_FIELD, COUNTRY_FIELD],
+  benefit: [EMAIL_FIELD, COUNTRY_FIELD],
+};
+
+/** The schema of a type: the card's billing form, a P0 method's form, or an empty form for any other listed type. */
+function fakeSchemaOf(paymentMethodType: string): FormSchema {
+  const isCard = paymentMethodType === "card";
+  const fields = isCard
+    ? [EMAIL_FIELD, COUNTRY_FIELD]
+    : Object.hasOwn(METHOD_FIELDS, paymentMethodType)
+      ? (METHOD_FIELDS[paymentMethodType] ?? [])
+      : [];
+  return {
+    version: 1,
+    paymentMethodType,
+    requiresSecureCardFields: isCard,
+    complete: true,
+    ...(fields.includes(COUNTRY_FIELD) && { dependsOnCountry: COUNTRY_FIELD.id }),
+    fields,
+  };
+}
 
 export const CARD_METHOD: AvailablePaymentMethod = {
   type: "card",
@@ -119,14 +168,18 @@ export const CARD_METHOD: AvailablePaymentMethod = {
   experience: ["sdk"],
 };
 
-function createFakeElement(type: ElementType, options: FakeOptions | undefined): FakeElement {
+function createFakeElement(
+  type: ElementType,
+  options: FakeOptions | undefined,
+  onDestroy: () => void,
+): FakeElement {
   const listeners: { [K in keyof Events]: Set<Events[K]> } = {
     ready: new Set(),
     change: new Set(),
   };
   const unsubscribe = vi.fn<() => void>();
   const mount = vi.fn<(target: string | MountTarget) => void>();
-  const destroy = vi.fn<() => void>();
+  const destroy = vi.fn<() => void>(onDestroy);
   const update = vi.fn<(options: object) => void>();
   const focus = vi.fn<() => void>();
   const blur = vi.fn<() => void>();
@@ -168,6 +221,32 @@ function createFakeElement(type: ElementType, options: FakeOptions | undefined):
   };
 }
 
+interface SchemaHold {
+  readonly promise: Promise<FormSchema | undefined>;
+  resolve(schema?: FormSchema): void;
+  reject(error: Error): void;
+}
+
+function createSchemaHold(): SchemaHold {
+  const hold: { resolve?: SchemaHold["resolve"]; reject?: SchemaHold["reject"] } = {};
+  const promise = new Promise<FormSchema | undefined>((resolve, reject) => {
+    hold.resolve = resolve;
+    hold.reject = reject;
+  });
+  return {
+    promise,
+    resolve: (schema) => hold.resolve?.(schema),
+    reject: (error) => hold.reject?.(error),
+  };
+}
+
+/** Where an element sits in the session; a saved card's security code (`brand` set) has its own. */
+type Slot = ElementType | "savedCvc";
+
+function slotOf(type: ElementType, options: FakeOptions | undefined): Slot {
+  return type === "cardCvc" && options && "brand" in options ? "savedCvc" : type;
+}
+
 function createFakeSession(): FakeSession {
   const created: FakeElement[] = [];
   const changeListeners = new Set<(change: PaymentMethodsChange) => void>();
@@ -175,6 +254,8 @@ function createFakeSession(): FakeSession {
   const unsubscribeMethods = vi.fn<() => void>();
   const unsubscribeSnapshot = vi.fn<() => void>();
   const snapshotListeners = new Set<() => void>();
+  const slots = new Set<Slot>();
+  const schemaHolds: SchemaHold[] = [];
   const makeSnapshot = (): PaymentSessionSnapshot =>
     Object.freeze({
       id: fake.session.id,
@@ -184,12 +265,32 @@ function createFakeSession(): FakeSession {
       savedPaymentMethods: fake.session.savedPaymentMethods,
     });
   let snapshot: PaymentSessionSnapshot | undefined;
+  // Like the real emitter: in the order added; one added during the call waits, one removed during it is skipped.
   const publish = (): void => {
     snapshot = makeSnapshot();
-    for (const listener of [...snapshotListeners]) listener();
+    for (const listener of [...snapshotListeners]) if (snapshotListeners.has(listener)) listener();
   };
+  const hasNewCardSlot = (): boolean =>
+    [...slots].some((slot) => slot !== "savedCvc" && slot !== "address");
+  // The loader's rule: one new-card set (combined card, split fields or payment element), each slot at most once; address and a saved card's code are free.
   const create = vi.fn((type: ElementType, options?: FakeOptions) => {
-    const element = createFakeElement(type, options);
+    const slot = slotOf(type, options);
+    const isCardSetTaken =
+      slot !== "savedCvc" &&
+      type !== "address" &&
+      (type === "card" || type === "payment"
+        ? hasNewCardSlot()
+        : slots.has("card") || slots.has("payment"));
+    if (isCardSetTaken || slots.has(slot)) {
+      throw new IntegrationError(
+        "element_conflict",
+        "elements.create(): this session already has a conflicting element. Destroy it first.",
+      );
+    }
+    const element = createFakeElement(type, options, () => {
+      slots.delete(slot);
+    });
+    slots.add(slot);
     element.mount.mockImplementation(() => {
       if (fake.mountError) throw fake.mountError;
     });
@@ -199,12 +300,48 @@ function createFakeSession(): FakeSession {
   const update = vi.fn<Elements["update"]>();
   const elements: Elements = { create, update };
   const elementsCall = vi.fn<PaymentSession["elements"]>(() => elements);
-  // Like the real session: destroying notifies subscribers once with state `destroyed`.
+  // Like the real session: destroying notifies subscribers once with state `destroyed`, then drops them.
   const destroy = vi.fn<() => void>(() => {
+    slots.clear();
     fake.state = "destroyed";
-    publish();
+    try {
+      publish();
+    } finally {
+      snapshotListeners.clear();
+    }
   });
+  // Like the real session: a destroyed session or a type the payment does not list is an integration error, not an empty form.
+  const assertUsable = (paymentMethodType: string): void => {
+    if (fake.state === "destroyed") {
+      throw new IntegrationError("session_destroyed", "The payment session was destroyed.");
+    }
+    if (!fake.session.paymentMethods.some((method) => method.type === paymentMethodType)) {
+      throw new IntegrationError(
+        "unknown_payment_method",
+        "The payment does not list this method.",
+      );
+    }
+  };
   const confirm = vi.fn<PaymentSession["confirm"]>();
+  const getFormSchema = vi.fn<PaymentSession["getFormSchema"]>(async (paymentMethodType) => {
+    assertUsable(paymentMethodType);
+    const schema = fakeSchemaOf(paymentMethodType);
+    const hold = schemaHolds.shift();
+    return hold ? ((await hold.promise) ?? schema) : schema;
+  });
+  // A required field with no value is `field_required`; the fake checks nothing else.
+  const validateForm = vi.fn<PaymentSession["validateForm"]>((paymentMethodType, values) =>
+    Promise.resolve().then(() => {
+      assertUsable(paymentMethodType);
+      const errors: Record<string, FormErrors[string]> = {};
+      for (const field of fakeSchemaOf(paymentMethodType).fields) {
+        if (field.required && !values[field.id]) {
+          errors[field.id] = { code: "field_required", message: "This field is required." };
+        }
+      }
+      return errors;
+    }),
+  );
   const fake: FakeSession = {
     created,
     create,
@@ -212,6 +349,8 @@ function createFakeSession(): FakeSession {
     elementsCall,
     destroy,
     confirm,
+    getFormSchema,
+    validateForm,
     unsubscribeMethods,
     unsubscribeSnapshot,
     elements,
@@ -227,29 +366,19 @@ function createFakeSession(): FakeSession {
       savedPaymentMethods: [] as readonly SavedPaymentMethod[],
       elements: elementsCall,
       confirm,
-      getFormSchema: vi.fn<PaymentSession["getFormSchema"]>(() =>
-        Promise.resolve(FAKE_FORM_SCHEMA),
-      ),
-      // A field with no value is `field_required`; the fake checks nothing else.
-      validateForm: vi.fn<PaymentSession["validateForm"]>((...[, values]) =>
-        Promise.resolve(
-          Object.fromEntries(
-            FAKE_FORM_SCHEMA.fields
-              .filter((field) => field.required && !values[field.id])
-              .map((field) => [
-                field.id,
-                { code: "field_required", message: "This field is required." },
-              ]),
-          ) as FormErrors,
-        ),
-      ),
+      getFormSchema,
+      validateForm,
       refresh: vi.fn(() => Promise.resolve({})),
       // A plain function: React passes it unbound, like the real session's.
+      // Wrapped per registration, like the real one: a function added twice is two listeners.
       subscribe(listener) {
-        snapshotListeners.add(listener);
+        const registered = (): void => {
+          listener();
+        };
+        snapshotListeners.add(registered);
         return () => {
           unsubscribeSnapshot();
-          snapshotListeners.delete(listener);
+          snapshotListeners.delete(registered);
         };
       },
       getSnapshot() {
@@ -279,6 +408,18 @@ function createFakeSession(): FakeSession {
       publish();
     },
     publish,
+    holdSchema() {
+      const hold = createSchemaHold();
+      schemaHolds.push(hold);
+      return {
+        resolve: (schema) => {
+          hold.resolve(schema);
+        },
+        reject: (error) => {
+          hold.reject(error);
+        },
+      };
+    },
     listenerCount: () => snapshotListeners.size,
   };
   return fake;

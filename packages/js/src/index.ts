@@ -1,4 +1,8 @@
-// Public entry point: re-exports loadOpenPurchase and the core SDK's public types.
-export { loadOpenPurchase } from "./load-open-purchase.js";
+// Public entry point: re-exports loadOpenPurchase, getSdkScriptUrl and the core SDK's public types.
+export {
+  getSdkScriptUrl,
+  loadOpenPurchase,
+  SDK_SCRIPT_CROSS_ORIGIN,
+} from "./load-open-purchase.js";
 export type { LoadOpOptions } from "./load-open-purchase.js";
 export * from "@openpurchase/core/public";
