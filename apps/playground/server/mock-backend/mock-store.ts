@@ -2,6 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 
 import { billingScenarios } from "./billing-scenarios.ts";
+import { paymentElementScenarios } from "./payment-element-scenarios.ts";
 
 const ddcModes = ["ddc", "ddc-required", "ddc-timeout"];
 const threeDsInvokeModes = [
@@ -24,14 +25,23 @@ const cardsModes = [
 const ALL_CONNECTORS_SCENARIO = "cards-all-connectors";
 // Where a scenario's derived E2 is cut: the billing-required* ones name their connectors, `cards-all-connectors` none.
 const DEFAULT_CONNECTORS = ["stripe"];
+// The payment element ones keep every recorded connector: their pair lists the methods of several connectors.
 const connectorsOfScenario = (scenario: string): readonly string[] | undefined =>
-  scenario === ALL_CONNECTORS_SCENARIO
+  scenario === ALL_CONNECTORS_SCENARIO || paymentElementScenarios.has(scenario)
     ? undefined
     : (billingScenarios.get(scenario)?.connectors ?? DEFAULT_CONNECTORS);
-const extraScenarios = [ALL_CONNECTORS_SCENARIO, ...billingScenarios.keys()];
+const extraScenarios = [
+  ALL_CONNECTORS_SCENARIO,
+  ...billingScenarios.keys(),
+  ...paymentElementScenarios.keys(),
+];
 const fixtureOfScenario = (scenario: string): string => {
   if (cardsModes.includes(scenario) || scenario === ALL_CONNECTORS_SCENARIO) return "cards";
-  return billingScenarios.get(scenario)?.fixture ?? scenario;
+  return (
+    billingScenarios.get(scenario)?.fixture ??
+    paymentElementScenarios.get(scenario)?.fixture ??
+    scenario
+  );
 };
 const fixtures = new URL("../fixtures/", import.meta.url);
 
@@ -72,6 +82,8 @@ export interface Payment {
   readonly currency: string;
   readonly customerId: string | null;
   readonly expiresAt: number;
+  // Method types the merchant removed from E1 after creation (the mock's refresh-removes-a-method hook).
+  readonly unlisted: Set<string>;
   // The confirm body's return_url wins over the fixture's.
   returnUrl?: string;
   // Set by a confirm; retrieve then reports the same outcome.
@@ -159,6 +171,7 @@ function addPayment(input: NewPayment): Payment {
     currency: input.currency ?? recorded.currency ?? "USD",
     customerId: input.customerId ?? recorded.customer_id ?? null,
     expiresAt: Date.now() + (input.sessionExpiry ?? DEFAULT_SESSION_EXPIRY_SECS) * 1000,
+    unlisted: new Set(),
   };
   payments.set(payment.id, payment);
   return payment;

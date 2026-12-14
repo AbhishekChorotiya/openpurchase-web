@@ -8,11 +8,13 @@ import {
   acsPage,
   ddcPage,
   ddcTimeoutPage,
+  methodChoicePage,
   methodPage,
   pollStatusPage,
   redirectFramePage,
 } from "../mock-pages.ts";
-import { authenticationFailed, succeeded } from "./mock-outcomes.ts";
+import { authenticationFailed, declined, succeeded } from "./mock-outcomes.ts";
+import { paymentElementScenarios } from "./payment-element-scenarios.ts";
 import { sendInvalidReturnUrl } from "./mock-responses.ts";
 import { ddcModes, payments, polls, threeDsInvokeModes } from "./mock-store.ts";
 import type { Outcome, Payment } from "./mock-store.ts";
@@ -113,6 +115,38 @@ export function registerPageRoutes(router: Router): void {
       req.query["outcome"] === "failed" ? authenticationFailed : succeeded,
     ),
   );
+
+  // A non-card method's redirect (payment element scenarios): the page offers the outcomes, the result route settles.
+  router.get("/mock-method", (req, res) => {
+    const payment = mockPayment(req, res, [...paymentElementScenarios.keys()]);
+    if (payment === undefined) return;
+    const type = req.query["type"];
+    if (typeof type !== "string") {
+      res.status(400).type("text").send("Missing type");
+      return;
+    }
+    const query = `payment_id=${encodeURIComponent(payment.id)}`;
+    res.type("html").send(
+      methodChoicePage({
+        type,
+        approveUrl: `/mock-method/result?${query}&outcome=succeeded`,
+        declineUrl: `/mock-method/result?${query}&outcome=failed`,
+      }),
+    );
+  });
+
+  router.get("/mock-method/result", (req, res) => {
+    const payment = mockPayment(req, res, [...paymentElementScenarios.keys()]);
+    if (payment === undefined) return;
+    const isDeclined = req.query["outcome"] === "failed";
+    const target = returnTarget(payment, isDeclined ? "failed" : "succeeded");
+    if (target === undefined) {
+      sendInvalidReturnUrl(res);
+      return;
+    }
+    payment.confirmed = isDeclined ? declined : succeeded;
+    res.redirect(target.href);
+  });
 
   router.get("/mock-redirect-frame", (req, res) => {
     const payment = mockPayment(req, res, ["iframe-redirect"]);

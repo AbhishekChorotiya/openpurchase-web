@@ -21,6 +21,12 @@ const requiresCustomerAction = (nextAction: Record<string, unknown>): Outcome =>
   next_action: nextAction,
 });
 
+export const declined: Outcome = {
+  status: "failed",
+  error_code: "mock_declined",
+  error_message: "The payment was declined",
+};
+
 const redirectOutcome = (pageQuery: string): Outcome =>
   requiresCustomerAction({
     type: "redirect_to_url",
@@ -76,6 +82,13 @@ const ddcOutcome = (payment: Payment, pageQuery: string): Outcome =>
       iframe_url: `${PLAYGROUND_ORIGIN}/mock-ddc?${pageQuery}&mode=${payment.scenario}`,
       timeout_ms: DDC_TIMEOUT_MS,
     },
+  });
+
+/** A non-card confirm of a payment element scenario: the customer is sent to the mock page of the method. */
+export const methodRedirectOutcome = (payment: Payment, methodType: string): Outcome =>
+  requiresCustomerAction({
+    type: "redirect_to_url",
+    redirect_to_url: `${PLAYGROUND_ORIGIN}/mock-method?payment_id=${encodeURIComponent(payment.id)}&type=${encodeURIComponent(methodType)}`,
   });
 
 // The scenario implies the confirm result: the `three-ds` one asks for a customer action.

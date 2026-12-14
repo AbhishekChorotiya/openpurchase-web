@@ -84,3 +84,16 @@ export async function retrieveMockPayment(
 export async function errorOf(response: APIResponse): Promise<MockErrorBody["error"]> {
   return ((await response.json()) as MockErrorBody).error;
 }
+
+/** Removes method types from the payment's E1, as a merchant disabling them while a session is open; the next refresh sees it. */
+export async function unlistMockMethods(
+  request: APIRequestContext,
+  paymentId: string,
+  types: readonly string[],
+): Promise<void> {
+  const response = await request.post(`${BACKEND}/payments/${paymentId}/mock/unlist`, {
+    headers: { "api-key": MOCK_SECRET_KEY },
+    data: { types },
+  });
+  if (!response.ok()) throw new Error(`unlist failed: ${response.status()}`);
+}

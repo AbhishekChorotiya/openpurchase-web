@@ -20,7 +20,9 @@ import {
 } from "./mock-responses.ts";
 import { checkAddressShapes, checkRequiredBilling } from "./mock-billing.ts";
 import { deriveConnectorOnly } from "./derive-config.ts";
-import { outcomeOf, succeeded } from "./mock-outcomes.ts";
+import { checkMethodConfirm } from "./mock-method-oracle.ts";
+import { methodRedirectOutcome, outcomeOf, succeeded } from "./mock-outcomes.ts";
+import { isPaymentElementPayment, paymentElementEligibility } from "./mock-payment-element.ts";
 import {
   addPayment,
   cardsModes,
@@ -28,6 +30,7 @@ import {
   extraScenarios,
   fixtureOfScenario,
   isPaymentExpired,
+  payments,
   pendingPolls,
   polls,
   respond,
@@ -60,6 +63,8 @@ interface SessionTokensBody {
 interface ConfirmBody {
   client_secret?: string;
   payment_method?: string;
+  payment_method_type?: unknown;
+  payment_experience?: unknown;
   payment_method_data?: { card?: unknown; card_token?: { card_cvc?: unknown }; billing?: unknown };
   payment_token?: unknown;
   return_url?: unknown;
@@ -133,6 +138,15 @@ function checkSavedCard(res: Response, payment: Payment, body: ConfirmBody): boo
   return true;
 }
 
+// A non-card method of a payment element scenario: the oracle checks the body, the customer is sent to the method's page.
+function confirmMethod(res: Response, payment: Payment, body: ConfirmBody): void {
+  const type = checkMethodConfirm(res, payment, body as Record<string, unknown>);
+  if (type === undefined || !checkAddressShapes(res, body as Record<string, unknown>)) return;
+  if (typeof body.return_url === "string") payment.returnUrl = body.return_url;
+  if (!isPaymentExpired(payment)) payment.confirmed = methodRedirectOutcome(payment, type);
+  send(res, payment, "payment");
+}
+
 // Returns false after it has answered with an error.
 function checkAuthenticationBody(res: Response, body: AuthenticationBody, isE6: boolean): boolean {
   if (isE6 && body.device_channel !== "BRW") {
@@ -160,6 +174,8 @@ const SDK_CONFIG_SLOW_MS = 3000;
 
 // The recorded E2 lists every connector of the sandbox profile; a scenario serves the subset its card profile has.
 function sdkConfigOf(payment: Payment): Recorded {
+  const pair = paymentElementEligibility(payment);
+  if (pair !== undefined) return pair;
   const recorded = scenarioOf(fixtureOfScenario(payment.scenario)).sdkConfig;
   const connectors = connectorsOfScenario(payment.scenario);
   return connectors === undefined ? recorded : deriveConnectorOnly(recorded, connectors);
@@ -287,6 +303,10 @@ export function registerApiRoutes(router: Router): void {
       fail(res, 422, "IR_06", `Json deserialize error: unknown field \`${unknownKey}\``);
       return;
     }
+    if (method !== "card" && isPaymentElementPayment(payment)) {
+      confirmMethod(res, payment, body);
+      return;
+    }
     const data = body.payment_method_data;
     const isSaved = body.payment_token !== undefined;
     const hasNewCard = typeof data?.card === "object" && data.card !== null;
@@ -301,6 +321,27 @@ export function registerApiRoutes(router: Router): void {
     if (typeof returnUrl === "string") payment.returnUrl = returnUrl;
     if (!isPaymentExpired(payment)) payment.confirmed = outcomeOf(payment);
     send(res, payment, "payment");
+  });
+
+  // The mock's hook to remove method types from the payment's E1 (a merchant disabling a method while a session is open).
+  router.post("/payments/:id/mock/unlist", (req, res) => {
+    if (req.get("api-key") !== MOCK_SECRET_KEY) {
+      invalidApiKey(res);
+      return;
+    }
+    const payment = payments.get(req.params.id);
+    const { types } = (req.body ?? {}) as { types?: unknown };
+    if (payment === undefined || !isPaymentElementPayment(payment)) {
+      fail(res, 404, "HE_02", "Payment does not exist in our records");
+      return;
+    }
+    if (!Array.isArray(types) || !types.every((type) => typeof type === "string")) {
+      missingParam(res, "types");
+      return;
+    }
+    payment.unlisted.clear();
+    for (const type of types) payment.unlisted.add(type);
+    res.sendStatus(204);
   });
 
   // E6: a challenged payment gets the ACS page (another origin); the others are frictionless.

@@ -85,3 +85,20 @@ export function redirectFramePage(returnUrl: string): string {
     `<p>Redirecting.</p>${postToParent({ openurl_if_required: returnUrl })}`,
   );
 }
+
+export interface MethodPageInput {
+  /** The method's wire type, shown as the page's title. */
+  readonly type: string;
+  readonly approveUrl: string;
+  readonly declineUrl: string;
+}
+
+// The page a non-card method redirects to: two links that finish the payment, so a test chooses the outcome.
+export function methodChoicePage(input: MethodPageInput): string {
+  const link = (url: string, label: string): string =>
+    `<p><a href="${escapeHtml(url)}">${label}</a></p>`;
+  return page(
+    `mock ${input.type}`,
+    `<h1>Mock ${escapeHtml(input.type)}</h1>${link(input.approveUrl, "Approve payment")}${link(input.declineUrl, "Decline payment")}`,
+  );
+}

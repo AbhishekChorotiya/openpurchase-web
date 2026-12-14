@@ -9,6 +9,13 @@ import { elements, input, setValue, show, showIn, value } from "./dom.js";
 import { createPayment, getBackends, seedSavedCard } from "./merchant-api.js";
 import type { BackendName, Backends } from "./merchant-api.js";
 import { destroyNewCard, mountNewCard } from "./new-card.js";
+import {
+  collapsePaymentElement,
+  destroyPaymentElement,
+  isPaymentMode,
+  mountPaymentElement,
+  paymentConfirmParams,
+} from "./payment-element.js";
 import { handleReturnFromRedirect } from "./return-flow.js";
 import { clearEventsLog, watchSession } from "./session-events.js";
 import { clearSavedSelection, destroyCvc, renderSaved, savedConfirmParams } from "./saved-cards.js";
@@ -29,6 +36,9 @@ const {
   splitBlock,
   combinedBlock,
   savedBlock,
+  paymentBlock,
+  payPayment,
+  paymentCollapse,
   paySaved,
   refreshButton,
   seedButton,
@@ -137,19 +147,27 @@ const isSavedMode = (): boolean => modeSelect?.value === "saved";
 
 const updateMode = (): void => {
   const mode = modeSelect?.value ?? "card";
-  if (newCardBlock) newCardBlock.hidden = mode === "saved";
+  if (newCardBlock) newCardBlock.hidden = mode === "saved" || mode === "payment";
+  if (paymentBlock) paymentBlock.hidden = mode !== "payment";
   if (savedBlock) savedBlock.hidden = mode !== "saved";
   if (splitBlock) splitBlock.hidden = mode !== "split";
   if (combinedBlock) combinedBlock.hidden = mode !== "card";
 };
 
+const showBillingSection = (isShown: boolean): void => {
+  if (elements.billingSection) elements.billingSection.hidden = !isShown;
+};
+
 const mountPayment = (next: PaymentSession): void => {
   updateMode();
   if (isAddressUi()) mountAddress(next);
+  // The payment element shows each method's fields itself, so the headless form has no place beside it.
+  else if (isPaymentMode()) showBillingSection(false);
   else startBilling(next);
   if (billingUi) billingUi.disabled = true;
   if (modeSelect) modeSelect.disabled = true;
-  if (isSavedMode()) renderSaved(next);
+  if (isPaymentMode()) mountPaymentElement(next);
+  else if (isSavedMode()) renderSaved(next);
   else mountNewCard(next);
   unsubscribeMethods = next.on("paymentmethodschange", () => {
     if (isSavedMode()) renderSaved(next);
@@ -163,6 +181,7 @@ const teardownCard = (): void => {
   destroyAddress();
   if (billingUi) billingUi.disabled = false;
   destroyNewCard();
+  destroyPaymentElement();
   destroyCvc();
   unsubscribeMethods?.();
   unsubscribeMethods = undefined;
@@ -174,7 +193,7 @@ const teardownCard = (): void => {
 };
 
 // The saved card's params in saved mode; undefined confirms the mounted new card.
-const confirmParams = () => (isSavedMode() ? savedConfirmParams() : undefined);
+const confirmParams = () => (isSavedMode() ? savedConfirmParams() : paymentConfirmParams());
 
 const pay = async (button: HTMLButtonElement | null): Promise<void> => {
   if (!session) return;
@@ -201,6 +220,12 @@ const pay = async (button: HTMLButtonElement | null): Promise<void> => {
 payButton?.addEventListener("click", () => {
   void pay(payButton);
 });
+
+payPayment?.addEventListener("click", () => {
+  void pay(payPayment);
+});
+
+paymentCollapse?.addEventListener("click", collapsePaymentElement);
 
 paySaved?.addEventListener("click", () => {
   void pay(paySaved);

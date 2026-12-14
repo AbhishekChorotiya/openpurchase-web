@@ -23,11 +23,14 @@ export type MockScenario =
   | "billing-required-customer"
   | "billing-required-root-email"
   | "billing-required-multi"
-  | "billing-required-saved";
+  | "billing-required-saved"
+  | "payment-element"
+  | "payment-element-saved"
+  | "payment-element-unlisted";
 
 export interface StartOptions {
   readonly scenario: MockScenario;
-  readonly mode?: "card" | "split" | "saved";
+  readonly mode?: "card" | "split" | "saved" | "payment";
   readonly locale?: "en" | "ar";
   readonly appearance?: string;
   /** False unchecks "Demo values", so the billing form starts empty and the test types its own. */
@@ -36,6 +39,10 @@ export interface StartOptions {
   readonly billingUi?: "headless" | "address";
   /** The address element's `defaultValues`, by field id (the address billing UI only). */
   readonly addressDefaults?: Readonly<Record<string, string>>;
+  /** The payment element's creation options (the "payment" mode). */
+  readonly paymentOptions?: Readonly<Record<string, unknown>>;
+  /** The payment element pays with the card panel named by the page (`confirm({ paymentMethod: { type: "card" } })`). */
+  readonly namesCard?: boolean;
   readonly customerId?: string;
   /** Seconds until the mock payment expires. */
   readonly sessionExpiry?: number;
@@ -70,6 +77,10 @@ export async function startSession(page: Page, options: StartOptions): Promise<v
   if (options.appearance !== undefined) {
     await page.locator("#appearance-json").fill(options.appearance);
   }
+  if (options.paymentOptions !== undefined) {
+    await page.locator("#payment-options").fill(JSON.stringify(options.paymentOptions));
+  }
+  if (options.namesCard === true) await page.locator("#payment-confirm").selectOption("card");
   if (options.billingUi !== undefined) {
     await page.locator("#billing-ui").selectOption(options.billingUi);
   }
@@ -83,6 +94,9 @@ export async function startSession(page: Page, options: StartOptions): Promise<v
 
 /** The combined card element's frame. */
 export const cardFrame = (page: Page): FrameLocator => page.frameLocator("#card iframe");
+
+/** The payment element's frame. */
+export const paymentFrame = (page: Page): FrameLocator => page.frameLocator("#payment iframe");
 
 /** The address element's frame; its title is localized. */
 export const addressFrame = (page: Page, title = "Billing address"): FrameLocator =>

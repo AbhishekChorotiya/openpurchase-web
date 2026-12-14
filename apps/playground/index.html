@@ -67,6 +67,15 @@
                 billing-required-saved (saved card, cybersource)
               </option>
               <option value="eur">eur</option>
+              <option value="payment-element">
+                payment-element (nine methods, one consistent E1/E2 pair)
+              </option>
+              <option value="payment-element-saved">
+                payment-element-saved (plus saved cards)
+              </option>
+              <option value="payment-element-unlisted">
+                payment-element-unlisted (E1 lists afterpay_clearpay, E2 does not)
+              </option>
               <option value="succeeded">succeeded</option>
               <option value="expired">expired</option>
             </select>
@@ -139,6 +148,22 @@
               <option value="card">combined card element</option>
               <option value="split">split fields</option>
               <option value="saved">saved cards</option>
+              <option value="payment">payment element</option>
+            </select>
+          </label>
+        </p>
+        <p>
+          <label>
+            Payment element options (JSON)
+            <input type="text" id="payment-options" placeholder='{"layout":"accordion"}' />
+          </label>
+        </p>
+        <p>
+          <label>
+            Payment element pays with
+            <select id="payment-confirm">
+              <option value="">what the element shows (confirm())</option>
+              <option value="card">the card panel, named by the page (type: card)</option>
             </select>
           </label>
         </p>
@@ -214,6 +239,14 @@
           <div id="address"></div>
           <pre id="address-events" aria-live="polite"></pre>
         </section>
+        <div id="payment-block" hidden>
+          <div id="payment"></div>
+          <pre id="payment-events" aria-live="polite"></pre>
+          <p>
+            <button type="button" id="pay-payment">Pay (session.confirm())</button>
+            <button type="button" id="payment-collapse">collapse()</button>
+          </p>
+        </div>
         <div id="new-card-block">
           <div id="combined-block">
             <div id="card"></div>

@@ -2,6 +2,7 @@
 import type { Request, Response } from "express";
 
 import { MOCK_PUBLISHABLE_KEY } from "../playground-constants.ts";
+import { paymentElementListing } from "./mock-payment-element.ts";
 import {
   fixtureOfScenario,
   isPaymentExpired,
@@ -68,11 +69,13 @@ export function findPayment(
 
 export function send(res: Response, payment: Payment | undefined, call: keyof Scenario): void {
   if (payment === undefined) return;
+  const scenario = scenarioOf(fixtureOfScenario(payment.scenario));
+  const recorded =
+    call === "paymentMethods"
+      ? (paymentElementListing(payment) ?? scenario.paymentMethods)
+      : scenario[call];
   const { status, body } = isPaymentExpired(payment)
     ? expired
-    : withOutcome(
-        respond(scenarioOf(fixtureOfScenario(payment.scenario))[call], payment),
-        payment.confirmed,
-      );
+    : withOutcome(respond(recorded, payment), payment.confirmed);
   res.status(status).json(body);
 }
