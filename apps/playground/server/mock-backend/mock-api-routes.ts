@@ -58,7 +58,19 @@ interface CreatePaymentBody {
 interface SessionTokensBody {
   payment_id?: string;
   client_secret?: string;
+  wallets?: unknown;
 }
+
+interface PostSessionTokensBody {
+  client_secret?: string;
+  payment_method?: unknown;
+  payment_method_type?: unknown;
+}
+
+const postSessionWallets = ["paypal"];
+
+// A fake PayPal order id; the mock never talks to PayPal.
+const MOCK_PAYPAL_ORDER_ID = "MOCKPAYPALORDER0001";
 
 interface ConfirmBody {
   client_secret?: string;
@@ -200,6 +212,21 @@ function sendSdkConfig(res: Response, payment: Payment): void {
   }
 }
 
+const isIdList = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === "string");
+
+// An empty list asks for every wallet of the profile, like the backend.
+function filterWallets(body: Recorded["body"], wallets: string[] | undefined): Recorded["body"] {
+  const tokens = body["session_token"];
+  if (!Array.isArray(tokens) || wallets === undefined || wallets.length === 0) return body;
+  return {
+    ...body,
+    session_token: tokens.filter((entry: { wallet_name?: string }) =>
+      wallets.includes(entry.wallet_name ?? ""),
+    ),
+  };
+}
+
 const newPaymentId = (): string => `pay_${randomBytes(10).toString("hex")}`;
 
 export function registerApiRoutes(router: Router): void {
@@ -272,7 +299,41 @@ export function registerApiRoutes(router: Router): void {
   router.post("/payments/session_tokens", (req, res) => {
     const { payment_id: paymentId = "", client_secret: clientSecret } = (req.body ??
       {}) as SessionTokensBody;
-    send(res, findPayment(req, res, paymentId, clientSecret), "sessionTokens");
+    const payment = findPayment(req, res, paymentId, clientSecret);
+    if (payment === undefined) return;
+    const { wallets } = (req.body ?? {}) as SessionTokensBody;
+    if (!isIdList(wallets)) {
+      missingParam(res, "wallets");
+      return;
+    }
+    send(res, payment, "sessionTokens", (body) => filterWallets(body, wallets));
+  });
+
+  // E9: the order a wallet sheet needs before it can open (PayPal), as an `invoke_sdk_client` next action.
+  router.post("/payments/:id/post_session_tokens", (req, res) => {
+    const body = (req.body ?? {}) as PostSessionTokensBody;
+    const payment = findPayment(req, res, req.params.id, body.client_secret);
+    if (payment === undefined) return;
+    if (
+      body.payment_method !== "wallet" ||
+      typeof body.payment_method_type !== "string" ||
+      !postSessionWallets.includes(body.payment_method_type)
+    ) {
+      missingParam(res, "payment_method_type");
+      return;
+    }
+    if (isPaymentExpired(payment)) {
+      sendExpired(res);
+      return;
+    }
+    res.json({
+      payment_id: payment.id,
+      status: "requires_confirmation",
+      next_action: {
+        type: "invoke_sdk_client",
+        next_action_data: { next_action: "confirm", order_id: MOCK_PAYPAL_ORDER_ID },
+      },
+    });
   });
 
   router.get("/v1/sdk/configs/:platform/sdk_config.json", (req, res) => {

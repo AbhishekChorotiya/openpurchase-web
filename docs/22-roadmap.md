@@ -107,10 +107,23 @@ Not part of M2 (they do not block the M2 exit, which is about forms and payment 
 - Exit evidence when it is scheduled: mock scenarios per view type, Playwright per view, a merchant-presented flow test, and `next_action.unsupported` telemetry no longer firing for the nine that are not M3-dependent.
 
 ## M3 · Wallets + express checkout
-- [ ] Provider framework; Apple Pay, Google Pay, PayPal; E3/E9/E10.
-- [ ] Express checkout element; events; amount integrity.
-- [ ] Headless wallet bridge (`session.wallets`).
-- **Exit:** the three P0 wallets in the element and headless.
+
+Owner decisions of 2026-12-15:
+- **Isolated wallet frame:** Google Pay and PayPal code runs only in a dedicated wallet frame with no card inputs, reaching the rest of the SDK only over our message link. Opaque-origin sandbox or a separate wallet origin is decided by a Wave 0 spike. A wallet that cannot run framed comes back to the owner before any merchant-page loading.
+- **Loader:** limit raised from 20 to 22 kB (ADR-040), wallet code in one self-contained `loader/wallets/` module so it can later be lazy-loaded. `merchantOrigin` is dropped; `x-merchant-domain` comes from `boot.hostOrigin`.
+- **No own-button (headless) wallets:** wallets only through the express checkout element and the payment element. "Headless" means confirming an already-saved Apple Pay or Google Pay method through the saved-method confirm; step 1 found M2 does not cover it (saved reader drops non-card rows, confirm input is `savedCard` only).
+- **Fixed shipping only:** no shipping events, no repricing, no `calculate_tax` (E10).
+- **Charge total:** the sheet total is the backend charge total (`net_amount`, from the payment reader), never E3's amount; unavailable (fail closed) when it cannot be determined or a surcharge applies. Backend issues are worked around, not written up.
+
+Step order: 1 wire layer, 2 express frame + Google Pay end to end, 3 Apple Pay, 4 PayPal, 5 payment element wallet row, 6 React, docs, exit.
+
+- [x] Step 1, wire layer: **built, pending review.** E3/E9 endpoints, readers, gateway methods, headers (`x-merchant-domain` from `hostOrigin`), charge total fields, contract checks, playground mock routes (E3 honours `wallets`, E9 returns a fake PayPal order id). Not yet: `hostOrigin` passed into core's `client` by the web side; saved wallet methods.
+- [ ] Step 2, express frame + Google Pay.
+- [ ] Step 3, Apple Pay (Safari 17+).
+- [ ] Step 4, PayPal.
+- [ ] Step 5, payment element wallet row.
+- [ ] Step 6, React, docs, exit.
+- **Exit:** the three P0 wallets in the express checkout element and the payment element where the browser supports them; saved Apple Pay and Google Pay methods through the saved-method confirm. Real-device and sandbox items not run are listed here as unverified.
 
 ## M4 · Tokenization + v2
 - [ ] v2 gateway, `clientAuthV2`; `initPaymentMethodSession` + `tokenize`; v2 `required_fields` source.

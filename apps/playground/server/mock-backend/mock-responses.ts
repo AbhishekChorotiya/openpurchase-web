@@ -67,7 +67,12 @@ export function findPayment(
   return payment;
 }
 
-export function send(res: Response, payment: Payment | undefined, call: keyof Scenario): void {
+export function send(
+  res: Response,
+  payment: Payment | undefined,
+  call: keyof Scenario,
+  shape: (body: Recorded["body"]) => Recorded["body"] = (body) => body,
+): void {
   if (payment === undefined) return;
   const scenario = scenarioOf(fixtureOfScenario(payment.scenario));
   const recorded =
@@ -77,5 +82,5 @@ export function send(res: Response, payment: Payment | undefined, call: keyof Sc
   const { status, body } = isPaymentExpired(payment)
     ? expired
     : withOutcome(respond(recorded, payment), payment.confirmed);
-  res.status(status).json(body);
+  res.status(status).json(status === 200 ? shape(body) : body);
 }

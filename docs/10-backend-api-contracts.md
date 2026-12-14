@@ -44,7 +44,7 @@ The strategy comes from the credential type. When the merchant passes `sdkAuthor
 | `X-Client-Source` | `hyperswitch-web` / `hyperswitch-rn` | all | stored on the attempt (`client_source`). Headless is not a separate source (doc 25 §2); the surface is reported in telemetry (`openpurchase.surface`) |
 | `x-client-platform` | `web` | all | **Session tokens:** decides the Apple Pay flow (`Web` → server creates the merchant session); **Samsung Pay** requires `x-merchant-domain` when `web` |
 | `x-browser-name` | `Safari` / `Chrome` / … | all | Apple Pay session flow selection (`session_flow.rs`) |
-| `x-merchant-domain` | host page `location.hostname` (from boot params) | `POST /payments/session_tokens` | Apple Pay merchant validation domain; Samsung Pay domain |
+| `x-merchant-domain` | hostname of the boot `hostOrigin` (core `hostnameOfOrigin`; http(s) origins with DNS or IPv4 hosts only, anything else drops the header) | E3 and E9 only | Apple Pay merchant validation domain; Samsung Pay domain. Without it the backend uses the domain configured for the merchant. **Framed-checkout caveat:** `hostOrigin` is the page that hosts the SDK frames; if the merchant frames the whole checkout, it is the framing page's origin as the loader saw it, which may not be the domain registered with Apple. A merchant override option is deferred |
 | `X-Payment-Confirm-Source` | `sdk` | confirm | `payment_confirm_source` (`PaymentSource::Sdk`) |
 | `X-Profile-Id` | profile id | v2 only | required by v2 client auth |
 
@@ -58,14 +58,14 @@ Header spellings match the constants in `router/src/lib.rs` (`headers::*`). The 
 |---|---|---|---|---|
 | E1 | Payment-method list + intent data | `GET /payments/{payment_id}/client` | `publishableKeyV1` (query `client_secret`) / `sdkAuthorization` | session init, `refresh()` |
 | E2 | SDK config (Superposition) | `GET /v1/sdk/configs/web/sdk_config.json` | same (query `client_secret` when no sdkAuthorization) | session init, and `refresh()` from M2 (restarts the E2 slot beside E1) |
-| E3 | Wallet session tokens | `POST /payments/session_tokens` | same | session init when the list has a wallet that needs a token; at click for delayed tokens |
+| E3 | Wallet session tokens (built in core, M3 step 1) | `POST /payments/session_tokens` | same | before a wallet element renders; never retried (`isIdempotent` false), 20 s timeout |
 | E4 | Confirm | `POST /payments/{payment_id}/confirm` | same | `confirm()` |
 | E5 | Retrieve | `GET /payments/{payment_id}?client_secret=&force_sync=` | same | reconciliation, polling, `retrievePayment()` |
 | E6 | External 3DS authentication (implemented) | `POST /payments/{payment_id}/3ds/authentication` | same | `three_ds_invoke` |
 | E7 | Complete authorize (implemented) | `POST /payments/{payment_id}/complete_authorize` | same | `invoke_hidden_iframe` |
 | E8 | Poll status (implemented) | `GET /poll/status/{poll_id}` | `api-key` / `Authorization` (no client secret) | 3DS polling |
-| E9 | Post session tokens | `POST /payments/{payment_id}/post_session_tokens` | same | PayPal SDK flow (`sdk_next_action = post_session_tokens`) |
-| E10 | Tax calculation | `POST /payments/{payment_id}/calculate_tax` | same | wallet shipping address change when `is_tax_calculation_enabled` |
+| E9 | Post session tokens (built in core, M3 step 1) | `POST /payments/{payment_id}/post_session_tokens` | same | PayPal SDK flow (`sdk_next_action = post_session_tokens`); never retried, 30 s timeout |
+| E10 | Tax calculation (not built; cut from M3, fixed shipping only) | `POST /payments/{payment_id}/calculate_tax` | same | wallet shipping address change when `is_tax_calculation_enabled` |
 | E11 | Eligibility | `POST /payments/{payment_id}/eligibility` | same | P1: card BIN typed (surcharge, offers, blocks) or `sdk_next_action = eligibility_check` |
 | E12 | BIN info | `GET /cards/{bin}?client_secret=` | same | P1: co-badged network choice |
 
@@ -145,17 +145,31 @@ Response `SuperPositionConfigResponse { raw_configs { contexts, overrides, defau
 
 ### E3 · `POST /payments/session_tokens`
 
+Backend facts are pinned to commit `c3d1914ec8` (C4).
+
 ```ts
 interface PaymentsSessionRequestWire {
   payment_id: string;
-  client_secret: string;                 // omitted with sdkAuthorization
-  wallets: PaymentMethodTypeWire[];      // only wallets present in E1 and allowed by merchant options
-  merchant_connector_details?: never;    // never sent from client
+  client_secret: string;                 // added by the API client; omitted with sdkAuthorization
+  wallets: string[];                     // empty asks for every wallet of the profile
 }
-// Headers: + x-merchant-domain, x-client-platform: web, x-browser-name
+// Headers: + x-merchant-domain (E3 and E9 only), x-client-platform: web, x-browser-name (omitted when the browser is unknown)
 ```
 
-Response: `{ payment_id, client_secret, session_token: SessionTokenWire[], vault_details? }`. `SessionTokenWire` is tagged by `wallet_name` ([12 §4](./12-wallets-and-express-checkout.md#4-wallet-details-backend-contracts)). `no_session_token_received` means "wallet unavailable".
+The request has no `delayed_session_token` field and no `deny_unknown_fields`, so the SDK does not send it (the old SDK and the playground capture script do, and it is ignored). `merchant_connector_details` is never sent.
+
+Response: `{ payment_id, client_secret, session_token: SessionTokenWire[], vault_details? }`. `SessionTokenWire` is tagged by `wallet_name` ([12 §4](./12-wallets-and-express-checkout.md#4-wallet-details-backend-contracts)). The reader (`api/readers/session-tokens.ts`):
+
+- Reads each entry on its own: a wallet the backend defines but M3 does not support (`samsung_pay`, `klarna`, `open_banking`, `paze`, `click_to_pay`, `amazon_pay`) is dropped silently; any other unknown wallet is dropped and reported as `unknown_value`; a malformed entry is dropped and reported as `schema_mismatch` (path only). Neither affects the other entries. At most 32 entries.
+- **One entry per (connector, wallet)**, all kept and sorted by connector name, then wallet, so the response order never matters (C7). The choice of which connector to use is made by the consumer on that order, so it is deterministic.
+- Apple Pay keeps the merchant session and the payment request as sent. Google Pay has two untagged variants: the full sheet (kept with its snake_case keys; secrets, connector and next action stay out) and the delayed marker (unavailable, `delayed_session`).
+- PayPal's `session_token` is the **client id**, not a token; it is exposed as `clientId` with currency and intent.
+- `no_session_token_received` is an unavailable entry with no wallet. Other unavailable reasons: `delayed_session`, `eligibility_check`, `denied`, `third_party_sdk`, `incomplete`, `unsupported_next_action`.
+- **The E3 total is the intent amount only** (no shipping, tax or surcharge). The SDK never shows it: the sheet total comes from the charge total instead (decision 5, below).
+
+**Charge total.** The payment reader (E1, E4, E5 responses) now reads, into optional `PaymentUpdate` fields, non-negative safe integers (a malformed value is dropped, never failing a confirm or retrieve): `netAmount` (`net_amount`, always present on v1: amount + shipping + order tax + surcharge; `amount` is the order amount only), `shippingCost`, `orderTaxAmount` (the backend falls back to the intent's tax details), `surchargeAmount` and `surchargeTaxAmount` (from `surcharge_details`). Nothing consumes them yet. The recorded playground retrieve fixture has `net_amount` 6540 and null for the rest. **Unverified:** non-null values on the sandbox. A wallet sheet must fail closed (`unavailable`) when the true total cannot be determined or a surcharge applies. The total is a client-side display guarantee, not a server check.
+
+**Open fact:** `calculate_tax` (E10) with tax disabled is not called in M3.
 
 ### E4 · `POST /payments/{payment_id}/confirm`
 
@@ -240,7 +254,7 @@ Response `PaymentsExternalAuthenticationResponse` ([11 §5](./11-payment-flow-an
 { "client_secret": "…", "payment_method_type": "paypal", "payment_method": "wallet" }
 ```
 
-Response `{ payment_id, next_action, status }`.
+`payment_id` is in the path; headers as for E3 (`x-merchant-domain` included). Response `{ payment_id, status, next_action }`. The real shape, verified in backend source at `c3d1914ec8`, is `next_action: { type: "invoke_sdk_client", next_action_data: { next_action, order_id } }`. The field is `next_action_data`, not `invoke_sdk_client.order_id`. The reader returns `{ status, nextAction?, orderId? }`. The playground mock answers with a fake PayPal order id.
 
 ### E10 · Calculate tax
 

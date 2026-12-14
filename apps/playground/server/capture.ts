@@ -177,7 +177,6 @@ async function fetchResponses(
         payment_id: paymentId,
         client_secret: clientSecret,
         wallets: [],
-        delayed_session_token: false,
       }),
     }),
     "payment-methods": await call(`/payments/${paymentId}/client${query}`, {
