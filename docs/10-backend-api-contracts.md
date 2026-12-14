@@ -355,11 +355,11 @@ The owner runs these in the playground against the sandbox backend (`apps/playgr
 
 | Run | Date | Profile | Connector | Method | Body keys sent | Result |
 |---|---|---|---|---|---|---|
-| S1 Stripe card through the payment element | | | | | | |
-| S2 One redirect method the profile lists, end to end | | | | | | |
-| S3 Billing-required connector paid with the address element | | | | | | |
-| S4 Saved card on a billing-required profile, address empty, then filled | | | | | | |
-| S5 Save consent ticked, and the methods that do and do not send `payment_experience` | | | | | | |
+| S1 Stripe card through the payment element | 2026-12-15 | sandbox (playground keys) | profile routing | card 4242, USD, no 3DS, full billing in the payment element (the profile's connectors require it; US state list) | SDK default | `succeeded` |
+| S2 One redirect method the profile lists, end to end | 2026-12-15 | sandbox (playground keys) | Stripe (Klarna playground) | klarna, USD, email + country | with `payment_experience: redirect_to_url` | redirect via Hyperswitch to Klarna, Pay in 4, back to the merchant page: `succeeded`; the secret was removed from the return URL |
+| S3 Billing-required connector paid with the address element | 2026-12-15 | sandbox (playground keys) | profile routing | card 4242, combined card element + address element (billing ui `address`) | SDK default | address empty: refused before any request, `field_required` `billing.address.first_name`; address filled: `succeeded` |
+| S4 Saved card on a billing-required profile, address empty, then filled | 2026-12-15 | sandbox (playground keys) | — | blocked | — | **blocked by the sandbox**: for any payment with a `customer_id` (seeded `playground_customer` or a new customer), `GET /payments/{id}/client` answers 500 `HE_00` (request id `01a27657-e949-7bf2-b227-c42f6eaea621`); `GET /account/payment_methods` and `GET /customers/payment_methods` answer 200 for the same payment. The same E1 call worked for customers when the `customer` fixture was recorded (2026-12-12). The SDK reports it as retryable `internal_error` with the request id |
+| S5 Save consent ticked, and the methods that do and do not send `payment_experience` | 2026-12-15 | sandbox (playground keys) | — | blocked | — | blocked like S4 (needs a customer payment); the `payment_experience` half is answered by S2 for klarna |
 | S6 E2 `bank_name` dropdown against E1 `bank_names` (iDEAL, EPS) | | | | | | |
 
 Open request facts these runs answer (the mock accepts every body, so none is verified against the backend yet):

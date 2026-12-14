@@ -87,10 +87,10 @@ CI evidence (agents; ticked only from green logs of the final tree): the nine me
 
 Owner sandbox runs (agents never run them; record results in [10 §4.5](./10-backend-api-contracts.md#45-sandbox-results-m2-exit-owner-runs); do not tick from CI):
 
-- [ ] **S1 (blocking):** a Stripe card through the payment element succeeds; the request body is accepted.
-- [ ] **S2 (blocking):** one redirect method the profile lists (Klarna or iDEAL) goes end to end and back to the return page; settles `payment_experience` and `payment_method_type` for that method.
-- [ ] **S3 (blocking):** a billing-required card connector (Cybersource, Adyen or Bambora profile) is paid with the address element.
-- [ ] **S4 and S5 (blocking):** a saved card on a billing-required profile with the address empty, then filled (the ADR-041 exit criterion: if the backend refuses it, flip `isEnforced` and add the e2e; if it accepts, keep it off and record), and save-consent acceptance (`payment-and-save`).
+- [x] **S1 (blocking, passed 2026-12-15):** a Stripe card through the payment element succeeds; the request body is accepted.
+- [x] **S2 (blocking, passed 2026-12-15 with Klarna):** one redirect method the profile lists (Klarna or iDEAL) goes end to end and back to the return page; settles `payment_experience` and `payment_method_type` for that method.
+- [x] **S3 (blocking, passed 2026-12-15):** a billing-required card connector (Cybersource, Adyen or Bambora profile) is paid with the address element.
+- [ ] **S4 and S5 (blocking; blocked by a sandbox 500 on `GET /payments/{id}/client` for customer payments, doc 10 §4.5):** a saved card on a billing-required profile with the address empty, then filled (the ADR-041 exit criterion: if the backend refuses it, flip `isEnforced` and add the e2e; if it accepts, keep it off and record), and save-consent acceptance (`payment-and-save`).
 - [ ] **S6 (open, not blocking):** E2 `bank_name` dropdown against E1 `bank_names` for iDEAL and EPS.
 
 The M2 exit statement is written only after S1, S2, S3 and S4/S5 are recorded and CI is green. A headless sandbox run is not required; headless billing is covered on the mock and the recorded config.
