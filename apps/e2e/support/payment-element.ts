@@ -120,7 +120,14 @@ async function fillField(frame: FrameLocator, { id, kind }: RenderedField): Prom
  * Fills every field the open method asks for that has a value here (and its bank). Countries go first because a state
  * is a text input until its country's list loads, then a select.
  */
+/** Waits until the open method panel's form has loaded: it loads after the panel opens, slowly on CI. */
+export async function methodFormSettled(frame: FrameLocator): Promise<void> {
+  await expect(frame.locator('[aria-busy="false"]').first()).toBeVisible();
+  await expect(frame.locator('[aria-busy="true"]')).toHaveCount(0);
+}
+
 export async function fillMethod(frame: FrameLocator): Promise<void> {
+  await methodFormSettled(frame);
   const fields = await renderedFields(frame);
   for (const field of fields.filter((entry) => entry.kind === "country")) {
     await fillField(frame, field);

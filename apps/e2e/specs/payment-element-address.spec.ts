@@ -7,6 +7,7 @@ import { fillCombinedCard } from "../support/card.js";
 import {
   at,
   choose,
+  methodFormSettled,
   METHODS,
   payAndReturn,
   renderedIds,
@@ -28,6 +29,7 @@ test("every id is rendered by one frame only", async ({ page }) => {
   const address = await renderedIds(addressFrame(page));
   for (const label of ["Card", ...Object.values(METHODS)]) {
     await choose(paymentFrame(page), "tabs", label);
+    await methodFormSettled(paymentFrame(page));
     const own = await renderedIds(paymentFrame(page));
     expect(
       own.filter((id) => address.includes(id)),
@@ -130,6 +132,7 @@ test("a new card is validated with the address element: blank address refuses, f
 test("without an address element the payment element renders every id itself", async ({ page }) => {
   await startPayment(page, "tabs");
   await choose(paymentFrame(page), "tabs", "KNET");
+  await methodFormSettled(paymentFrame(page));
   const ids = await renderedIds(paymentFrame(page));
   expect(ids).toEqual(
     expect.arrayContaining(["billing.address.first_name", "email", "billing.phone.number"]),
