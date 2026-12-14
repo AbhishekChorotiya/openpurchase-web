@@ -172,12 +172,12 @@ Response: `{ payment_id, client_secret, session_token: SessionTokenWire[], vault
 | Field | When | Source |
 |---|---|---|
 | `client_secret` | `publishableKeyV1` strategy | the API client adds it from the credential (no contributor) |
-| `payment_method` | always | selected method (`card`, `wallet`, `bank_redirect`, …); M1: hard-coded `card` in `base` |
-| `payment_method_type` | saved card when the wire type is known (the saved list's `payment_method_type`, kept privately); never for new cards (see note) | selected type |
-| `payment_method_data` | new method | builder per PM + form patch (§4.1) |
+| `payment_method` | always | the selected method's family: `card` for a card, saved or new, else the registry row's `category` (`bank_redirect`, `pay_later`, `wallet`, `card_redirect`), written by `base` (M2 step 4) |
+| `payment_method_type` | saved card when the wire type is known (the saved list's `payment_method_type`, kept privately); a non-card method: the registry row's `type`; never for new cards (see note) | `base` is the single writer (M2 step 4) |
+| `payment_method_data` | new method | `newCard`, `savedCard` or `methodBody` (the registry row's skeleton, for example `{ bank_redirect: { ideal: {} } }`) + `formPatch` (§4.1); the contributors share the key through a deep merge |
 | `payment_token` | saved method | `SavedPaymentMethod.id` |
 | `payment_method_data.card_token.card_cvc` | saved card and `requires_cvv` | secure `cardCvc` field (`CardToken` struct; also accepts `card_holder_name`) |
-| `payment_experience` | when the method has more than one experience | chosen experience (e.g. `invoke_sdk_client` for PayPal SDK, `redirect_to_url`) |
+| `payment_experience` | only for the registry rows with `sendExperience`: `klarna`, `afterpay_clearpay` and `paypal` (what the old SDK sends; B4); never for a card, a saved card or the other six methods | `paymentExperience` contributor: `redirect_to_url`. The rule was "when the method has more than one experience" before M2 step 4; it is widened or narrowed per row only after a sandbox run (doc 22) |
 | `payment_method_data.billing` (`address`, `phone`, `email`) | the form config requires billing fields (M2 step 1: card, new and saved) | `formPatch` contributor; the write path is the config's own ([24 §7](./24-form-builder.md#7-writing-values-to-the-request)) |
 | `billing` (top level) | **never sent**; collected billing goes inside `payment_method_data.billing` | – |
 | `shipping` | the form config requires shipping fields, a wallet supplied a shipping contact, or `confirm({ shipping })` | `formPatch` / wallet |
@@ -198,7 +198,7 @@ Response: `{ payment_id, client_secret, session_token: SessionTokenWire[], vault
 
 > Note: the ReScript SDK sent `customer_id`, `setup_future_usage: off_session`, `mandate_data` and `payment_type` from the client. This SDK does not send `customer_id`, `setup_future_usage` or `payment_type`: confirm reads them from the intent (`payment_intent.setup_future_usage = request.setup_future_usage.or(payment_intent.setup_future_usage)`), and `payment_type` is not read from the confirm request at all. `mandate_data` is sent only in the minimal form of §4.4.
 
-**Built so far (M1 step 1, M2 step 1):** the contributors in `core/api/requests/confirm/contributors/` are `base`, `newCard` (adds `card_holder_name` when the name element is mounted), `savedCard`, `formPatch` (M2 step 1: builds the nested form object from `ConfirmRequestInput.form`, whose writes are `Sensitive`, and re-checks every target with the builder's `isAllowedWritePath`), `customerAcceptance` and `mandateConsent`. A top-level key written by two contributors still throws, unless both list it in `ConfirmContributor.mergeKeys`; `newCard`, `savedCard` and `formPatch` list `payment_method_data`, and the merge is one level deep (a duplicate at the second level throws). `saveConsentChecked` is always false in M1. An allowlist test and an acceptance table test cover this section. A saved card sends `payment_token` and, only when `requires_cvv`, `payment_method_data.card_token.card_cvc`.
+**Built so far (M1 step 1, M2 steps 1 and 4):** the contributors in `core/api/requests/confirm/contributors/` are `base`, `newCard` (adds `card_holder_name` when the name element is mounted), `savedCard`, `methodBody` (M2 step 4: the registry row's `payment_method_data` skeleton for a non-card method), `paymentExperience` (M2 step 4), `formPatch` (M2 step 1: builds the nested form object from `ConfirmRequestInput.form`, whose writes are `Sensitive`, and re-checks every target with the builder's `isAllowedWritePath`), `customerAcceptance` and `mandateConsent`. A top-level key written by two contributors still throws, unless both list it in `ConfirmContributor.mergeKeys`; `newCard`, `savedCard`, `methodBody` and `formPatch` list `payment_method_data`, and the merge is **deep** (ADR-046): two plain objects merge key by key all the way down, and anything else on one path (two leaves, two arrays, an object against a leaf) throws with the full key path. After the merge the builder asserts that `payment_method_data` holds exactly one family key (`card`, `card_token` or the method's category, with its single variant) next to `billing`; the planner refuses a form target in another variant. Every supported non-card method is one row of the typed registry `METHOD_ROWS` in `core/api/requests/confirm/methods/registry.ts`, keyed by `(category, type)` (ADR-046): variant name, skeleton, the field config's dimension values, experience and `sendExperience`; nothing derives a wire name from another name. The row table is not a conformance oracle: required fields come from the config. `saveConsentChecked` comes from the payment element's tick (the headless API never ticks). An allowlist test and an acceptance table test cover this section. A saved card sends `payment_token` and, only when `requires_cvv`, `payment_method_data.card_token.card_cvc`.
 
 **CardToken result (verified 2026-12-12):** the backend accepts `card_token` with `card_cvc` only, although the pinned spec marks `card_holder_name` required. A headless saved card + CVC confirm on the Hyperswitch sandbox (Stripe, `requires_cvv: true`) returned `succeeded`, so the SDK does not send `card_holder_name` here.
 
@@ -277,7 +277,7 @@ Card:
 
 `card_network` uses the backend's PascalCase names (`Visa`, `Mastercard`, `AmericanExpress`, `CartesBancaires`, …).
 
-Wallet payloads: [12 §4](./12-wallets-and-express-checkout.md#4-wallet-details-backend-contracts). All other variants are built from the form schema targets ([24 §7](./24-form-builder.md#7-writing-values-to-the-request)) on top of a base builder per type, which supplies the variant skeleton (for example `{ bank_redirect: { ideal: {} } }`).
+Wallet payloads: [12 §4](./12-wallets-and-express-checkout.md#4-wallet-details-backend-contracts). The nine P0 non-card methods (M2 step 4) are rows of the registry, which supplies the variant skeleton (for example `{ bank_redirect: { ideal: {} } }`, `{ pay_later: { klarna_redirect: {} } }`, `{ wallet: { paypal_redirect: {} } }`, `{ card_redirect: { knet: {} } }`); their fields are built from the form schema targets ([24 §7](./24-form-builder.md#7-writing-values-to-the-request)). Other variants are not supported yet.
 
 ### 4.2 `browser_info`
 
@@ -301,17 +301,26 @@ These values come from the **controller frame**. Screen and UA are the same as t
 
 ### 4.3 `customer_acceptance` decision
 
+One function in `core/domain/consent.ts` decides what the payment element shows and what the confirm sends, so the two cannot disagree (ADR-045):
+
 ```ts
-function shouldSendCustomerAcceptance(ctx): boolean {
-  const { paymentType, isGuest, mandatePayment } = ctx.intent;
-  if (paymentType === 'setup_mandate' || paymentType === 'new_mandate' || mandatePayment) return true; // mandate: consent shown as terms
-  if (ctx.method.kind === 'saved') return false;                         // reusing a token, no new consent
-  if (isGuest) return false;                                             // nothing to save to
-  return ctx.saveConsentChecked && ctx.method.saveSupport !== 'no';      // customer ticked "save"
-}
+const consentFor: ConsentFor = ({ hasMandate, isGuest, saveSupport, method }) => {
+  if (method === 'method') return { kind: 'none' };                    // a non-card method never saves or accepts in M2
+  if (hasMandate) return { kind: 'mandate' };                          // terms shown, acceptance sent without a tick
+  if (method === 'savedCard' || isGuest || saveSupport === 'no') return { kind: 'none' };
+  return { kind: 'save', support: saveSupport };                       // a checkbox; acceptance only when ticked
+};
+const acceptanceToSend = (consent, { isChecked }) =>
+  consent.kind === 'mandate' || (consent.kind === 'save' && isChecked);
+// hasMandate = paymentType 'setup_mandate' | 'new_mandate' || mandatePayment   (hasMandateIntent)
 // value: { acceptance_type: 'online', accepted_at: <ISO 8601 now>, online: { user_agent: navigator.userAgent } }
 // (ip_address filled server-side; CustomerAcceptance has deny_unknown_fields)
 ```
+
+- **Card behaviour is unchanged** from the earlier rule; in particular `payment-and-save` is not accepted automatically (that waits for a sandbox run).
+- The frame sends only whether the box is ticked; core recomputes the consent from the lists and ignores a tick when the consent is not `save`, so a hidden checkbox cannot send acceptance. `accepted_at` is the engine clock at confirm time.
+- `terms: 'merchant-displayed'` removes the mandate text from the element and the mandate acceptance is still sent: the merchant asserts that its page shows the terms. It is an option the merchant sets, never inferred.
+- No save option exists for a non-card method in M2, so no mandate text for them (SEPA and other debit text come with bank debit, P1). The mandate text names the merchant only, never an amount or frequency.
 
 ### 4.4 Mandates (verified in the backend code)
 

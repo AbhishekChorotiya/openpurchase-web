@@ -96,6 +96,8 @@ Clamps keep the UI usable: the focus ring (`color.focus.ring`) cannot be transpa
 
 ### 3.1 Parts and states
 
+**Payment element parts (built):** `container`, `tab`, `tab-label`, `accordion-item`, `radio`, `saved-method`, `checkbox` (consent), `help-text`, `error-text`, `button` and `input`/`select` in the method forms carry `data-part` in the payment frame. `tab-icon` and `wallet-row` match nothing yet. Storybook has `payment/PaymentElement` stories through the real store types, capped to the states with a distinct DOM (layouts by saved, empty, single method, consent, error).
+
 `PartSelector` = `<part>` or `<part>:<state>` or `<part>::<pseudo-element>`.
 
 | Parts (stable, documented) | States |
@@ -157,6 +159,7 @@ fonts?: Array<
 | **Unicode CLDR** | Comes through `Intl`; we do not ship our own country, currency or date data |
 
 - **Built (M1 step 3):** `en` and `ar` catalogs (55 keys each), locale resolution, RTL, FormatJS formatting and `localeOverrides`. The old typed lookup (`messages.ts`) is deleted. Details are marked "Built" below.
+- **Payment element catalogs (M2 step 4):** `en.payment.json` and `ar.payment.json` (`payment.*` keys: group labels, loading and empty text, method names, redirect info, saved-row texts, consent and mandate texts with `{merchant}` and `{method}` arguments, bank placeholder) sit beside `en.forms.json`, with bank names in `banks.json` (en only, lazy) and icons as neutral per-type SVGs served same-origin (`img-src 'self'`). The Arabic strings are machine text until the native review (doc 22). In an RTL locale the tab arrows are mirrored (Right moves to the previous tab) while card number, expiry, CVC and email inputs stay `dir="ltr"`.
 - **Catalogs** live in `@openpurchase/assets/locales/<bcp47>.json`, with flat, dotted, semantic keys (`card.number.label`, `error.card_number_invalid`).
   - `en` is the source catalog and `ar` is the second (the Arabic wording still needs native-speaker review before release). Keys: `card.*`, `error.<code>` for all 30 `OpErrorCode`s, `overlay.*`, `loader.title.*`. No string uses ICU plural or select yet.
   - **Deviation:** no generated `MessageKey` union exists. `localeOverrides` keys are plain strings in the public type and are validated in the frames; unknown keys are ignored with a warning.
@@ -190,6 +193,7 @@ fonts?: Array<
 | Autocomplete | Correct `autocomplete` tokens per the HTML spec (`cc-number`, `cc-exp`, `cc-csc`, `cc-name`, `email`, `tel`, `address-line1`, `postal-code`, `country`) (1.3.5) |
 | Redundant entry | Prefilled and known values are not asked for again (3.3.7) |
 | Accessible authentication | No cognitive tests; OTP and 3DS fields allow paste (3.3.8) |
+| Payment element (M2 step 4, ADR-045) | Three layouts on React Aria, each with the WAI-ARIA pattern: **tabs** use manual activation (arrows move the focus across the tabs and ask for nothing, Enter or Space chooses, so arrowing never starts a form projection), **accordion** is a disclosure group with one method open (Enter or Space opens a method and closes the open one), **list** is one radio group holding the saved cards and the methods, so arrows choose and Tab treats them as one stop. The selected method's panel is `role="tabpanel"` or the disclosure region, labelled by its trigger. Saved cards are radios named with brand, last four and expiry; an expired card is disabled and says "Expired". The saved card's CVC input is a sibling of the radio inside the row (never nested in it), named "Security code for {brand} ending {last4}". A refused confirm moves focus to the first invalid field and a polite live region announces the error. The empty state and the single-method heading are plain text, not a picker |
 | Screen readers | Card brand changes announced; saved methods are a radio group with brand, last4 and expiry in the name |
 
 **Not verified in a real browser:** adopted stylesheets, FontFace loading from an allowed origin, CSP console violations of the frames and the RTL badge placement (jsdom and fake-document tests only), the modal focus trap and Escape from inside the nested cross-origin frame (Escape pressed while focus is in the ACS frame is not seen by the overlay; the loader's `cancel` event covers the dialog itself), the phone and desktop layouts, the opaque canvas on a dark host page (the overlay sets no `color-scheme`), the iOS Safari scroll-lock limitation, and the Storybook a11y checks (stories were built, not run).

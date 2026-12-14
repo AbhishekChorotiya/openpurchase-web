@@ -129,7 +129,7 @@ interface Wallets {
 For non-card methods there is **no PCI constraint**, so the merchant can build the full UI:
 
 ```ts
-const schema = await session.getFormSchema('card', { billingCountry: country });   // built in M2 step 3a; card only so far
+const schema = await session.getFormSchema('card', { billingCountry: country });   // built in M2 step 3a; card only: a non-card type returns an empty schema (M2 step 4)
 // schema.fields[] → { id, kind, label, required, options, rules, autocomplete … }, flat and ordered
 renderMyForm(schema);                                       // merchant's components; card number, expiry and CVC stay secure elements
 
@@ -139,6 +139,7 @@ if (Object.keys(errors).length === 0) {
 }
 ```
 
+- **Non-card methods, headless (M2 step 4).** `confirm({ paymentMethod: { type: 'ideal' }, fields })` pays with a new method by type (`NewPaymentMethodInput`, 07 §7.1). The type must be listed and supported (`unknown_payment_method` otherwise; a bare type must name exactly one listed method), a redirect method needs a return URL (`return_url_required`), and the method's own form is compiled and enforced like a new card's (ADR-041): a missing required value resolves `requires_payment_method` with `field_required`. `getFormSchema` and `validateForm` stay card-only, so a merchant that renders a non-card form must know the fields; the payment element is the supported path for the nine P0 methods. The confirm builder is the generalised one of ADR-046; `save` is ignored for a non-card method.
 - `fields` is keyed by `FieldId` ([24 §5](./24-form-builder.md#5-field-identity)). The engine validates it again, applies the server prefill it holds privately, and writes values to their request targets through the denylist. If the schema depends on the country, put the country in `fields` and fetch the schema again when `schema.dependsOnCountry` changes; a missing required value resolves `requires_payment_method` with `field_required` and the field id. Non-card methods return an empty schema until step 4.
 - `schema.requiresSecureCardFields === true` (cards) means the merchant must use secure field elements for the card part. The non-card parts of the card form (billing, email) can still be merchant-rendered.
 - Prefill that the server already has (`intent_data`) is **not** included in the schema for headless merchants, which keeps the PII exposure small. Fields hidden because they are prefilled are simply absent. The engine adds those values at confirm, after validating them with the field's own rules. **A prefilled value that fails its rule is not trusted:** the field is treated as missing and its whole group appears in the schema, with no value, so the merchant collects it again. The same holds for the email fan-out: if any member of the fan-out is prefilled, the single `email` input is absent and the prefilled value is sent to every member. The schema holds no value of any kind, typed or server-provided.
@@ -157,7 +158,7 @@ created ──init──► loading ──► ready ⇄ busy(flow) ──► com
 - **Public state.** `session.state` exposes `ready`, `busy`, `completed`, `expired` and `destroyed`. `created` and `loading` are internal, because `initPaymentSession` resolves only after loading (framework bindings show them as `'loading'`, [27 §4](./27-frameworks-ssr-ssg.md#4-react-openpurchasereact)). `failed` is never exposed: `initPaymentSession` rejects instead.
 - `confirm()` while `busy` rejects with `IntegrationError('flow_in_progress')`.
 - `completed` is entered when the payment reaches a terminal status. `confirm()` then returns the existing result without calling the API. This makes double-clicks idempotent.
-- `refresh()` re-fetches the list, SDK config and wallet tokens, recompiles forms, and emits `paymentmethodschange`. Selections stay where still valid.
+- `refresh()` re-fetches the list, SDK config and wallet tokens, recompiles forms, and emits `paymentmethodschange`. The payment element keeps its selection while the choice is still listed (it asks for its view again on `payment.stale`) and a confirm re-checks it by list identity (ADR-045).
 - `expired` is entered from any backend `IR_08`, `IR_52` or `session_expiry` passing (`intent_data.expires_on`; a timer is set at load).
 
 ## 7. Data exposure rules for headless
@@ -185,9 +186,9 @@ created ──init──► loading ──► ready ⇄ busy(flow) ──► com
 2. If it needs data the API lacks, add it to the **public** session API. Never add a private channel.
 
 **New payment method:**
-1. Body builder in `core/payment-methods/<type>.ts`.
+1. One row in the typed registry (`core/api/requests/confirm/methods/registry.ts`, keyed by `(category, type)`: variant, skeleton, dimensions, experience, `sendExperience`) and, for a new family, its wire types (ADR-046); there is no per-type builder file.
 2. Form semantics, if it has unusual fields.
-3. Icon and strings in assets.
+3. Icon and strings in assets (`<type>.svg`, the `payment.method.<type>` catalog keys, bank labels in `banks.json`).
 
 Headless support then comes for free.
 

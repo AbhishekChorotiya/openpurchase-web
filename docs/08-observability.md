@@ -67,7 +67,10 @@ interface TelemetryCatalog {
                                         duration_ms: number; 'error.type'?: string; 'openpurchase.backend.code'?: string };
   'user.payment_method.selected':     { 'openpurchase.payment_method.type': string; source: 'list' | 'saved' | 'wallet' };
   'user.form.first_interaction':      { 'openpurchase.element.type': ElementType };
-  'payment.confirm.started':          { 'openpurchase.payment_method.type': string; trigger: 'merchant' | 'wallet' | 'headless' };
+  'payment.confirm.started':          { 'openpurchase.payment_method.type': string; trigger: 'merchant' | 'wallet' | 'headless' };   // the type is the selected public method type (`card`, `ideal`, ...), never a value
+  'payment.confirm.selection_stale':  { 'openpurchase.payment_method.type': string; saved: boolean };   // M2 step 4: the selection or the lists moved between collect and POST; a type and a flag, never the key (a saved id is the token)
+  'payment_element.created':          { layout: string; include_count: number; exclude_count: number; order_count: number };   // M2 step 4: the layout enum and counts, never the option values
+  'payment_element.method_unsupported': { count: number };   // M2 step 4: listed methods the registry cannot confirm, so the element does not show them
   'payment.flow.transition':          { from: string; to: string };
   'payment.confirm.completed':        { 'openpurchase.payment.status': string; duration_ms: number; 'openpurchase.next_actions': string[] };
   'payment.confirm.failed':           { 'error.type': string; duration_ms: number };

@@ -83,12 +83,13 @@ interface RequestContributor<Ctx, Req> {
 }
 
 export const confirmContributors = [
-  base, newCard, savedCard, customerAcceptance, mandateConsent,   // M1: the five that exist
-  // planned (M2+): formPatch, shipping, email, paymentExperience, …
+  base, newCard, savedCard, methodBody, formPatch, paymentExperience, customerAcceptance, mandateConsent,   // built through M2 step 4
+  // shipping and email are not contributors: formPatch writes every config-driven target (billing, shipping, root email)
+  // planned (M3): walletContact for the wallet sheet's contact data
 ] as const satisfies readonly RequestContributor<ConfirmContext, PaymentsRequestWire>[];
 ```
 
-`buildConfirmRequest` merges the fragments of the contributors that apply; a key written by two contributors throws.
+`buildConfirmRequest` merges the fragments of the contributors that apply. **Merge rule (ADR-046):** two plain objects merge recursively, key by key, and anything else on one path (two leaves, two arrays, an object against a leaf) throws with the full key path; a top-level key shared by two contributors must be listed in both contributors' `mergeKeys`. This replaces the one-level rule so a method's skeleton (`{ bank_redirect: { ideal: {} } }`) and the form's own write (`{ bank_redirect: { ideal: { bank_name } } }`) can share `payment_method_data` while a real duplicate still fails. After the merge the builder asserts exactly one family key holding the selected variant.
 
 - **Typed against the request wire type** (hand-written, checked against the spec, §3.1). If the backend removes or renames a request field, the spec check fails on the wire type, and after the fix the contributor that writes it stops compiling. The compiler points to the exact file.
 - **One contributor = one rule from [10](./10-backend-api-contracts.md).** A new required field is one new file plus one line in the list. Removing behaviour is deleting a line.

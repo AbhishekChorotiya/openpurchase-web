@@ -197,7 +197,7 @@ Merge details: `maxLength` is the **minimum** across connectors; every distinct 
 | `state` | **dependent**: `optionsFrom: { kind: 'subdivisions', of: <country field id> }`, filtered by `options` when given; resets when the country changes |
 | `postal_code` | validation rule chosen by the country (dependent rule) |
 | `select` (`Dropdown`) | options as given; no default selection unless only one option |
-| `bank` (`BankNamesSelect`) | options mapped to display names and logos from `@openpurchase/assets` |
+| `bank` (`BankNamesSelect`) | **Built (M2 step 4).** The public `FormFieldKind` adds `bank`. The options are the E1 `bank_names` of the method (snake_case codes, the wire value) intersected with the E2 dropdown when that has any; labels come from `@openpurchase/assets` `banks.json` (en only, lazy), and a code without a label shows the code. The frame renders it with the native `SelectField` (no combobox). Known mismatch: E2's `eps.bank_name` dropdown is PascalCase and holds iDEAL banks, so E1 wins when the two share no code (doc 22) |
 | `date_of_birth` / `date` | React Aria `DatePicker` on web (localized segments, accessible), native picker on RN; output ISO 8601 `YYYY-MM-DD`; min-age rule |
 | `crypto_currency` → `crypto_network` | dependent options |
 | `language_preference` | **derived**: not rendered; value = resolved locale |
@@ -300,10 +300,27 @@ type FieldPolicy = {
   A refused target is dropped, counted, and logged by id only (`forms.target_rejected`). A misconfigured or tampered config can therefore never make the SDK send a server-owned field, and everything else the config asks for (`description`, `metadata.*`, `order_details.N.*`, `customer.date_of_birth`, other `payment_method_data.*` such as bank fields) is collected from the customer. The confirm contributor re-checks the same denylist as a second gate.
 - **Root-email rule.** A root `email` target is written only when the intent has no email. A prefilled email is hidden and re-sent as it is; a typed value never overwrites it.
 - **Status.** The denylist is the builder's single `isAllowedWritePath(path, { intentHasEmail })` (`forms/write-path.ts`, also exported from the `forms` entry); the planner, the patch step and the contributor all call it. It also rejects the bare `payment_method_data` root, any segment that is not a string or an array index, and the root-email case above. The denylist also covers `setup_future_usage`, `off_session`, `profile_id`, `merchant_id`, `payment_id`, `business_country`, `business_label`, `capture_method`, `authentication_type`, `routing`, `connector`, `merchant_connector_details`, `request_external_three_ds_authentication` and `payment_link` as roots, and `card` / `card_token` under `payment_method_data` (`metadata.*` stays allowed). The path writer builds an array for a numeric segment (`order_details.0.product_name` is `{"order_details":[{"product_name":...}]}`), refuses a number on an object or a string key on an array, and an index above 99 is denied. The planner drops a spec whose every target is denied, counts it in `rejectedTargets` and the engine logs `forms.target_rejected`; a root `email` dropped only because the intent has one is not counted. The planner takes `intentHasEmail` as an input (the session passes the stored `hasEmail`). A root `billing.x` target gets the id `root.billing.x`, so it never collides with `payment_method_data.billing.x` (`billing.x`). `FormDiagnostics` holds `rejectedTargets`, `droppedRegexes`, `optionsConflicts` and a generic `providerCounts` record; the Superposition provider reports `unsupportedConditions`, `nonRegularDimensions`, `unknownRules`, `unknownKinds` and `droppedCountries` through it, and `forms.cac_diagnostics` keeps its attribute names. Open question: `order_details.N.*` needs `quantity` and `amount` next to `product_name` in the backend type, so a config that asks for the name alone may still be refused by the backend; verify it against the sandbox before relying on it.
-- **How the patch is merged.** The `formPatch` contributor runs after `newCard` / `savedCard` and before `customerAcceptance`. A top-level key written by two contributors still throws, unless both declare it in `mergeKeys` (`payment_method_data` for `newCard`, `savedCard` and `formPatch`); the merge is then one level deep, and a duplicate at the second level throws. Dynamic fields therefore never overwrite what a method builder wrote.
+- **How the patch is merged (ADR-046, M2 step 4).** The `formPatch` contributor runs after `newCard` / `savedCard` / `methodBody` and before `paymentExperience` and `customerAcceptance`. A top-level key written by two contributors still throws, unless both declare it in `mergeKeys` (`payment_method_data` for `newCard`, `savedCard`, `methodBody` and `formPatch`); the merge is **deep**: two plain objects merge recursively and any other clash on one path (two leaves, two arrays, an object against a leaf) throws with the key path, so the method skeleton and the form's `bank_redirect.ideal.bank_name` coexist. After the merge exactly one family key holding the selected variant must remain, and a form target in another variant is refused by the planner. Dynamic fields therefore never overwrite what a method builder wrote.
 - **Normalisation.** Every value is trimmed; the country is uppercased; an empty optional value is omitted, not sent as `""`. Implicit (prefill) values are merged under typed values.
 - Composite and fan-out semantics produce several writes from one value.
 - Empty optional values are omitted, not sent as `""`.
+
+### 7.1 Method forms and the nine P0 targets (built, M2 step 4)
+
+A method's form is compiled by the same provider for `(category, type)` instead of the card (`FieldConfigRequest.category`, `experience`, `banks` and the `dimensions` of the registry row; a card passes category `card` and no dimensions), and the payment frame reads it through `form.project { category, type, country?, locale }`, which recompiles on a country change like the address element. No per-method field table exists in code; the table below is what the recorded config produces and is not a second source of truth.
+
+| Method | Fields the recorded config can require (by connector) |
+|---|---|
+| `ideal` | `bank_redirect.ideal.bank_name` (a `bank` select), billing names, `billing.email`, billing country, root `email` (by connector) |
+| `eps` | `bank_redirect.eps.bank_name`, names, country, address (trustpay) |
+| `przelewy24` | `billing.email` |
+| `klarna` | billing country, `billing.email`; address and names (mollie) |
+| `afterpay_clearpay` | full billing address, `billing.email` and a **shipping** address (the `shipping` scope in a method form) |
+| `paypal` | `billing.email`, shipping address |
+| `ali_pay` | none (the recorded config has no context for it, so the panel only explains the redirect) |
+| `knet`, `benefit` | names, `billing.email`, `billing.phone.*` |
+
+The skeleton of each body is the registry row's (doc 10 §4.1). A mounted address element owns the ids it renders; the payment frame's schema leaves them out (ADR-045).
 
 ## 8. Validation
 
@@ -318,6 +335,7 @@ type RuleRef =
 function validateForm(schema: FormSchema, values: Record<FieldId, string>): Record<FieldId, ValidationError>;
 ```
 
+- **Rules for the nine P0 methods (M2 step 4):** no new rule id was needed (`required`, `max_length`, `email`, `phone`, `name`, guarded `regex`, `postal_code`). The ids `iban`, `aba_routing`, `cpf`, `cnpj`, `pix_key`, `blik` and `bank_account_number` in the type above arrive with their P1 methods (bank debit, Pix, BLIK) and are **P1**, not built.
 - **Order per field:** required (a trimmed value is non-empty) first, then `max_length`, then the rules. An unrelated rule never hides "required". Errors carry the field id, the code (`field_required` or `field_invalid`) and the rule id, **never the value or the pattern**. M2 step 1 rules: required, max_length, guarded regex, email, phone (6 to 15 digits, separators ignored), name (not all digits); `iban`, `aba_routing`, `postal_code`, `min_age` and the rest of the list above arrive with their P0 methods.
 - Rule ids from `_validation_rule_type` map to `RuleRef` through a table. An **unknown rule id** keeps `required` + `max_length`, logs `forms.rule_unknown`, and **does not** silently drop validation for known ids. (The ReScript SDK treated `no_validation` and unknown ids the same way.)
 - **Server regex safety.** The guard lives in the builder (`forms/regex-guard.ts`) and checks any provider's patterns. It accepts only a safe subset: at most 512 characters; no backreferences or lookarounds; no `|` inside a quantified group; no quantified group that contains a quantifier (including `{n}` and `{n,m}`); and no two adjacent unbounded atoms over overlapping classes (a simple sample-based check, ASCII only: `a*a*` and `(\d)+\d+` are rejected, `é+é+` is not caught reliably). Accepted patterns are compiled once, at compile time, with the `u` flag, and on failure again without it (a recorded email pattern carries `\"` and `\-` escapes that `u` refuses); the guard applies either way. A rejected or uncompilable pattern is **dropped and counted** (`droppedRegexes`); `required` and `max_length` stay. Input over `maxLength` is checked before running the regex. One quantified-group shape is accepted: a literal ASCII delimiter and a character class that cannot match it, in either order (`(\.[^<>]+)*`, `([a-z]+\.)+`), because the delimiter fixes every repetition; `(a+)+`, `(a|aa)+`, `(a*)*`, `(x+x+)+y` and backreferences stay rejected, and `\uXXXX` and `\xHH` parse as one atom. The recorded email pattern and the `.*` pattern are accepted. Together these prevent ReDoS from a bad config.
@@ -328,6 +346,8 @@ function validateForm(schema: FormSchema, values: Record<FieldId, string>): Reco
 - **Web (React):** `renderForm(schema)` maps `kind` to React Aria-based components from the design system, bound to React Hook Form (`useForm` with a resolver that calls core `validateForm`, ADR-039) ([16](./16-theming-localization-accessibility.md)): `TextField`, `SelectField`, `PhoneField`, `CountryField`, `DateField`, `BankField`. Rows use CSS grid with `span`. All labels, errors and ARIA come from the schema.
 - **React Native:** the same mapping table with RN components. This is the only per-platform code.
 - **Headless:** the merchant receives the `FormSchema` and renders it with any UI. See [25 §5](./25-headless-architecture.md#5-headless-forms-non-card-payment-methods).
+
+**Built (M2 step 4):** the `form-render` area (`shared/form-render`, shared by the address and payment frames) renders `bank` and falls back to `text` for an unknown kind.
 
 Adding a new field kind:
 1. Add the semantics entry in core.

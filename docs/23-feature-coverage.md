@@ -9,7 +9,9 @@ This SDK is a **new product** with its own API. It is not a migration. This doc 
 
 | Capability (ReScript SDK) | New SDK | Where |
 |---|---|---|
-| Payment element (tabs / accordion, saved methods, save checkbox) | ✓ redesigned | 07 §6, 13 |
+| Payment element (tabs / accordion / list, saved methods, save checkbox) | ✓ redesigned, built in M2 step 4 (React component in step 6) | 07 §6, 13, ADR-045 |
+| P0 redirect methods (iDEAL, EPS, Przelewy24, Klarna, Afterpay/Clearpay, PayPal redirect, Alipay, KNET, Benefit) | ✓ built on the mock in M2 step 4; sandbox run open; every other method P1 | 22, 24 §7.1, ADR-045 |
+| Headless new method by type (`confirm({ paymentMethod: { type } })`) | ✓ M2 step 4 | 07 §7.1, 25 §5 |
 | Individual card fields | ✓ | 13 |
 | Single-line card element | ✓ | 13 |
 | Headless saved-method payments | ✓ generalized into the session engine | 25 |

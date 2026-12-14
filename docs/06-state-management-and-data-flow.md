@@ -147,14 +147,25 @@ keystroke ─► secure field local state ─► core validation ─► field st
 
 `session.confirm` compiles and validates first (zero requests on a refusal). For a new card with an address element mounted, the controller then asks the form frame (`form.collect`) and merges per id: the server's value, the `defaultValues`, `confirm({ fields })`, then the customer's entries in the element for the ids it renders ([07 §7.4](./07-merchant-api.md#74-billing-precedence-merged-last-wins), ADR-044). The frame validates with the same core `validateForm`; if it refuses, the controller calls `form.errors`, the loader focuses the frame and `confirm` resolves `requires_payment_method` with the first refused field. A live frame that does not answer in time resolves the same way (retryable, no field id); a closed frame is skipped; a saved card never asks. Prefill (the server's billing and email) is the lowest layer and is shown as the frame's defaults only.
 
-### 5.4a Confirm with the payment element (planned, M2 step 4)
+### 5.4a Confirm with the payment element (built, M2 step 4)
+
+The payment frame owns the selection (ADR-045): a local reducer `(state, event) -> { state, effects }` with pure derivations (the effective selection is derived from the intent and the lists, never stored). The engine keeps no selection. `session.confirm` decides the mode in the controller, never from a flag sent by the page:
+
+| Mode | When | Selection comes from |
+|---|---|---|
+| explicit (headless) | `paymentMethod` is given: `{ savedPaymentMethodId, cvcFrameId? }` or `{ type, save? }` | the params; the payment frame is bypassed for the selection and verifies the key it is asked for |
+| payment element | `paymentMethod` absent and a payment frame is linked | `payment.collect` reply |
+| card elements | absent and card elements linked | none: a new card |
+| nothing mounted | none of the above | `IntegrationError('unknown_payment_method')` |
 
 ```
-session.confirm() ─► engine collecting:
-   form.collect ─► payment element ─► { type, values, saveConsent }
-   secure_input.collect ─► card fields ─► Sensitive<card>
-engine: buildConfirmRequest(intent, method, values ⊕ prefill, card, consent, browserInfo) ─► POST
+session.confirm() ─► controller: return_url check (redirect methods) ─► form.collect (address frames) ∥ payment.collect
+payment frame freezes ─► { selection, values (Sensitive), edited, saveRequested }   (or notReady, or errors)
+controller: selection must still be listed and usable (list identity, B6) ─► engine.confirm({ paymentMethod, saveConsent })
+engine: validate form ─► collect secure parts (secure_input.collect carries the selection key) ─► buildConfirmRequest ─► POST
 ```
+
+The frame freezes from `payment.collect` until the confirm settles (`payment.settled` thaws it), so a click cannot change the selection between collect and POST. The secure collect carries the selection key and the frame answers only for that key; a mismatch is refused. The controller compares the list identity it held when it asked the frame with the engine's current lists; a stale answer resolves `requires_payment_method` with `payment_method_unavailable` (retryable) with zero requests, and the frame is told (`payment.stale`, `payment.errors`). `consentFor` (core `domain/consent.ts`) is the one function that decides what the frame shows and what the confirm sends ([10 §4.3](./10-backend-api-contracts.md)); the frame sends only whether the box is ticked.
 
 ### 5.5 Refresh
 

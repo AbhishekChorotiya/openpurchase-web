@@ -62,6 +62,7 @@ The browser's only real isolation boundary is the **origin**. So secrets and car
 | **Controller** | SDK | `initPaymentSession` / `initPaymentMethodSession` | session engine, credential, API calls, forms, flows, telemetry batching | render UI |
 | **Element** | SDK | `elements.create()` | UI, secure input, field validation, wallet buttons and sheets (element flows) | call payment APIs directly |
 | **Form** | SDK | `elements.create('address', { mode: 'billing' })` | the address element: schema-driven billing fields (React Hook Form), validation with core `validateForm`; entries leave only on the controller sibling link (ADR-044) | call payment APIs, send a value to the page |
+| **Payment** | SDK | `elements.create('payment')` | the payment element: the customer's choice among saved cards and new methods (tabs, accordion or list on React Aria), the card inputs, the selected method's form, consent text; owns the selection; values leave only on the controller sibling link and `change` carries no value (ADR-045) | call payment APIs, send a value, brand or last four digits to the page |
 | **Overlay** | SDK | when a presenter needs it | full-screen next-action views, nested ACS/DDC/redirect frames | decide outcomes |
 
 **Why a dedicated controller?**

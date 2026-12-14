@@ -13,6 +13,10 @@ All types share the same field components and core validation. Only the layout d
 
 Every type above is a `SecureInputProvider` source ([25 §4.1](./25-headless-architecture.md#41-secureinputprovider-card-data)).
 
+### Card inputs inside the payment element (M2 step 4)
+
+The payment element's frame (`payment.html`, [05](./05-iframe-communication.md), ADR-045) renders the same card input components as the card element (`shared/secure-fields`) for its `card` panel: number, expiry, CVC and the cardholder name when the config asks for it, with the same core validation. The values stay in the frame's secure inputs, outside the id-keyed value store of the method forms, and leave only on `secure_input.collect` over the controller sibling link as `Sensitive`; the page never receives them, and `change` has no brand or last four digits. For a **saved card** the selected row shows the secure CVC input (`cardCvc` fixed to the saved row's brand) next to the radio, as a sibling control, with the accessible name "Security code for {brand} ending {last4}", only when `requiresCvc` is true; selecting another row clears it, and an empty or invalid CVC returns the existing `cvc_required`, `cvc_incomplete` or `cvc_invalid`. `confirm({ paymentMethod: { type: 'card' } })` with a payment element mounted is answered by the element's card panel.
+
 ## 2. Card brands (core)
 
 Detection and Luhn come from Braintree's maintained **credit-card-type** and **card-validator** libraries ([26 §11](./26-tech-stack.md#11-smaller-choices)). Networks they lack (RuPay, Cartes Bancaires, eftpos AU, Elo, Mir, …) are registered with `addCard`. `core/domain/card/brands.ts` wraps them and adds what only we need: the backend network name and co-badge handling.
