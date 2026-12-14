@@ -1,0 +1,33 @@
+// The e2e `test`: it fails any test during which an SDK frame (element, form, payment, overlay) reports a
+// `securitypolicyviolation`. The frames run under their real CSP (`style-src 'self'`, no inline), so a violation is a
+// bug in the frame (an injected <style>, a style attribute), never something to allow. Specs import `test` from here.
+import { expect, test as base } from "@playwright/test";
+
+/** Name of the page binding the init script reports through (exposed to every frame of the page). */
+const REPORT = "__opCspViolation";
+
+const FRAME_PAGE = /\/(element|form|payment|overlay)\.html$/;
+
+export const test = base.extend({
+  page: async ({ page }, use) => {
+    const violations: string[] = [];
+    await page.exposeFunction(REPORT, (text: string) => {
+      violations.push(text);
+    });
+    await page.addInitScript(
+      ([report, framePage]) => {
+        if (window === window.top || !new RegExp(framePage).test(location.pathname)) return;
+        document.addEventListener("securitypolicyviolation", (event) => {
+          const place = `${event.sourceFile}:${event.lineNumber}:${event.columnNumber}`;
+          const send = Reflect.get(window, report) as (text: string) => void;
+          send(`${location.pathname} ${event.violatedDirective} ${event.blockedURI} at ${place}`);
+        });
+      },
+      [REPORT, FRAME_PAGE.source] as const,
+    );
+    await use(page);
+    expect(violations, "CSP violations in SDK frames").toEqual([]);
+  },
+});
+
+export { expect };

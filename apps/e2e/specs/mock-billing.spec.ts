@@ -1,6 +1,6 @@
 // The mock backend's billing oracle and derived scenarios, called directly (no browser): create rejects
 // billing and shipping, E2 is derived per scenario, and confirm checks the collected billing (doc 24 §10).
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../support/csp-guard.js";
 
 import {
   confirmMockPayment,

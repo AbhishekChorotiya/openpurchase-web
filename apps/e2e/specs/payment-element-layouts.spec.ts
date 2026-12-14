@@ -1,6 +1,8 @@
 // The payment element in each layout on the mock: the card and non-card methods through the redirect flow, all nine
 // methods reachable, and the element's own options (order, include, exclude, readOnly, collapse, destroy).
-import { expect, test, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
+
+import { expect, test } from "../support/csp-guard.js";
 
 import { fillCombinedCard } from "../support/card.js";
 import { confirmResult, paymentFrame } from "../support/playground.js";

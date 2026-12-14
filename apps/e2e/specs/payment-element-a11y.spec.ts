@@ -1,6 +1,6 @@
 // Accessibility basics of the payment element: the tree each layout exposes, names of the controls, the keyboard, the
 // error announcement and the right-to-left language. There is no axe runner (a new library); the tree is the contract.
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../support/csp-guard.js";
 
 import { typeInto } from "../support/card.js";
 import { paymentFrame } from "../support/playground.js";

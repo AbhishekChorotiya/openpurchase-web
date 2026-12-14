@@ -1,7 +1,7 @@
 // What the merchant page can see while the payment element holds card and personal data: nothing typed in it. The
 // sentinels are typed only into the SDK frame; the page's messages, frame URLs, console, change events and requests are
 // searched for them, and a value typed in one method's form must not ride along with another method.
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../support/csp-guard.js";
 
 import { fillCombinedCard } from "../support/card.js";
 import { at, choose, fillMethod, payAndReturn, startPayment } from "../support/payment-element.js";

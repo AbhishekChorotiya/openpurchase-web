@@ -2,7 +2,9 @@
 // as confirm({ fields }), validateForm, enforcement before any request, and the country-dependent state.
 import { readFileSync } from "node:fs";
 
-import { expect, test, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
+
+import { expect, test } from "../support/csp-guard.js";
 
 import { fillBilling } from "../support/billing.js";
 import { fillCombinedCard } from "../support/card.js";

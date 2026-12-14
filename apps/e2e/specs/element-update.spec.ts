@@ -1,6 +1,8 @@
 // Element methods against the mock backend: update() without a remount, disabled, showBrandIcon,
 // clear(), focus(), blur(), and the invalid_option errors.
-import { expect, test, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
+
+import { expect, test } from "../support/csp-guard.js";
 
 import { fillCombinedCard, typeInto } from "../support/card.js";
 import { cardFrame, startSession } from "../support/playground.js";

@@ -1,5 +1,7 @@
 // The consent of the selection: the "save for later" checkbox (text per locale), and what the request carries.
-import { expect, test, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
+
+import { expect, test } from "../support/csp-guard.js";
 
 import { fillCombinedCard } from "../support/card.js";
 import { confirmResult, paymentFrame } from "../support/playground.js";

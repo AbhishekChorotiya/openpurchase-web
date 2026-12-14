@@ -1,7 +1,7 @@
 // Every non-card method through the payment element on the mock: choose, fill what its form asks for, pay, follow the
 // mock's redirect page back. The recorded confirm body is checked for the family, the type, the experience, the data the
 // form collected and the absence of anything else.
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../support/csp-guard.js";
 
 import {
   choose,

@@ -23,6 +23,8 @@ export function proxy(request: NextRequest): NextResponse {
   // Next reads the nonce from the request's CSP header and applies it to its own scripts.
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("Content-Security-Policy", csp);
+  // The page hands the same nonce to the resource hints (`OpResourceHints`), which are not Next's own scripts.
+  requestHeaders.set("x-nonce", nonce);
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("Content-Security-Policy", csp);
   return response;

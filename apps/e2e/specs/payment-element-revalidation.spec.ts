@@ -1,6 +1,6 @@
 // The list changes under an open element: the merchant disables the selected method, the session refreshes, and the
 // element moves its selection. The waits are on the session's `paymentmethodschange` event, shown in the events log.
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../support/csp-guard.js";
 
 import { unlistMockMethods } from "../support/mock-api.js";
 import {

@@ -1,6 +1,8 @@
 // Saved cards inside the payment element: the default is chosen, an expired card is disabled, the security code is an
 // input of the element, and a saved card is paid with its token and code and no billing form.
-import { expect, test, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
+
+import { expect, test } from "../support/csp-guard.js";
 
 import { confirmResult, paymentFrame } from "../support/playground.js";
 import { at, choose, fillMethod, LAYOUTS, startPayment } from "../support/payment-element.js";

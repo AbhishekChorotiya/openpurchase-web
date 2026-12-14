@@ -3,9 +3,9 @@ import type { CardFieldElement, FormValues, SavedPaymentMethod } from "@openpurc
 import { CardCvc, usePaymentMethods, usePaymentSession } from "@openpurchase/react";
 import { useRef, useState } from "react";
 
-import { BillingFields } from "./billing-fields.js";
 import { ConfirmOutcome, confirmOutcome } from "./confirm-outcome.js";
 import type { Outcome } from "./confirm-outcome.js";
+import { HeadlessForm } from "./headless-form.js";
 
 function describe(method: SavedPaymentMethod): string {
   const card = method.card;
@@ -19,21 +19,20 @@ export function SavedCards() {
   const { savedPaymentMethods } = usePaymentMethods();
   const [selectedId, setSelectedId] = useState<string>();
   const [outcome, setOutcome] = useState<Outcome>();
-  const [fields, setFields] = useState<FormValues>({});
   const cvc = useRef<CardFieldElement>(null);
 
   if (savedPaymentMethods.length === 0) return null;
   const selected = savedPaymentMethods.find((method) => method.id === selectedId);
 
-  const pay = async () => {
-    if (session === null || selected === undefined) return;
+  const pay = async (method: SavedPaymentMethod, fields: FormValues) => {
+    if (session === null) return;
     try {
       const result = await session.confirm({
         returnUrl: `${location.origin}/return`,
         fields,
         paymentMethod: {
-          savedPaymentMethodId: selected.id,
-          ...(selected.requiresCvc && cvc.current !== null && { cvc: cvc.current }),
+          savedPaymentMethodId: method.id,
+          ...(method.requiresCvc && cvc.current !== null && { cvc: cvc.current }),
         },
       });
       setOutcome(confirmOutcome(result));
@@ -61,35 +60,26 @@ export function SavedCards() {
           </label>
         </div>
       ))}
-      {selected?.requiresCvc === true && (
-        // The element options are not live: `key` recreates the field for another saved card.
-        <CardCvc
-          key={selected.id}
-          ref={cvc}
-          fallbackHeight={44}
-          options={selected.card?.brand === undefined ? {} : { brand: selected.card.brand }}
-        />
-      )}
-      {session !== null && selected !== undefined && (
+      {selected !== undefined && (
         <div data-testid="saved-card-billing">
-          <BillingFields
+          <HeadlessForm
             key={selected.id}
-            session={session}
-            values={fields}
-            onChange={setFields}
+            type="card"
             savedPaymentMethodId={selected.id}
-          />
+            submitLabel="Pay with saved card"
+            onSubmit={(fields) => pay(selected, fields)}
+          >
+            {selected.requiresCvc && (
+              // The element options are not live: the form's `key` recreates the field for another saved card.
+              <CardCvc
+                ref={cvc}
+                fallbackHeight={44}
+                options={selected.card?.brand === undefined ? {} : { brand: selected.card.brand }}
+              />
+            )}
+          </HeadlessForm>
         </div>
       )}
-      <button
-        type="button"
-        disabled={selected === undefined}
-        onClick={() => {
-          void pay();
-        }}
-      >
-        Pay with saved card
-      </button>
       <ConfirmOutcome outcome={outcome} />
     </section>
   );

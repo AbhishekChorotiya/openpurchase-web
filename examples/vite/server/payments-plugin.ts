@@ -9,7 +9,6 @@ import { APP_ORIGIN, LOCAL_MOCK_API } from "../src/dev-config.ts";
 // Public test value, copied from apps/playground/server/playground-constants.ts.
 const MOCK_SECRET_KEY = "snd_mockPlaygroundSecretKey0001"; // gitleaks:allow
 const MOCK_PROFILE_ID = "pro_mockPlayground0001";
-const SCENARIOS = ["cards", "customer", "eur", "succeeded", "three-ds"];
 const AMOUNT = 6540;
 const CURRENCY = "USD";
 const CUSTOMER_ID = "example_customer";
@@ -34,9 +33,8 @@ async function readScenario(req: IncomingMessage): Promise<string | undefined> {
   try {
     const body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as { scenario?: unknown };
     if (body.scenario === undefined) return "cards";
-    return typeof body.scenario === "string" && SCENARIOS.includes(body.scenario)
-      ? body.scenario
-      : undefined;
+    // The mock refuses a name it does not know.
+    return typeof body.scenario === "string" ? body.scenario : undefined;
   } catch {
     return undefined;
   }

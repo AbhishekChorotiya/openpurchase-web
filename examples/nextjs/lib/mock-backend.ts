@@ -11,8 +11,8 @@ const AMOUNT = 6540;
 const CURRENCY = "USD";
 const CUSTOMER_ID = "playground_customer";
 
-/** Mock scenarios the example lets the URL pick (`/?scenario=three-ds`); anything else falls back to `cards`. */
-const SCENARIOS = new Set(["cards", "three-ds", "succeeded", "customer", "eur", "expired"]);
+/** The elements checkout's scenario unless the URL picks one (`/?scenario=three-ds`); the mock refuses an unknown name. */
+const DEFAULT_SCENARIO = "payment-element";
 
 interface MockPayment {
   readonly payment_id?: unknown;
@@ -35,9 +35,7 @@ export async function createPayment(scenario: string | undefined): Promise<strin
       confirm: false,
       profile_id: MOCK_PROFILE_ID,
       customer_id: CUSTOMER_ID,
-      metadata: {
-        mock_scenario: scenario !== undefined && SCENARIOS.has(scenario) ? scenario : "cards",
-      },
+      metadata: { mock_scenario: scenario ?? DEFAULT_SCENARIO },
       return_url: `${APP_ORIGIN}/return`,
     }),
   });

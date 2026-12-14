@@ -1,6 +1,8 @@
 // The address element as the billing UI of the playground: the SDK shows the billing fields in its own frame,
 // collects them and sends them at confirm; the merchant page sees only completeness and an error code.
-import { expect, test, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
+
+import { expect, test } from "../support/csp-guard.js";
 
 import { fillAddress } from "../support/billing.js";
 import { fillCombinedCard } from "../support/card.js";
