@@ -18,7 +18,7 @@ afterEach(() => {
   vi.mocked(loadWalletHost).mockReset();
 });
 
-function setup(host: WalletHostModule | undefined) {
+function setup(host: WalletHostModule | undefined, nonce?: string) {
   vi.mocked(loadWalletHost).mockResolvedValue(host);
   const { port1, port2 } = new MessageChannel();
   const controller = createControllerLink(port1);
@@ -42,6 +42,7 @@ function setup(host: WalletHostModule | undefined) {
       onDestroyed: destroyed,
     },
     {},
+    nonce,
   );
   const target = document.createElement("div");
   document.body.append(target);
@@ -95,6 +96,20 @@ describe("createExpressElement", () => {
     expect(target.children).toHaveLength(1);
     // A closed shadow root cannot be read from the page.
     expect(target.firstElementChild?.shadowRoot).toBeNull();
+  });
+
+  it("gives the host the nonce of the loader's script tag", async () => {
+    const host = fakeHost();
+    const { element, target } = setup(host.module, "n0nce");
+    element.mount(target);
+    await vi.waitFor(() => {
+      expect(host.mounted).toHaveLength(1);
+    });
+    expect(host.mounted[0]?.input.boot).toEqual({
+      locale: "en",
+      title: "Express checkout",
+      nonce: "n0nce",
+    });
   });
 
   it("sends its options once linked, applies the host's height, and sends changes from update()", async () => {

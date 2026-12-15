@@ -39,7 +39,14 @@ function asEvent(event: {
   return { ...event } as MessageEvent;
 }
 
-const labels = { total: "Total", subtotal: "Subtotal", shipping: "Shipping", tax: "Tax" };
+const labels = {
+  total: "Total",
+  subtotal: "Subtotal",
+  shipping: "Shipping",
+  tax: "Tax",
+  failed: "Failed",
+  unknown: "Unknown",
+};
 const request = {
   apiVersion: 2,
   apiVersionMinor: 0,
@@ -134,7 +141,7 @@ describe("startWalletLinks", () => {
     expect(registry.isWallet(frameId)).toBe(false);
   });
 
-  it("prepares Google Pay and sends the sheet when E3 and E5 are ready", async () => {
+  it("prepares only what the host enables and sends the sheet when E3 and E5 are ready", async () => {
     const sheet = vi.fn(() => Promise.resolve(readySheet));
     const prepare = vi.fn();
     const { registry, send } = setup({ sheet, prepare });
@@ -144,12 +151,16 @@ describe("startWalletLinks", () => {
     const received = vi.fn();
     hostEnd.on("wallet.sheet", received);
     send(frameId, channel.port1);
+    expect(prepare).not.toHaveBeenCalled();
+    hostEnd.emit("wallet.enabled", { wallets: ["google_pay"] });
     await vi.waitFor(() => {
       expect(received).toHaveBeenCalledWith({
         id: "sheet_1",
         wallet: "google_pay",
         environment: "TEST",
         request,
+        failed: "Failed",
+        unknown: "Unknown",
       });
     });
     expect(prepare).toHaveBeenCalledWith(["google_pay"]);
@@ -157,17 +168,78 @@ describe("startWalletLinks", () => {
     hostEnd.close();
   });
 
-  it("tells the host the wallet cannot pay while the sheet is not ready", async () => {
-    const { registry, send } = setup();
+  it("tells the host the wallet cannot pay when the sheet is unavailable, and says nothing while it is pending", async () => {
+    const sheet = vi
+      .fn()
+      .mockResolvedValueOnce({ status: "pending" })
+      .mockResolvedValue({ status: "unavailable", reason: "no_entry" });
+    const { registry, send } = setup({ sheet });
     registry.expectWallet(frameId);
     const channel = new MessageChannel();
     const hostEnd = createControllerWalletLink(channel.port2);
     const received = vi.fn();
     hostEnd.on("wallet.unavailable", received);
     send(frameId, channel.port1);
+    hostEnd.emit("wallet.enabled", { wallets: ["google_pay"] });
+    await vi.waitFor(() => {
+      expect(sheet).toHaveBeenCalledOnce();
+    });
+    expect(received).not.toHaveBeenCalled();
+    hostEnd.emit("wallet.enabled", { wallets: ["google_pay"] });
     await vi.waitFor(() => {
       expect(received).toHaveBeenCalledWith({ wallet: "google_pay" });
     });
+    hostEnd.close();
+  });
+
+  it("tells a host that holds a sheet to stop offering it when the payment data is refreshed", async () => {
+    const sheet = vi
+      .fn()
+      .mockResolvedValueOnce(readySheet)
+      .mockResolvedValueOnce({ status: "pending" })
+      .mockResolvedValueOnce({ status: "pending" });
+    const { registry, send } = setup({ sheet });
+    registry.expectWallet(frameId);
+    const channel = new MessageChannel();
+    const hostEnd = createControllerWalletLink(channel.port2);
+    const events: string[] = [];
+    hostEnd.on("wallet.sheet", () => {
+      events.push("sheet");
+    });
+    hostEnd.on("wallet.stale", () => {
+      events.push("stale");
+    });
+    send(frameId, channel.port1);
+    hostEnd.emit("wallet.enabled", { wallets: ["google_pay"] });
+    await vi.waitFor(() => {
+      expect(events).toEqual(["sheet"]);
+    });
+    hostEnd.emit("wallet.enabled", { wallets: ["google_pay"] });
+    await vi.waitFor(() => {
+      expect(events).toEqual(["sheet", "stale"]);
+    });
+    // Already stale: nothing more to say.
+    hostEnd.emit("wallet.enabled", { wallets: ["google_pay"] });
+    await vi.waitFor(() => {
+      expect(sheet).toHaveBeenCalledTimes(3);
+    });
+    expect(events).toEqual(["sheet", "stale"]);
+    hostEnd.close();
+  });
+
+  it("prepares nothing and sends no sheet for a host that shows no wallet", async () => {
+    const sheet = vi.fn();
+    const prepare = vi.fn();
+    const { registry, send } = setup({ sheet, prepare });
+    registry.expectWallet(frameId);
+    const channel = new MessageChannel();
+    const hostEnd = createControllerWalletLink(channel.port2);
+    send(frameId, channel.port1);
+    hostEnd.emit("wallet.enabled", { wallets: [] });
+    await vi.waitFor(() => {
+      expect(prepare).toHaveBeenCalledWith([]);
+    });
+    expect(sheet).not.toHaveBeenCalled();
     hostEnd.close();
   });
 

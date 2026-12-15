@@ -73,8 +73,9 @@ const authorizationShape = z.object({
 });
 
 // `checked` marks the authorization as Sensitive, so only a link that allows Sensitive can carry it.
-const authorizationSchema = checked<Sensitive<GooglePayAuthorization>>()(authorizationShape);
+export const authorizationSchema = checked<Sensitive<GooglePayAuthorization>>()(authorizationShape);
 const sheetRequestSchema = checked<GooglePayRequest>()(googleRequestShape);
+export type SheetRequest = z.output<typeof sheetRequestSchema>;
 
 const environmentSchema = z.enum(["TEST", "PRODUCTION"]);
 
@@ -91,6 +92,8 @@ const completionSchema = z.union([
   }),
 ]);
 
+export type WalletCompletion = z.output<typeof completionSchema>;
+
 export const controllerToWallet = {
   requests: {},
   events: {
@@ -100,7 +103,12 @@ export const controllerToWallet = {
       wallet: z.literal("google_pay"),
       environment: environmentSchema,
       request: sheetRequestSchema,
+      // What the host tells Google when the controller cannot answer an authorization: the payment failed, or may have gone through.
+      failed: text,
+      unknown: text,
     }),
+    // The sheet this host holds is out of date (the payment data is being refreshed): a click opens nothing until a newer one arrives.
+    "wallet.stale": z.strictObject({ wallet: z.literal("google_pay") }),
     // The wallet cannot pay now; no sheet is held for it.
     "wallet.unavailable": z.strictObject({ wallet: z.literal("google_pay") }),
   },
@@ -120,10 +128,17 @@ export const walletToController = {
     },
   },
   events: {
+    // The wallets the element's options show. Sent before anything else: the controller prepares only these.
+    "wallet.enabled": z.strictObject({ wallets: z.array(walletTypeSchema).check(z.maxLength(3)) }),
     // The wallets that can pay here and now, in display order.
     "wallet.ready": z.strictObject({ wallets: z.array(walletTypeSchema).check(z.maxLength(3)) }),
     // The vendor button was clicked and its sheet is opening.
     "wallet.click": z.strictObject({ wallet: z.literal("google_pay") }),
+    // The wallet cannot run: the vendor script did not load, the page's CSP blocked its button styles, or a click found no sheet to open. Enums only, never vendor text.
+    "wallet.failed": z.strictObject({
+      wallet: z.literal("google_pay"),
+      reason: z.enum(["script", "not_ready", "styles"]),
+    }),
     // The sheet closed without paying: the customer cancelled, or the wallet failed.
     "wallet.cancel": z.strictObject({
       wallet: z.literal("google_pay"),

@@ -12,6 +12,8 @@ interface WalletHostInput {
     readonly locale: string;
     /** The accessible name of the element, already in the locale. */
     readonly title: string;
+    /** The CSP nonce of the loader's own script tag; the host gives it to the vendor script and its styles. Absent when the page has none. */
+    readonly nonce?: string;
   };
 }
 

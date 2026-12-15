@@ -106,3 +106,17 @@ The same providers render at the top of the payment element.
 - `loadScript(url, { integrity?, timeoutMs: 10_000, signal })` checks the URL against a runtime allowlist as well as the CSP.
 - Scripts are preloaded once the session token says the wallet is usable.
 - A failed load makes that wallet `unavailable { reason: 'script_failed' }` and logs it. Other wallets are not affected.
+
+## 8. Google Pay in the wallet host (step 2c)
+
+The wallet host ([ADR-048](./21-decision-log.md)) runs Google's script and button; the controller decides everything else. The host makes only vendor calls and relays what happens over link C.
+
+- **Script:** `https://pay.google.com/gp/p/js/pay.js` is the only URL the host loads, with a 10 s timeout and an abort on destroy. The script tag and `new PaymentsClient({ nonce })` both get the CSP nonce of the loader's own script tag (the loader reads `document.currentScript.nonce` synchronously when it runs and passes it in the host's boot parameters). Only `PaymentsClient({ nonce })` puts the nonce on Google's `<style>` elements. Where the page enforces Trusted Types, the URL goes through a policy named `openpurchase-wallet` that allows only that URL.
+- **Button:** `createButton` into a closed shadow root with `buttonRootNode` set to that root, so Google's styles land there and not in the merchant's document. Nothing is shown until Google answered `isReadyToPay` for the request the controller sent; `ready` then lists the wallets that can really pay, and the element is resized to the button height.
+- **Click:** `loadPaymentData` is called synchronously inside Google's `onClick`, with no `await`, timer or link round trip before it, because the browser's popup rules need the user activation. The request is therefore cached beforehand from `wallet.sheet`. A click with no cached request opens nothing and reports `wallet.failed` `not_ready`. `wallet.click` is sent after the call.
+- **Authorization:** `onPaymentAuthorized` sends `wallet.authorize` (Sensitive) and returns the controller's completion to Google. The host answers with an error itself after 25 s, below Google's limit; the controller's own deadline is shorter. The authorization is read, sent and forgotten.
+- **Cancel:** Google's `CANCELED` status code becomes `wallet.cancel` with reason `user`; any other rejection becomes reason `error`. Only the enum crosses the link, never Google's message text. There is no `onPaymentDataChanged`: shipping is fixed.
+- **Blocked styles:** if the merchant's `style-src` has neither the nonce nor `'unsafe-inline'`, Google's button is 18 px tall and its click never reaches `onClick` [tested in Chromium, Firefox and WebKit]. The host listens for `securitypolicyviolation` on its root, removes the button, reports `ready` without Google Pay and sends `wallet.failed` `styles`.
+- **Surcharge rule:** the wallet sheet cannot show a surcharge, so the controller fails closed and Google Pay is unavailable for a payment with surcharge details. Merchants must not enable wallets on a profile with surcharge rules.
+
+Not covered by any test: `strict-dynamic`, Trusted Types enforcement in a browser, a real Google sheet and sign-in, real devices, and `buttonSizeMode: 'fill'` in a container without a fixed height.

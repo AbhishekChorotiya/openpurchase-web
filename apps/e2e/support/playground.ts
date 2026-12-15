@@ -26,7 +26,9 @@ export type MockScenario =
   | "billing-required-saved"
   | "payment-element"
   | "payment-element-saved"
-  | "payment-element-unlisted";
+  | "payment-element-unlisted"
+  | "wallet-shipping"
+  | "wallet-surcharge";
 
 export interface StartOptions {
   readonly scenario: MockScenario;

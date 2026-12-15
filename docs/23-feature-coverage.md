@@ -94,6 +94,7 @@ What proves each feature today. "Unit" is Vitest, "Mock e2e" is Playwright again
 | Required-field enforcement for a saved card | `core/packages/core/src/session/forms-confirm.test.ts` | `vite.spec.ts` (records the mock outcome) | S4 |
 | Element `update`, `focus`, `blur`, `clear`, `collapse` | `apps/sdk/src/loader/api/elements.test.ts` | `element-update.spec.ts` | |
 | Express checkout element (2a: mounts in the page, `ready` with no wallets, `wallet-host.js` loads) | `apps/sdk/src/loader/wallets/express-element.test.ts` | `express-checkout.spec.ts` | |
+| Express checkout with Google Pay (2c: sheet inside the click, authorization, cancel and retry, sheet lock) | `apps/sdk/src/wallet-host/google/google-pay.test.ts`, `core/packages/core/src/session/wallets/create-wallets.test.ts` | `express-google-pay.spec.ts` | |
 | Session events, `subscribe`, `getSnapshot` | `core/packages/core/src/session/session-events.test.ts` | `session-events.spec.ts` | |
 | React bindings: components, hooks, selector, hints | `packages/react/src/payment-element.test.tsx`, `packages/react/src/use-form-schema.test.tsx`, `packages/react/src/use-form-validation.test.tsx`, `packages/react/src/use-payment-session-selector.test.tsx`, `packages/react/src/op-resource-hints.test.tsx` | `vite.spec.ts`, `nextjs.spec.ts` | |
 | SSR and hydration | `packages/react/src/hydration.test.tsx`, `packages/react/src/ssr.test.tsx`, `packages/react/src/ssr.production.test.tsx` | `nextjs.spec.ts`, `vite.spec.ts` | |

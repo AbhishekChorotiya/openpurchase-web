@@ -1,4 +1,4 @@
-// Tests for the wallet host skeleton: it renders into the container it was given and reports no wallets over its two links.
+// Tests for the wallet host shell: it renders into the container it was given and reports over its two links; the Google runtime has its own tests.
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -37,12 +37,13 @@ function mount() {
     controller.close();
     loader.close();
   });
-  return { container, mounted, ready, heights };
+  return { container, mounted, ready, heights, loader };
 }
 
 describe("mountWalletHost", () => {
-  it("reports an empty wallet list to the controller and no height to the loader", async () => {
-    const { ready, heights } = mount();
+  it("reports no wallet and no height when the options hide the only wallet", async () => {
+    const { ready, heights, loader } = mount();
+    loader.emit("element.options", { wallets: { google_pay: "hide" } });
     await vi.waitFor(() => {
       expect(ready).toHaveBeenCalledWith({ wallets: [] });
     });

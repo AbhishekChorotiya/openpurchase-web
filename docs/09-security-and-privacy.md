@@ -90,6 +90,20 @@ connect-src https://checkout.hyperswitch.io
 script-src  https://applepay.cdn-apple.com https://pay.google.com
 ```
 
+**Express checkout with Google Pay** (the wallet host runs on the merchant page, so these are the merchant's own policy):
+
+```
+script-src  <SDK origin> https://pay.google.com     # the loader, wallet-host.js (import()), Google's pay.js
+style-src   'nonce-<nonce>'                          # or 'unsafe-inline'
+img-src     https://www.gstatic.com                  # [unverified]
+frame-src   https://pay.google.com https://pay.sandbox.google.com
+connect-src <to be confirmed>                        # Google's hosts; not yet checked on a merchant page
+trusted-types goog#html openpurchase-wallet          # only if the page enforces Trusted Types [unverified]
+```
+
+- The nonce must be on the loader's `<script>` tag. The loader reads it once when it runs and the host gives it to Google's script and to `new PaymentsClient({ nonce })`; Google puts it on its three `<style>` elements. Without the nonce and without `'unsafe-inline'` Google's button is 18 px tall and cannot be clicked [tested], so the host hides Google Pay and reports it unavailable.
+- Google Pay needs the SDK origin to serve `wallet-host.js` with CORS headers (doc 19).
+
 ## 7. URL policy
 
 All URLs pass `core/lib/url-policy.ts`:

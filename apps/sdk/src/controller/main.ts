@@ -20,7 +20,7 @@ import { createSessionInitHandler } from "./handlers/session-init.js";
 import { createSessionRefreshHandler } from "./handlers/session-refresh.js";
 import { createErrorMessages } from "./messages/error-messages.js";
 import { createFormLabels } from "./messages/form-labels.js";
-import { createSheetLabels } from "./messages/sheet-labels.js";
+import { createSheetLabels } from "./messages/payment-labels.js";
 import { createFormCollect } from "./providers/form-collect.js";
 import { createPaymentCollect } from "./providers/payment-collect.js";
 import { createOverlayPresenter } from "./providers/overlay-presenter.js";

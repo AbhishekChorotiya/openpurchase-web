@@ -363,15 +363,17 @@ export function registerApiRoutes(router: Router): void {
     const { client_secret: clientSecret, payment_method: method, return_url: returnUrl } = body;
     const payment = findPayment(req, res, req.params.id, clientSecret);
     if (payment === undefined) return;
+    // The wallet sheet's confirm; the payment element's wallet methods (redirects) go through `confirmMethod`.
+    const isGooglePay = method === "wallet" && body.payment_method_type === "google_pay";
     // `connector` is a wallet's: the SDK names the connector of the E3 entry it opened the sheet with.
     const unknownKey = Object.keys(body).find(
-      (key) => !confirmKeys.has(key) && !(method === "wallet" && key === "connector"),
+      (key) => !confirmKeys.has(key) && !(isGooglePay && key === "connector"),
     );
     if (unknownKey !== undefined) {
       fail(res, 422, "IR_06", `Json deserialize error: unknown field \`${unknownKey}\``);
       return;
     }
-    if (method === "wallet") {
+    if (isGooglePay) {
       if (
         !checkWalletConfirm(res, payment, body as Record<string, unknown>) ||
         !checkAddressShapes(res, body as Record<string, unknown>)

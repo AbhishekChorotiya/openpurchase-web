@@ -19,6 +19,7 @@ const UPDATABLE = ["wallets", "order", "buttons"];
 export function createExpressElement(
   deps: ExpressDeps,
   initialOptions: ExpressOptions,
+  nonce: string | undefined,
 ): ExpressCheckoutElement {
   const { controller, presentation } = deps;
   const readyListeners = createEmitter<ExpressCheckoutReadyEvent>();
@@ -155,7 +156,11 @@ export function createExpressElement(
         container: root,
         controller: channelC.port2,
         host: channelH.port2,
-        boot: { locale, title: frameTitle(locale, "expressCheckout") },
+        boot: {
+          locale,
+          title: frameTitle(locale, "expressCheckout"),
+          ...(nonce !== undefined && { nonce }),
+        },
       });
       const stopLink = stop;
       stop = () => {
