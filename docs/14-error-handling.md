@@ -21,7 +21,7 @@ interface OpError {
       | 'api_error' | 'network_error' | 'wallet_error';
   code: OpErrorCode;
   message: string;            // localized, customer-safe
-  field?: FieldId | SecurePart;
+  field?: FieldId | CardPart;
   declineCode?: string;       // unified_code
   backendCode?: string;       // IR_xx / CE_xx / HE_xx
   requestId?: string;

@@ -1,4 +1,4 @@
-// Schema of the validation codes a secure field can report; shared by the sibling and host element links.
+// Schema of the validation codes a card field can report; shared by the sibling and host element links.
 import type { OpErrorCode } from "@openpurchase/core/public";
 import * as z from "zod/mini";
 

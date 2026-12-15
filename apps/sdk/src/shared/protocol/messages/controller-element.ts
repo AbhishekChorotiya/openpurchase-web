@@ -1,10 +1,10 @@
 // Message schemas for the controller ↔ element sibling link.
-import type { CardDetails, SecureParts } from "@openpurchase/core/session";
+import type { CardDetails, CardParts } from "@openpurchase/core/session";
 import type { Sensitive } from "@openpurchase/core/lib";
 import * as z from "zod/mini";
 
 import { cardBrandSchema } from "./card-brand.js";
-import { securePartSchema } from "./field-types.js";
+import { cardPartSchema } from "./field-types.js";
 import { checked } from "./checked.js";
 import type { Messages } from "./maps.js";
 import { sessionStateSchema } from "./session-state.js";
@@ -32,7 +32,7 @@ const partsShape = z.strictObject({
   cardCvc: z.exactOptional(z.string().check(z.maxLength(4))),
   cardholderName: z.exactOptional(z.string().check(z.maxLength(128))),
 });
-const partsSchema = checked<Sensitive<SecureParts>>()(partsShape);
+const partsSchema = checked<Sensitive<CardParts>>()(partsShape);
 
 // The view of the session an element needs; the form frame takes the same one (controller-form.ts).
 export const sessionViewSchema = z.object({
@@ -41,7 +41,7 @@ export const sessionViewSchema = z.object({
 });
 
 const fieldErrorSchema = z.strictObject({
-  field: securePartSchema,
+  field: cardPartSchema,
   code: cardValidationCodeSchema,
 });
 
@@ -51,7 +51,7 @@ export const controllerToElement = {
     "secure_input.collect": {
       request: z.strictObject({
         flowId: z.string().check(z.maxLength(64)),
-        parts: z.array(securePartSchema).check(z.minLength(1), z.maxLength(4)),
+        parts: z.array(cardPartSchema).check(z.minLength(1), z.maxLength(4)),
       }),
       response: z.union([
         z.strictObject({ card: cardSchema }),
@@ -75,7 +75,7 @@ export const elementToController = {
   events: {
     // Brand only matters from a number field; the controller ignores it from any other frame.
     "field.state": z.strictObject({
-      field: securePartSchema,
+      field: cardPartSchema,
       complete: z.boolean(),
       brand: z.exactOptional(cardBrandSchema),
     }),

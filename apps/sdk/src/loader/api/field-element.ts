@@ -1,4 +1,4 @@
-// The merchant-facing secure field element (card or one split field): owns one element iframe at a time and relays its events.
+// The merchant-facing frame element (card, split card field, address or payment): owns one frame at a time and relays its events.
 import {
   type CardFieldUpdateOptions,
   IntegrationError,

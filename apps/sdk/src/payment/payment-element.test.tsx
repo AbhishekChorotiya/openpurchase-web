@@ -24,8 +24,8 @@ afterEach(async () => {
 });
 
 function mount(config: FixtureConfig) {
-  const { model, secure } = createFixtureModel(config);
-  render(<PaymentElement model={model} secure={secure} />);
+  const { model, cardInputs } = createFixtureModel(config);
+  render(<PaymentElement model={model} cardInputs={cardInputs} />);
   return model;
 }
 
@@ -238,12 +238,12 @@ describe("states", () => {
 
 describe("focus", () => {
   it("waits for the thaw when a frozen frame is asked to focus", async () => {
-    const { model, secure } = createFixtureModel({
+    const { model, cardInputs } = createFixtureModel({
       view: view({ saved: [SAVED_DEFAULT] }),
       fields: FIELDS,
     });
     const handle = createRef<PaymentElementHandle>();
-    render(<PaymentElement ref={handle} model={model} secure={secure} />);
+    render(<PaymentElement ref={handle} model={model} cardInputs={cardInputs} />);
     const code = await screen.findByRole("textbox", { name: "Security code" });
     await act(async () => {
       await model.collect();

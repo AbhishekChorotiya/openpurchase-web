@@ -4,8 +4,8 @@ import { createRef } from "react";
 
 import { field, projection, reply } from "../shared/form-render/projection-fixtures.js";
 import type { RenderField } from "../shared/form-render/types.js";
-import type { CardElementHandle } from "../shared/secure-fields/card-element.jsx";
-import type { SplitFieldHandle } from "../shared/secure-fields/split-field-element.jsx";
+import type { CardElementHandle } from "../shared/card-inputs/card-element.jsx";
+import type { SplitFieldHandle } from "../shared/card-inputs/split-field-element.jsx";
 import type { PaymentOptions, PaymentView } from "./selection/derive.js";
 import { createPaymentModel } from "./store/payment-model.js";
 
@@ -24,7 +24,7 @@ export interface FixtureConfig {
 }
 
 export function createFixtureModel({ view, options = {}, fields = {} }: FixtureConfig) {
-  const secure = { card: createRef<CardElementHandle>(), cvc: createRef<SplitFieldHandle>() };
+  const cardInputs = { card: createRef<CardElementHandle>(), cvc: createRef<SplitFieldHandle>() };
   const model = createPaymentModel({
     requestView: () => Promise.resolve(view),
     requestProject: ({ type }) =>
@@ -35,9 +35,9 @@ export function createFixtureModel({ view, options = {}, fields = {} }: FixtureC
     report: () => undefined,
     announce: () => undefined,
     emitChange: () => undefined,
-    secure,
+    cardInputs,
   });
   model.setOptions(options);
   model.refresh();
-  return { model, secure };
+  return { model, cardInputs };
 }

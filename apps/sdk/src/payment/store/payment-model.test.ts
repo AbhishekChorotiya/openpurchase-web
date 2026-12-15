@@ -50,7 +50,7 @@ function setup(initial: PaymentView = makeView()) {
     report,
     announce: (text) => announced.push(text),
     emitChange: (change) => changes.push(change),
-    secure: {
+    cardInputs: {
       card: {
         current: { collect: cardCollect, clear: clearCard, focus: vi.fn() },
       },
@@ -332,19 +332,19 @@ describe("secure_input.collect", () => {
     await loadView(makeView({ saved: [SAVED_DEFAULT, SAVED_OTHER] }));
     const request = { flowId: "f", parts: ["cardCvc" as const] };
     expect(
-      model.collectSecure({ ...request, selection: { kind: "saved", id: "pm_default" } }),
+      model.collectCardParts({ ...request, selection: { kind: "saved", id: "pm_default" } }),
     ).toEqual({
       notReady: true,
     });
     void model.collect();
     await settle();
     expect(
-      model.collectSecure({ ...request, selection: { kind: "saved", id: "pm_other" } }),
+      model.collectCardParts({ ...request, selection: { kind: "saved", id: "pm_other" } }),
     ).toEqual({
       notReady: true,
     });
     expect(cvcCollect).not.toHaveBeenCalled();
-    model.collectSecure({ ...request, selection: { kind: "saved", id: "pm_default" } });
+    model.collectCardParts({ ...request, selection: { kind: "saved", id: "pm_default" } });
     expect(cvcCollect).toHaveBeenCalledTimes(1);
   });
 
@@ -358,16 +358,16 @@ describe("secure_input.collect", () => {
     await settle();
     await pending;
     expect(
-      model.collectSecure({
+      model.collectCardParts({
         ...request,
         selection: { kind: "new", category: "bank_redirect", type: "ideal" },
       }),
     ).toEqual({ notReady: true });
     expect(cardCollect).not.toHaveBeenCalled();
-    model.collectSecure({ ...request, selection: cardKey });
+    model.collectCardParts({ ...request, selection: cardKey });
     expect(cardCollect).toHaveBeenCalledTimes(1);
     model.settled();
-    expect(model.collectSecure({ ...request, selection: cardKey })).toEqual({ notReady: true });
+    expect(model.collectCardParts({ ...request, selection: cardKey })).toEqual({ notReady: true });
   });
 });
 

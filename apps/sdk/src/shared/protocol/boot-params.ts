@@ -3,7 +3,7 @@ import * as z from "zod/mini";
 
 import { cardBrandSchema } from "./messages/card-brand.js";
 import { PROTOCOL_VERSION } from "./envelope.js";
-import { secureFieldTypeSchema } from "./messages/field-types.js";
+import { cardFieldTypeSchema } from "./messages/field-types.js";
 
 // The card element options the URL fragment may carry; the loader validates the merchant's options with it and the element validates them again.
 // SECURITY: the fragment is page-readable, so address options (`mode`, `defaultValues`) are not here: they travel on `element.options` only (address-options.ts).
@@ -25,7 +25,7 @@ const bootParamsSchema = z.strictObject({
   hostOrigin: z.url({ protocol: /^https?$/ }),
   bootNonce: z.string().check(z.regex(/^[0-9a-f]{32}$/)),
   // Only the element runtime reads these (the form runtime is the address element and the payment runtime the payment element); the controller learns an element's type from `frame.expect`, not from here.
-  elementType: z.exactOptional(secureFieldTypeSchema),
+  elementType: z.exactOptional(cardFieldTypeSchema),
   options: z.exactOptional(bootOptionsSchema),
   // The supported locale the loader resolved, so `lang` and `dir` are right before the first paint.
   locale: z.exactOptional(z.string().check(z.regex(/^[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}$/))),

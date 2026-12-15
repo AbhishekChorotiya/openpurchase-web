@@ -334,7 +334,7 @@ interface Element<TChange, TOptions> extends EventTarget {
 |---|---|---|
 | `ready` | all | `{}` |
 | `change` | all | see below |
-| `focus` / `blur` | inputs | `{ field?: FieldId \| SecurePart }` |
+| `focus` / `blur` | inputs | `{ field?: FieldId \| CardPart }` |
 | `escape` | all | `{}` |
 | `loaderror` | all | `{ error }` |
 | `click` | expressCheckout | `{ wallet, resolve(details?) }`. The merchant must call `event.detail.resolve()` within 1 s (doc 12 §5) |
@@ -472,7 +472,7 @@ interface OpError {
       | 'api_error' | 'network_error' | 'wallet_error';
   code: OpErrorCode;         // stable snake_case, documented
   message: string;              // localized, safe to display
-  field?: FieldId | SecurePart; // validation_error
+  field?: FieldId | CardPart; // validation_error
   declineCode?: string;         // unified_code
   backendCode?: string;         // IR_xx / CE_xx / HE_xx
   requestId?: string;           // X-Request-Id

@@ -5,7 +5,7 @@ import en from "@openpurchase/assets/locales/en.payment.json";
 import { useSyncExternalStore } from "react";
 
 import type { CatalogLocale } from "../shared/i18n/resolve.js";
-import { BRAND_NAMES } from "../shared/secure-fields/brand-names.js";
+import { BRAND_NAMES } from "../shared/card-inputs/brand-names.js";
 import type { ViewSaved } from "./selection/derive.js";
 
 export type PaymentMessageKey = keyof typeof en;

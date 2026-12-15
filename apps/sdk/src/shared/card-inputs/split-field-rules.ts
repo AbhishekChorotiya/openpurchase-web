@@ -1,7 +1,7 @@
 // Pure rules for the split field elements: one value per element, so validation, change summaries and collect parts are per part.
 import { validateCardholderName, validateExpiry } from "@openpurchase/core/domain";
 import type { CardBrand } from "@openpurchase/core/public";
-import type { SecureParts, SecurePart } from "@openpurchase/core/session";
+import type { CardParts, CardPart } from "@openpurchase/core/session";
 
 import { message } from "../i18n/intl.js";
 import {
@@ -41,7 +41,7 @@ export function maxCvcLength(length: CvcLength): number {
 }
 
 export function validatePart(
-  part: SecurePart,
+  part: CardPart,
   value: string,
   cvcLength: CvcLength,
   now: number,
@@ -68,7 +68,7 @@ function validateCvcValue(digits: string, length: CvcLength): FieldErrorCode | u
 }
 
 /** True once the customer has typed every character the field can take, so an error is no longer premature. */
-export function isPartFull(part: SecurePart, value: string, cvcLength: CvcLength): boolean {
+export function isPartFull(part: CardPart, value: string, cvcLength: CvcLength): boolean {
   switch (part) {
     case "cardNumber":
     case "cardExpiry":
@@ -81,7 +81,7 @@ export function isPartFull(part: SecurePart, value: string, cvcLength: CvcLength
 }
 
 export function toPartChange(
-  part: SecurePart,
+  part: CardPart,
   value: string,
   error: FieldErrorCode | undefined,
   cvcLength: CvcLength,
@@ -97,12 +97,12 @@ export function toPartChange(
 }
 
 /** The part's value for the collect reply, or undefined when it is invalid (the caller reports the code from `validatePart`). */
-export function toSecureParts(
-  part: SecurePart,
+export function toCardParts(
+  part: CardPart,
   value: string,
   cvcLength: CvcLength,
   now: number,
-): SecureParts | undefined {
+): CardParts | undefined {
   if (validatePart(part, value, cvcLength, now) !== undefined) return undefined;
   switch (part) {
     case "cardNumber":

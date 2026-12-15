@@ -7,11 +7,11 @@ import type { RefObject } from "react";
 import {
   SplitFieldElement,
   type SplitFieldHandle,
-} from "../../shared/secure-fields/split-field-element.jsx";
+} from "../../shared/card-inputs/split-field-element.jsx";
 import { RADIO_ROW } from "../layouts/radio-row.js";
 import { selectionId } from "../layouts/selection-id.js";
 import { savedLabel, usePaymentMessage } from "../messages.js";
-import { BRAND_NAMES } from "../../shared/secure-fields/brand-names.js";
+import { BRAND_NAMES } from "../../shared/card-inputs/brand-names.js";
 import { isUsable, type ViewSaved } from "../selection/derive.js";
 import type { PaymentModel } from "../store/payment-model.js";
 

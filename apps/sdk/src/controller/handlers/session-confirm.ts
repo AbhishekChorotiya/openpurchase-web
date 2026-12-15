@@ -18,7 +18,7 @@ import type { SelectionKey } from "../../shared/protocol/messages/controller-pay
 import type { CollectedForm, FormCollect } from "../providers/form-collect.js";
 import type { CollectedPayment, PaymentCollect } from "../providers/payment-collect.js";
 import type { FrameRegistry } from "../registry/frame-registry.js";
-import type { SecureSelection, SelectionContext } from "../registry/selection-context.js";
+import type { PaymentFrameSelection, SelectionContext } from "../registry/selection-context.js";
 import { requireEngine } from "./require-engine.js";
 
 interface ConfirmRequest {
@@ -51,10 +51,10 @@ interface Selected {
   readonly kind: "newCard" | "savedCard" | "method";
   readonly paymentMethod?: ConfirmOptions["paymentMethod"];
   readonly saveConsent?: { readonly isChecked: boolean };
-  /** The payment frame that answers the secure parts, and the selection it answers for. */
-  readonly owner?: SecureSelection;
+  /** The payment frame that answers the card parts, and the selection it answers for. */
+  readonly owner?: PaymentFrameSelection;
   /** What the payment frame answered, and the lists it was asked against, when it supplied the selection. */
-  readonly from?: SecureSelection & { readonly lists: Lists };
+  readonly from?: PaymentFrameSelection & { readonly lists: Lists };
   /** The payment frame's own entries, when it supplied the selection. */
   readonly entries?: Pick<Extract<CollectedForm, { kind: "values" }>, "values" | "edited">;
 }
@@ -93,7 +93,7 @@ export function createSessionConfirmHandler(
     try {
       let selected: Selected = explicit ?? { kind: "newCard" };
       // An explicit choice that the payment frame answers for still goes through `payment.collect`: that is what freezes the frame
-      // for the key (its secure answers are released only for a frozen key) and what brings its non-secure entries.
+      // for the key (its card answers are released only for a frozen key) and what brings its non-card entries.
       if (
         registry.linkedPayments().length > 0 &&
         (explicit === undefined || explicit.owner !== undefined)

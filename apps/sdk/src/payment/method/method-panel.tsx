@@ -5,7 +5,7 @@ import { useEffect, useSyncExternalStore } from "react";
 
 import { useAddressMessage } from "../../shared/form-render/address-messages.jsx";
 import { toRows } from "../../shared/form-render/layout-rows.js";
-import { CardElement, type CardElementHandle } from "../../shared/secure-fields/card-element.jsx";
+import { CardElement, type CardElementHandle } from "../../shared/card-inputs/card-element.jsx";
 import { methodLabel, usePaymentMessage } from "../messages.js";
 import type { ViewMethod } from "../selection/derive.js";
 import type { PaymentModel } from "../store/payment-model.js";

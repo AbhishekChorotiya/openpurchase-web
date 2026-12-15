@@ -27,6 +27,7 @@ export interface ElementFrame {
 export type CreateElementFrame = (options: {
   frameId: string;
   controllerId: string;
+  /** Never `expressCheckout`: the wallet host has no iframe, so it does not come through here. */
   elementType: ElementType;
   /** The runtime and, for the card frame, the element type and options its URL fragment carries. */
   boot: Pick<FrameBootParams, "runtime" | "elementType" | "options">;

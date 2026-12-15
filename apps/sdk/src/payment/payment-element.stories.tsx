@@ -21,10 +21,10 @@ import {
 } from "./selection/fixtures.js";
 
 function Fixture(config: FixtureConfig) {
-  const [{ model, secure }] = useState(() => createFixtureModel(config));
+  const [{ model, cardInputs }] = useState(() => createFixtureModel(config));
   return (
     <div className="w-96 p-4">
-      <PaymentElement model={model} secure={secure} />
+      <PaymentElement model={model} cardInputs={cardInputs} />
     </div>
   );
 }

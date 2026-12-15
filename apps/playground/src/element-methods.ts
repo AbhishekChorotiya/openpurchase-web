@@ -1,6 +1,6 @@
 import { elements, showIn } from "./dom.js";
 
-// The methods every secure field has; `update()` takes a per-type patch.
+// The methods every card field has; `update()` takes a per-type patch.
 interface MethodTarget {
   update(options: never): void;
   focus(): void;

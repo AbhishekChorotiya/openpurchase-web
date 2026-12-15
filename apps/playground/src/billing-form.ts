@@ -6,7 +6,7 @@ import { describeError } from "./session.js";
 
 const COUNTRY_ID = "billing.address.country";
 // Demo values for the ids the mock scenarios ask for, filled into empty inputs while "Demo values" is checked.
-// The card name is not here: the secure `cardholderName` frame is a separate input (doc 24 §6).
+// The card name is not here: the card `cardholderName` frame is a separate input (doc 24 §6).
 const DEMO_VALUES: Readonly<Record<string, string>> = {
   "billing.address.first_name": "Ada",
   "billing.address.last_name": "Lovelace",

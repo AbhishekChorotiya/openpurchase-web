@@ -144,7 +144,7 @@ const valuesOf = (confirm: ReturnType<typeof setup>["confirm"]) =>
   revealSensitive<Record<string, string>>(sentOf(confirm)?.forms?.values ?? markSensitive({}));
 
 describe("a new card chosen in the payment element", () => {
-  it("pays without a method choice (the card elements' path), with the tick, and the frame owns the secure parts", async () => {
+  it("pays without a method choice (the card elements' path), with the tick, and the frame owns the card parts", async () => {
     const { handler, confirm, collectForms, emit, seenSelections, selections, onSettled } = setup({
       collect: selected(NEW_CARD, { saveRequested: true }),
     });
@@ -396,11 +396,11 @@ describe("explicit choices", () => {
     expect(sentOf(confirm)?.saveConsent).toEqual({ isChecked: true });
     expect(sentOf(confirm)?.paymentMethod).toBeUndefined();
     expect(seenSelections).toEqual([{ frameId: "el_pay", key: NEW_CARD }]);
-    // The collect freezes the frame for the key; its secure answers are released only for a frozen key.
+    // The collect freezes the frame for the key; its card answers are released only for a frozen key.
     expect(typesOf(request)).toEqual(["payment.collect"]);
   });
 
-  it("ends retryably when the key the host named is not the one on screen, before any secure read", async () => {
+  it("ends retryably when the key the host named is not the one on screen, before any card read", async () => {
     const { handler, confirm } = setup({ collect: selected(IDEAL) });
     const result = await handler({ paymentMethod: { type: "card" } });
     expect(result).toMatchObject({ error: { code: "payment_method_unavailable" } });

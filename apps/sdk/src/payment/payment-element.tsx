@@ -15,8 +15,8 @@ import { AccordionLayout } from "./layouts/accordion-layout.jsx";
 import { ListLayout } from "./layouts/list-layout.jsx";
 import { TabsLayout } from "./layouts/tabs-layout.jsx";
 import { MethodPanel } from "./method/method-panel.jsx";
-import type { CardElementHandle } from "../shared/secure-fields/card-element.jsx";
-import type { SplitFieldHandle } from "../shared/secure-fields/split-field-element.jsx";
+import type { CardElementHandle } from "../shared/card-inputs/card-element.jsx";
+import type { SplitFieldHandle } from "../shared/card-inputs/split-field-element.jsx";
 import { methodLabel, usePaymentMessage } from "./messages.js";
 import { SavedGroup } from "./saved/saved-group.jsx";
 import { SavedRow } from "./saved/saved-row.jsx";
@@ -31,7 +31,7 @@ export interface PaymentElementHandle {
 export interface PaymentElementProps {
   readonly ref?: Ref<PaymentElementHandle>;
   readonly model: PaymentModel;
-  readonly secure: {
+  readonly cardInputs: {
     readonly card: RefObject<CardElementHandle | null>;
     readonly cvc: RefObject<SplitFieldHandle | null>;
   };
@@ -55,8 +55,8 @@ function focusTarget(root: HTMLElement | null): HTMLElement | undefined {
   return undefined;
 }
 
-export function PaymentElement({ ref, model, secure }: PaymentElementProps) {
-  const { card: cardRef, cvc: cvcRef } = secure;
+export function PaymentElement({ ref, model, cardInputs }: PaymentElementProps) {
+  const { card: cardRef, cvc: cvcRef } = cardInputs;
   const message = usePaymentMessage();
   const snapshot = useSyncExternalStore(model.subscribe, model.getSnapshot);
   const root = useRef<HTMLFieldSetElement>(null);

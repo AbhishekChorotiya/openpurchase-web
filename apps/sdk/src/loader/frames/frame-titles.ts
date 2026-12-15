@@ -1,4 +1,4 @@
-// Iframe titles for screen readers; the loader cannot import the catalogs, so these mirror `loader.title.*` and `overlay.label`.
+// Titles for screen readers: the iframe title of each frame, and the wallet host's title for `expressCheckout`, which has no iframe; the loader cannot import the catalogs, so these mirror `loader.title.*` and `overlay.label`.
 import type { ElementType } from "@openpurchase/core/public";
 
 type Titles = Readonly<Record<ElementType | "overlay", string>>;

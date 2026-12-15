@@ -90,8 +90,8 @@ export default [
       // Importers reach `links.ts` directly (there is no barrel), so only the loader and the controller import it.
       hostLink: "src/shared/host-link",
       ui: "src/shared/ui",
-      // The card secure inputs and their rules, shared by the card frame and the payment frame.
-      secureFields: "src/shared/secure-fields",
+      // The card inputs and their rules, shared by the card frame and the payment frame.
+      cardInputs: "src/shared/card-inputs",
       // The address form renderer, shared by the form frame and the payment frame: the only place that imports react-hook-form.
       formRender: "src/shared/form-render",
       // The visible frames' shared runtime code (presentation, height); it comes before `shared` so it matches first.
@@ -111,11 +111,11 @@ export default [
       walletHost: ["shared"],
       controller: ["shared", "hostLink"],
       hostLink: ["shared"],
-      element: ["shared", "secureFields", "frame", "ui", "theme", "i18n", "a11y"],
+      element: ["shared", "cardInputs", "frame", "ui", "theme", "i18n", "a11y"],
       overlay: ["shared", "frame", "ui", "theme", "i18n", "a11y"],
       form: ["shared", "formRender", "frame", "ui", "theme", "i18n", "a11y"],
-      payment: ["shared", "secureFields", "formRender", "frame", "ui", "theme", "i18n", "a11y"],
-      secureFields: ["shared", "frame", "ui", "theme", "i18n", "a11y"],
+      payment: ["shared", "cardInputs", "formRender", "frame", "ui", "theme", "i18n", "a11y"],
+      cardInputs: ["shared", "frame", "ui", "theme", "i18n", "a11y"],
       formRender: ["shared", "frame", "ui", "theme", "i18n", "a11y"],
       frame: ["shared", "theme", "i18n"],
       ui: ["shared", "i18n", "a11y"],

@@ -16,8 +16,8 @@ import {
   createControllerPaymentLink,
   createPaymentHostLink,
 } from "../shared/protocol/payment-links.js";
-import type { CardElementHandle } from "../shared/secure-fields/card-element.jsx";
-import type { SplitFieldHandle } from "../shared/secure-fields/split-field-element.jsx";
+import type { CardElementHandle } from "../shared/card-inputs/card-element.jsx";
+import type { SplitFieldHandle } from "../shared/card-inputs/split-field-element.jsx";
 import { setPaymentLocale } from "./messages.js";
 import { PaymentElement, type PaymentElementHandle } from "./payment-element.jsx";
 import { createPaymentModel } from "./store/payment-model.js";
@@ -42,7 +42,7 @@ async function startPayment(boot: FrameBootParams, rootNode: HTMLElement): Promi
   // The frame renders after the loader's options, so merchant defaults are in the first render.
   const hasOptions = createDeferred();
   const handle = createRef<PaymentElementHandle>();
-  const secure = { card: createRef<CardElementHandle>(), cvc: createRef<SplitFieldHandle>() };
+  const cardInputs = { card: createRef<CardElementHandle>(), cvc: createRef<SplitFieldHandle>() };
 
   const loadCatalogs = async (): Promise<void> => {
     const locale = resolveCatalogLocale(currentLocaleTag());
@@ -73,13 +73,13 @@ async function startPayment(boot: FrameBootParams, rootNode: HTMLElement): Promi
     emitChange: (change) => {
       host.emit("payment.changed", change);
     },
-    secure,
+    cardInputs,
   });
 
   // SECURITY: the customer's entries, and the card or the security code, leave this frame only as these replies on the
   // sibling link to the controller, and only for the selection the frame froze at `payment.collect`.
   controller.handle("payment.collect", () => model.collect());
-  controller.handle("secure_input.collect", (request) => model.collectSecure(request));
+  controller.handle("secure_input.collect", (request) => model.collectCardParts(request));
 
   // A request, so the errors are shown before the loader's focus arrives.
   controller.handle("payment.errors", ({ errors }) => {
@@ -118,7 +118,7 @@ async function startPayment(boot: FrameBootParams, rootNode: HTMLElement): Promi
           createElement(
             I18nProvider,
             null,
-            createElement(PaymentElement, { ref: handle, model, secure }),
+            createElement(PaymentElement, { ref: handle, model, cardInputs }),
           ),
         );
       });

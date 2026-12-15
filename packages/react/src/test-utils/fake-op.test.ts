@@ -110,7 +110,7 @@ describe("fake elements", () => {
 });
 
 describe("fake form schemas", () => {
-  it("has a card schema with secure fields and no values", async () => {
+  it("has a card schema with card fields and no values", async () => {
     const { session } = await newSession();
     const schema = await session.getFormSchema("card");
     expect(schema.requiresSecureCardFields).toBe(true);

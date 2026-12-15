@@ -1,6 +1,6 @@
 // Tests for the element message schemas and the rule that card data stays off host links.
 import { markSensitive, type NoSensitive } from "@openpurchase/core/lib";
-import type { CardDetails, SecureParts } from "@openpurchase/core/session";
+import type { CardDetails, CardParts } from "@openpurchase/core/session";
 import { describe, expect, it } from "vitest";
 import type * as z from "zod/mini";
 
@@ -207,7 +207,7 @@ describe("host links never carry Sensitive", () => {
 
   it("turns the parts response into `never` under NoSensitive too", () => {
     type CollectResponse = z.input<typeof collect.response>;
-    const parts = markSensitive<SecureParts>({ cardCvc: "123" });
+    const parts = markSensitive<CardParts>({ cardCvc: "123" });
     // @ts-expect-error a payload that contains Sensitive is not NoSensitive
     const rejected: NoSensitive<CollectResponse> = { parts };
     expect(rejected).toBeDefined();

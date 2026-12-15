@@ -8,20 +8,20 @@ import type {
   CollectRequest,
   FieldErrors,
   SecureInputProvider,
-  SecurePart,
-  SecureParts,
+  CardPart,
+  CardParts,
 } from "@openpurchase/core/session";
 
 import type { SelectionKey } from "../../shared/protocol/messages/controller-payment.js";
 import { RpcError } from "../../shared/protocol/rpc-channel.js";
 import type { FrameRegistry, LinkedFrame, LinkedPaymentFrame } from "../registry/frame-registry.js";
-import type { SecureSelection, SelectionContext } from "../registry/selection-context.js";
+import type { PaymentFrameSelection, SelectionContext } from "../registry/selection-context.js";
 
 // Collecting only validates and reads the element's state, so a slow answer means a broken frame.
 const COLLECT_TIMEOUT_MS = 5000;
 
 // The order the customer sees the fields; also the order errors are merged in.
-const PART_ORDER: readonly SecurePart[] = ["cardNumber", "cardExpiry", "cardCvc", "cardholderName"];
+const PART_ORDER: readonly CardPart[] = ["cardNumber", "cardExpiry", "cardCvc", "cardholderName"];
 
 const PARTS_BY_TYPE = {
   card: ["cardNumber", "cardExpiry", "cardCvc"],
@@ -29,13 +29,13 @@ const PARTS_BY_TYPE = {
   cardExpiry: ["cardExpiry"],
   cardCvc: ["cardCvc"],
   cardholderName: ["cardholderName"],
-} as const satisfies Record<LinkedFrame["type"], readonly SecurePart[]>;
+} as const satisfies Record<LinkedFrame["type"], readonly CardPart[]>;
 
 // The card inputs of the payment frame's card panel; it has no cardholder name input.
-const PAYMENT_FRAME_PARTS: readonly SecurePart[] = ["cardNumber", "cardExpiry", "cardCvc"];
+const PAYMENT_FRAME_PARTS: readonly CardPart[] = ["cardNumber", "cardExpiry", "cardCvc"];
 
 type Answer =
-  | { readonly kind: "parts"; readonly parts: SecureParts }
+  | { readonly kind: "parts"; readonly parts: CardParts }
   | { readonly kind: "errors"; readonly errors: FieldErrors }
   | { readonly kind: "unusable" };
 
@@ -92,7 +92,7 @@ export function createElementSecureInput(options: {
 
       const collected = mergeParts(answers);
       const isComplete = request.required.every((part) => collected[part] !== undefined);
-      return isComplete ? ok(markSensitive<SecureParts>(collected)) : err(internalError());
+      return isComplete ? ok(markSensitive<CardParts>(collected)) : err(internalError());
     },
   };
 }
@@ -103,8 +103,8 @@ function mergeFieldErrors(answers: readonly Answer[]): FieldErrors {
   return [...errors].sort((a, b) => PART_ORDER.indexOf(a.field) - PART_ORDER.indexOf(b.field));
 }
 
-function mergeParts(answers: readonly Answer[]): SecureParts {
-  let collected: SecureParts = {};
+function mergeParts(answers: readonly Answer[]): CardParts {
+  let collected: CardParts = {};
   for (const answer of answers) {
     if (answer.kind === "parts") collected = { ...collected, ...answer.parts };
   }
@@ -117,14 +117,14 @@ interface AskFrame {
   readonly type: LinkedFrame["type"] | "payment";
   readonly isSavedCvc: boolean;
   readonly ask: (
-    payload: { flowId: string; parts: SecurePart[] },
+    payload: { flowId: string; parts: CardPart[] },
     timeoutMs: number,
   ) => Promise<CollectResponse>;
 }
 
 interface Ask {
   readonly frame: AskFrame;
-  readonly parts: readonly SecurePart[];
+  readonly parts: readonly CardPart[];
 }
 
 const toAskFrame = (frame: LinkedFrame): AskFrame => ({
@@ -148,7 +148,7 @@ const toPaymentAskFrame = (
 // Decides which frame answers which part. Throws when the mounted set cannot answer the required parts.
 function planAsks(
   registry: FrameRegistry,
-  selected: SecureSelection | undefined,
+  selected: PaymentFrameSelection | undefined,
   request: CollectRequest,
 ): Ask[] {
   // The payment frame owns the parts of the selection it froze; no card frame is asked then.
@@ -206,8 +206,8 @@ function planNewCardAsks(frames: readonly AskFrame[], request: CollectRequest): 
       "confirm(): mount the card element first.",
     );
   }
-  const byFrame = new Map<AskFrame, SecurePart[]>();
-  const wanted = (part: SecurePart): boolean =>
+  const byFrame = new Map<AskFrame, CardPart[]>();
+  const wanted = (part: CardPart): boolean =>
     request.required.includes(part) || request.optional.includes(part);
   for (const part of PART_ORDER) {
     if (!wanted(part)) continue;
@@ -226,15 +226,15 @@ function planNewCardAsks(frames: readonly AskFrame[], request: CollectRequest): 
   return [...byFrame].map(([frame, parts]) => ({ frame, parts }));
 }
 
-const canAnswer = (frame: AskFrame, part: SecurePart): boolean =>
+const canAnswer = (frame: AskFrame, part: CardPart): boolean =>
   (frame.type === "payment"
     ? PAYMENT_FRAME_PARTS
-    : (PARTS_BY_TYPE[frame.type] as readonly SecurePart[])
+    : (PARTS_BY_TYPE[frame.type] as readonly CardPart[])
   ).includes(part);
 
 type CollectResponse =
   | { readonly card: Sensitive<CardDetails> }
-  | { readonly parts: Sensitive<SecureParts> }
+  | { readonly parts: Sensitive<CardParts> }
   | { readonly fieldErrors: FieldErrors }
   // A payment frame frozen with another selection (or none) speaks for nothing.
   | { readonly notReady: true };

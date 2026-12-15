@@ -1,4 +1,4 @@
-// Schema of the card networks a secure field or saved card can report; shared by every link that names a brand.
+// Schema of the card networks a card field or saved card can report; shared by every link that names a brand.
 import type { CardBrand } from "@openpurchase/core/public";
 import * as z from "zod/mini";
 

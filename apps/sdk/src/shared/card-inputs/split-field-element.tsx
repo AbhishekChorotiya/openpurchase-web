@@ -1,6 +1,6 @@
-// A single secure field element (card number, expiry, security code or cardholder name) for merchants who lay out their own form.
+// A single card field element (card number, expiry, security code or cardholder name) for merchants who lay out their own form.
 import { markSensitive, type Sensitive } from "@openpurchase/core/lib";
-import type { SecureParts, SecurePart } from "@openpurchase/core/session";
+import type { CardParts, CardPart } from "@openpurchase/core/session";
 import { type Ref, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
@@ -26,13 +26,13 @@ import {
   maxCvcLength,
   resolveCvcLength,
   toPartChange,
-  toSecureParts,
+  toCardParts,
   validatePart,
 } from "./split-field-rules.js";
 
 type SplitCollectResult =
-  | { readonly parts: Sensitive<SecureParts> }
-  | { readonly fieldErrors: { field: SecurePart; code: FieldErrorCode }[] };
+  | { readonly parts: Sensitive<CardParts> }
+  | { readonly fieldErrors: { field: CardPart; code: FieldErrorCode }[] };
 
 export interface SplitFieldHandle {
   /** Validates the field, focuses it when invalid and returns its part or the error. */
@@ -45,7 +45,7 @@ export interface SplitFieldHandle {
 
 export interface SplitFieldElementProps {
   readonly ref?: Ref<SplitFieldHandle>;
-  readonly part: SecurePart;
+  readonly part: CardPart;
   readonly options: FrameElementOptions;
   /** From the controller; a security code field with a `brand` option ignores it. */
   readonly context?: CvcContext;
@@ -104,7 +104,7 @@ export function SplitFieldElement({
     () => ({
       collect() {
         const now = readClock();
-        const parts = toSecureParts(part, value, cvcLength, now);
+        const parts = toCardParts(part, value, cvcLength, now);
         if (parts) {
           setError(undefined);
           return { parts: markSensitive(parts) };

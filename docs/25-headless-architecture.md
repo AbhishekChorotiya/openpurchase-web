@@ -59,11 +59,11 @@ The public `PaymentSession` interface ([07 §5](./07-merchant-api.md#5-sessions)
 ```ts
 interface SecureInputProvider {
   /** Collect sensitive parts from the inputs bound to this request; never exposes values to callers outside the engine. */
-  collect(request: { flowId: FlowId; parts: SecurePart[] }): Promise<Result<Sensitive<SecureParts>, FieldErrors>>;
+  collect(request: { flowId: FlowId; parts: CardPart[] }): Promise<Result<Sensitive<CardParts>, FieldErrors>>;
 }
 // Today (core/session/confirm.ts): collect() returns the whole card or a validation_error OpError.
 // `parts` and FieldErrors arrive with the secure fields and saved card + CVC (M1).
-type SecurePart = 'cardNumber' | 'cardExpiry' | 'cardCvc' | 'cardholderName';
+type CardPart = 'cardNumber' | 'cardExpiry' | 'cardCvc' | 'cardholderName';
 ```
 
 - **Web:** the secure field elements (`cardNumber`, `cardCvc`, …) register with the controller through sibling links. The provider collects from them over `MessageChannel`. A merchant building a headless checkout still mounts these small iframes wherever they like. It is the **only** UI a headless merchant must embed, and only when card data is involved.

@@ -1,4 +1,4 @@
-// What differs between the card element frame and the address (form) frame, so one lifecycle in field-element.ts drives both.
+// What differs between the card element frame, the address (form) frame and the payment frame, plus the frameless wallet kind, so one lifecycle in field-element.ts drives them.
 import type {
   AddressElementChangeEvent,
   CardFieldChangeEvent,
@@ -42,7 +42,7 @@ export const isInCardSet = (group: (typeof ELEMENT_KINDS)[ElementType]): boolean
 // The one security code field that belongs to a saved card sits outside every set.
 export type Slot = ElementType | "savedCvc";
 
-/** The part of a host link both frame kinds have. */
+/** The part of a host link every frame kind has. */
 interface FrameLink {
   emit<T extends keyof typeof sharedHostToElementEvents>(
     type: T,

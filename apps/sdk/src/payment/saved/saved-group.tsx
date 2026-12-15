@@ -6,7 +6,7 @@ import { selectionId } from "../layouts/selection-id.js";
 import { usePaymentMessage } from "../messages.js";
 import type { ViewSaved } from "../selection/derive.js";
 import type { PaymentModel } from "../store/payment-model.js";
-import type { SplitFieldHandle } from "../../shared/secure-fields/split-field-element.jsx";
+import type { SplitFieldHandle } from "../../shared/card-inputs/split-field-element.jsx";
 import { SavedRow } from "./saved-row.jsx";
 
 export interface SavedGroupProps {

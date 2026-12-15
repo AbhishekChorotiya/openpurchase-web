@@ -13,8 +13,8 @@ import type {
   controllerToPayment,
   SelectionKey,
 } from "../../shared/protocol/messages/controller-payment.js";
-import type { CardElementHandle } from "../../shared/secure-fields/card-element.jsx";
-import type { SplitFieldHandle } from "../../shared/secure-fields/split-field-element.jsx";
+import type { CardElementHandle } from "../../shared/card-inputs/card-element.jsx";
+import type { SplitFieldHandle } from "../../shared/card-inputs/split-field-element.jsx";
 import { methodLabel, paymentMessage, savedLabel } from "../messages.js";
 import {
   availableFor,
@@ -52,8 +52,8 @@ export const FREEZE_SAFETY_MS = 150_000;
 
 type Requests = (typeof controllerToPayment)["requests"];
 type CollectReply = z.input<Requests["payment.collect"]["response"]>;
-type SecureRequest = z.output<Requests["secure_input.collect"]["request"]>;
-type SecureReply = z.input<Requests["secure_input.collect"]["response"]>;
+type CollectCardRequest = z.output<Requests["secure_input.collect"]["request"]>;
+type CollectCardReply = z.input<Requests["secure_input.collect"]["response"]>;
 type ShownErrors = z.output<Requests["payment.errors"]["request"]>["errors"];
 type ProjectRequest = Parameters<Parameters<typeof createMethodProjections>[0]["request"]>[0];
 
@@ -95,7 +95,7 @@ export interface PaymentModelDeps {
   /** The public change, sent only when it differs from the last one. */
   emitChange: (change: PaymentChange) => void;
   /** The card inputs and the saved card's security code input, attached by the UI that renders them. */
-  secure: {
+  cardInputs: {
     readonly card: RefObject<CardElementHandle | null>;
     readonly cvc: RefObject<SplitFieldHandle | null>;
   };
@@ -120,7 +120,7 @@ export interface PaymentModel {
   refresh: () => void;
   relocalize: () => void;
   collect: () => Promise<CollectReply>;
-  collectSecure: (request: SecureRequest) => SecureReply;
+  collectCardParts: (request: CollectCardRequest) => CollectCardReply;
   showErrors: (errors: ShownErrors) => void;
   /** `payment.settled`: the confirm is over, the frame takes edits again. */
   settled: () => void;
@@ -250,8 +250,8 @@ export function createPaymentModel(deps: PaymentModelDeps): PaymentModel {
 
   function clearTyped(): void {
     values.clear();
-    deps.secure.card.current?.clear();
-    deps.secure.cvc.current?.clear();
+    deps.cardInputs.card.current?.clear();
+    deps.cardInputs.cvc.current?.clear();
   }
 
   function dispatchEvent(event: Event): void {
@@ -405,14 +405,14 @@ export function createPaymentModel(deps: PaymentModelDeps): PaymentModel {
     },
     relocalize: projections.relocalize,
     collect,
-    collectSecure({ selection }) {
+    collectCardParts({ selection }) {
       // SECURITY: the card or the code is released only for the selection the frame froze at `payment.collect`.
       // The input on screen must also be the frozen selection's: a list that arrived while frozen may have moved the effective selection to another row.
       if (!sameKey(state.frozen, selection) || !sameKey(snapshot.key, selection)) return NOT_READY;
-      if (selection.kind === "saved") return deps.secure.cvc.current?.collect() ?? NOT_READY;
-      // Only a new card has inputs here; a redirect method has nothing secure to collect.
+      if (selection.kind === "saved") return deps.cardInputs.cvc.current?.collect() ?? NOT_READY;
+      // Only a new card has inputs here; a redirect method has no card inputs to collect.
       return selection.category === "card"
-        ? (deps.secure.card.current?.collect() ?? NOT_READY)
+        ? (deps.cardInputs.card.current?.collect() ?? NOT_READY)
         : NOT_READY;
     },
     showErrors(errors) {

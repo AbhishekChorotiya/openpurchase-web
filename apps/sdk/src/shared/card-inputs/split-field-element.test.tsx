@@ -2,7 +2,7 @@
 // Tests each split field element: rendering, validation, collect parts, auto-advance, security code length and clearing.
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { revealSensitive } from "@openpurchase/core/lib";
-import type { SecurePart } from "@openpurchase/core/session";
+import type { CardPart } from "@openpurchase/core/session";
 import { createRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -16,14 +16,14 @@ afterEach(cleanup);
 const VISA = "4242424242424242"; // gitleaks:allow
 const YEAR = String((new Date().getUTCFullYear() + 2) % 100).padStart(2, "0");
 
-const LABEL: Record<SecurePart, string> = {
+const LABEL: Record<CardPart, string> = {
   cardNumber: "Card number",
   cardExpiry: "Expiry date",
   cardCvc: "Security code",
   cardholderName: "Name on card",
 };
 
-function setup(part: SecurePart, options: FrameElementOptions = {}, context?: CvcContext) {
+function setup(part: CardPart, options: FrameElementOptions = {}, context?: CvcContext) {
   const onChange = vi.fn<(change: CardChange) => void>();
   const onAdvance = vi.fn<() => void>();
   const handle = createRef<SplitFieldHandle>();

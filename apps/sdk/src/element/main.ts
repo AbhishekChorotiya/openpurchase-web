@@ -14,14 +14,14 @@ import {
   type FrameElementOptions,
   parseBootParams,
 } from "../shared/protocol/boot-params.js";
-import { CardElement, type CardElementHandle } from "../shared/secure-fields/card-element.jsx";
-import type { CardChange } from "../shared/secure-fields/card-fields.js";
+import { CardElement, type CardElementHandle } from "../shared/card-inputs/card-element.jsx";
+import type { CardChange } from "../shared/card-inputs/card-fields.js";
 import { markSensitive } from "@openpurchase/core/lib";
 import {
   SplitFieldElement,
   type SplitFieldHandle,
-} from "../shared/secure-fields/split-field-element.jsx";
-import type { CvcContext } from "../shared/secure-fields/split-field-rules.js";
+} from "../shared/card-inputs/split-field-element.jsx";
+import type { CvcContext } from "../shared/card-inputs/split-field-rules.js";
 import { observeHeight } from "../shared/frame/observe-height.js";
 import { createPresentationQueue } from "../shared/frame/presentation-queue.js";
 import { withReactAriaPressableStyle } from "../shared/workarounds/with-react-aria-pressable-style.js";
@@ -158,7 +158,7 @@ async function startElement(
 
   let isStarting = false;
   controller.on("session.view", (view) => {
-    // SECURITY: secure fields clear after a successful payment (doc 09 §4).
+    // SECURITY: card fields clear after a successful payment (doc 09 §4).
     if (view.state === "completed") active.current?.clear();
     if (root || isStarting) return;
     isStarting = true;

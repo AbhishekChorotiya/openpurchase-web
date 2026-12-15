@@ -1,5 +1,5 @@
 // Registry of the frames the host announced: kind, type and saved-cvc flag come from `frame.expect` only.
-// One registry for card frames, the address (form) frame and the payment frame, so one frame id has one answer.
+// One registry for card frames, the address (form) frame, the payment frame and the express checkout wallet host (no iframe), so one frame id has one answer.
 // `payment` is a kind like `form`, not a `SecureFieldType`: the public element types stay as they are.
 import type { SecureFieldType } from "@openpurchase/core/public";
 
@@ -41,7 +41,7 @@ export interface FrameRegistry {
   /** Announces the address frame. */
   expectForm(frameId: string): void;
   isExpected(frameId: string): boolean;
-  /** What the host announced for this card frame, linked or not; undefined for an address frame. */
+  /** What the host announced for this card frame, linked or not; undefined for any other kind and for an unknown id. */
   get(frameId: string): ExpectedFrame | undefined;
   /** Announces the payment frame. */
   expectPayment(frameId: string): void;
