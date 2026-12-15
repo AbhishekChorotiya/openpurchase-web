@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, type Mock, vi } from "vitest";
 import { createHostLink } from "../../shared/host-link/links.js";
 import type { PresentationStore } from "../presentation/presentation-store.js";
 import { initPaymentSession } from "./payment-session-proxy.js";
+import { noWallets } from "./test-utils/no-wallets.js";
 
 const payment = { id: "pay_1", status: "succeeded", amount: 100, kind: "payment" } as const;
 const savedMethod = {
@@ -66,7 +67,7 @@ afterEach(() => {
 });
 
 const page = { publishableKey: "pk_snd_x", apiBaseUrl: "https://api.example", locale: "en" };
-const open = () => initPaymentSession(page, { clientSecret: "pay_1_secret_x" });
+const open = () => initPaymentSession(page, { clientSecret: "pay_1_secret_x" }, noWallets);
 const end = (): ReturnType<typeof createHostLink> => {
   const [first] = controllerEnds;
   if (!first) throw new Error("no controller frame was opened");

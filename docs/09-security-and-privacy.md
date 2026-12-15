@@ -12,6 +12,7 @@ Security is the top priority. The code is open source, so we assume attackers re
 | 3DS `creq`, ACS payloads | **Sensitive** | Overlay / controller |
 | Billing, shipping, email, phone, documents, IBAN, VPA, server prefill | **PII** | Elements and controller. Wallet shipping and contact data goes to the merchant on purpose (they need it for fulfilment). |
 | Payment id, status, brand, last4, amount | **Public** | Anywhere, including telemetry |
+| Which wallets can pay on this device (`ready { wallets }` of the express checkout element; in step 2d also the `confirm.has.*` booleans, derived from the sheet flags and not from what the customer entered) | **Public, per customer** | The merchant page by design (ADR-048). It tells the page that this device has Google Pay, the same as Stripe's express checkout element does. Never a value, a token or a contact |
 
 ## 2. Threat model (STRIDE, abridged)
 
@@ -34,6 +35,7 @@ Security is the top priority. The code is open source, so we assume attackers re
 | T15 | Script on the merchant page points `apiBaseUrl` at its own server, so our frames send it the credential and CHD | `apiBaseUrl` must be one of the build's `OP_API_ORIGINS`, checked again in the controller (ADR-027); CSP `connect-src` (§5) |
 | T16 | Host page builds its own frame with the overlay's id to take over the sibling link that carries the creq | The loader announces each overlay id (`overlay.expect`) and the controller accepts one link per announce; a second hello is refused and logged `security.message_rejected` ([05 §4.2](./05-iframe-communication.md#42-sibling-link)). The creq is sent only after the link is up, never on the host link |
 | T17 | The ACS or a connector page forges a completion message (for example `poll_status` with a poll id of its own) | Messages count only from the exact nested frame window, an allowed origin (the API origin and the origin of `three_ds_authorize_url`; **not** the ACS origin) and the strict schema in `backend-redirect.ts`. Poll delays are clamped (1..10 s, at most 60 polls) and the engine always ends with a server retrieve, so a forged message can only trigger a poll |
+| T18 | The wallet host runs in the merchant page realm (ADR-048), so a hostile script on that page could read what the host reads while a sheet runs, for example by patching `MessagePort.prototype` before the host loads | Accepted by decision (owner, 2026-12-15): wallet data exists in the page realm during a sheet, as with every wallet integration that loads the vendor script on the page. Held down by: the host reaches the page only through its shadow root (closed, for style isolation, not as a boundary) and two links; it keeps nothing after the reply; no wallet value reaches merchant callbacks or telemetry; the controller accepts a `wallet.link` only from its parent window on the host origin, once per announced id. Moving the host to its own origin is designed in (`WalletHostModule`) |
 
 ## 3. PCI DSS
 

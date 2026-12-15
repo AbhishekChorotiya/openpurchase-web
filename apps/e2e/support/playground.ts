@@ -43,6 +43,8 @@ export interface StartOptions {
   readonly paymentOptions?: Readonly<Record<string, unknown>>;
   /** The payment element pays with the card panel named by the page (`confirm({ paymentMethod: { type: "card" } })`). */
   readonly namesCard?: boolean;
+  /** Also shows the express checkout element. */
+  readonly express?: boolean;
   readonly customerId?: string;
   /** Seconds until the mock payment expires. */
   readonly sessionExpiry?: number;
@@ -87,6 +89,7 @@ export async function startSession(page: Page, options: StartOptions): Promise<v
   if (options.addressDefaults !== undefined) {
     await page.locator("#address-defaults").fill(JSON.stringify(options.addressDefaults));
   }
+  if (options.express === true) await page.locator("#express-toggle").check();
   if (options.demoValues === false) await page.locator("#billing-demo").uncheck();
   await sessionForm.getByRole("button", { name: "initPaymentSession()" }).click();
   await expect(page.locator("#pay-section")).toBeVisible();

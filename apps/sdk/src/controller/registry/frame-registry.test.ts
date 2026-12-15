@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { ElementSiblingLink } from "../../shared/protocol/links.js";
+import type { WalletSiblingLink } from "../../shared/protocol/wallet-links.js";
 import { createFrameRegistry } from "./frame-registry.js";
 
 const fakeLink = (): { link: ElementSiblingLink; close: ReturnType<typeof vi.fn> } => {
@@ -181,6 +182,53 @@ describe("createFrameRegistry", () => {
       expect(registry.claimedIds().size).toBe(0);
       registry.expectPayment("el_p");
       expect(registry.setClaim("el_p", ["a"])).toBe(false);
+    });
+  });
+
+  describe("wallet hosts", () => {
+    const walletLink = (): { link: WalletSiblingLink; close: ReturnType<typeof vi.fn> } => {
+      const close = vi.fn();
+      return {
+        link: { close, request: vi.fn(), emit: vi.fn(), handle: vi.fn(), on: vi.fn() },
+        close,
+      };
+    };
+
+    it("links only an announced wallet host, and only once", () => {
+      const registry = createFrameRegistry();
+      expect(registry.canLinkWallet("el_w")).toBe(false);
+      registry.expectWallet("el_w");
+      expect(registry.isWallet("el_w")).toBe(true);
+      expect(registry.canLinkWallet("el_w")).toBe(true);
+      const first = walletLink();
+      registry.linkWallet("el_w", first.link);
+      expect(registry.canLinkWallet("el_w")).toBe(false);
+      const second = walletLink();
+      registry.linkWallet("el_w", second.link);
+      expect(second.close).toHaveBeenCalledOnce();
+      expect(first.close).not.toHaveBeenCalled();
+    });
+
+    it("closes a link made for a frame that is not a wallet host, and never re-types a frame", () => {
+      const registry = createFrameRegistry();
+      registry.expect("el_a", { type: "cardNumber", isSavedCvc: false });
+      registry.expectWallet("el_a");
+      expect(registry.isWallet("el_a")).toBe(false);
+      const stray = walletLink();
+      registry.linkWallet("el_a", stray.link);
+      expect(stray.close).toHaveBeenCalledOnce();
+    });
+
+    it("closes the link with the frame and may be announced again", () => {
+      const registry = createFrameRegistry();
+      registry.expectWallet("el_w");
+      const { link, close } = walletLink();
+      registry.linkWallet("el_w", link);
+      registry.forget("el_w");
+      expect(close).toHaveBeenCalledOnce();
+      expect(registry.isExpected("el_w")).toBe(false);
+      registry.expectWallet("el_w");
+      expect(registry.canLinkWallet("el_w")).toBe(true);
     });
   });
 });

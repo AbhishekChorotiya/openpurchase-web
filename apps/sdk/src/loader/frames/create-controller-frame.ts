@@ -4,9 +4,12 @@ import { type FrameBootParams, toFrameUrl } from "../../shared/protocol/boot-par
 import { PROTOCOL_VERSION } from "../../shared/protocol/envelope.js";
 import { randomHex } from "../../shared/random-hex.js";
 
-export async function createControllerFrame(
-  signal: AbortSignal | undefined,
-): Promise<{ port: MessagePort; controllerId: string; remove: () => void }> {
+export async function createControllerFrame(signal: AbortSignal | undefined): Promise<{
+  port: MessagePort;
+  controllerId: string;
+  sendWalletLink: (frameId: string, port: MessagePort) => void;
+  remove: () => void;
+}> {
   const controllerId = `ctl_${randomHex(16)}`;
   const boot: FrameBootParams = {
     protocol: PROTOCOL_VERSION,
@@ -37,6 +40,14 @@ export async function createControllerFrame(
     return {
       port,
       controllerId,
+      // SECURITY: delivered only to a document on the SDK origin; the controller accepts it only for a wallet host this page announced.
+      sendWalletLink: (frameId, walletPort) => {
+        iframe.contentWindow?.postMessage(
+          { protocol: PROTOCOL_VERSION, type: "wallet.link", frameId },
+          __OP_SDK_ORIGIN__,
+          [walletPort],
+        );
+      },
       remove: () => {
         iframe.remove();
       },

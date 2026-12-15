@@ -7,6 +7,7 @@ import { PROTOCOL_VERSION } from "./envelope.js";
 import {
   acceptHostLink,
   acceptSiblingLinks,
+  acceptWalletLinks,
   connectFrame,
   connectToController,
 } from "./handshake.js";
@@ -400,5 +401,59 @@ describe("connectToController", () => {
     const calls = postMessage.mock.calls.length;
     vi.advanceTimersByTime(5000);
     expect(postMessage).toHaveBeenCalledTimes(calls);
+  });
+});
+
+describe("acceptWalletLinks", () => {
+  const controllerBoot: FrameBootParams = {
+    ...boot,
+    runtime: "controller",
+    frameId: boot.controllerId,
+  };
+  const message = { protocol: PROTOCOL_VERSION, type: "wallet.link", frameId: elementId };
+  const parent = {};
+
+  function createController(isExpected: (frameId: string) => boolean = () => true) {
+    const windowFake = createFakeWindow();
+    windowFake.win.parent = parent;
+    vi.stubGlobal("window", windowFake.win);
+    const links: { frameId: string; port: MessagePort }[] = [];
+    acceptWalletLinks(controllerBoot, { isExpected, onLink: (link) => links.push(link) });
+    return { windowFake, links };
+  }
+  const from = (origin: string, source: unknown, data: unknown) => ({
+    origin,
+    source,
+    data,
+    ...createFakePort(),
+  });
+
+  it("links an announced wallet host from the parent window on the host origin", () => {
+    const { windowFake, links } = createController((frameId) => frameId === elementId);
+    const hello = from(boot.hostOrigin, parent, message);
+    windowFake.dispatch({ ...hello, ports: [hello.port] });
+    expect(links).toEqual([{ frameId: elementId, port: hello.port }]);
+    expect(hello.close).not.toHaveBeenCalled();
+  });
+
+  it("ignores another origin, another source and a malformed message", () => {
+    const { windowFake, links } = createController();
+    for (const bad of [
+      from("https://evil.example", parent, message),
+      from(boot.hostOrigin, {}, message),
+      from(boot.hostOrigin, parent, { ...message, type: "link.hello" }),
+      from(boot.hostOrigin, parent, { ...message, frameId: 7 }),
+    ]) {
+      windowFake.dispatch({ ...bad, ports: [bad.port] });
+    }
+    expect(links).toHaveLength(0);
+  });
+
+  it("closes the port of a frame that was not announced, or has a link already", () => {
+    const { windowFake, links } = createController(() => false);
+    const hello = from(boot.hostOrigin, parent, message);
+    windowFake.dispatch({ ...hello, ports: [hello.port] });
+    expect(hello.close).toHaveBeenCalledOnce();
+    expect(links).toHaveLength(0);
   });
 });

@@ -34,6 +34,7 @@ import { pickCredential } from "./credentials.js";
 import { createEmitter, type Emitter } from "./emitter.js";
 import { createElements } from "./elements.js";
 import { frameIdOf } from "./field-element.js";
+import type { WalletsExtension } from "./wallets-extension.js";
 
 // Longer than the engine's worst case for E1: 3 attempts of 10 s plus backoff.
 const SESSION_INIT_TIMEOUT_MS = 45_000;
@@ -63,6 +64,7 @@ export async function initPaymentSession(
     requestedLocale?: string | undefined;
   },
   options: PaymentSessionOptions,
+  wallets: WalletsExtension,
 ): Promise<PaymentSession> {
   const { requestedLocale, ...sessionPage } = page;
   const { clientSecret, sdkAuthorization, signal } = options;
@@ -76,11 +78,12 @@ export async function initPaymentSession(
     throw toPublicError(error);
   }
   const link = createControllerLink(frame.port);
-  let confirmsInFlight = 0;
-  // SECURITY: the controller may only move the page while the merchant's confirm() is waiting; the loader re-checks the URL.
+  // The flows that may move the page or show an overlay: the merchant's confirm() calls, and later the controller's own flows (wallet sheets).
+  let activeFlows = 0;
+  // SECURITY: the controller may only move the page while a flow is active; the loader re-checks the URL.
   link.handle("navigate.request", ({ url }) => {
     const target =
-      confirmsInFlight > 0
+      activeFlows > 0
         ? isNavigableUrl(url, { isLocalHttpAllowed: __OP_ALLOW_LOCAL_API__ })
         : undefined;
     if (!target) return { accepted: false };
@@ -90,10 +93,10 @@ export async function initPaymentSession(
     }, 0);
     return { accepted: true };
   });
-  // SECURITY: like navigation, an overlay is honoured only while the merchant's confirm() is waiting.
+  // SECURITY: like navigation, an overlay is honoured only while a flow is active.
   const presentation = createPresentationStore({ requestedLocale });
   const overlay = createOverlayManager({
-    isConfirmInFlight: () => confirmsInFlight > 0,
+    isConfirmInFlight: () => activeFlows > 0,
     createFrame: () =>
       createOverlayFrame({
         controllerId: frame.controllerId,
@@ -168,6 +171,8 @@ export async function initPaymentSession(
     controllerId: frame.controllerId,
     createFrame: createElementFrame,
     presentation,
+    wallets,
+    sendWalletLink: frame.sendWalletLink,
   });
   link.on("frame.focus", ({ frameId }) => {
     elements.focusFrame(frameId);
@@ -275,7 +280,7 @@ export async function initPaymentSession(
       }
       const request = toConfirmRequest(params);
       if (__OP_ALLOW_LOCAL_API__ && request.fields) warnIgnoredFields(request.fields);
-      confirmsInFlight += 1;
+      activeFlows += 1;
       try {
         // The signal only stops this wait; it is never sent to the controller.
         return await link.request("session.confirm", request, {
@@ -287,9 +292,9 @@ export async function initPaymentSession(
         if (isNoAnswerError(error)) return outcomeUnknownResult(snapshot.payment);
         throw toCallError("confirm", error);
       } finally {
-        confirmsInFlight -= 1;
-        // Also on an RPC timeout: the overlay must not outlive the confirm, and scroll and focus come back.
-        if (confirmsInFlight === 0) overlay.release();
+        activeFlows -= 1;
+        // Also on an RPC timeout: the overlay must not outlive the flow, and scroll and focus come back.
+        if (activeFlows === 0) overlay.release();
       }
     },
     destroy() {

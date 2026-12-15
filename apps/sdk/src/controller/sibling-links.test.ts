@@ -51,6 +51,12 @@ describe("startSiblingLinks", () => {
     expect(options.isExpected("el_a")).toBe(true);
   });
 
+  it("never takes a hello for a wallet host's id as a sibling frame", () => {
+    const { options, registry } = setup();
+    registry.expectWallet("wh_a");
+    expect(options.isExpected("wh_a")).toBe(false);
+  });
+
   it("accepts a hello from an announced overlay that has no link yet, without logging", () => {
     const { options, overlayRegistry, logger } = setup();
     overlayRegistry.expect("ov_a");

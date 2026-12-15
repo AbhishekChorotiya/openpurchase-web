@@ -11,6 +11,7 @@ const EN: Titles = {
   cardholderName: "Name on card",
   address: "Billing address",
   payment: "Payment methods",
+  expressCheckout: "Express checkout",
   overlay: "Payment verification",
 };
 
@@ -24,6 +25,7 @@ const TITLES: Readonly<Record<string, Titles>> = {
     cardholderName: "الاسم على البطاقة",
     address: "عنوان الفوترة",
     payment: "طرق الدفع",
+    expressCheckout: "الدفع السريع",
     overlay: "التحقق من الدفع",
   },
 };

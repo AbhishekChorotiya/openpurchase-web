@@ -106,6 +106,7 @@ apps/
 │     │  ├─ address/
 │     │  ├─ forms/                        schema renderer: render-form.tsx, field-components/
 │     │  └─ wallets/                      apple-pay/, google-pay/, paypal/, samsung-pay/, paze/, klarna/
+│     ├─ wallet-host/                     MERCHANT page, its own build (`wallet-host.js`, ES module, loaded by the loader with `import()`): the wallet buttons in a shadow root, two links, no loader or controller code (ADR-048); lint area `walletHost` allows only `shared`
 │     ├─ overlay/                         SDK origin, fullscreen
 │     │  ├─ main.ts
 │     │  └─ views/                        three-ds-challenge/, qr-code/, voucher/, bank-transfer/, wait/, app-redirect/, popup-gate/

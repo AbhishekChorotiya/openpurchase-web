@@ -6,6 +6,7 @@ import type { SecureFieldType } from "@openpurchase/core/public";
 import type { FormSiblingLink } from "../../shared/protocol/form-links.js";
 import type { ElementSiblingLink } from "../../shared/protocol/links.js";
 import type { PaymentSiblingLink } from "../../shared/protocol/payment-links.js";
+import type { WalletSiblingLink } from "../../shared/protocol/wallet-links.js";
 
 interface ExpectedFrame {
   readonly type: SecureFieldType;
@@ -31,7 +32,9 @@ type Entry =
   | { readonly kind: "card"; readonly frame: ExpectedFrame; link?: ElementSiblingLink }
   // `claimed`: the field ids the address frame rendered in its last projection.
   | { readonly kind: "form"; link?: FormSiblingLink; claimed: ReadonlySet<string> }
-  | { readonly kind: "payment"; link?: PaymentSiblingLink };
+  | { readonly kind: "payment"; link?: PaymentSiblingLink }
+  // The express checkout element's wallet host: it has no iframe and links once, over a port the loader hands the controller.
+  | { readonly kind: "wallet"; link?: WalletSiblingLink };
 
 export interface FrameRegistry {
   expect(frameId: string, frame: ExpectedFrame): void;
@@ -42,6 +45,14 @@ export interface FrameRegistry {
   get(frameId: string): ExpectedFrame | undefined;
   /** Announces the payment frame. */
   expectPayment(frameId: string): void;
+  /** Announces the wallet host of an express checkout element. */
+  expectWallet(frameId: string): void;
+  /** True only for an announced wallet host that has no link yet, so one announcement gives one link. */
+  canLinkWallet(frameId: string): boolean;
+  /** Whether the announced frame is a wallet host. */
+  isWallet(frameId: string): boolean;
+  /** Sets the wallet host's link. */
+  linkWallet(frameId: string, link: WalletSiblingLink): void;
   /** Whether the announced frame is an address frame; false for a card frame and for an unknown id. */
   isForm(frameId: string): boolean;
   /** Whether the announced frame is a payment frame; false for any other and for an unknown id. */
@@ -86,6 +97,23 @@ export function createFrameRegistry(): FrameRegistry {
     expectPayment(frameId) {
       if (entries.has(frameId)) return;
       entries.set(frameId, { kind: "payment" });
+    },
+    expectWallet(frameId) {
+      if (entries.has(frameId)) return;
+      entries.set(frameId, { kind: "wallet" });
+    },
+    canLinkWallet(frameId) {
+      const entry = entries.get(frameId);
+      return entry?.kind === "wallet" && entry.link === undefined;
+    },
+    isWallet: (frameId) => entries.get(frameId)?.kind === "wallet",
+    linkWallet(frameId, link) {
+      const entry = entries.get(frameId);
+      if (entry?.kind !== "wallet" || entry.link !== undefined) {
+        link.close();
+        return;
+      }
+      entry.link = link;
     },
     isExpected: (frameId) => entries.has(frameId),
     get: (frameId) => {

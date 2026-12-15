@@ -72,7 +72,9 @@ function isExpectedFrame(
   frameId: string,
   { registry, overlayRegistry, logger }: SiblingLinkDeps,
 ): boolean {
-  if (!isOverlayFrameId(frameId)) return registry.isExpected(frameId);
+  // A wallet host links over its own channel (wallet-links.ts), never as a sibling frame.
+  if (!isOverlayFrameId(frameId))
+    return registry.isExpected(frameId) && !registry.isWallet(frameId);
   const canLink = overlayRegistry.canLink(frameId);
   // SECURITY: one link per announcement; a second hello for the same id never replaces the first.
   if (!canLink) logUnexpectedOverlayHello(logger);

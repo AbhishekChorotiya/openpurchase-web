@@ -6,6 +6,7 @@ import * as z from "zod/mini";
 import { checked } from "../protocol/messages/checked.js";
 import { type Messages } from "../protocol/messages/maps.js";
 import { opErrorSchema } from "../protocol/envelope.js";
+import { walletTypeSchema } from "../protocol/messages/express-options.js";
 import { elementTypeSchema } from "../protocol/messages/field-types.js";
 import { fieldValuesSchema } from "../protocol/messages/field-values.js";
 import {
@@ -156,6 +157,11 @@ export const controllerToHost = {
     // Sent after the snapshot that carries the change, so the loader reads it from its mirror; the type only, the loader derives any detail.
     "session.event": z.strictObject({
       type: z.enum(["statuschange", "expire", "paymentmethodschange"]),
+    }),
+    // The wallets an express checkout element's host reported as able to pay; the loader emits the element's `ready` with them.
+    "wallet.ready": z.strictObject({
+      frameId: frameRefSchema.shape.frameId,
+      wallets: z.array(walletTypeSchema).check(z.maxLength(3)),
     }),
     // The first invalid element after a failed collect; the loader focuses its iframe.
     "frame.focus": frameRefSchema,

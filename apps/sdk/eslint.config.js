@@ -21,6 +21,45 @@ export default [
       ],
     },
   },
+  {
+    // The wallet host shares the merchant page's realm: it gets the page only through the shadow root it is given, and the
+    // session only through its links. Core's engine and the data layers stay out of its bundle.
+    files: ["src/wallet-host/**/*.ts"],
+    rules: {
+      "no-restricted-globals": [
+        "error",
+        ...[
+          "parent",
+          "top",
+          "opener",
+          "frames",
+          "location",
+          "history",
+          "name",
+          "localStorage",
+          "sessionStorage",
+          "indexedDB",
+          "fetch",
+          "XMLHttpRequest",
+          "WebSocket",
+        ].map((name) => ({
+          name,
+          message: "The wallet host reaches the page only through its container and its links.",
+        })),
+      ],
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@openpurchase/core/{api,session,domain,forms,telemetry,ports}"],
+              message: "The wallet host bundle holds no engine code.",
+            },
+          ],
+        },
+      ],
+    },
+  },
   // React components are PascalCase functions.
   ...reactConfig({ files: ["src/**/*.tsx"], reactHooks }),
   {
@@ -34,7 +73,13 @@ export default [
   boundaries({
     rootPath: import.meta.dirname,
     elements: {
+      // The composition root: the only code that may import the wallet area.
+      loaderEntry: "src/loader/entry",
+      // Everything the loader needs for wallets, behind one install function; it may use loader types, the loader never imports it.
+      loaderWallets: "src/loader/wallets",
       loader: "src/loader",
+      // The wallet host build (`wallet-host.js`): runs on the merchant page, apart from the loader and every frame.
+      walletHost: "src/wallet-host",
       controller: "src/controller",
       element: "src/element",
       overlay: "src/overlay",
@@ -60,7 +105,10 @@ export default [
       shared: "src/shared",
     },
     rules: {
+      loaderEntry: ["loader", "loaderWallets", "shared", "hostLink", "locales"],
+      loaderWallets: ["loader", "shared", "hostLink", "locales"],
       loader: ["shared", "hostLink", "locales"],
+      walletHost: ["shared"],
       controller: ["shared", "hostLink"],
       hostLink: ["shared"],
       element: ["shared", "secureFields", "frame", "ui", "theme", "i18n", "a11y"],

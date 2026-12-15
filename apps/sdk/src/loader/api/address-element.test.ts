@@ -7,6 +7,7 @@ import type * as ElementFrameModule from "../frames/create-element-frame.js";
 import type { CreateElementFrame } from "../frames/create-element-frame.js";
 import { createPresentationStore } from "../presentation/presentation-store.js";
 import { createElements } from "./elements.js";
+import { noWallets } from "./test-utils/no-wallets.js";
 
 vi.mock("../frames/create-element-frame.js", async (importOriginal) => ({
   ...(await importOriginal<typeof ElementFrameModule>()),
@@ -79,6 +80,8 @@ function setup() {
     controllerId: "ctl_1",
     createFrame,
     presentation: createPresentationStore({ requestedLocale: "en" }),
+    wallets: noWallets,
+    sendWalletLink: () => undefined,
   });
   cleanups.push(() => {
     controller.close();

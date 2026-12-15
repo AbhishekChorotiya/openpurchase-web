@@ -118,7 +118,11 @@ Owner decisions of 2026-12-15:
 Step order: 1 wire layer, 2 express frame + Google Pay end to end, 3 Apple Pay, 4 PayPal, 5 payment element wallet row, 6 React, docs, exit.
 
 - [x] Step 1, wire layer: **built, pending review.** E3/E9 endpoints, readers, gateway methods, headers (`x-merchant-domain` from `hostOrigin`), charge total fields, contract checks, playground mock routes (E3 honours `wallets`, E9 returns a fake PayPal order id). Not yet: `hostOrigin` passed into core's `client` by the web side; saved wallet methods.
-- [ ] Step 2, express frame + Google Pay.
+- [ ] Step 2, express checkout element + Google Pay end to end, as a wallet host on the merchant page (ADR-048; four sub-steps, each built and checked before the next).
+  - [x] 2a, foundations, no vendor: **built, pending review.** ADR-048; loader limit 22 kB; `expressCheckout` public types and the api-extractor report; `hostOrigin` passed into core's client info by the controller; `wallet-host.js` build, dev server, size entry and `check-chunks` sentinels; `loader/wallets` behind one install function wired only from the composition root (`loader/entry/main.ts`); the express element with its closed shadow root; link C (brokered `wallet.link`) and link H; controller wallet registry and link acceptance; the `activeFlows` structure; a host skeleton that mounts and reports `ready { wallets: [] }`; playground toggle and one e2e. Loader 19.00 kB of 22, host skeleton 9.68 kB of 16. Not run: Firefox and WebKit (the e2e project is Chromium only; run `wallet-host.js` loading by hand in both, and the `import()` under a merchant `trusted-types` policy, before 2d). **Unverified:** that `import()` is not a Trusted Types sink in each browser; `import()` under a CSP with `strict-dynamic`.
+  - [ ] 2b, core and controller logic: E3 slot, charge total, sheet request, `runWalletFlow`, completion table, confirm builder rows.
+  - [ ] 2c, Google Pay runtime in the host (button, nonce, environment rule).
+  - [ ] 2d, public events (`click`, `cancel`, `confirm`, `confirmresult`), hardening, docs sweep.
 - [ ] Step 3, Apple Pay (Safari 17+).
 - [ ] Step 4, PayPal.
 - [ ] Step 5, payment element wallet row.

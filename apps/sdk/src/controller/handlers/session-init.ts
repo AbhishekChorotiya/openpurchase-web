@@ -9,7 +9,7 @@ import type { Logger } from "@openpurchase/core/telemetry";
 
 import { OpFailure } from "../../shared/protocol/rpc-channel.js";
 import type { createHostLink } from "../../shared/host-link/links.js";
-import { CLIENT_INFO, createBasePorts } from "../client-info.js";
+import { createBasePorts, createClientInfo } from "../client-info.js";
 import type { EngineHolder } from "../engine-holder.js";
 import { createErrorMessages } from "../messages/error-messages.js";
 import { createNextActionHost } from "../ports/next-action-host.js";
@@ -41,6 +41,8 @@ interface SessionInitDeps {
   nextId: () => string;
   logger: Logger;
   sdkOrigin: string;
+  /** The merchant page's origin, for `x-merchant-domain`. */
+  hostOrigin: string;
   /** The form texts of the session locale; read on each form failure. */
   formMessages: (code: "field_required" | "field_invalid") => string;
 }
@@ -58,6 +60,7 @@ export function createSessionInitHandler(
     nextId,
     logger,
     sdkOrigin,
+    hostOrigin,
     formMessages,
   } = deps;
   return async (request) => {
@@ -72,7 +75,7 @@ export function createSessionInitHandler(
       },
       apiBaseUrl: request.apiBaseUrl,
       locale: request.locale,
-      client: CLIENT_INFO,
+      client: createClientInfo(hostOrigin),
       ports: {
         ...createBasePorts(),
         host: createNextActionHost({ link: host, clock: browserClock, logger, sdkOrigin }),

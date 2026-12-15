@@ -8,7 +8,7 @@ import { type FrameBootParams, parseBootParams } from "../shared/protocol/boot-p
 import { isAllowedApiOrigin } from "../shared/api-origin.js";
 import { type RejectedMessage } from "../shared/protocol/rpc-channel.js";
 import { createHostLink } from "../shared/host-link/links.js";
-import { CLIENT_INFO, createBasePorts } from "./client-info.js";
+import { createBasePorts, createClientInfo } from "./client-info.js";
 import { createEngineHolder } from "./engine-holder.js";
 import { browserClock, browserRandom } from "./ports/browser-ports.js";
 import { createCredentialClaim } from "./handlers/credential-claim.js";
@@ -28,6 +28,7 @@ import { createFrameRegistry } from "./registry/frame-registry.js";
 import { createOverlayRegistry } from "./registry/overlay-registry.js";
 import { createSelectionContext } from "./registry/selection-context.js";
 import { sendPaymentStale, startSiblingLinks } from "./sibling-links.js";
+import { startWalletLinks } from "./wallet-links.js";
 import { createTelemetryTransport, noTelemetry } from "./ports/telemetry-transport.js";
 
 const boot = parseBootParams(location.hash);
@@ -95,6 +96,7 @@ function startController(boot: FrameBootParams): void {
       nextId,
       logger,
       sdkOrigin,
+      hostOrigin: boot.hostOrigin,
       formMessages: (code) => formMessages.error(code),
     });
     host.handle("session.init", async (request) => {
@@ -115,7 +117,12 @@ function startController(boot: FrameBootParams): void {
         },
         isAllowedApiOrigin,
         retrieve: retrievePayment,
-        base: { client: CLIENT_INFO, ports: createBasePorts(), nextId, logger },
+        base: {
+          client: createClientInfo(boot.hostOrigin),
+          ports: createBasePorts(),
+          nextId,
+          logger,
+        },
       }),
     );
 
@@ -126,10 +133,14 @@ function startController(boot: FrameBootParams): void {
 
     host.handle("frame.expect", ({ frameId, elementType, isSavedCvc }) => {
       if (elementType === "address") registry.expectForm(frameId);
+      else if (elementType === "expressCheckout") registry.expectWallet(frameId);
       else if (elementType === "payment") registry.expectPayment(frameId);
       else registry.expect(frameId, { type: elementType, isSavedCvc });
       return {};
     });
+
+    // After `frame.expect`: the loader announces a wallet host before it sends the link.
+    startWalletLinks(boot, { registry, host, reportRejection });
 
     host.handle(
       "session.confirm",

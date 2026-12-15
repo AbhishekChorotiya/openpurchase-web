@@ -1,4 +1,5 @@
 // Tests for session.elements(): create/mount/conflict/destroy and the frame.expect-before-iframe order.
+import type { CardFieldChangeEvent, SecureFieldElement } from "@openpurchase/core/public";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createElementHostLink } from "../../shared/protocol/links.js";
@@ -7,6 +8,8 @@ import type * as ElementFrameModule from "../frames/create-element-frame.js";
 import type { CreateElementFrame } from "../frames/create-element-frame.js";
 import { createPresentationStore } from "../presentation/presentation-store.js";
 import { createElements } from "./elements.js";
+import { noWallets } from "./test-utils/no-wallets.js";
+import type { WalletsExtension } from "./wallets-extension.js";
 
 vi.mock("../frames/create-element-frame.js", async (importOriginal) => ({
   ...(await importOriginal<typeof ElementFrameModule>()),
@@ -22,7 +25,7 @@ afterEach(() => {
 // Messages cross MessageChannel ports, so positive checks wait with vi.waitFor; `settle` only backs "nothing happened" checks.
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 20));
 
-function setup(onCreateFrame?: () => void) {
+function setup(onCreateFrame?: () => void, wallets: WalletsExtension = noWallets) {
   const { port1, port2 } = new MessageChannel();
   const controller = createControllerLink(port1);
   const controllerEnd = createHostLink(port2);
@@ -100,7 +103,14 @@ function setup(onCreateFrame?: () => void) {
     });
   };
   const presentation = createPresentationStore({ requestedLocale: "en" });
-  const elements = createElements({ controller, controllerId: "ctl_1", createFrame, presentation });
+  const elements = createElements({
+    controller,
+    controllerId: "ctl_1",
+    createFrame,
+    presentation,
+    wallets,
+    sendWalletLink: () => undefined,
+  });
   cleanups.push(() => {
     controller.close();
     controllerEnd.close();
@@ -481,14 +491,12 @@ describe("auto-advance and focus requests", () => {
 describe("element update, focus, blur and clear", () => {
   async function mounted(type: "card" | "cardNumber" | "cardCvc" = "cardNumber", options?: object) {
     const setUp = setup();
-    const element = setUp.elements.create(type as never, options) as ReturnType<
-      typeof setUp.elements.create
-    > & {
+    const element: SecureFieldElement<CardFieldChangeEvent> & {
       update(options: object): void;
       focus(): void;
       blur(): void;
       clear(): void;
-    };
+    } = setUp.elements.create(type as never, options);
     element.mount("#f");
     await vi.waitFor(() => {
       expect(setUp.frames[0]?.presented).toHaveLength(1);
@@ -705,5 +713,60 @@ describe("element update, focus, blur and clear", () => {
       expect(setUp.frames[2]?.focusMessages).toBe(1);
     });
     expect(setUp.frames[1]?.focused).toBe(0);
+  });
+});
+
+describe("the express checkout element's slot", () => {
+  // The wallet code is replaced by a stub that only reports its destruction, so these tests are about the slot rules.
+  function withStub() {
+    const created: { options: unknown; destroy: ReturnType<typeof vi.fn> }[] = [];
+    const wallets: WalletsExtension = {
+      createExpress: (deps, options) => {
+        const element = {
+          options,
+          destroy: vi.fn(() => {
+            deps.onDestroyed();
+          }),
+        };
+        created.push(element);
+        return element as never;
+      },
+    };
+    return { ...setup(undefined, wallets), created };
+  }
+  const conflict = expect.objectContaining({ code: "element_conflict" }) as Error;
+
+  it("is created through the wallet extension with the merchant's options", () => {
+    const { elements, created } = withStub();
+    elements.create("expressCheckout", { order: ["google_pay"] });
+    expect(created.map((element) => element.options)).toEqual([{ order: ["google_pay"] }]);
+  });
+
+  it("is allowed once per session, and again after destroy()", () => {
+    const { elements } = withStub();
+    const first = elements.create("expressCheckout");
+    expect(() => elements.create("expressCheckout")).toThrow(conflict);
+    first.destroy();
+    expect(() => elements.create("expressCheckout")).not.toThrow();
+  });
+
+  it("combines with the card, payment and address elements", () => {
+    const withCard = withStub();
+    withCard.elements.create("card");
+    expect(() => withCard.elements.create("expressCheckout")).not.toThrow();
+    const withPayment = withStub();
+    withPayment.elements.create("expressCheckout");
+    expect(() => withPayment.elements.create("payment")).not.toThrow();
+    expect(() => withPayment.elements.create("address", { mode: "billing" })).not.toThrow();
+    // The card set is still one set: the express element is not part of it.
+    expect(() => withPayment.elements.create("card")).toThrow(conflict);
+  });
+
+  it("is destroyed with the session's elements", () => {
+    const { elements, created } = withStub();
+    elements.create("expressCheckout");
+    elements.destroy();
+    expect(created[0]?.destroy).toHaveBeenCalledOnce();
+    expect(() => elements.create("expressCheckout")).not.toThrow();
   });
 });

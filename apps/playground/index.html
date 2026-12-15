@@ -154,6 +154,12 @@
         </p>
         <p>
           <label>
+            <input type="checkbox" id="express-toggle" />
+            Also show the express checkout element
+          </label>
+        </p>
+        <p>
+          <label>
             Payment element options (JSON)
             <input type="text" id="payment-options" placeholder='{"layout":"accordion"}' />
           </label>
@@ -238,6 +244,11 @@
           <h3>Billing details (address element)</h3>
           <div id="address"></div>
           <pre id="address-events" aria-live="polite"></pre>
+        </section>
+        <section id="express-section" hidden>
+          <h3>Express checkout</h3>
+          <div id="express"></div>
+          <pre id="express-events" aria-live="polite"></pre>
         </section>
         <div id="payment-block" hidden>
           <div id="payment"></div>

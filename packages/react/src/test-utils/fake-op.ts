@@ -19,6 +19,7 @@ import type {
   PaymentSessionOptions,
   PaymentSessionSnapshot,
   ElementType,
+  ExpressCheckoutElement,
   PaymentElement,
   PaymentElementChangeEvent,
   PaymentElementOptions,
@@ -35,7 +36,11 @@ type ChangeEvent = CardFieldChangeEvent | AddressElementChangeEvent | PaymentEle
 type FakeOptions = CardCvcOptions | AddressElementOptions | PaymentElementOptions;
 
 /** A fake handle serves every element type, so one `create` fits all of `Elements.create`'s overloads. */
-type FakeHandle = CardElement & CardFieldElement & AddressElement & PaymentElement;
+type FakeHandle = CardElement &
+  CardFieldElement &
+  AddressElement &
+  PaymentElement &
+  ExpressCheckoutElement;
 
 interface Events {
   ready: () => void;

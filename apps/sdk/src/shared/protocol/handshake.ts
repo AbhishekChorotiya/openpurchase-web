@@ -32,6 +32,11 @@ const linkHello = z.object({
   controllerId: z.string(),
   linkNonce: z.string(),
 });
+const walletLink = z.object({
+  protocol: version,
+  type: z.literal("wallet.link"),
+  frameId: z.string(),
+});
 const linkReady = z.object({
   protocol: version,
   type: z.literal("link.ready"),
@@ -245,4 +250,29 @@ export function acceptSiblingLinks(
 
   window.addEventListener("message", onMessage);
   return { forget: (frameId) => nonceByFrame.delete(frameId) };
+}
+
+// SECURITY: the loader hands the controller its end of link C in a window message; accepted only from the parent window on the
+// host origin, for a frame id the loader announced with `frame.expect` that has no link yet. `isExpected` decides both.
+export function acceptWalletLinks(
+  boot: FrameBootParams,
+  {
+    isExpected,
+    onLink,
+  }: {
+    isExpected: (frameId: string) => boolean;
+    onLink: (link: { frameId: string; port: MessagePort }) => void;
+  },
+): void {
+  window.addEventListener("message", (event: MessageEvent) => {
+    if (event.origin !== boot.hostOrigin || event.source !== window.parent) return;
+    const link = walletLink.safeParse(event.data);
+    const port = event.ports[0];
+    if (!link.success || port === undefined) return;
+    if (!isExpected(link.data.frameId)) {
+      port.close();
+      return;
+    }
+    onLink({ frameId: link.data.frameId, port });
+  });
 }

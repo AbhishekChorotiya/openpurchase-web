@@ -30,6 +30,9 @@ import {
 
 import { PaymentSessionContext } from "./payment-session-context.js";
 
+/** The element types a component wraps; the express checkout element has no component yet. */
+type SecureElementType = Exclude<ElementType, "expressCheckout">;
+
 /** Every element type a component wraps. */
 export type AnyElement =
   CardElement | CardNumberElement | CardFieldElement | AddressElement | PaymentElementHandle;
@@ -78,7 +81,7 @@ function pickLive(options: SecureOptions | undefined): LiveOptions {
 }
 
 export interface SecureElementProps<TElement extends AnyElement, TEvent> {
-  readonly type: ElementType;
+  readonly type: SecureElementType;
   readonly options?: SecureOptions | undefined;
   /** What recreates the element when it changes (a saved card's `brand`, the payment element's `layout`); every other option is live. */
   readonly recreateKey?: string | undefined;
@@ -92,7 +95,7 @@ export interface SecureElementProps<TElement extends AnyElement, TEvent> {
 
 function createElement(
   elements: Elements,
-  type: ElementType,
+  type: SecureElementType,
   options: SecureOptions | undefined,
 ): AnyElement {
   switch (type) {
@@ -141,7 +144,7 @@ export function SecureElement<
   // The element that reported `ready`, by what created it; the placeholder height applies until then.
   const [readyFor, setReadyFor] = useState<{
     readonly elements: Elements;
-    readonly type: ElementType;
+    readonly type: SecureElementType;
     readonly recreateKey: string | undefined;
   } | null>(null);
   const isReady =

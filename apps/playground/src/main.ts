@@ -5,6 +5,7 @@ import { SAMPLE_APPEARANCE, readElementsOptions } from "./appearance.js";
 import { destroyAddress, isAddressUi, mountAddress } from "./address.js";
 import { billingValues, ready, resetBilling, startBilling } from "./billing-form.js";
 import { wireElementMethods } from "./element-methods.js";
+import { destroyExpress, mountExpress } from "./express.js";
 import { elements, input, setValue, show, showIn, value } from "./dom.js";
 import { createPayment, getBackends, seedSavedCard } from "./merchant-api.js";
 import type { BackendName, Backends } from "./merchant-api.js";
@@ -169,6 +170,7 @@ const mountPayment = (next: PaymentSession): void => {
   if (isPaymentMode()) mountPaymentElement(next);
   else if (isSavedMode()) renderSaved(next);
   else mountNewCard(next);
+  mountExpress(next);
   unsubscribeMethods = next.on("paymentmethodschange", () => {
     if (isSavedMode()) renderSaved(next);
     show({ paymentMethods: next.paymentMethods, savedCount: next.savedPaymentMethods.length });
@@ -182,6 +184,7 @@ const teardownCard = (): void => {
   if (billingUi) billingUi.disabled = false;
   destroyNewCard();
   destroyPaymentElement();
+  destroyExpress();
   destroyCvc();
   unsubscribeMethods?.();
   unsubscribeMethods = undefined;

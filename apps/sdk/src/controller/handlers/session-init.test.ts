@@ -105,6 +105,7 @@ function setup(
     nextId: () => "id",
     logger: { log: () => undefined, flush: () => undefined, destroy: () => undefined },
     sdkOrigin: "https://sdk.example",
+    hostOrigin: "https://shop.example",
     formMessages,
   });
   return { handler, host, engineHolder, registry };
@@ -126,6 +127,15 @@ describe("createSessionInitHandler", () => {
     await expect(handler(request)).resolves.toMatchObject({ id: "s1" });
     expect(order).toEqual(["claim", "engine"]);
     expect(engineHolder.get()).toBe(engine);
+  });
+
+  it("hands the engine the merchant page's origin as client info", async () => {
+    const { engine } = fakeEngine();
+    vi.mocked(createSessionEngine).mockResolvedValue({ ok: true, value: engine } as never);
+    const { handler } = setup();
+    await handler(request);
+    const [config] = vi.mocked(createSessionEngine).mock.calls[0] ?? [];
+    expect(config?.client.hostOrigin).toBe("https://shop.example");
   });
 
   it("hands the engine the forms catalog's error text", async () => {

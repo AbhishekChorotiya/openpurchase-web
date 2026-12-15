@@ -15,4 +15,10 @@ describe("frameTitle", () => {
     expect(frameTitle("ar", "payment")).toBe("طرق الدفع");
     expect(frameTitle("de", "payment")).toBe("Payment methods");
   });
+
+  it("names the express checkout element in English and Arabic", () => {
+    expect(frameTitle("en", "expressCheckout")).toBe("Express checkout");
+    expect(frameTitle("ar", "expressCheckout")).toBe("الدفع السريع");
+    expect(frameTitle("de", "expressCheckout")).toBe("Express checkout");
+  });
 });

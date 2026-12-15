@@ -23,7 +23,7 @@ import type {
 } from "../../shared/protocol/messages/host-element.js";
 import { paymentOptionsSchema } from "../../shared/protocol/messages/payment-options.js";
 
-/** The card elements share one set (combined or split); the payment element is the other way to take a new card and cannot be combined with it; the address element is independent of both. */
+/** The card elements share one set (combined or split); the payment element is the other way to take a new card and cannot be combined with it; the address element and the express checkout element are independent of both. */
 export const ELEMENT_KINDS = {
   card: "newCard",
   cardNumber: "newCard",
@@ -32,7 +32,12 @@ export const ELEMENT_KINDS = {
   cardholderName: "newCard",
   address: "address",
   payment: "payment",
-} as const satisfies Record<ElementType, "newCard" | "address" | "payment">;
+  expressCheckout: "wallet",
+} as const satisfies Record<ElementType, "newCard" | "address" | "payment" | "wallet">;
+
+/** Whether an element group is a way to take a new card, so it conflicts with the others of its set. */
+export const isInCardSet = (group: (typeof ELEMENT_KINDS)[ElementType]): boolean =>
+  group === "newCard" || group === "payment";
 
 // The one security code field that belongs to a saved card sits outside every set.
 export type Slot = ElementType | "savedCvc";

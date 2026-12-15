@@ -47,7 +47,7 @@ export default defineConfig(({ mode, isPreview }) => ({
     sourcemap: true,
     minify: false,
     lib: {
-      entry: "src/loader/main.ts",
+      entry: "src/loader/entry/main.ts",
       name: "OpenPurchaseLoader",
       formats: ["iife"],
       fileName: () => "openpurchase.js",

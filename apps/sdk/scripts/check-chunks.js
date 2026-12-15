@@ -4,7 +4,7 @@
 // Usage: node scripts/check-chunks.js [dist-dir] (default: every dist/v*). Run after `build`, from `pnpm size`.
 // The scan follows the module graph of each frame page (see frame-graph.js), lazy chunks included. The loader (not in
 // assets/) and the controller carry these strings by design and are not reachable from a frame page.
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { frameGraph } from "./frame-graph.js";
@@ -35,6 +35,21 @@ const PAYMENT_LINK_ONLY = [
 const PAYMENT_ARIA_ONLY = ["tablist", "tabpanel", "DisclosureGroup"];
 const PAYMENT_ONLY = [...PAYMENT_LINK_ONLY, ...PAYMENT_ARIA_ONLY];
 
+// The wallet host is its own build (`wallet-host.js`), loaded by the loader on the merchant page: no frame page or the controller
+// may reach it, it may carry no loader, controller or credential code, and no other file may carry a wallet vendor's script.
+const WALLET_HOST_EXPORT = "mountWalletHost";
+const WALLET_HOST_FORBIDDEN = [
+  "session.init",
+  "payment.retrieve",
+  "frame.expect",
+  "navigate.request",
+  "form.schema",
+  "clientSecret",
+  "publishableKey",
+];
+// Vendor strings (none yet: the Google Pay runtime arrives with the wallet runtimes); only the wallet host may carry them.
+const WALLET_VENDOR_ONLY = ["google.payments.api", "pay.google.com"];
+
 // The strings each frame page's graph must not contain.
 const PAGE_SENTINELS = {
   "element.html": [...CONTROLLER_ONLY, ...FORM_ONLY, ...PAYMENT_ONLY],
@@ -42,6 +57,8 @@ const PAGE_SENTINELS = {
   "form.html": [...CONTROLLER_ONLY, ...PAYMENT_ONLY],
   "payment.html": CONTROLLER_ONLY,
 };
+// Every page the SDK origin serves, for the wallet strings.
+const PAGES = ["controller.html", ...Object.keys(PAGE_SENTINELS)];
 
 const root = resolve(process.argv[2] ?? "dist");
 const dirs = process.argv[2]
@@ -62,6 +79,24 @@ for (const dir of dirs) {
         if (text.includes(sentinel)) hits.push(`${page} ${name}: ${sentinel}`);
     }
   }
+  for (const page of PAGES) {
+    for (const [name, bytes] of frameGraph(dir, page)) {
+      if (!name.endsWith(".js")) continue;
+      const text = bytes.toString("utf8");
+      for (const sentinel of [WALLET_HOST_EXPORT, ...WALLET_VENDOR_ONLY])
+        if (text.includes(sentinel)) hits.push(`${page} ${name}: ${sentinel}`);
+    }
+  }
+  // The loader checks the module's shape by the export's name, so it carries that string by design.
+  const loader = readFileSync(join(dir, "openpurchase.js"), "utf8");
+  // The minifier must keep the `import()` of the wallet host, or an express element would never load it.
+  if (!/import\([^)]*wallet-host\.js/.test(loader))
+    hits.push("openpurchase.js: no import() of wallet-host.js");
+  for (const sentinel of WALLET_VENDOR_ONLY)
+    if (loader.includes(sentinel)) hits.push(`openpurchase.js: ${sentinel}`);
+  const walletHost = readFileSync(join(dir, "wallet-host.js"), "utf8");
+  for (const sentinel of WALLET_HOST_FORBIDDEN)
+    if (walletHost.includes(sentinel)) hits.push(`wallet-host.js: ${sentinel}`);
 }
 
 if (scanned === 0) {
@@ -69,7 +104,7 @@ if (scanned === 0) {
   process.exit(1);
 }
 if (hits.length > 0) {
-  console.error(`check-chunks: forms or payment code found outside its frame:\n${hits.join("\n")}`);
+  console.error(`check-chunks: code found outside its place:\n${hits.join("\n")}`);
   process.exit(1);
 }
 console.log(`check-chunks: ${scanned} chunks clean`);

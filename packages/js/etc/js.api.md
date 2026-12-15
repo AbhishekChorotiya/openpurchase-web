@@ -142,6 +142,7 @@ export interface Elements {
     create(type: "cardCvc", options?: CardCvcOptions): CardFieldElement;
     create(type: "address", options: AddressElementOptions): AddressElement;
     create(type: "payment", options?: PaymentElementOptions): PaymentElement;
+    create(type: "expressCheckout", options?: ExpressCheckoutElementOptions): ExpressCheckoutElement;
     update(options: ElementsOptions): void;
 }
 
@@ -156,12 +157,42 @@ export interface ElementsOptions {
 }
 
 // @public
-export type ElementType = SecureFieldType | "address" | "payment";
+export type ElementType = SecureFieldType | "address" | "payment" | "expressCheckout";
 
 // @public
 export type ElementUpdateOptions<T> = {
     readonly [K in Exclude<keyof T, "brand">]?: T[K] | undefined;
 };
+
+// @public
+export interface ExpressCheckoutElement {
+    blur(): void;
+    destroy(): void;
+    focus(): void;
+    mount(target: string | MountTarget): void;
+    on(type: "ready", listener: (event: ExpressCheckoutReadyEvent) => void): () => void;
+    unmount(): void;
+    update(options: ExpressCheckoutUpdateOptions): void;
+}
+
+// @public
+export interface ExpressCheckoutElementOptions {
+    readonly buttons?: {
+        readonly height?: number;
+        readonly type?: "plain" | "buy" | "pay" | "checkout";
+        readonly theme?: "auto" | "dark" | "light";
+    };
+    readonly order?: readonly WalletType[];
+    readonly wallets?: Partial<Record<WalletType, "show" | "hide">>;
+}
+
+// @public
+export interface ExpressCheckoutReadyEvent {
+    readonly wallets: readonly WalletType[];
+}
+
+// @public
+export type ExpressCheckoutUpdateOptions = ElementUpdateOptions<ExpressCheckoutElementOptions>;
 
 // @public
 export type FieldId = string;
@@ -532,6 +563,9 @@ export type SecureFieldType = "card" | "cardNumber" | "cardExpiry" | "cardCvc" |
 
 // @public
 export type SessionState = "ready" | "busy" | "completed" | "expired" | "destroyed";
+
+// @public
+export type WalletType = "google_pay" | "apple_pay" | "paypal";
 
 // (No @packageDocumentation comment for this package)
 

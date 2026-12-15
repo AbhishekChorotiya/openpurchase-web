@@ -31,6 +31,7 @@ Standards used: HTML **`postMessage` / `MessageChannel` / `MessagePort`** (trans
 |---|---|---|---|
 | **Host link** | Loader ↔ each SDK frame | Loader, after a verified hello | **Public** (`NoSensitive<T>`). Two typed exceptions, each a named message: `session.init` (credential → controller) and `wallet.sealed_token` (headless wallet bridge → controller, ADR-017) |
 | **Sibling link** | Element / Overlay ↔ Controller | The element or overlay creates the channel and posts the port to the controller window with `targetOrigin = SDK_ORIGIN` | Any, including `Sensitive<T>` |
+| **Wallet links** (ADR-048) | Express checkout element: Wallet host ↔ Controller (**link C**), Wallet host ↔ Loader (**link H**) | The loader makes both `MessageChannel`s when the element mounts, keeps one end of H and hands the host the other ends. The controller's end of C travels in one window message, `wallet.link`, posted to the controller frame with `targetOrigin = SDK_ORIGIN` | C: any, including `Sensitive<T>` (the host end is in the merchant page realm, by decision). H: public (`NoSensitive<T>`), options and height only |
 | **Foreign window** | Overlay or Controller ↔ nested third-party frame | – (plain window messages) | Inbound only, schema-checked, exact source window + origin |
 
 **Why the sibling link is safe even when the host is hostile:** the browser delivers a message posted with `targetOrigin = SDK_ORIGIN` **only** to a document on that origin. A host script can rename or replace frames, but it can never make a non-SDK document receive the port. The controller also checks `event.origin`, its own `controllerId`, and that the `frameId` was announced by the loader (`frame.expect`).
@@ -240,6 +241,21 @@ Messages in `shared/protocol/messages/controller-form.ts`, imported by the contr
 | `form.stale` | C→F | `{}`: the payment methods changed, ask for a projection again |
 | `form.collect` (RPC) | C→F | `{ flowId, validate }` → `{ values (Sensitive), edited }` (every rendered id, blank when emptied, and the ids the customer changed), or `{ errors }` (ids and codes the frame's own validation found; only when `validate` is true, which the controller sets for a new card), or `{ notReady }`. For a saved card `validate` is false: the frame returns its entries without validating or showing errors, and the controller sends the non-blank ones (ADR-041: a saved card is never refused). The controller treats the reply as untrusted input: ids at most 64 characters, values 512, 32 entries, ids outside the engine's schema ignored |
 | `form.errors` (RPC) | C→F | `{ errors: [{ field, code, message }] }`: the engine's refusal for ids the frame renders, shown before the loader's `frame.focus`. Not on the host link |
+
+### Wallet host (express checkout element, ADR-048)
+
+The wallet host has no iframe: `wallet-host.js` runs in the merchant page and renders into a closed shadow root. The window message and the two links:
+
+| Link | Message | Dir | Payload |
+|---|---|---|---|
+| window message | `wallet.link` | L→C | `{ protocol, type, frameId }` with the controller's end of link C in `ports`. Accepted only when `event.source` is the controller's parent window, `event.origin` is the host origin, the schema is valid and `frameId` was announced by `frame.expect` (`elementType: 'expressCheckout'`) and has no link yet; any other port is closed. No reply: the loader already knows the controller answered `frame.expect` |
+| C (`controller-wallet.ts`) | `wallet.ready` | W→C | `{ wallets: ('google_pay' \| 'apple_pay' \| 'paypal')[] }` (at most 3): the wallets that can pay here and now. The controller relays it to the loader as the host-link event below |
+| H (`host-wallet.ts`) | `element.options` | L→W | the express options: `wallets` (`show` / `hide` per wallet), `order`, `buttons` (`height` 40 to 55, `type`, `theme`) |
+| H | `element.focus`, `element.blur` | L→W | `{}` |
+| H | `element.resize` | W→L | `{ height }`: the loader sets the wrapper's `min-height` |
+| host link | `wallet.ready` | C→L | `{ frameId, wallets }`: the loader emits the element's `ready` with it, for the matching frame id only |
+
+`frame.expect` takes `elementType: 'expressCheckout'`; the controller records the id as a wallet host (a registry kind, like `form` and `payment`). The loader reads `wallet-host.js` through `import()` and checks the module against `WalletHostModule` (`shared/protocol/wallet-host-module.ts`). Link C is empty from the controller to the host until step 2b; the money messages (`wallet.sheet`, `wallet.authorize`, ...) are 2b and 2c.
 
 ### Loader ↔ Payment frame (host link)
 

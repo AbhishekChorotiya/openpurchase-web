@@ -9,7 +9,8 @@
     },
     "apps/sdk": {
       "entry": [
-        "src/loader/main.ts",
+        "src/loader/entry/main.ts",
+        "src/wallet-host/main.ts",
         "src/controller/main.ts",
         "src/element/main.ts",
         "src/overlay/main.ts",
