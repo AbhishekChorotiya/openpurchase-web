@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { CardFieldChangeEvent, SecureFieldElement } from "@openpurchase/js";
+import type { CardFieldChangeEvent, FrameElement } from "@openpurchase/js";
 import { act, render, screen } from "@testing-library/react";
 import { Component, StrictMode, createRef, type ReactElement, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -215,7 +215,7 @@ describe.each(cases)("$name", ({ renderElement, type }) => {
 
   it("assigns the element to an object ref and clears it on unmount; destroys after unsubscribing", async () => {
     const fake = createFakeOp();
-    const ref = createRef<SecureFieldElement<CardFieldChangeEvent>>();
+    const ref = createRef<FrameElement<CardFieldChangeEvent>>();
     const { unmount } = render(<Tree fake={fake}>{renderElement({ ref: ref as never })}</Tree>);
     await flush();
     const element = fake.sessions[0]?.created[0];

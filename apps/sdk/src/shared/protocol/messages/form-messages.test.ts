@@ -37,7 +37,7 @@ const field = (id: string, kind: string, count = 0) => ({
 const schema = (fields: readonly object[]) => ({
   version: 1,
   paymentMethodType: "card",
-  requiresSecureCardFields: true,
+  requiresCardFields: true,
   complete: true,
   fields,
 });

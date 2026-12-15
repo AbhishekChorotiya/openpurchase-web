@@ -12,7 +12,7 @@ import { createFormValidateHandler } from "./form-validate.js";
 const schema: InternalFormSchema = {
   version: 1,
   paymentMethodType: "card",
-  requiresSecureCardFields: true,
+  requiresCardFields: true,
   complete: true,
   fields: [
     {

@@ -79,7 +79,7 @@ describe("useFormSchema", () => {
     const de = await withSchema(session.session);
     const holdDe = session.holdSchema();
     const holdFr = session.holdSchema();
-    const fr: FormSchema = { ...de, requiresSecureCardFields: !de.requiresSecureCardFields };
+    const fr: FormSchema = { ...de, requiresCardFields: !de.requiresCardFields };
     view.rerender({ type: "card", options: { billingCountry: "DE" } });
     await flush();
     expect(view.last()).toMatchObject({ schema: first, isPending: true });

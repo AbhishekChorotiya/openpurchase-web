@@ -159,7 +159,7 @@ function fakeSchemaOf(paymentMethodType: string): FormSchema {
   return {
     version: 1,
     paymentMethodType,
-    requiresSecureCardFields: isCard,
+    requiresCardFields: isCard,
     complete: true,
     ...(fields.includes(COUNTRY_FIELD) && { dependsOnCountry: COUNTRY_FIELD.id }),
     fields,

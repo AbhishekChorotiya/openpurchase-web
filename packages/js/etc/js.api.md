@@ -5,7 +5,7 @@
 ```ts
 
 // @public
-export type AddressElement = SecureFieldElement<AddressElementChangeEvent, AddressElementUpdateOptions>;
+export type AddressElement = FrameElement<AddressElementChangeEvent, AddressElementUpdateOptions>;
 
 // @public
 export interface AddressElementChangeEvent {
@@ -64,7 +64,7 @@ export interface CardCvcOptions extends CardFieldOptions {
 }
 
 // @public
-export type CardElement = SecureFieldElement<CardElementChangeEvent, CardElementUpdateOptions>;
+export type CardElement = FrameElement<CardElementChangeEvent, CardElementUpdateOptions>;
 
 // @public
 export type CardElementChangeEvent = CardFieldChangeEvent;
@@ -89,7 +89,7 @@ export interface CardFieldChangeEvent {
 }
 
 // @public
-export type CardFieldElement = SecureFieldElement<CardFieldChangeEvent>;
+export type CardFieldElement = FrameElement<CardFieldChangeEvent>;
 
 // @public
 export interface CardFieldOptions {
@@ -99,10 +99,13 @@ export interface CardFieldOptions {
 }
 
 // @public
+export type CardFieldType = "card" | "cardNumber" | "cardExpiry" | "cardCvc" | "cardholderName";
+
+// @public
 export type CardFieldUpdateOptions = ElementUpdateOptions<CardFieldOptions>;
 
 // @public
-export type CardNumberElement = SecureFieldElement<CardFieldChangeEvent, CardNumberUpdateOptions>;
+export type CardNumberElement = FrameElement<CardFieldChangeEvent, CardNumberUpdateOptions>;
 
 // @public
 export interface CardNumberOptions extends CardFieldOptions {
@@ -157,7 +160,7 @@ export interface ElementsOptions {
 }
 
 // @public
-export type ElementType = SecureFieldType | "address" | "payment" | "expressCheckout";
+export type ElementType = CardFieldType | "address" | "payment" | "expressCheckout";
 
 // @public
 export type ElementUpdateOptions<T> = {
@@ -276,13 +279,26 @@ export interface FormSchema {
     readonly fields: readonly FormField[];
     // (undocumented)
     readonly paymentMethodType: PaymentMethodType;
-    readonly requiresSecureCardFields: boolean;
+    readonly requiresCardFields: boolean;
     // (undocumented)
     readonly version: 1;
 }
 
 // @public
 export type FormValues = Readonly<Record<FieldId, string>>;
+
+// @public
+export interface FrameElement<TChange, TUpdate = CardFieldUpdateOptions> {
+    blur(): void;
+    clear(): void;
+    destroy(): void;
+    focus(): void;
+    mount(target: string | MountTarget): void;
+    on(type: "ready", listener: () => void): () => void;
+    on(type: "change", listener: (event: TChange) => void): () => void;
+    unmount(): void;
+    update(options: TUpdate): void;
+}
 
 // @public
 export interface GetFormSchemaOptions {
@@ -390,7 +406,7 @@ export type PartState = "hover" | "focus-visible" | "active" | "disabled" | "inv
 export type PartStyle = Partial<Record<AllowedCssProperty, string | number>>;
 
 // @public
-export interface PaymentElement extends SecureFieldElement<PaymentElementChangeEvent, PaymentElementUpdateOptions> {
+export interface PaymentElement extends FrameElement<PaymentElementChangeEvent, PaymentElementUpdateOptions> {
     collapse(): void;
 }
 
@@ -544,22 +560,6 @@ export interface SavedPaymentMethod {
 
 // @public
 export const SDK_SCRIPT_CROSS_ORIGIN = "anonymous";
-
-// @public
-export interface SecureFieldElement<TChange, TUpdate = CardFieldUpdateOptions> {
-    blur(): void;
-    clear(): void;
-    destroy(): void;
-    focus(): void;
-    mount(target: string | MountTarget): void;
-    on(type: "ready", listener: () => void): () => void;
-    on(type: "change", listener: (event: TChange) => void): () => void;
-    unmount(): void;
-    update(options: TUpdate): void;
-}
-
-// @public
-export type SecureFieldType = "card" | "cardNumber" | "cardExpiry" | "cardCvc" | "cardholderName";
 
 // @public
 export type SessionState = "ready" | "busy" | "completed" | "expired" | "destroyed";

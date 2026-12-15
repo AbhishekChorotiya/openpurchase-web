@@ -1,7 +1,7 @@
 // Registry of the frames the host announced: kind, type and saved-cvc flag come from `frame.expect` only.
 // One registry for card frames, the address (form) frame, the payment frame and the express checkout wallet host (no iframe), so one frame id has one answer.
-// `payment` is a kind like `form`, not a `SecureFieldType`: the public element types stay as they are.
-import type { SecureFieldType } from "@openpurchase/core/public";
+// `payment` is a kind like `form`, not a `CardFieldType`: the public element types stay as they are.
+import type { CardFieldType } from "@openpurchase/core/public";
 
 import type { FormSiblingLink } from "../../shared/protocol/form-links.js";
 import type { ElementSiblingLink } from "../../shared/protocol/links.js";
@@ -9,7 +9,7 @@ import type { PaymentSiblingLink } from "../../shared/protocol/payment-links.js"
 import type { WalletSiblingLink } from "../../shared/protocol/wallet-links.js";
 
 interface ExpectedFrame {
-  readonly type: SecureFieldType;
+  readonly type: CardFieldType;
   readonly isSavedCvc: boolean;
 }
 

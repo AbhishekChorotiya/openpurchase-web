@@ -33,7 +33,7 @@ export function reply(
     schema: {
       version: 1,
       paymentMethodType: "card",
-      requiresSecureCardFields: true,
+      requiresCardFields: true,
       complete: more.complete ?? true,
       dependsOnCountry: "country",
       fields,

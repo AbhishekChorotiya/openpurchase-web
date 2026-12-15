@@ -13,8 +13,8 @@ import {
   type PaymentElement,
   type PaymentElementChangeEvent,
   type PaymentElementUpdateOptions,
-  type SecureFieldElement,
-  type SecureFieldType,
+  type FrameElement,
+  type CardFieldType,
 } from "@openpurchase/core/public";
 import type { CreateElementFrame } from "../frames/create-element-frame.js";
 import { parsePresentation } from "../presentation/parse-presentation.js";
@@ -48,18 +48,11 @@ export function createElements(deps: {
   function create(type: "address", options: object): AddressElement;
   function create(type: "payment", options?: object): PaymentElement;
   function create(type: "expressCheckout", options?: object): ExpressCheckoutElement;
-  function create(
-    type: SecureFieldType,
-    options?: object,
-  ): SecureFieldElement<CardFieldChangeEvent>;
+  function create(type: CardFieldType, options?: object): FrameElement<CardFieldChangeEvent>;
   function create(
     type: ElementType,
     options?: object,
-  ):
-    | AddressElement
-    | ExpressCheckoutElement
-    | PaymentElement
-    | SecureFieldElement<CardFieldChangeEvent> {
+  ): AddressElement | ExpressCheckoutElement | PaymentElement | FrameElement<CardFieldChangeEvent> {
     // A JS caller may pass anything.
     if (!Object.hasOwn(ELEMENT_KINDS, type)) {
       throw new IntegrationError("invalid_option", "elements.create(): unknown element type.");
@@ -93,7 +86,7 @@ export function createElements(deps: {
   function build<TOptions extends object, TChange, TUpdate = CardFieldUpdateOptions>(
     kind: ElementKind<TOptions, TChange>,
     options: object | undefined,
-  ): SecureFieldElement<TChange, TUpdate> & { collapse(): void } {
+  ): FrameElement<TChange, TUpdate> & { collapse(): void } {
     const frameOptions = kind.parse(options ?? {});
     if (frameOptions === undefined) {
       throw new IntegrationError("invalid_option", "elements.create(): invalid options.");

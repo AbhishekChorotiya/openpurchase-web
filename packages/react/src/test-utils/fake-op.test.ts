@@ -113,7 +113,7 @@ describe("fake form schemas", () => {
   it("has a card schema with card fields and no values", async () => {
     const { session } = await newSession();
     const schema = await session.getFormSchema("card");
-    expect(schema.requiresSecureCardFields).toBe(true);
+    expect(schema.requiresCardFields).toBe(true);
     expect(schema.fields.map((field) => field.id)).toEqual(["email", "billing.address.country"]);
   });
 
@@ -138,7 +138,7 @@ describe("fake form schemas", () => {
     });
     const schema = await session.getFormSchema(type);
     expect(schema.paymentMethodType).toBe(type);
-    expect(schema.requiresSecureCardFields).toBe(false);
+    expect(schema.requiresCardFields).toBe(false);
     expect(schema.fields.length).toBeGreaterThan(0);
     expect(await session.validateForm(type, {})).toHaveProperty("email.code", "field_required");
     expect(

@@ -661,7 +661,7 @@ describe("session.subscribe() and getSnapshot()", () => {
 const schema: FormSchema = {
   version: 1,
   paymentMethodType: "card",
-  requiresSecureCardFields: true,
+  requiresCardFields: true,
   complete: true,
   fields: [],
 };

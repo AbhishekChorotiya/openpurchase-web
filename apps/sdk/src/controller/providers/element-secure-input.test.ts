@@ -1,6 +1,6 @@
 // Tests for the SecureInputProvider that fans collect out to the element frames over their sibling links.
 import { markSensitive, revealSensitive } from "@openpurchase/core/lib";
-import { type OpErrorCode, type SecureFieldType } from "@openpurchase/core/public";
+import { type OpErrorCode, type CardFieldType } from "@openpurchase/core/public";
 import { ERROR_MESSAGES_EN, toSecureFieldRef } from "@openpurchase/core/session";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -27,7 +27,7 @@ const NEW_CARD = ["cardNumber", "cardExpiry", "cardCvc"] as const;
 type Element = ReturnType<typeof createControllerSiblingLink>;
 
 function setup(
-  frames: { id: string; type: SecureFieldType; isSavedCvc?: boolean }[],
+  frames: { id: string; type: CardFieldType; isSavedCvc?: boolean }[],
   timeoutMs = 5000,
 ) {
   const registry = createFrameRegistry();

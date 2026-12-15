@@ -58,7 +58,7 @@ const fieldShape = {
 const schemaHead = {
   version: z.literal(1),
   paymentMethodType: boundedString(64),
-  requiresSecureCardFields: z.boolean(),
+  requiresCardFields: z.boolean(),
   complete: z.boolean(),
   dependsOnCountry: z.exactOptional(boundedString(MAX_FIELD_ID_LENGTH)),
 };

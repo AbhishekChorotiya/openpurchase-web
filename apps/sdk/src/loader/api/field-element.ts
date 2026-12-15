@@ -3,7 +3,7 @@ import {
   type CardFieldUpdateOptions,
   IntegrationError,
   type MountTarget,
-  type SecureFieldElement,
+  type FrameElement,
 } from "@openpurchase/core/public";
 import {
   type CreateElementFrame,
@@ -60,7 +60,7 @@ export function createFieldElement<
   kind: ElementKind<TOptions, TChange>,
   initialOptions: TOptions,
   deps: FieldElementDeps,
-): SecureFieldElement<TChange, TUpdate> & { collapse(): void } {
+): FrameElement<TChange, TUpdate> & { collapse(): void } {
   const { controller, controllerId, createFrame, ring, presentation, isSavedCvc, onDestroyed } =
     deps;
   const readyListeners = createEmitter<undefined>();

@@ -10,7 +10,7 @@ import { createFormProjectHandler, createMethodProjectHandler } from "./form-pro
 const schema: InternalFormSchema = {
   version: 1,
   paymentMethodType: "card",
-  requiresSecureCardFields: true,
+  requiresCardFields: true,
   complete: true,
   dependsOnCountry: "billing.address.country",
   fields: [
@@ -109,7 +109,7 @@ describe("createMethodProjectHandler", () => {
   const methodSchema: InternalFormSchema = {
     ...schema,
     paymentMethodType: "ideal",
-    requiresSecureCardFields: false,
+    requiresCardFields: false,
     fields: [field("billing.email"), field("billing.address.city")],
   };
   const methodProjection = {
@@ -162,7 +162,7 @@ describe("createMethodProjectHandler", () => {
     const reply = await handler({ category: "wallet", type: "paypal", locale: "en" });
     expect(reply.schema).toMatchObject({
       paymentMethodType: "paypal",
-      requiresSecureCardFields: false,
+      requiresCardFields: false,
       complete: false,
       fields: [],
     });

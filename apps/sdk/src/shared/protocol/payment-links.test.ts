@@ -98,7 +98,7 @@ describe("payment sibling link", () => {
         schema: {
           version: 1 as const,
           paymentMethodType: "ideal",
-          requiresSecureCardFields: false,
+          requiresCardFields: false,
           complete: true,
           fields: [],
         },

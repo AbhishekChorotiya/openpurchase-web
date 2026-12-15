@@ -4,7 +4,7 @@ import type {
   CardFieldChangeEvent,
   ElementType,
   PaymentElementChangeEvent,
-  SecureFieldType,
+  CardFieldType,
 } from "@openpurchase/core/public";
 import type * as z from "zod/mini";
 
@@ -85,7 +85,7 @@ export interface ElementKind<TOptions extends object, TChange> {
 const CARD_UPDATABLE = ["placeholder", "disabled", "autoAdvance", "showBrandIcon"];
 
 // `brand` is for `cardCvc`, the icon for `card` and `cardNumber`.
-function cardOptionsFit(type: SecureFieldType, options: FrameElementOptions): boolean {
+function cardOptionsFit(type: CardFieldType, options: FrameElementOptions): boolean {
   return (
     (options.brand === undefined || type === "cardCvc") &&
     (options.showBrandIcon === undefined || type === "card" || type === "cardNumber")
@@ -93,7 +93,7 @@ function cardOptionsFit(type: SecureFieldType, options: FrameElementOptions): bo
 }
 
 export function cardKind(
-  type: SecureFieldType,
+  type: CardFieldType,
 ): ElementKind<FrameElementOptions, CardFieldChangeEvent> {
   return {
     type,

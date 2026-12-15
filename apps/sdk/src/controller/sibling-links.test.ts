@@ -92,7 +92,7 @@ describe("startSiblingLinks", () => {
           schema: {
             version: 1,
             paymentMethodType: "card",
-            requiresSecureCardFields: true,
+            requiresCardFields: true,
             complete: true,
             fields: [],
           },
@@ -140,7 +140,7 @@ describe("startSiblingLinks", () => {
         schema: {
           version: 1,
           paymentMethodType: "card",
-          requiresSecureCardFields: true,
+          requiresCardFields: true,
           complete: true,
           fields: [],
         },
@@ -156,7 +156,7 @@ describe("startSiblingLinks", () => {
     const emptySchema = {
       version: 1 as const,
       paymentMethodType: "card",
-      requiresSecureCardFields: true,
+      requiresCardFields: true,
       complete: true,
       fields: [],
     };

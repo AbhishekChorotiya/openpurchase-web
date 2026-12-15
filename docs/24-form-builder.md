@@ -201,7 +201,7 @@ Merge details: `maxLength` is the **minimum** across connectors; every distinct 
 | `date_of_birth` / `date` | React Aria `DatePicker` on web (localized segments, accessible), native picker on RN; output ISO 8601 `YYYY-MM-DD`; min-age rule |
 | `crypto_currency` → `crypto_network` | dependent options |
 | `language_preference` | **derived**: not rendered; value = resolved locale |
-| `card_*`, `cvc`, `card_network` | **excluded**: card data is collected only by secure card fields ([13](./13-card-fields-and-tokenization.md)). The schema keeps a marker `requiresSecureCardFields: true` |
+| `card_*`, `cvc`, `card_network` | **excluded**: card data is collected only by secure card fields ([13](./13-card-fields-and-tokenization.md)). The schema keeps a marker `requiresCardFields: true` |
 
 ### 4.4.1 Labels and placeholders
 
@@ -215,7 +215,7 @@ Labels and placeholders come only from our catalogs (`@openpurchase/assets/local
 interface FormSchema {
   version: 1;
   paymentMethodType: string;             // 'card' in M2 step 1
-  requiresSecureCardFields: boolean;
+  requiresCardFields: boolean;
   dependsOnCountry?: FieldId;            // set when the country dimension changes the result
   fields: FormField[];                   // visible fields only, ordered (sections and rows come with the renderer, M2 step 3b)
 }

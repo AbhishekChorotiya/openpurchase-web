@@ -36,7 +36,7 @@
 1. **The engine has no UI and no DOM.** Everything visual or platform-specific goes through a provider interface.
 2. **Every UI element is a client of the public session API.** The payment element has no private shortcut into the engine. If an element needs something, headless merchants get it too. This keeps headless complete by construction.
 3. **Data is exposed as immutable snapshots plus events.** The same shape works for React, Vue, Angular, Svelte, React Native and vanilla JS. No framework-specific reactivity leaks.
-4. **Capabilities, not modes.** A session does not have a "headless mode". The merchant decides which capabilities to provide, and the SDK supplies defaults for the rest. Example: card input always comes from the SDK's secure fields (PCI). Next-action screens come from the SDK overlay by default, or from the merchant when `nextActionUi: 'merchant'`.
+4. **Capabilities, not modes.** A session does not have a "headless mode". The merchant decides which capabilities to provide, and the SDK supplies defaults for the rest. Example: card input always comes from the SDK's card fields (PCI). Next-action screens come from the SDK overlay by default, or from the merchant when `nextActionUi: 'merchant'`.
 5. **Secrets and card data stay behind the engine.** Headless merchants get masked views. Raw values never cross to the merchant.
 
 ## 3. Where the engine runs (web)
@@ -62,11 +62,11 @@ interface SecureInputProvider {
   collect(request: { flowId: FlowId; parts: CardPart[] }): Promise<Result<Sensitive<CardParts>, FieldErrors>>;
 }
 // Today (core/session/confirm.ts): collect() returns the whole card or a validation_error OpError.
-// `parts` and FieldErrors arrive with the secure fields and saved card + CVC (M1).
+// `parts` and FieldErrors arrive with the card fields and saved card + CVC (M1).
 type CardPart = 'cardNumber' | 'cardExpiry' | 'cardCvc' | 'cardholderName';
 ```
 
-- **Web:** the secure field elements (`cardNumber`, `cardCvc`, …) register with the controller through sibling links. The provider collects from them over `MessageChannel`. A merchant building a headless checkout still mounts these small iframes wherever they like. It is the **only** UI a headless merchant must embed, and only when card data is involved.
+- **Web:** the card field elements (`cardNumber`, `cardCvc`, …) register with the controller through sibling links. The provider collects from them over `MessageChannel`. A merchant building a headless checkout still mounts these small iframes wherever they like. It is the **only** UI a headless merchant must embed, and only when card data is involved.
 - **React Native:** native secure text inputs from the RN SDK.
 - There is no provider that accepts raw strings from the merchant. This is a deliberate PCI boundary (ADR-009).
 
@@ -141,7 +141,7 @@ if (Object.keys(errors).length === 0) {
 
 - **Non-card methods, headless (M2 step 4).** `confirm({ paymentMethod: { type: 'ideal' }, fields })` pays with a new method by type (`NewPaymentMethodInput`, 07 §7.1). The type must be listed and supported (`unknown_payment_method` otherwise; a bare type must name exactly one listed method), a redirect method needs a return URL (`return_url_required`), and the method's own form is compiled and enforced like a new card's (ADR-041): a missing required value resolves `requires_payment_method` with `field_required`. Since M2 step 6, `getFormSchema(type)` and `validateForm(type, values)` work for all nine P0 non-card methods (`ideal`, `eps`, `przelewy24`, `klarna`, `afterpay_clearpay`, `paypal`, `ali_pay`, `knet`, `benefit`) with the same field ids, labels and country rule as the payment frame; a type the session does not list throws `unknown_payment_method`. The payment element remains the simplest path. The confirm builder is the generalised one of ADR-046; `save` is ignored for a non-card method.
 - `fields` is keyed by `FieldId` ([24 §5](./24-form-builder.md#5-field-identity)). The engine validates it again, applies the server prefill it holds privately, and writes values to their request targets through the denylist. If the schema depends on the country, put the country in `fields` and fetch the schema again when `schema.dependsOnCountry` changes; a missing required value resolves `requires_payment_method` with `field_required` and the field id. A non-card method's schema is built the same way.
-- `schema.requiresSecureCardFields === true` (cards) means the merchant must use secure field elements for the card part. The non-card parts of the card form (billing, email) can still be merchant-rendered.
+- `schema.requiresCardFields === true` (cards) means the merchant must use card field elements for the card part. The non-card parts of the card form (billing, email) can still be merchant-rendered.
 - Prefill that the server already has (`intent_data`) is **not** included in the schema for headless merchants, which keeps the PII exposure small. Fields hidden because they are prefilled are simply absent. The engine adds those values at confirm, after validating them with the field's own rules. **A prefilled value that fails its rule is not trusted:** the field is treated as missing and its whole group appears in the schema, with no value, so the merchant collects it again. The same holds for the email fan-out: if any member of the fan-out is prefilled, the single `email` input is absent and the prefilled value is sent to every member. The schema holds no value of any kind, typed or server-provided.
 
 React hooks (M2 step 6) replace the manual effect: `useFormSchema(type, { billingCountry })` returns `{ schema, isPending, error }` and `useFormValidation(type)` returns `{ errors, isValidating, validate, reset }`.
@@ -179,7 +179,7 @@ created ──init──► loading ──► ready ⇄ busy(flow) ──► com
 | Available methods, networks, banks | ✓ | `paymentMethods` |
 | Saved methods | ✓ masked | `savedPaymentMethods` (brand, last4, expiry, flags). `payment_token` exposed as opaque `id`, valid only inside this session |
 | Server prefill (billing, email from `intent_data`) | ✗ | Engine-internal. The merchant passed it in the first place and can read it on its server. |
-| Card data, CVC | ✗ | Secure fields only |
+| Card data, CVC | ✗ | Card fields only |
 | Form schema and form errors | ✓ | Ids, kinds, rules, localized labels and generic messages only; never a typed or prefilled value |
 | Wallet tokens | ✗ | Sealed: the loader bridge never parses them and forwards them as `ArrayBuffer`/string with no logging |
 | Next action views | ✓ (only with `nextActionUi: 'merchant'`) | Display data only. No credentials. URLs are validated. |

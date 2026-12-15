@@ -1,5 +1,5 @@
 // Tests for session.elements(): create/mount/conflict/destroy and the frame.expect-before-iframe order.
-import type { CardFieldChangeEvent, SecureFieldElement } from "@openpurchase/core/public";
+import type { CardFieldChangeEvent, FrameElement } from "@openpurchase/core/public";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createElementHostLink } from "../../shared/protocol/links.js";
@@ -491,7 +491,7 @@ describe("auto-advance and focus requests", () => {
 describe("element update, focus, blur and clear", () => {
   async function mounted(type: "card" | "cardNumber" | "cardCvc" = "cardNumber", options?: object) {
     const setUp = setup();
-    const element: SecureFieldElement<CardFieldChangeEvent> & {
+    const element: FrameElement<CardFieldChangeEvent> & {
       update(options: object): void;
       focus(): void;
       blur(): void;

@@ -35,7 +35,7 @@ const countryField = {
 const schema = (fields: FormSchema["fields"]): FormSchema => ({
   version: 1,
   paymentMethodType: "card",
-  requiresSecureCardFields: true,
+  requiresCardFields: true,
   complete: true,
   fields,
 });

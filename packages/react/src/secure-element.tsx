@@ -15,7 +15,7 @@ import type {
   ElementType,
   PaymentElement as PaymentElementHandle,
   PaymentElementOptions,
-  SecureFieldElement,
+  FrameElement,
 } from "@openpurchase/js";
 import {
   useContext,
@@ -38,7 +38,7 @@ export type AnyElement =
   CardElement | CardNumberElement | CardFieldElement | AddressElement | PaymentElementHandle;
 
 /** An element handle whose `change` event is `TEvent`; `update` options differ per type and are not used by name here. */
-type ElementOf<TEvent> = SecureFieldElement<TEvent, never>;
+type ElementOf<TEvent> = FrameElement<TEvent, never>;
 
 /** Creation options of any element type; what each type accepts is checked by core. */
 type SecureOptions =

@@ -44,7 +44,7 @@ const projection = (fields: ReturnType<typeof field>[]) => ({
   schema: {
     version: 1 as const,
     paymentMethodType: "card" as const,
-    requiresSecureCardFields: true,
+    requiresCardFields: true,
     complete: true,
     dependsOnCountry: "billing.address.country",
     fields,
