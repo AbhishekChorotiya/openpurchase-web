@@ -1,0 +1,101 @@
+// The one table of response headers per served page (doc 09 §5). The CDN rules and the dev servers both read it.
+// A page that needs a relaxed policy gets its own declared entry here; no page is relaxed anywhere else.
+
+// `site` says which origin serves the page: the SDK origin (card frames, no vendor code) or the wallet origin (vendor code, no card data).
+const SDK_SITE = "sdk";
+const WALLET_SITE = "wallet";
+
+const directives = (list) => list.join("; ");
+
+export function pageHeaders(defines) {
+  const walletOrigin = JSON.parse(defines.__OP_WALLET_ORIGIN__);
+  const fontOrigins = JSON.parse(defines.__OP_FONT_ORIGINS__);
+  const apiOrigins = Object.values(JSON.parse(defines.__OP_API_ORIGINS__));
+  const telemetry = JSON.parse(defines.__OP_TELEMETRY_ENDPOINT__);
+  // Only development builds accept a local `apiBaseUrl` (the playground mock backend).
+  const local = JSON.parse(defines.__OP_ALLOW_LOCAL_API__)
+    ? ["http://localhost:*", "http://127.0.0.1:*"]
+    : [];
+
+  const common = {
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "X-Content-Type-Options": "nosniff",
+    // The bytes of a version never change; the headers may, so the page is not cached for long.
+    "Cache-Control": "public, max-age=300",
+  };
+
+  const strictPolicy = (overrides) => [
+    "default-src 'none'",
+    "script-src 'self'",
+    "style-src 'self'",
+    ...overrides,
+    "base-uri 'none'",
+    "object-src 'none'",
+    "require-trusted-types-for 'script'",
+    "trusted-types openpurchase",
+  ];
+
+  // Frames that hold or sit beside card data. ACS, 3DS and connector pages are arbitrary https origins.
+  const cardFrame = {
+    site: SDK_SITE,
+    headers: {
+      ...common,
+      "Content-Security-Policy": directives(
+        strictPolicy([
+          `font-src 'self' ${fontOrigins.join(" ")}`,
+          "img-src 'self' data:",
+          `connect-src ${[...apiOrigins, ...(telemetry ? [new URL(telemetry).origin] : []), ...local].join(" ")}`,
+          `frame-src ${["https:", ...local].join(" ")}`,
+          `form-action ${["https:", ...local].join(" ")}`,
+        ]),
+      ),
+      "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(self)",
+    },
+  };
+
+  // Our own page that nests the wallet vendor page: no card data, no network, one child origin.
+  const expressFrame = {
+    site: SDK_SITE,
+    headers: {
+      ...common,
+      "Content-Security-Policy": directives(
+        strictPolicy(["img-src 'self' data:", `frame-src ${walletOrigin}`, "form-action 'none'"]),
+      ),
+      "Permissions-Policy": `camera=(), microphone=(), geolocation=(), payment=(self "${walletOrigin}")`,
+    },
+  };
+
+  // Google's script and styles need these hosts and `'unsafe-inline'` styles; Trusted Types are not required.
+  // Its own agent cluster: nothing else runs on the wallet origin. The SDK-origin frames stay without it, because the payment, element and controller frames fail to complete a confirm when it is set on them (found by the e2e suite).
+  const googlePay = {
+    site: WALLET_SITE,
+    headers: {
+      ...common,
+      "Origin-Agent-Cluster": "?1",
+      "Content-Security-Policy": directives([
+        "default-src 'none'",
+        "script-src 'self' https://pay.google.com",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: https://www.gstatic.com",
+        "connect-src https://pay.google.com https://google.com https://www.google.com",
+        "frame-src https://pay.google.com https://pay.sandbox.google.com",
+        "base-uri 'none'",
+        "object-src 'none'",
+        "form-action 'none'",
+      ]),
+      "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(self)",
+    },
+  };
+
+  return {
+    "controller.html": cardFrame,
+    "element.html": cardFrame,
+    "form.html": cardFrame,
+    "payment.html": cardFrame,
+    "overlay.html": cardFrame,
+    "express.html": expressFrame,
+    "google-pay.html": googlePay,
+  };
+}
+
+export { SDK_SITE, WALLET_SITE };

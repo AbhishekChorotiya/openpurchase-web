@@ -56,15 +56,15 @@ Security is the top priority. The code is open source, so we assume attackers re
 
 ## 5. Browser hardening (SDK frames)
 
-CSP is sent as an HTTP header from the CDN:
+Every page's headers are declared in one table, `apps/sdk/headers/page-headers.js` ([19 §4](./19-versioning-release-deployment.md#4-self-hosting)); the dev servers read it and the CDN rules are to be derived from it. The strict header below is the one for all SDK-origin pages. The wallet vendor pages run on a separate wallet origin with their own declared, relaxed entries (the Google Pay page: `script-src 'self' https://pay.google.com`, `style-src 'self' 'unsafe-inline'`, Google's image, connect and frame hosts, no Trusted Types) and no card data. No SDK-origin page names a vendor host. CSP is sent as an HTTP header from the CDN:
 
 ```
 default-src 'none';
-script-src 'self' <wallet vendor origins>;
+script-src 'self';
 style-src 'self';                                   # constructable stylesheets, no inline styles
 font-src 'self' <allowlisted font origins>;
 img-src 'self' data: <PM/bank icon CDN>;
-connect-src <api origins> <telemetry endpoint> <wallet API origins>;
+connect-src <api origins> <telemetry endpoint>;
 frame-src <api origins> https:;                     # ACS/DDC/PSP pages are arbitrary HTTPS origins
 form-action https:;                                 # 3DS creq POST
 base-uri 'none'; object-src 'none';
@@ -72,7 +72,7 @@ require-trusted-types-for 'script'; trusted-types openpurchase;
 report-to csp;
 ```
 
-**Verification status:** the header is sent only by the SDK dev preview server (`apps/sdk/scripts/dev.js`), with local http origins added and `require-trusted-types-for` / `trusted-types` left out, so a violation shows in the browser console while developing. The frames' sheets, adopted stylesheets, fonts and catalog chunks have not been checked against it in a real browser yet, and Trusted Types is not tested. The production header (CDN) is unchanged and unverified.
+**Verification status:** the header is sent only by the SDK dev preview servers (`apps/sdk/scripts/dev.js`, from the table), with local http origins added and Trusted Types now enforced (the e2e suite passes under it; the frames create no `openpurchase` policy yet), so a violation shows in the browser console while developing. The frames' sheets, adopted stylesheets, fonts and catalog chunks have not been checked against it in a real browser yet, and Trusted Types is not tested in other browsers. The production header (CDN) is unchanged and unverified.
 
 - `frame-src https:` cannot be narrowed because ACS and connector pages are on arbitrary domains. These frames are nested only in the overlay or controller, which hold no CHD, and their messages are checked by origin, source and schema.
 - **Overlay and 3DS frames:** the 3DS method, hidden authorize and hidden iframe steps run in frames nested in the controller; the challenge and frame redirect run in frames nested in the overlay. Neither holds card data: the card is collected only in element frames and sent from the controller. The creq is `Sensitive`: it reaches the overlay only on the controller-overlay sibling link, is not logged and is not in any telemetry field. Nested frames are sandboxed `allow-scripts allow-same-origin allow-forms` (never top navigation or popups). **CSP for the 3DS pages is not verified:** the playground mock sets no CSP header, so `frame-src` and `form-action` have only been reasoned about.

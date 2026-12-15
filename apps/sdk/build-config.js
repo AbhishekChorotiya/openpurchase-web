@@ -23,37 +23,49 @@ const fontOrigin = z
   })
   .transform((value) => new URL(value).origin);
 
-const buildConfigSchema = z.object({
-  OP_SDK_ORIGIN: httpsOrigin,
-  OP_API_ORIGINS: z
-    .string()
-    .transform((value, ctx) => {
-      try {
-        return JSON.parse(value);
-      } catch {
-        ctx.addIssue({ code: "custom", message: "must be JSON" });
-        return z.NEVER;
-      }
-    })
-    .pipe(
-      z.strictObject({ dev: httpsOrigin, integ: httpsOrigin, snd: httpsOrigin, prd: httpsOrigin }),
-    ),
-  // A full URL: OTLP collectors take logs on a path such as `/v1/logs`.
-  OP_FONT_ORIGINS: z
-    .string()
-    .transform((value, ctx) => {
-      try {
-        return JSON.parse(value);
-      } catch {
-        ctx.addIssue({ code: "custom", message: "must be a JSON array of https origins" });
-        return z.NEVER;
-      }
-    })
-    .pipe(z.array(fontOrigin).max(16)),
-  // Google Pay shows its real sheet only when this is `production` and the key is a production key (m3 decision 8).
-  OP_WALLET_ENVIRONMENT: z.enum(["production", "test"]).default("test"),
-  OP_TELEMETRY_ENDPOINT: z.union([z.literal(""), httpsUrl]).default(""),
-});
+const buildConfigSchema = z
+  .object({
+    OP_SDK_ORIGIN: httpsOrigin,
+    // Where the wallet vendor pages run: apart from the SDK origin, so vendor code never shares an origin with the card frames.
+    OP_WALLET_ORIGIN: httpsOrigin,
+    OP_API_ORIGINS: z
+      .string()
+      .transform((value, ctx) => {
+        try {
+          return JSON.parse(value);
+        } catch {
+          ctx.addIssue({ code: "custom", message: "must be JSON" });
+          return z.NEVER;
+        }
+      })
+      .pipe(
+        z.strictObject({
+          dev: httpsOrigin,
+          integ: httpsOrigin,
+          snd: httpsOrigin,
+          prd: httpsOrigin,
+        }),
+      ),
+    // A full URL: OTLP collectors take logs on a path such as `/v1/logs`.
+    OP_FONT_ORIGINS: z
+      .string()
+      .transform((value, ctx) => {
+        try {
+          return JSON.parse(value);
+        } catch {
+          ctx.addIssue({ code: "custom", message: "must be a JSON array of https origins" });
+          return z.NEVER;
+        }
+      })
+      .pipe(z.array(fontOrigin).max(16)),
+    // Google Pay shows its real sheet only when this is `production` and the key is a production key (m3 decision 8).
+    OP_WALLET_ENVIRONMENT: z.enum(["production", "test"]).default("test"),
+    OP_TELEMETRY_ENDPOINT: z.union([z.literal(""), httpsUrl]).default(""),
+  })
+  .refine((config) => config.OP_WALLET_ORIGIN !== config.OP_SDK_ORIGIN, {
+    path: ["OP_WALLET_ORIGIN"],
+    message: "must be a different origin from OP_SDK_ORIGIN",
+  });
 
 // Where `ElementsOptions.fonts[].src` may point, in every build unless `OP_FONT_ORIGINS` overrides it.
 const DEFAULT_FONT_ORIGINS = JSON.stringify([
@@ -63,6 +75,8 @@ const DEFAULT_FONT_ORIGINS = JSON.stringify([
 
 const DEVELOPMENT_DEFAULTS = {
   OP_SDK_ORIGIN: "http://localhost:9050",
+  // Another site (127.0.0.1, not localhost), so the dev servers behave like two registrable domains.
+  OP_WALLET_ORIGIN: "http://127.0.0.1:9051",
   OP_API_ORIGINS: JSON.stringify({
     dev: "https://integ-api.hyperswitch.io",
     integ: "https://integ-api.hyperswitch.io",
@@ -88,6 +102,7 @@ export function sdkDefines(mode) {
   return {
     __OP_VERSION__: JSON.stringify(VERSION),
     __OP_SDK_ORIGIN__: JSON.stringify(config.OP_SDK_ORIGIN),
+    __OP_WALLET_ORIGIN__: JSON.stringify(config.OP_WALLET_ORIGIN),
     __OP_API_ORIGINS__: JSON.stringify(config.OP_API_ORIGINS),
     __OP_FONT_ORIGINS__: JSON.stringify(config.OP_FONT_ORIGINS),
     __OP_TELEMETRY_ENDPOINT__: JSON.stringify(config.OP_TELEMETRY_ENDPOINT),

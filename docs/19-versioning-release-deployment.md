@@ -27,6 +27,7 @@
 | Key | Purpose |
 |---|---|
 | `OP_SDK_ORIGIN` | origin that serves the frames |
+| `OP_WALLET_ORIGIN` | origin that serves the wallet vendor pages (`google-pay.html`; Apple Pay and PayPal pages follow). A different origin from `OP_SDK_ORIGIN`, https in a release build, no default there; development defaults to `http://127.0.0.1:9051` against the SDK's `http://localhost:9050` so the two are different sites |
 | `OP_API_ORIGINS` | API origin per key environment (`dev`, `integ`, `snd`, `prd`): the default, and the only origins `apiBaseUrl` may choose (ADR-027) |
 | `OP_TELEMETRY_ENDPOINT` | OTLP/HTTP endpoint; empty = disabled |
 | `OP_FONT_ORIGINS` | allowlisted font hosts (M1) |
@@ -34,7 +35,7 @@
 | `OP_SENTRY_DSN` | optional (P1) |
 
 - The values are validated with Zod in `apps/sdk/build-config.js` and injected with Vite `define`. A missing or invalid value fails the build.
-- `pnpm build` uses development defaults (SDK origin `http://localhost:9050`). `pnpm --filter @openpurchase/sdk build:release` has no defaults: `OP_SDK_ORIGIN` and `OP_API_ORIGINS` must be set.
+- `pnpm build` uses development defaults (SDK origin `http://localhost:9050`). `pnpm --filter @openpurchase/sdk build:release` has no defaults: `OP_SDK_ORIGIN`, `OP_WALLET_ORIGIN` and `OP_API_ORIGINS` must be set.
 - The SDK origin differs per environment, so we build **once per origin from the same commit**. The builds are reproducible and verified by matching manifests.
 
 **Runtime:** `OpenPurchase()` options ([07 §4](./07-merchant-api.md#4-openpurchasepublishablekey-options)).
@@ -45,9 +46,9 @@
 
 - `OP_SDK_ORIGIN=https://pay.example.com OP_API_ORIGINS='{"dev":…,"integ":…,"snd":…,"prd":"https://api.example.com"}' pnpm --filter @openpurchase/sdk build:release` produces a static folder (`apps/sdk/dist/v<version>/`).
 - A self-hosted backend needs its own SDK build: `apiBaseUrl` accepts only the build's `OP_API_ORIGINS`.
-- All four frame documents (`controller.html`, `element.html`, `form.html`, `overlay.html`) get the same CSP and caching headers; the local dev server (`apps/sdk/scripts/dev.js`, `frameCsp()`) and the CDN header path rule treat `form.html` like `element.html`.
+- **Response headers are one table**, `apps/sdk/headers/page-headers.js`: each served page maps to its CSP, `Permissions-Policy`, caching and other headers (`Origin-Agent-Cluster: ?1` on the wallet page only: set on the SDK-origin frames it made confirms fail in the e2e suite, cause not found), and says which origin serves it. The dev servers read it, and the CDN path rules are to be derived from it (the table is the declared source; nothing generates them yet, and the dev servers send `Cache-Control: no-store` instead of its value). `controller.html`, `element.html`, `form.html`, `payment.html` and `overlay.html` share the strict doc 09 §5 header; `express.html` (planned, SDK origin) is strict with `frame-src` the wallet origin; `google-pay.html` (wallet origin) is the only relaxed page, with its own declared policy.
+- **Four wallet origins, one per environment** (dev, integ, sandbox, production): the three non-production ones are subdomains of one shared domain, production has its own separate domain. The names are the owner's to choose before release. Each environment's SDK build sets its `OP_WALLET_ORIGIN`. The wallet pages are versioned under `/v<version>/` like the frames.
 - `wallet-host.js` (M3, ADR-048) is an ES module the loader fetches with `import()` from the merchant page, so the CDN must serve it with `Access-Control-Allow-Origin: *` and `Content-Type: text/javascript` (module scripts are fetched in CORS mode; `text/plain` is refused). It sits beside `openpurchase.js` in `dist/v<version>/` and is versioned and cached like it. `import()` cannot carry SRI, so it is trusted as much as `openpurchase.js` itself. The wallet environment is the build setting above (step 2b).
-- Header examples (CSP, Permissions-Policy, caching) for nginx, CloudFront and Cloudflare are in `deploy/examples/`.
 - No telemetry leaves the deployment unless an endpoint is configured.
 
 ## 5. Deprecation
