@@ -5,9 +5,7 @@
       {
         "payment_method": "bank_transfer",
         "payment_method_type": "sepa_bank_transfer",
-        "payment_experience": [
-          "redirect_to_url"
-        ],
+        "payment_experience": ["redirect_to_url"],
         "collect_shipping_details_from_wallets": null,
         "collect_billing_details_from_wallets": null,
         "customer_acceptance_support": "unsupported"
@@ -15,9 +13,7 @@
       {
         "payment_method": "bank_transfer",
         "payment_method_type": "ach",
-        "payment_experience": [
-          "redirect_to_url"
-        ],
+        "payment_experience": ["redirect_to_url"],
         "collect_shipping_details_from_wallets": null,
         "collect_billing_details_from_wallets": null,
         "customer_acceptance_support": "unsupported"
@@ -25,9 +21,7 @@
       {
         "payment_method": "card_redirect",
         "payment_method_type": "knet",
-        "payment_experience": [
-          "redirect_to_url"
-        ],
+        "payment_experience": ["redirect_to_url"],
         "collect_shipping_details_from_wallets": null,
         "collect_billing_details_from_wallets": null,
         "customer_acceptance_support": "unsupported"
@@ -35,9 +29,7 @@
       {
         "payment_method": "card_redirect",
         "payment_method_type": "benefit",
-        "payment_experience": [
-          "redirect_to_url"
-        ],
+        "payment_experience": ["redirect_to_url"],
         "collect_shipping_details_from_wallets": null,
         "collect_billing_details_from_wallets": null,
         "customer_acceptance_support": "unsupported"
@@ -45,9 +37,7 @@
       {
         "payment_method": "reward",
         "payment_method_type": "evoucher",
-        "payment_experience": [
-          "redirect_to_url"
-        ],
+        "payment_experience": ["redirect_to_url"],
         "collect_shipping_details_from_wallets": null,
         "collect_billing_details_from_wallets": null,
         "customer_acceptance_support": "unsupported"
@@ -55,9 +45,7 @@
       {
         "payment_method": "reward",
         "payment_method_type": "classic",
-        "payment_experience": [
-          "redirect_to_url"
-        ],
+        "payment_experience": ["redirect_to_url"],
         "collect_shipping_details_from_wallets": null,
         "collect_billing_details_from_wallets": null,
         "customer_acceptance_support": "unsupported"
@@ -65,9 +53,7 @@
       {
         "payment_method": "bank_debit",
         "payment_method_type": "ach",
-        "payment_experience": [
-          "redirect_to_url"
-        ],
+        "payment_experience": ["redirect_to_url"],
         "collect_shipping_details_from_wallets": null,
         "collect_billing_details_from_wallets": null,
         "customer_acceptance_support": "unsupported"
@@ -75,9 +61,7 @@
       {
         "payment_method": "crypto",
         "payment_method_type": "crypto_currency",
-        "payment_experience": [
-          "redirect_to_url"
-        ],
+        "payment_experience": ["redirect_to_url"],
         "collect_shipping_details_from_wallets": null,
         "collect_billing_details_from_wallets": null,
         "customer_acceptance_support": "unsupported"
@@ -85,9 +69,7 @@
       {
         "payment_method": "wallet",
         "payment_method_type": "ali_pay",
-        "payment_experience": [
-          "redirect_to_url"
-        ],
+        "payment_experience": ["redirect_to_url"],
         "collect_shipping_details_from_wallets": false,
         "collect_billing_details_from_wallets": false,
         "customer_acceptance_support": "unsupported"
@@ -95,9 +77,7 @@
       {
         "payment_method": "wallet",
         "payment_method_type": "paypal",
-        "payment_experience": [
-          "redirect_to_url"
-        ],
+        "payment_experience": ["redirect_to_url"],
         "collect_shipping_details_from_wallets": false,
         "collect_billing_details_from_wallets": false,
         "customer_acceptance_support": "unsupported"
@@ -105,9 +85,7 @@
       {
         "payment_method": "wallet",
         "payment_method_type": "google_pay",
-        "payment_experience": [
-          "invoke_sdk_client"
-        ],
+        "payment_experience": ["invoke_sdk_client"],
         "collect_shipping_details_from_wallets": false,
         "collect_billing_details_from_wallets": false,
         "customer_acceptance_support": "unsupported"
@@ -115,9 +93,7 @@
       {
         "payment_method": "wallet",
         "payment_method_type": "apple_pay",
-        "payment_experience": [
-          "invoke_sdk_client"
-        ],
+        "payment_experience": ["invoke_sdk_client"],
         "collect_shipping_details_from_wallets": false,
         "collect_billing_details_from_wallets": false,
         "customer_acceptance_support": "unsupported"
@@ -125,9 +101,7 @@
       {
         "payment_method": "wallet",
         "payment_method_type": "cashapp",
-        "payment_experience": [
-          "display_qr_code"
-        ],
+        "payment_experience": ["display_qr_code"],
         "collect_shipping_details_from_wallets": false,
         "collect_billing_details_from_wallets": false,
         "customer_acceptance_support": "unsupported"
@@ -135,9 +109,7 @@
       {
         "payment_method": "wallet",
         "payment_method_type": "mifinity",
-        "payment_experience": [
-          "redirect_to_url"
-        ],
+        "payment_experience": ["redirect_to_url"],
         "collect_shipping_details_from_wallets": false,
         "collect_billing_details_from_wallets": false,
         "customer_acceptance_support": "unsupported"
@@ -145,10 +117,7 @@
       {
         "payment_method": "wallet",
         "payment_method_type": "we_chat_pay",
-        "payment_experience": [
-          "display_qr_code",
-          "redirect_to_url"
-        ],
+        "payment_experience": ["display_qr_code", "redirect_to_url"],
         "collect_shipping_details_from_wallets": false,
         "collect_billing_details_from_wallets": false,
         "customer_acceptance_support": "unsupported"
@@ -156,9 +125,7 @@
       {
         "payment_method": "wallet",
         "payment_method_type": "skrill",
-        "payment_experience": [
-          "redirect_to_url"
-        ],
+        "payment_experience": ["redirect_to_url"],
         "collect_shipping_details_from_wallets": false,
         "collect_billing_details_from_wallets": false,
         "customer_acceptance_support": "unsupported"
@@ -166,9 +133,7 @@
       {
         "payment_method": "gift_card",
         "payment_method_type": "pay_safe_card",
-        "payment_experience": [
-          "redirect_to_url"
-        ],
+        "payment_experience": ["redirect_to_url"],
         "collect_shipping_details_from_wallets": null,
         "collect_billing_details_from_wallets": null,
         "customer_acceptance_support": "unsupported"
@@ -176,9 +141,7 @@
       {
         "payment_method": "pay_later",
         "payment_method_type": "affirm",
-        "payment_experience": [
-          "redirect_to_url"
-        ],
+        "payment_experience": ["redirect_to_url"],
         "collect_shipping_details_from_wallets": false,
         "collect_billing_details_from_wallets": false,
         "customer_acceptance_support": "unsupported"
@@ -186,9 +149,7 @@
       {
         "payment_method": "pay_later",
         "payment_method_type": "klarna",
-        "payment_experience": [
-          "redirect_to_url"
-        ],
+        "payment_experience": ["redirect_to_url"],
         "collect_shipping_details_from_wallets": false,
         "collect_billing_details_from_wallets": false,
         "customer_acceptance_support": "unsupported"
@@ -196,9 +157,7 @@
       {
         "payment_method": "pay_later",
         "payment_method_type": "afterpay_clearpay",
-        "payment_experience": [
-          "redirect_to_url"
-        ],
+        "payment_experience": ["redirect_to_url"],
         "collect_shipping_details_from_wallets": false,
         "collect_billing_details_from_wallets": false,
         "customer_acceptance_support": "unsupported"

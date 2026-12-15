@@ -50,6 +50,8 @@ const buildConfigSchema = z.object({
       }
     })
     .pipe(z.array(fontOrigin).max(16)),
+  // Google Pay shows its real sheet only when this is `production` and the key is a production key (m3 decision 8).
+  OP_WALLET_ENVIRONMENT: z.enum(["production", "test"]).default("test"),
   OP_TELEMETRY_ENDPOINT: z.union([z.literal(""), httpsUrl]).default(""),
 });
 
@@ -91,6 +93,10 @@ export function sdkDefines(mode) {
     __OP_TELEMETRY_ENDPOINT__: JSON.stringify(config.OP_TELEMETRY_ENDPOINT),
     // Development builds accept an http://localhost `apiBaseUrl` (the playground mock backend).
     __OP_ALLOW_LOCAL_API__: JSON.stringify(mode !== "production"),
+    // Only the production build can ask for the real wallet sheet; development builds always get the test one.
+    __OP_WALLET_ENVIRONMENT__: JSON.stringify(
+      mode === "production" ? config.OP_WALLET_ENVIRONMENT : "test",
+    ),
   };
 }
 

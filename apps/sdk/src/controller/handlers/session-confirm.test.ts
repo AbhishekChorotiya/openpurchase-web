@@ -4,6 +4,7 @@ import { IntegrationError } from "@openpurchase/core/public";
 import type { SessionEngine } from "@openpurchase/core/session";
 import { describe, expect, it, vi } from "vitest";
 
+import { fakeWallets } from "../test-utils/fake-engine.js";
 import { RpcError } from "../../shared/protocol/rpc-channel.js";
 import { fakeFormLink } from "../test-utils/fake-form-link.js";
 import { createFormCollect, type FormCollect } from "../providers/form-collect.js";
@@ -25,6 +26,7 @@ function fakeEngine(confirm: SessionEngine["confirm"]): SessionEngine {
     formSchema: vi.fn(),
     formProjection: vi.fn(),
     validateForm: vi.fn(),
+    wallets: fakeWallets(),
     snapshot: { getState: () => ({ payment }), subscribe: vi.fn() } as never,
   };
 }

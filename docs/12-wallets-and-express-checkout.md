@@ -68,6 +68,8 @@ click (element button or merchant button → session.wallets.start)
 | Klarna (P1) | `klarna`: `session_token`, `session_id` | `pay_later.klarna_sdk { token }` | |
 | Amazon Pay (P2) | `amazon_pay` | `amazon_pay { checkout_session_id }` | |
 
+**Status (M3 step 2b).** The controller prepares Google Pay when the host links, sends it `wallet.sheet` (Google's request built from E3 and the E5 charge total) or `wallet.unavailable`, and runs `wallet.authorize` through core's `runWalletFlow`. The loader counts that flow through `wallet.flow`, so a 3DS after the sheet can navigate. The host renders nothing until step 2c.
+
 ## 5. Express checkout element
 
 ```ts

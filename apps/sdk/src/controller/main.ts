@@ -20,6 +20,7 @@ import { createSessionInitHandler } from "./handlers/session-init.js";
 import { createSessionRefreshHandler } from "./handlers/session-refresh.js";
 import { createErrorMessages } from "./messages/error-messages.js";
 import { createFormLabels } from "./messages/form-labels.js";
+import { createSheetLabels } from "./messages/sheet-labels.js";
 import { createFormCollect } from "./providers/form-collect.js";
 import { createPaymentCollect } from "./providers/payment-collect.js";
 import { createOverlayPresenter } from "./providers/overlay-presenter.js";
@@ -86,6 +87,7 @@ function startController(boot: FrameBootParams): void {
     // Form texts follow the locale of the session that was created; English until then.
     let formMessages = createFormLabels("en");
     let errorMessages = createErrorMessages("en");
+    let sheetLabels = createSheetLabels("en");
     const initSession = createSessionInitHandler({
       host,
       presenter,
@@ -103,6 +105,7 @@ function startController(boot: FrameBootParams): void {
       const snapshot = await initSession(request);
       formMessages = createFormLabels(request.locale);
       errorMessages = createErrorMessages(request.locale);
+      sheetLabels = createSheetLabels(request.locale);
       return snapshot;
     });
 
@@ -140,7 +143,14 @@ function startController(boot: FrameBootParams): void {
     });
 
     // After `frame.expect`: the loader announces a wallet host before it sends the link.
-    startWalletLinks(boot, { registry, host, reportRejection });
+    const walletLinks = startWalletLinks(boot, {
+      registry,
+      host,
+      engineHolder,
+      labels: () => sheetLabels,
+      logger,
+      reportRejection,
+    });
 
     host.handle(
       "session.confirm",
@@ -174,6 +184,7 @@ function startController(boot: FrameBootParams): void {
 
     host.on("frame.gone", ({ frameId }) => {
       siblingLinks.forget(frameId);
+      walletLinks.forget(frameId);
       overlayRegistry.forget(frameId);
       const isForm = registry.isForm(frameId);
       const gone = registry.forget(frameId);

@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 
 import { billingScenarios } from "./billing-scenarios.ts";
 import { paymentElementScenarios } from "./payment-element-scenarios.ts";
+import { walletScenarios } from "./wallet-scenarios.ts";
 
 const ddcModes = ["ddc", "ddc-required", "ddc-timeout"];
 const threeDsInvokeModes = [
@@ -34,12 +35,14 @@ const extraScenarios = [
   ALL_CONNECTORS_SCENARIO,
   ...billingScenarios.keys(),
   ...paymentElementScenarios.keys(),
+  ...walletScenarios.keys(),
 ];
 const fixtureOfScenario = (scenario: string): string => {
   if (cardsModes.includes(scenario) || scenario === ALL_CONNECTORS_SCENARIO) return "cards";
   return (
     billingScenarios.get(scenario)?.fixture ??
     paymentElementScenarios.get(scenario)?.fixture ??
+    walletScenarios.get(scenario)?.fixture ??
     scenario
   );
 };
@@ -192,7 +195,15 @@ function respond(recorded: Recorded, payment: Payment): Recorded {
     customer_id: payment.customerId,
   };
   for (const [key, value] of Object.entries(fields)) if (key in body) body[key] = value;
-  if ("net_amount" in body) body.net_amount = payment.amount;
+  if ("net_amount" in body) {
+    // A wallet scenario's charge total is the amount plus the shipping or surcharge it carries.
+    const { shippingCost = 0, surchargeAmount = 0 } = walletScenarios.get(payment.scenario) ?? {};
+    body.net_amount = payment.amount + shippingCost + surchargeAmount;
+    if (shippingCost > 0) body["shipping_cost"] = shippingCost;
+    if (surchargeAmount > 0) {
+      body["surcharge_details"] = { surcharge_amount: surchargeAmount, tax_amount: 0 };
+    }
+  }
   if ("expires_on" in body) body.expires_on = new Date(payment.expiresAt).toISOString();
   if (body.intent_data) {
     Object.assign(body.intent_data, fields);

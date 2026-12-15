@@ -21,6 +21,7 @@ import {
 import { checkAddressShapes, checkRequiredBilling } from "./mock-billing.ts";
 import { deriveConnectorOnly } from "./derive-config.ts";
 import { checkMethodConfirm } from "./mock-method-oracle.ts";
+import { checkWalletConfirm, withWalletFlags } from "./mock-wallet.ts";
 import { methodRedirectOutcome, outcomeOf, succeeded } from "./mock-outcomes.ts";
 import { isPaymentElementPayment, paymentElementEligibility } from "./mock-payment-element.ts";
 import {
@@ -77,6 +78,7 @@ interface ConfirmBody {
   payment_method?: string;
   payment_method_type?: unknown;
   payment_experience?: unknown;
+  connector?: unknown;
   payment_method_data?: { card?: unknown; card_token?: { card_cvc?: unknown }; billing?: unknown };
   payment_token?: unknown;
   return_url?: unknown;
@@ -306,7 +308,9 @@ export function registerApiRoutes(router: Router): void {
       missingParam(res, "wallets");
       return;
     }
-    send(res, payment, "sessionTokens", (body) => filterWallets(body, wallets));
+    send(res, payment, "sessionTokens", (body) =>
+      withWalletFlags(filterWallets(body, wallets), payment),
+    );
   });
 
   // E9: the order a wallet sheet needs before it can open (PayPal), as an `invoke_sdk_client` next action.
@@ -359,9 +363,24 @@ export function registerApiRoutes(router: Router): void {
     const { client_secret: clientSecret, payment_method: method, return_url: returnUrl } = body;
     const payment = findPayment(req, res, req.params.id, clientSecret);
     if (payment === undefined) return;
-    const unknownKey = Object.keys(body).find((key) => !confirmKeys.has(key));
+    // `connector` is a wallet's: the SDK names the connector of the E3 entry it opened the sheet with.
+    const unknownKey = Object.keys(body).find(
+      (key) => !confirmKeys.has(key) && !(method === "wallet" && key === "connector"),
+    );
     if (unknownKey !== undefined) {
       fail(res, 422, "IR_06", `Json deserialize error: unknown field \`${unknownKey}\``);
+      return;
+    }
+    if (method === "wallet") {
+      if (
+        !checkWalletConfirm(res, payment, body as Record<string, unknown>) ||
+        !checkAddressShapes(res, body as Record<string, unknown>)
+      ) {
+        return;
+      }
+      if (typeof returnUrl === "string") payment.returnUrl = returnUrl;
+      if (!isPaymentExpired(payment)) payment.confirmed = outcomeOf(payment);
+      send(res, payment, "payment");
       return;
     }
     if (method !== "card" && isPaymentElementPayment(payment)) {

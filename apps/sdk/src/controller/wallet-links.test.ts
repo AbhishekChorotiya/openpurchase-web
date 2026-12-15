@@ -1,11 +1,19 @@
 // Tests for the controller's wallet links: a link for an announced host relays what the host reports to the loader.
 // @vitest-environment jsdom
+import { markSensitive } from "@openpurchase/core/lib";
+import type {
+  GooglePayCompletion,
+  SessionEngine,
+  WalletFlowPort,
+} from "@openpurchase/core/session";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { FrameBootParams } from "../shared/protocol/boot-params.js";
 import { PROTOCOL_VERSION } from "../shared/protocol/envelope.js";
 import { createControllerWalletLink } from "../shared/protocol/wallet-links.js";
+import { createEngineHolder } from "./engine-holder.js";
 import { createFrameRegistry } from "./registry/frame-registry.js";
+import { fakeEngine, fakeWallets } from "./test-utils/fake-engine.js";
 import { startWalletLinks } from "./wallet-links.js";
 
 const frameId = `el_${"a".repeat(16)}`;
@@ -31,7 +39,42 @@ function asEvent(event: {
   return { ...event } as MessageEvent;
 }
 
-function setup() {
+const labels = { total: "Total", subtotal: "Subtotal", shipping: "Shipping", tax: "Tax" };
+const request = {
+  apiVersion: 2,
+  apiVersionMinor: 0,
+  allowedPaymentMethods: [],
+  merchantInfo: { merchantName: "Shop" },
+  transactionInfo: {
+    countryCode: "US",
+    currencyCode: "USD",
+    totalPriceStatus: "FINAL",
+    totalPrice: "65.40",
+    totalPriceLabel: "Total",
+    displayItems: [],
+  },
+  callbackIntents: ["PAYMENT_AUTHORIZATION"],
+} as const;
+const readySheet = {
+  status: "ready" as const,
+  sheet: {
+    id: "sheet_1",
+    wallet: "google_pay" as const,
+    environment: "TEST" as const,
+    request,
+    contacts: { email: false, phone: false, billingAddress: false, shippingAddress: false },
+  },
+};
+const authorization = {
+  paymentMethodData: {
+    type: "CARD",
+    description: "Visa 1111",
+    info: { cardNetwork: "VISA", cardDetails: "1111" },
+    tokenizationData: { type: "PAYMENT_GATEWAY", token: "tok" },
+  },
+};
+
+function setup(wallets: Partial<SessionEngine["wallets"]> = {}) {
   let listener: ((event: MessageEvent) => void) | undefined;
   const parent = {};
   vi.stubGlobal("window", {
@@ -42,7 +85,16 @@ function setup() {
   });
   const registry = createFrameRegistry();
   const host = { emit: vi.fn() };
-  startWalletLinks(boot, { registry, host: host as never, reportRejection: vi.fn() });
+  const engineHolder = createEngineHolder();
+  engineHolder.set(fakeEngine({ wallets: fakeWallets(wallets) }));
+  const links = startWalletLinks(boot, {
+    registry,
+    host,
+    engineHolder,
+    labels: () => labels,
+    logger: { log: vi.fn() },
+    reportRejection: vi.fn(),
+  });
   const send = (id: string, port: MessagePort) => {
     listener?.(
       asEvent({
@@ -53,7 +105,7 @@ function setup() {
       }),
     );
   };
-  return { registry, host, send };
+  return { registry, host, send, links };
 }
 
 describe("startWalletLinks", () => {
@@ -80,5 +132,108 @@ describe("startWalletLinks", () => {
     send(frameId, channel.port1);
     expect(close).toHaveBeenCalledOnce();
     expect(registry.isWallet(frameId)).toBe(false);
+  });
+
+  it("prepares Google Pay and sends the sheet when E3 and E5 are ready", async () => {
+    const sheet = vi.fn(() => Promise.resolve(readySheet));
+    const prepare = vi.fn();
+    const { registry, send } = setup({ sheet, prepare });
+    registry.expectWallet(frameId);
+    const channel = new MessageChannel();
+    const hostEnd = createControllerWalletLink(channel.port2);
+    const received = vi.fn();
+    hostEnd.on("wallet.sheet", received);
+    send(frameId, channel.port1);
+    await vi.waitFor(() => {
+      expect(received).toHaveBeenCalledWith({
+        id: "sheet_1",
+        wallet: "google_pay",
+        environment: "TEST",
+        request,
+      });
+    });
+    expect(prepare).toHaveBeenCalledWith(["google_pay"]);
+    expect(sheet).toHaveBeenCalledWith("google_pay", { labels });
+    hostEnd.close();
+  });
+
+  it("tells the host the wallet cannot pay while the sheet is not ready", async () => {
+    const { registry, send } = setup();
+    registry.expectWallet(frameId);
+    const channel = new MessageChannel();
+    const hostEnd = createControllerWalletLink(channel.port2);
+    const received = vi.fn();
+    hostEnd.on("wallet.unavailable", received);
+    send(frameId, channel.port1);
+    await vi.waitFor(() => {
+      expect(received).toHaveBeenCalledWith({ wallet: "google_pay" });
+    });
+    hostEnd.close();
+  });
+
+  it("holds the engine's sheet lock from the click until the sheet closes", async () => {
+    const openSheet = vi.fn();
+    const closeSheet = vi.fn();
+    const { registry, send } = setup({ openSheet, closeSheet });
+    registry.expectWallet(frameId);
+    const channel = new MessageChannel();
+    const hostEnd = createControllerWalletLink(channel.port2);
+    send(frameId, channel.port1);
+    hostEnd.emit("wallet.click", { wallet: "google_pay" });
+    hostEnd.emit("wallet.cancel", { wallet: "google_pay", reason: "user" });
+    await vi.waitFor(() => {
+      expect(closeSheet).toHaveBeenCalledWith("google_pay", "cancelled");
+    });
+    expect(openSheet).toHaveBeenCalledWith("google_pay");
+    hostEnd.close();
+  });
+
+  it("answers the authorization as soon as the flow replies and reports the flow to the loader", async () => {
+    let port: WalletFlowPort | undefined;
+    const authorize = vi.fn((...[, flowPort]: [unknown, WalletFlowPort]) => {
+      port = flowPort;
+      flowPort.flow("started");
+      flowPort.reply({ transactionState: "SUCCESS" });
+      // The flow goes on after the sheet is answered.
+      return new Promise<never>(() => undefined);
+    });
+    const { registry, host, send } = setup({ authorize });
+    registry.expectWallet(frameId);
+    const channel = new MessageChannel();
+    const hostEnd = createControllerWalletLink(channel.port2);
+    send(frameId, channel.port1);
+    const completion: GooglePayCompletion = await hostEnd.request("wallet.authorize", {
+      wallet: "google_pay",
+      sheetId: "sheet_1",
+      authorization: markSensitive(authorization),
+    });
+    expect(completion).toEqual({ transactionState: "SUCCESS" });
+    expect(host.emit).toHaveBeenCalledWith("wallet.flow", { state: "started" });
+    expect(port?.signal.aborted).toBe(false);
+    hostEnd.close();
+  });
+
+  it("aborts the flow and closes the sheet when the host goes away", async () => {
+    let signal: AbortSignal | undefined;
+    const authorize = vi.fn((...[, flowPort]: [unknown, WalletFlowPort]) => {
+      signal = flowPort.signal;
+      flowPort.reply({ transactionState: "SUCCESS" });
+      return new Promise<never>(() => undefined);
+    });
+    const closeSheet = vi.fn();
+    const { registry, send, links } = setup({ authorize, closeSheet });
+    registry.expectWallet(frameId);
+    const channel = new MessageChannel();
+    const hostEnd = createControllerWalletLink(channel.port2);
+    send(frameId, channel.port1);
+    await hostEnd.request("wallet.authorize", {
+      wallet: "google_pay",
+      sheetId: "sheet_1",
+      authorization: markSensitive(authorization),
+    });
+    links.forget(frameId);
+    expect(signal?.aborted).toBe(true);
+    expect(closeSheet).toHaveBeenCalledWith("google_pay", "failed");
+    hostEnd.close();
   });
 });

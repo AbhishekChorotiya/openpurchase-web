@@ -78,7 +78,7 @@ export async function initPaymentSession(
     throw toPublicError(error);
   }
   const link = createControllerLink(frame.port);
-  // The flows that may move the page or show an overlay: the merchant's confirm() calls, and later the controller's own flows (wallet sheets).
+  // The flows that may move the page or show an overlay: the merchant's confirm() calls, and the controller's own flows (wallet sheets).
   let activeFlows = 0;
   // SECURITY: the controller may only move the page while a flow is active; the loader re-checks the URL.
   link.handle("navigate.request", ({ url }) => {
@@ -116,6 +116,11 @@ export async function initPaymentSession(
   link.handle("overlay.request", () => overlay.request());
   link.on("overlay.release", () => {
     overlay.release();
+  });
+  // The controller's own flows (a wallet sheet's payment) count like a confirm(); `ended` always follows `started`.
+  link.on("wallet.flow", ({ state }) => {
+    activeFlows += state === "started" ? 1 : -1;
+    if (activeFlows === 0) overlay.release();
   });
   let snapshot: PaymentSessionSnapshot;
   try {

@@ -163,6 +163,8 @@ export const controllerToHost = {
       frameId: frameRefSchema.shape.frameId,
       wallets: z.array(walletTypeSchema).check(z.maxLength(3)),
     }),
+    // A flow the controller runs for a wallet sheet starts or ends; the loader honours navigation and overlays only while one is active.
+    "wallet.flow": z.strictObject({ state: z.enum(["started", "ended"]) }),
     // The first invalid element after a failed collect; the loader focuses its iframe.
     "frame.focus": frameRefSchema,
     // The confirm is over: the loader removes the overlay, restores scroll and focus.

@@ -2,6 +2,23 @@
 import type { SessionEngine } from "@openpurchase/core/session";
 import { vi } from "vitest";
 
+// The engine's wallet side with every member a mock; a test overrides the ones it reads.
+export function fakeWallets(
+  parts: Partial<SessionEngine["wallets"]> = {},
+): SessionEngine["wallets"] {
+  return {
+    prepare: vi.fn(),
+    subscribe: vi.fn(() => vi.fn()),
+    sheet: vi.fn(() => Promise.resolve({ status: "pending" as const })),
+    openSheet: vi.fn(),
+    closeSheet: vi.fn(),
+    authorize: vi.fn(),
+    restart: vi.fn(),
+    dispose: vi.fn(),
+    ...parts,
+  };
+}
+
 export function fakeEngine(parts: Partial<SessionEngine> = {}): SessionEngine {
   return {
     snapshot: { getState: vi.fn(), subscribe: vi.fn() },
@@ -13,6 +30,7 @@ export function fakeEngine(parts: Partial<SessionEngine> = {}): SessionEngine {
     formSchema: vi.fn(),
     formProjection: vi.fn(),
     validateForm: vi.fn(),
+    wallets: fakeWallets(),
     ...parts,
   };
 }

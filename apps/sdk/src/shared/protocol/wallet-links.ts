@@ -5,6 +5,9 @@ import { createRpcChannel, type RejectedMessage, type RpcChannel } from "./rpc-c
 
 type OnReject = (rejection: RejectedMessage) => void;
 
+// A Google token is a few kB; the reply carries the request type, so the cap bounds the completion too.
+const WALLET_MAX_BYTES = { "wallet.authorize": 24 * 1024 };
+
 // The controller's end of link C. Unlike the host links it may carry Sensitive, although its other end sits in the merchant page realm (ADR-048).
 export type WalletSiblingLink = RpcChannel<
   typeof walletToController,
@@ -17,6 +20,7 @@ export function createWalletSiblingLink(port: MessagePort, onReject?: OnReject):
     name: "controller-wallet",
     incoming: walletToController,
     outgoing: controllerToWallet,
+    maxBytesByType: WALLET_MAX_BYTES,
     onReject,
   });
 }
@@ -27,6 +31,7 @@ export function createControllerWalletLink(port: MessagePort, onReject?: OnRejec
     name: "controller-wallet",
     incoming: controllerToWallet,
     outgoing: walletToController,
+    maxBytesByType: WALLET_MAX_BYTES,
     onReject,
   });
 }

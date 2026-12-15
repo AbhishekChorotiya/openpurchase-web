@@ -5,3 +5,4 @@ declare const __OP_API_ORIGINS__: Readonly<Record<"dev" | "integ" | "snd" | "prd
 declare const __OP_FONT_ORIGINS__: readonly string[];
 declare const __OP_TELEMETRY_ENDPOINT__: string;
 declare const __OP_ALLOW_LOCAL_API__: boolean;
+declare const __OP_WALLET_ENVIRONMENT__: "production" | "test";

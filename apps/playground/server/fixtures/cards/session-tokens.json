@@ -19,18 +19,8 @@
           {
             "type": "CARD",
             "parameters": {
-              "allowed_auth_methods": [
-                "PAN_ONLY",
-                "CRYPTOGRAM_3DS"
-              ],
-              "allowed_card_networks": [
-                "AMEX",
-                "DISCOVER",
-                "INTERAC",
-                "JCB",
-                "MASTERCARD",
-                "VISA"
-              ],
+              "allowed_auth_methods": ["PAN_ONLY", "CRYPTOGRAM_3DS"],
+              "allowed_card_networks": ["AMEX", "DISCOVER", "INTERAC", "JCB", "MASTERCARD", "VISA"],
               "billing_address_required": false
             },
             "tokenization_specification": {
@@ -79,15 +69,8 @@
             "type": "final",
             "amount": "65.40"
           },
-          "merchant_capabilities": [
-            "supports3DS"
-          ],
-          "supported_networks": [
-            "visa",
-            "masterCard",
-            "amex",
-            "discover"
-          ],
+          "merchant_capabilities": ["supports3DS"],
+          "supported_networks": ["visa", "masterCard", "amex", "discover"],
           "merchant_identifier": "mock_merchant_identifier"
         },
         "connector": "stripe",

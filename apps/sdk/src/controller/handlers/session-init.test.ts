@@ -9,6 +9,7 @@ import { createSessionEngine, type SessionEngine } from "@openpurchase/core/sess
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import ar from "@openpurchase/assets/locales/ar.forms.json";
+import { fakeWallets } from "../test-utils/fake-engine.js";
 import { createEngineHolder } from "../engine-holder.js";
 import { createFormLabels } from "../messages/form-labels.js";
 import { createFrameRegistry } from "../registry/frame-registry.js";
@@ -55,6 +56,7 @@ function fakeEngine() {
     formSchema: vi.fn(),
     formProjection: vi.fn(),
     validateForm: vi.fn(),
+    wallets: fakeWallets(),
   };
   return {
     engine,

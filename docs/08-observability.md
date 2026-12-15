@@ -86,6 +86,8 @@ interface TelemetryCatalog {
   'poll.completed':                   { kind: string; attempts: number; outcome: string };
   'wallet.availability':              { 'openpurchase.wallet.type': string; available: boolean; reason?: string };
   'wallet.sheet.opened' | 'wallet.sheet.cancelled' | 'wallet.sheet.authorized': { 'openpurchase.wallet.type': string };
+  'wallet.session_tokens.requested':  { wallet_count: number; call_count: number };
+  'wallet.entry.selected':            { 'openpurchase.wallet.type': string; candidates: number };
   'wallet.script.load_failed':        { 'openpurchase.wallet.type': string };
   'forms.schema_compiled':            { 'openpurchase.payment_method.type': string; field_count: number; duration_ms: number; sources: string[] };
   'forms.config_loaded':              { 'openpurchase.sdk_config.context_count': number; 'openpurchase.sdk_config.connector_count': number; 'openpurchase.sdk_config.vaulting_action': string; duration_ms: number };  // INFO; counts and an enum only

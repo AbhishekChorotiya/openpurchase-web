@@ -72,15 +72,11 @@
             "criteria_rules": [
               {
                 "criteria_value": "default",
-                "eligible_connectors": [
-                  "stripe"
-                ]
+                "eligible_connectors": ["stripe"]
               },
               {
                 "criteria_value": "redirect_to_url",
-                "eligible_connectors": [
-                  "stripe"
-                ]
+                "eligible_connectors": ["stripe"]
               }
             ],
             "payment_method_criteria": "payment_experience",
@@ -95,9 +91,7 @@
             "criteria_rules": [
               {
                 "criteria_value": "default",
-                "eligible_connectors": [
-                  "adyen"
-                ]
+                "eligible_connectors": ["adyen"]
               }
             ],
             "payment_method_criteria": null,
@@ -107,9 +101,7 @@
             "criteria_rules": [
               {
                 "criteria_value": "default",
-                "eligible_connectors": [
-                  "nuvei"
-                ]
+                "eligible_connectors": ["nuvei"]
               }
             ],
             "payment_method_criteria": null,
@@ -119,9 +111,7 @@
             "criteria_rules": [
               {
                 "criteria_value": "default",
-                "eligible_connectors": [
-                  "nuvei"
-                ]
+                "eligible_connectors": ["nuvei"]
               }
             ],
             "payment_method_criteria": null,
@@ -131,9 +121,7 @@
             "criteria_rules": [
               {
                 "criteria_value": "default",
-                "eligible_connectors": [
-                  "paysafe"
-                ]
+                "eligible_connectors": ["paysafe"]
               }
             ],
             "payment_method_criteria": null,
@@ -148,15 +136,11 @@
             "criteria_rules": [
               {
                 "criteria_value": "default",
-                "eligible_connectors": [
-                  "stripe"
-                ]
+                "eligible_connectors": ["stripe"]
               },
               {
                 "criteria_value": "redirect_to_url",
-                "eligible_connectors": [
-                  "stripe"
-                ]
+                "eligible_connectors": ["stripe"]
               }
             ],
             "payment_method_criteria": "payment_experience",
@@ -166,15 +150,11 @@
             "criteria_rules": [
               {
                 "criteria_value": "default",
-                "eligible_connectors": [
-                  "trustpay"
-                ]
+                "eligible_connectors": ["trustpay"]
               },
               {
                 "criteria_value": "redirect_to_url",
-                "eligible_connectors": [
-                  "trustpay"
-                ]
+                "eligible_connectors": ["trustpay"]
               }
             ],
             "payment_method_criteria": "payment_experience",
@@ -189,9 +169,7 @@
             "criteria_rules": [
               {
                 "criteria_value": "redirect_to_url",
-                "eligible_connectors": [
-                  "adyen"
-                ]
+                "eligible_connectors": ["adyen"]
               }
             ],
             "payment_method_criteria": "payment_experience",
@@ -201,9 +179,7 @@
             "criteria_rules": [
               {
                 "criteria_value": "redirect_to_url",
-                "eligible_connectors": [
-                  "adyen"
-                ]
+                "eligible_connectors": ["adyen"]
               }
             ],
             "payment_method_criteria": "payment_experience",
@@ -218,10 +194,7 @@
             "criteria_rules": [
               {
                 "criteria_value": "Accel",
-                "eligible_connectors": [
-                  "adyen",
-                  "adyen"
-                ]
+                "eligible_connectors": ["adyen", "adyen"]
               },
               {
                 "criteria_value": "AmericanExpress",
@@ -593,24 +566,15 @@
               },
               {
                 "criteria_value": "Nyce",
-                "eligible_connectors": [
-                  "adyen",
-                  "adyen"
-                ]
+                "eligible_connectors": ["adyen", "adyen"]
               },
               {
                 "criteria_value": "Pulse",
-                "eligible_connectors": [
-                  "adyen",
-                  "adyen"
-                ]
+                "eligible_connectors": ["adyen", "adyen"]
               },
               {
                 "criteria_value": "Star",
-                "eligible_connectors": [
-                  "adyen",
-                  "adyen"
-                ]
+                "eligible_connectors": ["adyen", "adyen"]
               },
               {
                 "criteria_value": "UnionPay",
@@ -1213,13 +1177,7 @@
             "criteria_rules": [
               {
                 "criteria_value": "redirect_to_url",
-                "eligible_connectors": [
-                  "bitpay",
-                  "coinbase",
-                  "coingate",
-                  "cryptopay",
-                  "opennode"
-                ]
+                "eligible_connectors": ["bitpay", "coinbase", "coingate", "cryptopay", "opennode"]
               }
             ],
             "payment_method_criteria": "payment_experience",
@@ -1234,10 +1192,7 @@
             "criteria_rules": [
               {
                 "criteria_value": "redirect_to_url",
-                "eligible_connectors": [
-                  "adyen",
-                  "paysafe"
-                ]
+                "eligible_connectors": ["adyen", "paysafe"]
               }
             ],
             "payment_method_criteria": "payment_experience",
@@ -1252,11 +1207,7 @@
             "criteria_rules": [
               {
                 "criteria_value": "redirect_to_url",
-                "eligible_connectors": [
-                  "adyen",
-                  "stripe",
-                  "stripe"
-                ]
+                "eligible_connectors": ["adyen", "stripe", "stripe"]
               }
             ],
             "payment_method_criteria": "payment_experience",
@@ -1266,11 +1217,7 @@
             "criteria_rules": [
               {
                 "criteria_value": "redirect_to_url",
-                "eligible_connectors": [
-                  "adyen",
-                  "stripe",
-                  "stripe"
-                ]
+                "eligible_connectors": ["adyen", "stripe", "stripe"]
               }
             ],
             "payment_method_criteria": "payment_experience",
@@ -1280,9 +1227,7 @@
             "criteria_rules": [
               {
                 "criteria_value": "redirect_to_url",
-                "eligible_connectors": [
-                  "stripe"
-                ]
+                "eligible_connectors": ["stripe"]
               }
             ],
             "payment_method_criteria": "payment_experience",
@@ -1297,9 +1242,7 @@
             "criteria_rules": [
               {
                 "criteria_value": "redirect_to_url",
-                "eligible_connectors": [
-                  "cashtocode"
-                ]
+                "eligible_connectors": ["cashtocode"]
               }
             ],
             "payment_method_criteria": "payment_experience",
@@ -1309,9 +1252,7 @@
             "criteria_rules": [
               {
                 "criteria_value": "redirect_to_url",
-                "eligible_connectors": [
-                  "cashtocode"
-                ]
+                "eligible_connectors": ["cashtocode"]
               }
             ],
             "payment_method_criteria": "payment_experience",
@@ -1326,15 +1267,11 @@
             "criteria_rules": [
               {
                 "criteria_value": "display_qr_code",
-                "eligible_connectors": [
-                  "stripe"
-                ]
+                "eligible_connectors": ["stripe"]
               },
               {
                 "criteria_value": "redirect_to_url",
-                "eligible_connectors": [
-                  "adyen"
-                ]
+                "eligible_connectors": ["adyen"]
               }
             ],
             "payment_method_criteria": "payment_experience",
@@ -1344,9 +1281,7 @@
             "criteria_rules": [
               {
                 "criteria_value": "display_qr_code",
-                "eligible_connectors": [
-                  "stripe"
-                ]
+                "eligible_connectors": ["stripe"]
               }
             ],
             "payment_method_criteria": "payment_experience",
@@ -1356,9 +1291,7 @@
             "criteria_rules": [
               {
                 "criteria_value": "invoke_sdk_client",
-                "eligible_connectors": [
-                  "stripe"
-                ]
+                "eligible_connectors": ["stripe"]
               }
             ],
             "payment_method_criteria": "payment_experience",
@@ -1368,9 +1301,7 @@
             "criteria_rules": [
               {
                 "criteria_value": "invoke_sdk_client",
-                "eligible_connectors": [
-                  "stripe"
-                ]
+                "eligible_connectors": ["stripe"]
               }
             ],
             "payment_method_criteria": "payment_experience",
@@ -1380,10 +1311,7 @@
             "criteria_rules": [
               {
                 "criteria_value": "redirect_to_url",
-                "eligible_connectors": [
-                  "adyen",
-                  "stripe"
-                ]
+                "eligible_connectors": ["adyen", "stripe"]
               }
             ],
             "payment_method_criteria": "payment_experience",
@@ -1393,9 +1321,7 @@
             "criteria_rules": [
               {
                 "criteria_value": "redirect_to_url",
-                "eligible_connectors": [
-                  "adyen"
-                ]
+                "eligible_connectors": ["adyen"]
               }
             ],
             "payment_method_criteria": "payment_experience",
@@ -1405,9 +1331,7 @@
             "criteria_rules": [
               {
                 "criteria_value": "redirect_to_url",
-                "eligible_connectors": [
-                  "mifinity"
-                ]
+                "eligible_connectors": ["mifinity"]
               }
             ],
             "payment_method_criteria": "payment_experience",
@@ -1417,9 +1341,7 @@
             "criteria_rules": [
               {
                 "criteria_value": "redirect_to_url",
-                "eligible_connectors": [
-                  "paysafe"
-                ]
+                "eligible_connectors": ["paysafe"]
               }
             ],
             "payment_method_criteria": "payment_experience",
@@ -15001,12 +14923,7 @@
                 ]
               }
             },
-            "enum": [
-              "accounts",
-              "admin",
-              "otherwise",
-              "payments"
-            ],
+            "enum": ["accounts", "admin", "otherwise", "payments"],
             "type": "string"
           }
         },
@@ -15082,10 +14999,7 @@
           },
           "position": 9,
           "schema": {
-            "enum": [
-              "mandate",
-              "non_mandate"
-            ],
+            "enum": ["mandate", "non_mandate"],
             "type": "string"
           }
         },
@@ -15114,9 +15028,7 @@
         "path": {
           "dependency_graph": {
             "deja_dimension": [],
-            "path": [
-              "deja_dimension"
-            ]
+            "path": ["deja_dimension"]
           },
           "dimension_type": {
             "REGULAR": {}
@@ -15253,10 +15165,7 @@
           },
           "position": 12,
           "schema": {
-            "enum": [
-              "multi_connector",
-              "single_connector"
-            ],
+            "enum": ["multi_connector", "single_connector"],
             "type": "string"
           }
         },
@@ -15413,9 +15322,7 @@
         "175fb1cd24b225eb6991a34e8234ce8679936aa76b0f44fab1c62cb26ec416e6": {
           "dynamic_fields.bank_debit.bacs_bank_debit.account_number._is_required": true,
           "dynamic_fields.bank_debit.bacs_bank_debit.sort_code._is_required": true,
-          "dynamic_fields.billing.address.country._dropdown_options": [
-            "UK"
-          ],
+          "dynamic_fields.billing.address.country._dropdown_options": ["UK"],
           "dynamic_fields.billing.address.country._is_required": true,
           "dynamic_fields.billing.address.first_name._is_required": true,
           "dynamic_fields.billing.address.line1._is_required": true,
@@ -15449,9 +15356,7 @@
         },
         "2d84e5b44664e6c3367dcfc77ffb2a247b542f85061274d16e039320bef9ab17": {
           "dynamic_fields.billing.address.city._is_required": true,
-          "dynamic_fields.billing.address.country._dropdown_options": [
-            "BR"
-          ],
+          "dynamic_fields.billing.address.country._dropdown_options": ["BR"],
           "dynamic_fields.billing.address.country._is_required": true,
           "dynamic_fields.billing.address.first_name._is_required": true,
           "dynamic_fields.billing.address.last_name._is_required": true,
@@ -15463,9 +15368,7 @@
         },
         "2eb3aec59eb9870dcf5d61214285e5fd9afa21685bd8f8cc90664748804c3a08": {
           "dynamic_fields.billing.address.city._is_required": true,
-          "dynamic_fields.billing.address.country._dropdown_options": [
-            "FI"
-          ],
+          "dynamic_fields.billing.address.country._dropdown_options": ["FI"],
           "dynamic_fields.billing.address.country._is_required": true,
           "dynamic_fields.billing.address.first_name._is_required": true,
           "dynamic_fields.billing.address.last_name._is_required": true,
@@ -15485,9 +15388,7 @@
         },
         "37111e5519cb1e32cdaa27a5d1f822366234aa6f25ae53ed9c970be4387c8541": {
           "dynamic_fields.billing.address.city._is_required": true,
-          "dynamic_fields.billing.address.country._dropdown_options": [
-            "FR"
-          ],
+          "dynamic_fields.billing.address.country._dropdown_options": ["FR"],
           "dynamic_fields.billing.address.country._is_required": true,
           "dynamic_fields.billing.address.first_name._is_required": true,
           "dynamic_fields.billing.address.last_name._is_required": true,
@@ -15874,28 +15775,21 @@
         },
         "5dc39ae1a483dd9857a1dfca555e2ef3967892c5be9d472376596bac48b4b671": {
           "dynamic_fields.billing.address.city._is_required": true,
-          "dynamic_fields.billing.address.country._dropdown_options": [
-            "NL"
-          ],
+          "dynamic_fields.billing.address.country._dropdown_options": ["NL"],
           "dynamic_fields.billing.address.country._is_required": true,
           "dynamic_fields.billing.address.first_name._is_required": true,
           "dynamic_fields.billing.address.line1._is_required": true,
           "dynamic_fields.billing.address.zip._is_required": true
         },
         "611f072f6755e2b03e2f0fe57c0e7d9a4bde0f408244e06b579376e0eb879764": {
-          "dynamic_fields.billing.address.country._dropdown_options": [
-            "DE"
-          ],
+          "dynamic_fields.billing.address.country._dropdown_options": ["DE"],
           "dynamic_fields.billing.address.country._is_required": true,
           "dynamic_fields.billing.address.first_name._is_required": true,
           "dynamic_fields.billing.address.last_name._is_required": true
         },
         "6170a0fe4308499d97db97e101f6304e43c145a2b32a33c308a33504be25a86d": {
           "dynamic_fields.billing.address.city._is_required": true,
-          "dynamic_fields.billing.address.country._dropdown_options": [
-            "MY",
-            "SG"
-          ],
+          "dynamic_fields.billing.address.country._dropdown_options": ["MY", "SG"],
           "dynamic_fields.billing.address.country._is_required": true,
           "dynamic_fields.billing.address.first_name._is_required": true,
           "dynamic_fields.billing.address.last_name._is_required": true,
@@ -15909,9 +15803,7 @@
         },
         "628c45ae9e48d2b56634724e22d0d1c41c4579053278154776d15a3eb585d8e5": {
           "dynamic_fields.billing.address.city._is_required": true,
-          "dynamic_fields.billing.address.country._dropdown_options": [
-            "AT"
-          ],
+          "dynamic_fields.billing.address.country._dropdown_options": ["AT"],
           "dynamic_fields.billing.address.country._is_required": true,
           "dynamic_fields.billing.address.first_name._is_required": true,
           "dynamic_fields.billing.address.line1._is_required": true,
@@ -15966,15 +15858,11 @@
         },
         "7550ca22c857f64101f4e7b10cfecd883d35de55a87db768bb7a4a5b495b63ab": {
           "dynamic_fields.bank_redirect.ideal.bank_name._is_required": true,
-          "dynamic_fields.billing.address.country._dropdown_options": [
-            "NL"
-          ],
+          "dynamic_fields.billing.address.country._dropdown_options": ["NL"],
           "dynamic_fields.billing.address.country._is_required": true
         },
         "7795f70640f5b70c5066956de3944bf39566a2dd5e0e14023c35720beff0bfb9": {
-          "dynamic_fields.billing.address.country._dropdown_options": [
-            "NL"
-          ],
+          "dynamic_fields.billing.address.country._dropdown_options": ["NL"],
           "dynamic_fields.billing.address.country._is_required": true,
           "dynamic_fields.billing.address.first_name._is_required": true,
           "dynamic_fields.billing.address.last_name._is_required": true
@@ -16022,9 +15910,7 @@
         },
         "86b757a9900a06cedc9487784d7d9eb402bd94a4e0fb6a45ea0b368fb7e7aad7": {
           "dynamic_fields.billing.address.city._is_required": true,
-          "dynamic_fields.billing.address.country._dropdown_options": [
-            "DE"
-          ],
+          "dynamic_fields.billing.address.country._dropdown_options": ["DE"],
           "dynamic_fields.billing.address.country._is_required": true,
           "dynamic_fields.billing.address.first_name._is_required": true,
           "dynamic_fields.billing.address.line1._is_required": true,
@@ -16054,9 +15940,7 @@
         },
         "8ab0bfcb7f443de925e27a9d3ac0cf9209201eab26c7c78da21b5a69b04f8ad6": {
           "dynamic_fields.billing.address.city._is_required": true,
-          "dynamic_fields.billing.address.country._dropdown_options": [
-            "CA"
-          ],
+          "dynamic_fields.billing.address.country._dropdown_options": ["CA"],
           "dynamic_fields.billing.address.country._is_required": true,
           "dynamic_fields.billing.address.first_name._is_required": true,
           "dynamic_fields.billing.address.last_name._is_required": true,
@@ -16088,9 +15972,7 @@
           "dynamic_fields.billing.email._is_required": true
         },
         "92a947e48b92cd393dbb97dda2e873200aab8aa3a108b087fef38089ff8bcd6b": {
-          "dynamic_fields.billing.address.country._dropdown_options": [
-            "AT"
-          ],
+          "dynamic_fields.billing.address.country._dropdown_options": ["AT"],
           "dynamic_fields.billing.address.country._is_required": true
         },
         "95d7cf82b02ad53fbfeace59cb78ac12d193ba1b9e9be9ca8173bc93c6e40548": {
@@ -16132,9 +16014,7 @@
           "dynamic_fields.card.card_number._is_required": true
         },
         "9c67ac5655ba543e4c3dbaf71ccd33abb33f16cd2d5501b21eaa88c067802974": {
-          "dynamic_fields.billing.address.country._dropdown_options": [
-            "AT"
-          ],
+          "dynamic_fields.billing.address.country._dropdown_options": ["AT"],
           "dynamic_fields.billing.address.country._is_required": true,
           "dynamic_fields.billing.address.first_name._is_required": true,
           "dynamic_fields.billing.address.last_name._is_required": true,
@@ -16231,9 +16111,7 @@
           "dynamic_fields.billing.email._is_required": true
         },
         "bf4604e3a3a9c0fe71db307e7b4f86eedfe44cab875e3653bea36ccbd178ac92": {
-          "dynamic_fields.billing.address.country._dropdown_options": [
-            "NL"
-          ],
+          "dynamic_fields.billing.address.country._dropdown_options": ["NL"],
           "dynamic_fields.billing.address.country._is_required": true,
           "dynamic_fields.billing.address.first_name._is_required": true,
           "dynamic_fields.billing.address.last_name._is_required": true,
@@ -16245,12 +16123,7 @@
           "dynamic_fields.billing.address.last_name._is_required": true
         },
         "c00f411ea84e2f47ae8a949eaf387a5d82823766585197c894c0fff6369f8ecd": {
-          "dynamic_fields.billing.address.country._dropdown_options": [
-            "DK",
-            "FI",
-            "NO",
-            "SE"
-          ],
+          "dynamic_fields.billing.address.country._dropdown_options": ["DK", "FI", "NO", "SE"],
           "dynamic_fields.billing.address.country._is_required": true,
           "dynamic_fields.billing.email._is_required": true,
           "dynamic_fields.billing.phone.country_code._is_required": true,
@@ -16258,9 +16131,7 @@
         },
         "c442f8d174466d9e3e992d73f06bacb05c3c93c831deb175abc7d1e7a89be427": {
           "dynamic_fields.billing.address.city._is_required": true,
-          "dynamic_fields.billing.address.country._dropdown_options": [
-            "US"
-          ],
+          "dynamic_fields.billing.address.country._dropdown_options": ["US"],
           "dynamic_fields.billing.address.country._is_required": true,
           "dynamic_fields.billing.address.first_name._is_required": true,
           "dynamic_fields.billing.address.last_name._is_required": true,
@@ -16272,9 +16143,7 @@
           "dynamic_fields.billing.phone.country_code._is_required": true,
           "dynamic_fields.billing.phone.number._is_required": true,
           "dynamic_fields.shipping.address.city._is_required": true,
-          "dynamic_fields.shipping.address.country._dropdown_options": [
-            "US"
-          ],
+          "dynamic_fields.shipping.address.country._dropdown_options": ["US"],
           "dynamic_fields.shipping.address.country._is_required": true,
           "dynamic_fields.shipping.address.line1._is_required": true,
           "dynamic_fields.shipping.address.line2._is_required": true,
@@ -16282,9 +16151,7 @@
         },
         "c5b965d91ff6384164f88ab57630da3c44988617c66b558929e25b4f58a80ce7": {
           "dynamic_fields.billing.address.city._is_required": true,
-          "dynamic_fields.billing.address.country._dropdown_options": [
-            "PL"
-          ],
+          "dynamic_fields.billing.address.country._dropdown_options": ["PL"],
           "dynamic_fields.billing.address.country._is_required": true,
           "dynamic_fields.billing.address.first_name._is_required": true,
           "dynamic_fields.billing.address.last_name._is_required": true,
@@ -16306,15 +16173,11 @@
           "dynamic_fields.billing.phone.number._is_required": true
         },
         "c7a11df707412ce730f107f1167bdfaf5e5b244d14126b6821b8f494a536b04b": {
-          "dynamic_fields.billing.address.country._dropdown_options": [
-            "DE"
-          ],
+          "dynamic_fields.billing.address.country._dropdown_options": ["DE"],
           "dynamic_fields.billing.address.country._is_required": true
         },
         "cbeb1c0b98084d3156747c297d693634bc70dd795e1e6f99511f665cb57c93ee": {
-          "dynamic_fields.billing.address.country._dropdown_options": [
-            "DE"
-          ],
+          "dynamic_fields.billing.address.country._dropdown_options": ["DE"],
           "dynamic_fields.billing.address.country._is_required": true,
           "dynamic_fields.billing.address.first_name._is_required": true,
           "dynamic_fields.billing.address.last_name._is_required": true,
@@ -16391,9 +16254,7 @@
           "dynamic_fields.card.card_number._is_required": true
         },
         "e8eceb001933cbca8c9e83932b20b7336a9b294d7a502455feb527fe2633fcad": {
-          "dynamic_fields.billing.address.country._dropdown_options": [
-            "AT"
-          ],
+          "dynamic_fields.billing.address.country._dropdown_options": ["AT"],
           "dynamic_fields.billing.address.country._is_required": true,
           "dynamic_fields.billing.address.first_name._is_required": true,
           "dynamic_fields.billing.address.last_name._is_required": true

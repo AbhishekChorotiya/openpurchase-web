@@ -250,12 +250,18 @@ The wallet host has no iframe: `wallet-host.js` runs in the merchant page and re
 |---|---|---|---|
 | window message | `wallet.link` | L→C | `{ protocol, type, frameId }` with the controller's end of link C in `ports`. Accepted only when `event.source` is the controller's parent window, `event.origin` is the host origin, the schema is valid and `frameId` was announced by `frame.expect` (`elementType: 'expressCheckout'`) and has no link yet; any other port is closed. No reply: the loader already knows the controller answered `frame.expect` |
 | C (`controller-wallet.ts`) | `wallet.ready` | W→C | `{ wallets: ('google_pay' \| 'apple_pay' \| 'paypal')[] }` (at most 3): the wallets that can pay here and now. The controller relays it to the loader as the host-link event below |
+| C | `wallet.sheet` | C→W | `{ id, wallet, environment, request }`: Google's `PaymentDataRequest` as the controller built it, which the host passes on unchanged. Each wallet host gets its own sheet id; a newer sheet replaces the one before it on that host |
+| C | `wallet.unavailable` | C→W | `{ wallet }`: the wallet cannot pay now |
+| C | `wallet.authorize` | W→C | RPC. `{ wallet, sheetId, authorization }` with `authorization` Sensitive (the card token and the customer's contacts); the request is capped at 24 KiB. The reply is Google's `PaymentAuthorizationResult` and comes before the payment ends where it can |
+| C | `wallet.click` | W→C | `{ wallet }`: the vendor button was clicked; an open sheet refuses a merchant `confirm()` |
+| C | `wallet.cancel` | W→C | `{ wallet, reason: 'user' \| 'error' }`: the sheet closed without paying |
 | H (`host-wallet.ts`) | `element.options` | L→W | the express options: `wallets` (`show` / `hide` per wallet), `order`, `buttons` (`height` 40 to 55, `type`, `theme`) |
 | H | `element.focus`, `element.blur` | L→W | `{}` |
 | H | `element.resize` | W→L | `{ height }`: the loader sets the wrapper's `min-height` |
 | host link | `wallet.ready` | C→L | `{ frameId, wallets }`: the loader emits the element's `ready` with it, for the matching frame id only |
+| host link | `wallet.flow` | C→L | `{ state: 'started' \| 'ended' }`: brackets a wallet payment for the loader's navigation gate |
 
-`frame.expect` takes `elementType: 'expressCheckout'`; the controller records the id as a wallet host (a registry kind, like `form` and `payment`). The loader reads `wallet-host.js` through `import()` and checks the module against `WalletHostModule` (`shared/protocol/wallet-host-module.ts`). Link C is empty from the controller to the host until step 2b; the money messages (`wallet.sheet`, `wallet.authorize`, ...) are 2b and 2c.
+`frame.expect` takes `elementType: 'expressCheckout'`; the controller records the id as a wallet host (a registry kind, like `form` and `payment`). The loader reads `wallet-host.js` through `import()` and checks the module against `WalletHostModule` (`shared/protocol/wallet-host-module.ts`). The Google runtime that uses these messages is step 2c.
 
 ### Loader ↔ Payment frame (host link)
 

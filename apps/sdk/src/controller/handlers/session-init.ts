@@ -82,6 +82,7 @@ export function createSessionInitHandler(
         presenter,
       },
       allowLocalHttp: __OP_ALLOW_LOCAL_API__,
+      walletEnvironment: __OP_WALLET_ENVIRONMENT__,
       sdkOrigin,
       nextId,
       logger,

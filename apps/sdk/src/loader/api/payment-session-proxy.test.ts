@@ -319,6 +319,19 @@ describe("navigate.request", () => {
     expect(assign).not.toHaveBeenCalled();
   });
 
+  it("accepts a url while a wallet flow of the controller runs, and not after it ended", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { assign });
+    await open();
+    end().emit("wallet.flow", { state: "started" });
+    await expect(ask("https://bank.example/3ds")).resolves.toEqual({ accepted: true });
+    await vi.waitFor(() => {
+      expect(assign).toHaveBeenCalledWith("https://bank.example/3ds");
+    });
+    end().emit("wallet.flow", { state: "ended" });
+    await expect(ask("https://bank.example/3ds")).resolves.toEqual({ accepted: false });
+  });
+
   it("refuses a bad url during confirm without navigating", async () => {
     const assign = vi.fn();
     vi.stubGlobal("location", { assign });
