@@ -83,15 +83,15 @@ describe("startWalletLinks", () => {
     registry.expectWallet(frameId);
     const channel = new MessageChannel();
     send(frameId, channel.port1);
-    const hostEnd = createControllerWalletLink(channel.port2);
-    hostEnd.emit("wallet.ready", { wallets: ["google_pay"] });
+    const walletEnd = createControllerWalletLink(channel.port2);
+    walletEnd.emit("wallet.ready", { wallets: ["google_pay"] });
     await vi.waitFor(() => {
       expect(host.emit).toHaveBeenCalledWith("wallet.ready", {
         frameId,
         wallets: ["google_pay"],
       });
     });
-    hostEnd.close();
+    walletEnd.close();
   });
 
   it("takes a port the express frame handed over through `link`, and sends nothing before the host enables a wallet", async () => {
@@ -125,12 +125,12 @@ describe("startWalletLinks", () => {
     const { registry, send } = setup({ sheet, prepare });
     registry.expectWallet(frameId);
     const channel = new MessageChannel();
-    const hostEnd = createControllerWalletLink(channel.port2);
+    const walletEnd = createControllerWalletLink(channel.port2);
     const received = vi.fn();
-    hostEnd.on("wallet.sheet", received);
+    walletEnd.on("wallet.sheet", received);
     send(frameId, channel.port1);
     expect(prepare).not.toHaveBeenCalled();
-    hostEnd.emit("wallet.enabled", { wallets: ["google_pay"] });
+    walletEnd.emit("wallet.enabled", { wallets: ["google_pay"] });
     await vi.waitFor(() => {
       expect(received).toHaveBeenCalledWith({
         id: "sheet_1",
@@ -143,7 +143,7 @@ describe("startWalletLinks", () => {
     });
     expect(prepare).toHaveBeenCalledWith(["google_pay"]);
     expect(sheet).toHaveBeenCalledWith("google_pay", { labels });
-    hostEnd.close();
+    walletEnd.close();
   });
 
   it("tells the host the wallet cannot pay when the sheet is unavailable, and says nothing while it is pending", async () => {
@@ -154,20 +154,20 @@ describe("startWalletLinks", () => {
     const { registry, send } = setup({ sheet });
     registry.expectWallet(frameId);
     const channel = new MessageChannel();
-    const hostEnd = createControllerWalletLink(channel.port2);
+    const walletEnd = createControllerWalletLink(channel.port2);
     const received = vi.fn();
-    hostEnd.on("wallet.unavailable", received);
+    walletEnd.on("wallet.unavailable", received);
     send(frameId, channel.port1);
-    hostEnd.emit("wallet.enabled", { wallets: ["google_pay"] });
+    walletEnd.emit("wallet.enabled", { wallets: ["google_pay"] });
     await vi.waitFor(() => {
       expect(sheet).toHaveBeenCalledOnce();
     });
     expect(received).not.toHaveBeenCalled();
-    hostEnd.emit("wallet.enabled", { wallets: ["google_pay"] });
+    walletEnd.emit("wallet.enabled", { wallets: ["google_pay"] });
     await vi.waitFor(() => {
       expect(received).toHaveBeenCalledWith({ wallet: "google_pay" });
     });
-    hostEnd.close();
+    walletEnd.close();
   });
 
   it("tells a host that holds a sheet to stop offering it when the payment data is refreshed", async () => {
@@ -179,30 +179,30 @@ describe("startWalletLinks", () => {
     const { registry, send } = setup({ sheet });
     registry.expectWallet(frameId);
     const channel = new MessageChannel();
-    const hostEnd = createControllerWalletLink(channel.port2);
+    const walletEnd = createControllerWalletLink(channel.port2);
     const events: string[] = [];
-    hostEnd.on("wallet.sheet", () => {
+    walletEnd.on("wallet.sheet", () => {
       events.push("sheet");
     });
-    hostEnd.on("wallet.stale", () => {
+    walletEnd.on("wallet.stale", () => {
       events.push("stale");
     });
     send(frameId, channel.port1);
-    hostEnd.emit("wallet.enabled", { wallets: ["google_pay"] });
+    walletEnd.emit("wallet.enabled", { wallets: ["google_pay"] });
     await vi.waitFor(() => {
       expect(events).toEqual(["sheet"]);
     });
-    hostEnd.emit("wallet.enabled", { wallets: ["google_pay"] });
+    walletEnd.emit("wallet.enabled", { wallets: ["google_pay"] });
     await vi.waitFor(() => {
       expect(events).toEqual(["sheet", "stale"]);
     });
     // Already stale: nothing more to say.
-    hostEnd.emit("wallet.enabled", { wallets: ["google_pay"] });
+    walletEnd.emit("wallet.enabled", { wallets: ["google_pay"] });
     await vi.waitFor(() => {
       expect(sheet).toHaveBeenCalledTimes(3);
     });
     expect(events).toEqual(["sheet", "stale"]);
-    hostEnd.close();
+    walletEnd.close();
   });
 
   it("prepares nothing and sends no sheet for a host that shows no wallet", async () => {
@@ -211,14 +211,14 @@ describe("startWalletLinks", () => {
     const { registry, send } = setup({ sheet, prepare });
     registry.expectWallet(frameId);
     const channel = new MessageChannel();
-    const hostEnd = createControllerWalletLink(channel.port2);
+    const walletEnd = createControllerWalletLink(channel.port2);
     send(frameId, channel.port1);
-    hostEnd.emit("wallet.enabled", { wallets: [] });
+    walletEnd.emit("wallet.enabled", { wallets: [] });
     await vi.waitFor(() => {
       expect(prepare).toHaveBeenCalledWith([]);
     });
     expect(sheet).not.toHaveBeenCalled();
-    hostEnd.close();
+    walletEnd.close();
   });
 
   it("holds the engine's sheet lock from the click until the sheet closes", async () => {
@@ -227,15 +227,15 @@ describe("startWalletLinks", () => {
     const { registry, send } = setup({ openSheet, closeSheet });
     registry.expectWallet(frameId);
     const channel = new MessageChannel();
-    const hostEnd = createControllerWalletLink(channel.port2);
+    const walletEnd = createControllerWalletLink(channel.port2);
     send(frameId, channel.port1);
-    hostEnd.emit("wallet.click", { wallet: "google_pay" });
-    hostEnd.emit("wallet.cancel", { wallet: "google_pay", reason: "user" });
+    walletEnd.emit("wallet.click", { wallet: "google_pay" });
+    walletEnd.emit("wallet.cancel", { wallet: "google_pay", reason: "user" });
     await vi.waitFor(() => {
       expect(closeSheet).toHaveBeenCalledWith("google_pay", "cancelled");
     });
     expect(openSheet).toHaveBeenCalledWith("google_pay");
-    hostEnd.close();
+    walletEnd.close();
   });
 
   it("answers the authorization as soon as the flow replies and reports the flow to the loader", async () => {
@@ -250,9 +250,9 @@ describe("startWalletLinks", () => {
     const { registry, host, send } = setup({ authorize });
     registry.expectWallet(frameId);
     const channel = new MessageChannel();
-    const hostEnd = createControllerWalletLink(channel.port2);
+    const walletEnd = createControllerWalletLink(channel.port2);
     send(frameId, channel.port1);
-    const completion: GooglePayCompletion = await hostEnd.request("wallet.authorize", {
+    const completion: GooglePayCompletion = await walletEnd.request("wallet.authorize", {
       wallet: "google_pay",
       sheetId: "sheet_1",
       authorization: markSensitive(authorization),
@@ -260,7 +260,7 @@ describe("startWalletLinks", () => {
     expect(completion).toEqual({ transactionState: "SUCCESS" });
     expect(host.emit).toHaveBeenCalledWith("wallet.flow", { state: "started" });
     expect(port?.signal.aborted).toBe(false);
-    hostEnd.close();
+    walletEnd.close();
   });
 
   it("aborts the flow and closes the sheet when the host goes away", async () => {
@@ -274,9 +274,9 @@ describe("startWalletLinks", () => {
     const { registry, send, links } = setup({ authorize, closeSheet });
     registry.expectWallet(frameId);
     const channel = new MessageChannel();
-    const hostEnd = createControllerWalletLink(channel.port2);
+    const walletEnd = createControllerWalletLink(channel.port2);
     send(frameId, channel.port1);
-    await hostEnd.request("wallet.authorize", {
+    await walletEnd.request("wallet.authorize", {
       wallet: "google_pay",
       sheetId: "sheet_1",
       authorization: markSensitive(authorization),
@@ -284,6 +284,6 @@ describe("startWalletLinks", () => {
     links.forget(frameId);
     expect(signal?.aborted).toBe(true);
     expect(closeSheet).toHaveBeenCalledWith("google_pay", "failed");
-    hostEnd.close();
+    walletEnd.close();
   });
 });

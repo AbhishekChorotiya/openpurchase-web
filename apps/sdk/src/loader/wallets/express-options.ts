@@ -1,4 +1,4 @@
-// The merchant's express checkout options, checked with the schema the wallet host checks them against again.
+// The merchant's express checkout options, checked with the schema the wallet page checks them against again.
 import type * as z from "zod/mini";
 
 import { expressOptionsSchema } from "../../shared/protocol/messages/express-options.js";

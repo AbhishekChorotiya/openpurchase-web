@@ -185,7 +185,7 @@ describe("createFrameRegistry", () => {
     });
   });
 
-  describe("wallet hosts", () => {
+  describe("wallet pages", () => {
     const walletLink = (): { link: WalletSiblingLink; close: ReturnType<typeof vi.fn> } => {
       const close = vi.fn();
       return {
@@ -194,7 +194,7 @@ describe("createFrameRegistry", () => {
       };
     };
 
-    it("links only an announced wallet host, and only once", () => {
+    it("links only an announced wallet page, and only once", () => {
       const registry = createFrameRegistry();
       expect(registry.canLinkWallet("el_w")).toBe(false);
       registry.expectWallet("el_w");
@@ -209,7 +209,7 @@ describe("createFrameRegistry", () => {
       expect(first.close).not.toHaveBeenCalled();
     });
 
-    it("closes a link made for a frame that is not a wallet host, and never re-types a frame", () => {
+    it("closes a link made for a frame that is not a wallet page, and never re-types a frame", () => {
       const registry = createFrameRegistry();
       registry.expect("el_a", { type: "cardNumber", isSavedCvc: false });
       registry.expectWallet("el_a");

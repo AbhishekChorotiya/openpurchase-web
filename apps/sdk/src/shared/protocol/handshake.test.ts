@@ -426,7 +426,7 @@ describe("acceptWalletLinks", () => {
     ...createFakePort(),
   });
 
-  it("links an announced wallet host from the parent window on the host origin", () => {
+  it("links an announced wallet page from the parent window on the host origin", () => {
     const { windowFake, links } = createPage((frameId) => frameId === elementId);
     const hello = from(boot.hostOrigin, parent, message);
     windowFake.dispatch({ ...hello, ports: [hello.port] });

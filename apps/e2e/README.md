@@ -1,6 +1,6 @@
 # End-to-end tests
 
-Playwright (Chromium) against the real dev servers and the playground's mock backend. It replaces the
+Playwright (Chromium; WebKit for the `express-*` specs only, `playwright install chromium webkit` once) against the real dev servers and the playground's mock backend. It replaces the
 manual browser checks: every mock scenario, split fields, saved cards, locale, and both examples.
 
 ```sh

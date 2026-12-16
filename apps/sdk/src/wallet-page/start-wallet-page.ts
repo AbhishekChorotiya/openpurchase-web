@@ -3,7 +3,7 @@
 // anywhere else. It imports no loader or controller code.
 import { acceptHostLink, acceptWalletLinks } from "../shared/protocol/handshake.js";
 import type { FrameBootParams } from "../shared/protocol/boot-params.js";
-import { createWalletHostLink } from "../shared/protocol/host-wallet-links.js";
+import { createWalletPageHostLink } from "../shared/protocol/host-wallet-links.js";
 import { createControllerWalletLink } from "../shared/protocol/wallet-links.js";
 
 interface VendorMount {
@@ -11,7 +11,7 @@ interface VendorMount {
   win: Window;
   wrapper: HTMLElement;
   controller: ReturnType<typeof createControllerWalletLink>;
-  host: ReturnType<typeof createWalletHostLink>;
+  host: ReturnType<typeof createWalletPageHostLink>;
   locale: string;
 }
 
@@ -49,7 +49,7 @@ export async function startWalletPage(
       win: window,
       wrapper,
       controller: createControllerWalletLink(walletPort),
-      host: createWalletHostLink(hostPort),
+      host: createWalletPageHostLink(hostPort),
       locale: boot.locale ?? "en",
     });
     return true;

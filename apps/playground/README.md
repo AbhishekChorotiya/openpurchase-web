@@ -1,10 +1,12 @@
 # Playground
 
 The demo merchant page for SDK development, on `http://localhost:5252` (a different origin from the
-SDK at `http://localhost:9050`, on purpose).
+SDK at `http://localhost:9050`, on purpose). The wallet pages of the express checkout element run on a third
+origin, `http://127.0.0.1:9051` (another site, like the separate domain they have in a release).
 
 ```sh
-pnpm dev                               # repo root: the SDK and the playground
+pnpm dev                               # repo root: the SDK origin (:9050), the wallet origin (127.0.0.1:9051) and the playground
+pnpm dev:wallet                        # repo root: only the wallet origin, when the other two run elsewhere
 pnpm --filter @repo/playground build   # then `start` serves the built page
 pnpm --filter @repo/playground start
 ```

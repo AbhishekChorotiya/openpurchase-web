@@ -7,8 +7,11 @@
   "type": "module",
   "scripts": {
     "build": "vite build --config vite.frames.config.js --mode development && vite build --config vite.wallet.config.js --mode development && vite build --config vite.loader.config.js --mode development",
-    "build:release": "vite build --config vite.frames.config.js --mode production && vite build --config vite.wallet.config.js --mode production && vite build --config vite.loader.config.js --mode production",
+    "build:release": "pnpm build:release:wallet && vite build --config vite.frames.config.js --mode production && vite build --config vite.loader.config.js --mode production",
+    "build:release:wallet": "vite build --config vite.wallet.config.js --mode production",
     "dev": "node scripts/dev.js",
+    "dev:sdk": "node scripts/dev.js sdk",
+    "dev:wallet": "node scripts/dev.js wallet",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint .",
     "test": "vitest run",

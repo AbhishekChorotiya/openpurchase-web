@@ -45,13 +45,13 @@ export interface FrameRegistry {
   get(frameId: string): ExpectedFrame | undefined;
   /** Announces the payment frame. */
   expectPayment(frameId: string): void;
-  /** Announces the wallet host of an express checkout element. */
+  /** Announces the wallet page of an express checkout element. */
   expectWallet(frameId: string): void;
-  /** True only for an announced wallet host that has no link yet, so one announcement gives one link. */
+  /** True only for an announced wallet page that has no link yet, so one announcement gives one link. */
   canLinkWallet(frameId: string): boolean;
-  /** Whether the announced frame is a wallet host. */
+  /** Whether the announced frame is a wallet page. */
   isWallet(frameId: string): boolean;
-  /** Sets the wallet host's link. */
+  /** Sets the wallet page's link. */
   linkWallet(frameId: string, link: WalletSiblingLink): void;
   /** Whether the announced frame is an address frame; false for a card frame and for an unknown id. */
   isForm(frameId: string): boolean;

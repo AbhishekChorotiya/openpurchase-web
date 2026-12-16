@@ -54,8 +54,8 @@ describe("startSiblingLinks", () => {
     expect(options.isExpected("el_a")).toBe(true);
   });
 
-  describe("a wallet host's link, announced by the express frame", () => {
-    it("takes a hello for an announced wallet host once, and never for an unknown id", () => {
+  describe("a wallet page's link, announced by the express frame", () => {
+    it("takes a hello for an announced wallet page once, and never for an unknown id", () => {
       const { options, registry } = setup();
       expect(options.isExpected("el_w")).toBe(false);
       registry.expectWallet("el_w");
@@ -73,7 +73,7 @@ describe("startSiblingLinks", () => {
       port2.close();
     });
 
-    it("refuses a second hello once the wallet host has a link", () => {
+    it("refuses a second hello once the wallet page has a link", () => {
       const { options, registry } = setup();
       registry.expectWallet("el_w");
       const { port1, port2 } = new MessageChannel();

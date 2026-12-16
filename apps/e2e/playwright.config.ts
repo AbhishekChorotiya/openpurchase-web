@@ -1,4 +1,4 @@
-// Playwright config: Chromium, one worker, and the four dev servers the specs run against (the SDK dev server serves two origins).
+// Playwright config: Chromium (all specs) and WebKit (the express specs), one worker, and the four dev servers the specs run against (the SDK dev server serves two origins).
 import { readFileSync } from "node:fs";
 
 import { defineConfig, devices } from "@playwright/test";
@@ -21,7 +21,12 @@ export default defineConfig({
   timeout: 60_000,
   expect: { timeout: 15_000 },
   use: { trace: "on-first-retry" },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    // The wallet pages are the browser-sensitive part (port transfer to a nested cross-site frame, popups): only their specs run in WebKit.
+    // Firefox is not here: its express frame never creates the wallet frame, an open finding (doc 22).
+    { name: "webkit", testMatch: /express-.*\.spec\.ts/, use: { ...devices["Desktop Safari"] } },
+  ],
   webServer: [
     {
       // Rebuilds the frames, the wallet pages and the loader, then serves the frames on :9050 and the wallet pages on 127.0.0.1:9051 (another site) with their CSP.

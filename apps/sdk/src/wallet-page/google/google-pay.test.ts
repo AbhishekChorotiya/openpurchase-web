@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SheetRequest } from "../../shared/protocol/messages/controller-wallet.js";
 import {
   createHostWalletLink,
-  createWalletHostLink,
+  createWalletPageHostLink,
 } from "../../shared/protocol/host-wallet-links.js";
 import {
   createControllerWalletLink,
@@ -125,12 +125,12 @@ function mount() {
     heights.push(height);
   });
   const controllerEnd = createControllerWalletLink(c.port2);
-  const hostEnd = createWalletHostLink(h.port2);
+  const walletEnd = createWalletPageHostLink(h.port2);
   const google = mountGooglePay({
     win: window,
     wrapper,
     controller: controllerEnd,
-    host: hostEnd,
+    host: walletEnd,
     locale: "en-GB",
   });
   // The page ends with its links: a request still open then ends as `rpc_closed`.
@@ -138,7 +138,7 @@ function mount() {
     destroy() {
       google.destroy();
       controllerEnd.close();
-      hostEnd.close();
+      walletEnd.close();
       wrapper.remove();
     },
   };

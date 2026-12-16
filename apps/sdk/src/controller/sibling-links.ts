@@ -30,7 +30,7 @@ interface SiblingLinkDeps {
   cvcContext: CvcContext;
   engineHolder: EngineHolder;
   reportRejection: (rejection: RejectedMessage) => void;
-  /** Takes the link of an announced express frame's wallet host (wallet-links.ts). */
+  /** Takes the link of an announced express frame's wallet page (wallet-links.ts). */
   linkWallet: (frameId: string, port: MessagePort) => void;
 }
 
@@ -75,7 +75,7 @@ function isExpectedFrame(
   frameId: string,
   { registry, overlayRegistry, logger }: SiblingLinkDeps,
 ): boolean {
-  // SECURITY: one link per announcement for a wallet host too; a second hello never replaces the first.
+  // SECURITY: one link per announcement for a wallet page too; a second hello never replaces the first.
   if (registry.isWallet(frameId)) return registry.canLinkWallet(frameId);
   if (!isOverlayFrameId(frameId)) return registry.isExpected(frameId);
   const canLink = overlayRegistry.canLink(frameId);

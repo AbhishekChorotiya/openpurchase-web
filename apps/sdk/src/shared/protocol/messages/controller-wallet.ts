@@ -1,4 +1,4 @@
-// Message schemas for the controller ↔ wallet host link (link C). The wallet end is the wallet page on the wallet origin inside the express frame, never the merchant realm; the express frame
+// Message schemas for the controller ↔ wallet page link (link C). The wallet end is the wallet page on the wallet origin inside the express frame, never the merchant realm; the express frame
 // makes the port and hands it over; the link is the only way the page reaches the session; it carries the wallet authorization (Sensitive) and the sheet request.
 import type { Sensitive } from "@openpurchase/core/lib";
 import type { GooglePayAuthorization, GooglePayRequest } from "@openpurchase/core/session";

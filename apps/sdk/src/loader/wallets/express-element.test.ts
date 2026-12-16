@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createHostLink, createControllerLink } from "../../shared/host-link/links.js";
-import { createWalletHostLink } from "../../shared/protocol/host-wallet-links.js";
+import { createWalletPageHostLink } from "../../shared/protocol/host-wallet-links.js";
 import type { CreateElementFrame, ElementFrame } from "../frames/create-element-frame.js";
 import { createPresentationStore } from "../presentation/presentation-store.js";
 import { createExpressElement } from "./express-element.js";
@@ -30,7 +30,7 @@ function setup(settings: { failFrame?: boolean } = {}) {
   });
   // What the express frame (the other end of link H) received and answers.
   const frames: { boot: unknown; locale: string; signal: AbortSignal; frame: ElementFrame }[] = [];
-  const frameEnds: ReturnType<typeof createWalletHostLink>[] = [];
+  const frameEnds: ReturnType<typeof createWalletPageHostLink>[] = [];
   const heights: number[] = [];
   const options: unknown[] = [];
   const removed = vi.fn();
@@ -49,7 +49,7 @@ function setup(settings: { failFrame?: boolean } = {}) {
       blur,
       remove: removed,
     };
-    const end = createWalletHostLink(channel.port2);
+    const end = createWalletPageHostLink(channel.port2);
     // Before the loader's first message can arrive.
     end.on("element.options", (next) => {
       options.push(next);

@@ -1,11 +1,11 @@
-// Link H, between the loader and a wallet host, with the express frame in the middle relaying it. Apart from wallet-links.ts so the
+// Link H, between the loader and a wallet page, with the express frame in the middle relaying it. Apart from wallet-links.ts so the
 // express frame holds only these public schemas (options, height), never the sheet or authorization ones of link C.
 import { hostToWallet, walletToHost } from "./messages/host-wallet.js";
 import { createRpcChannel, type RejectedMessage } from "./rpc-channel.js";
 
 type OnReject = (rejection: RejectedMessage) => void;
 
-// The loader's end of link H; `createWalletHostLink` is the wallet host's end. Host links are NoSensitive.
+// The loader's end of link H; `createWalletPageHostLink` is the wallet page's end. Host links are NoSensitive.
 export function createHostWalletLink(port: MessagePort, onReject?: OnReject) {
   return createRpcChannel<typeof walletToHost, typeof hostToWallet>(port, {
     name: "host-wallet",
@@ -15,7 +15,7 @@ export function createHostWalletLink(port: MessagePort, onReject?: OnReject) {
   });
 }
 
-export function createWalletHostLink(port: MessagePort, onReject?: OnReject) {
+export function createWalletPageHostLink(port: MessagePort, onReject?: OnReject) {
   return createRpcChannel<typeof hostToWallet, typeof walletToHost>(port, {
     name: "host-wallet",
     incoming: hostToWallet,

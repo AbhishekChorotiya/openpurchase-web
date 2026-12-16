@@ -19,7 +19,7 @@ import { PROTOCOL_VERSION } from "../shared/protocol/envelope.js";
 import type { expressOptionsSchema } from "../shared/protocol/messages/express-options.js";
 import {
   createHostWalletLink,
-  createWalletHostLink,
+  createWalletPageHostLink,
 } from "../shared/protocol/host-wallet-links.js";
 import { randomHex } from "../shared/random-hex.js";
 import { WALLET_SANDBOX } from "../shared/wallet-sandbox.js";
@@ -77,7 +77,7 @@ export async function startExpress(boot: FrameBootParams): Promise<void> {
     iframe.remove();
     return;
   }
-  const host = createWalletHostLink(hostPort);
+  const host = createWalletPageHostLink(hostPort);
   // The loader sends its options right after the link, before the wallet page is linked: the newest are kept and sent then.
   let options: Options | undefined;
   let relay: ReturnType<typeof createHostWalletLink> | undefined;

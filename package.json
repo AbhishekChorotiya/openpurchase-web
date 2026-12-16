@@ -6,6 +6,7 @@
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev --filter=!@repo/example-*",
+    "dev:wallet": "pnpm --filter @openpurchase/sdk dev:wallet",
     "typecheck": "turbo run typecheck --filter=./apps/* --filter=./packages/* --filter=./examples/*",
     "lint": "turbo run lint --filter=./apps/* --filter=./packages/* --filter=./examples/*",
     "test": "turbo run test --filter=./apps/* --filter=./packages/* --filter=./core/packages/*",

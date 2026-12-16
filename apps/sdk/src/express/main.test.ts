@@ -7,7 +7,7 @@ import { PROTOCOL_VERSION } from "../shared/protocol/envelope.js";
 import * as handshake from "../shared/protocol/handshake.js";
 import {
   createHostWalletLink,
-  createWalletHostLink,
+  createWalletPageHostLink,
 } from "../shared/protocol/host-wallet-links.js";
 import { startExpress } from "./main.js";
 
@@ -56,7 +56,7 @@ function setup() {
     return vi.fn();
   });
   const loaderLink = createHostWalletLink(loader.port1);
-  const walletLink = createWalletHostLink(wallet.port1);
+  const walletLink = createWalletPageHostLink(wallet.port1);
   const failed = vi.fn();
   loaderLink.on("element.failed", failed);
   return {

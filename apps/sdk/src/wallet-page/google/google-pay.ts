@@ -9,7 +9,7 @@ import {
   type WalletCompletion,
 } from "../../shared/protocol/messages/controller-wallet.js";
 import { RpcError } from "../../shared/protocol/rpc-channel.js";
-import type { createWalletHostLink } from "../../shared/protocol/host-wallet-links.js";
+import type { createWalletPageHostLink } from "../../shared/protocol/host-wallet-links.js";
 import type { createControllerWalletLink } from "../../shared/protocol/wallet-links.js";
 import { isRecord, isStyleViolation, type PaymentsClient } from "./google-api.js";
 import { loadGooglePay } from "./load-script.js";
@@ -49,7 +49,7 @@ export function mountGooglePay({
   win: Window;
   wrapper: HTMLElement;
   controller: ReturnType<typeof createControllerWalletLink>;
-  host: ReturnType<typeof createWalletHostLink>;
+  host: ReturnType<typeof createWalletPageHostLink>;
   locale: string;
 }): { destroy(): void } {
   const abort = new AbortController();

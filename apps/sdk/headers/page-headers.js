@@ -66,7 +66,7 @@ export function pageHeaders(defines) {
   };
 
   // Google's script and styles need these hosts and `'unsafe-inline'` styles; Trusted Types are not required.
-  // Its own agent cluster: nothing else runs on the wallet origin. The SDK-origin frames stay without it, because the payment, element and controller frames fail to complete a confirm when it is set on them (found by the e2e suite).
+  // Its own agent cluster: nothing else runs on the wallet origin. The SDK-origin frames stay without it: with it on `controller.html` Chromium stops delivering mouse input to the merchant page (doc 19 §4).
   const googlePay = {
     site: WALLET_SITE,
     headers: {
