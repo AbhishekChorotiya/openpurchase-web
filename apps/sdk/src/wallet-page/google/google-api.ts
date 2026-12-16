@@ -20,8 +20,9 @@ export interface PaymentsClient {
 
 export interface PaymentsClientOptions {
   readonly environment: "TEST" | "PRODUCTION";
-  // No `onPaymentDataChanged`: shipping is fixed, so Google never asks for a repricing.
-  readonly paymentDataCallbacks: {
+  // No `onPaymentDataChanged`: shipping is fixed, so Google never asks for a repricing. None at all for manual confirmation:
+  // the sheet closes at the approval and `loadPaymentData` resolves with the data.
+  readonly paymentDataCallbacks?: {
     readonly onPaymentAuthorized: (data: unknown) => Promise<unknown>;
   };
 }

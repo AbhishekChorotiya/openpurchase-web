@@ -25,6 +25,26 @@ describe("wallet.authorize", () => {
     expect(JSON.stringify(parsed.data)).not.toContain("apiVersion");
   });
 
+  it("keeps the funding source and maps a value Google adds to UNKNOWN", () => {
+    const withFunding = (cardFundingSource: string) => ({
+      wallet: "google_pay",
+      sheetId: "s",
+      authorization: {
+        ...authorization,
+        paymentMethodData: {
+          ...authorization.paymentMethodData,
+          tokenizationData: { type: "PAYMENT_GATEWAY", token: "tok" },
+          info: { ...authorization.paymentMethodData.info, cardFundingSource },
+        },
+      },
+    });
+    const funded = (source: string) => ({
+      authorization: { paymentMethodData: { info: { cardFundingSource: source } } },
+    });
+    expect(request.safeParse(withFunding("DEBIT")).data).toMatchObject(funded("DEBIT"));
+    expect(request.safeParse(withFunding("DEFERRED DEBIT")).data).toMatchObject(funded("UNKNOWN"));
+  });
+
   it("rejects an authorization without a token", () => {
     const { type, description, info } = authorization.paymentMethodData;
     expect(

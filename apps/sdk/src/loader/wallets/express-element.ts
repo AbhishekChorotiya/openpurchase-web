@@ -1,13 +1,16 @@
 // The merchant-facing express checkout element: one iframe of the SDK origin (the express frame) that nests the wallet page. Nothing the
 // wallet returns passes through this realm; the loader only sends options and reads the height over link H.
 import {
+  type ExpressCheckoutApproveEvent,
+  type ExpressCheckoutCancelEvent,
+  type ExpressCheckoutClickEvent,
   type ExpressCheckoutElement,
   type ExpressCheckoutReadyEvent,
   IntegrationError,
   type MountTarget,
 } from "@openpurchase/core/public";
 
-import { type ExpressOptions, parseExpressOptions } from "./express-options.js";
+import { type ExpressOptions, pageOptions, parseExpressOptions } from "./express-options.js";
 import { frameTitle } from "../frames/frame-titles.js";
 import {
   type ElementFrame,
@@ -15,17 +18,26 @@ import {
   newElementFrameId,
 } from "../frames/create-element-frame.js";
 import { createHostWalletLink } from "../../shared/protocol/host-wallet-links.js";
-import { createEmitter } from "../api/emitter.js";
+import { createEmitter, type Emitter } from "../api/emitter.js";
 import type { ExpressDeps } from "../api/wallets-extension.js";
 
-const UPDATABLE = ["wallets", "order", "buttons"];
+const UPDATABLE = ["wallets", "order", "buttons", "collect"];
+// Step 2 runs Google Pay only; the events name the wallet the controller's links are for.
+const WALLET = "google_pay";
 
 export function createExpressElement(
   deps: ExpressDeps,
   initialOptions: ExpressOptions,
 ): ExpressCheckoutElement {
   const { controller, presentation, controllerId, createFrame } = deps;
-  const readyListeners = createEmitter<ExpressCheckoutReadyEvent>();
+  const emitters = {
+    ready: createEmitter<ExpressCheckoutReadyEvent>(),
+    click: createEmitter<ExpressCheckoutClickEvent>(),
+    cancel: createEmitter<ExpressCheckoutCancelEvent>(),
+    approve: createEmitter<ExpressCheckoutApproveEvent>(),
+  };
+  // The announced frame's id: where the controller hears of a later `collect`.
+  let currentFrameId: string | undefined;
   // Replaced, never mutated.
   let options = initialOptions;
   // The express frame and its link; undefined before they are up and after they ended.
@@ -73,7 +85,10 @@ export function createExpressElement(
         throw new IntegrationError("invalid_option", "update(): invalid options.");
       }
       options = next;
-      live?.link.emit("element.options", options);
+      if (currentFrameId !== undefined && given.some(([key]) => key === "collect")) {
+        controller.emit("wallet.collect", { frameId: currentFrameId, collect: next.collect ?? {} });
+      }
+      live?.link.emit("element.options", pageOptions(options));
     },
     focus() {
       live?.frame.focus();
@@ -87,17 +102,17 @@ export function createExpressElement(
       if (isDestroyed) return;
       isDestroyed = true;
       unmount();
-      readyListeners.clear();
+      for (const emitter of Object.values(emitters)) emitter.clear();
       deps.onDestroyed();
     },
     on(type, listener) {
       // A JS caller may pass anything.
-      const name: string = type;
-      if (name !== "ready" || typeof listener !== "function") {
+      if (!Object.hasOwn(emitters, type) || typeof listener !== "function") {
         throw new IntegrationError("invalid_option", "on(): unknown event type or listener.");
       }
-      return readyListeners.add((event) => {
-        listener(event);
+      // Wrapped per registration: a function added twice is two listeners with their own unsubscribe.
+      return (emitters[type] as Emitter<unknown>).add((event) => {
+        (listener as (event: unknown) => void)(event);
       });
     },
   };
@@ -105,15 +120,37 @@ export function createExpressElement(
 
   async function start(target: Element): Promise<void> {
     const frameId = newElementFrameId();
+    currentFrameId = frameId;
     const locale = presentation.bootLocale();
     const abort = new AbortController();
     let hasEnded = false;
     // A function, not a flag read: `end` runs from other callers while `start` awaits.
     const isEnded = (): boolean => hasEnded;
-    const stopReady = controller.on("wallet.ready", ({ frameId: readyId, wallets }) => {
-      if (readyId === frameId) readyListeners.emit({ wallets });
-    });
-    // What `end` runs: first only the `ready` subscription, then the frame and its link too.
+    // The controller builds every event from its own state; the loader only routes by frame id and adds the wallet.
+    const stopEvents = [
+      controller.on("wallet.ready", (event) => {
+        if (event.frameId === frameId) emitters.ready.emit({ wallets: event.wallets });
+      }),
+      controller.on("wallet.click", (event) => {
+        if (event.frameId === frameId) emitters.click.emit({ wallet: WALLET });
+      }),
+      controller.on("wallet.cancel", (event) => {
+        if (event.frameId !== frameId) return;
+        emitters.cancel.emit({
+          wallet: WALLET,
+          ...(event.reason !== undefined && { reason: event.reason }),
+        });
+      }),
+      controller.on("wallet.approve", ({ frameId: approvedId, holdId, requested }) => {
+        if (approvedId !== frameId) return;
+        // `holdId` stays in this closure: the page learns only what the merchant may know.
+        emitters.approve.emit({ wallet: WALLET, requested, confirm: () => deps.resume(holdId) });
+      }),
+    ];
+    const stopReady = (): void => {
+      for (const stopEvent of stopEvents) stopEvent();
+    };
+    // What `end` runs: first only the subscriptions, then the frame and its link too.
     let stop = stopReady;
     const end = (): void => {
       if (hasEnded) return;
@@ -129,6 +166,9 @@ export function createExpressElement(
         frameId,
         elementType: "expressCheckout",
         isSavedCvc: false,
+        // Before the frame exists, so no sheet is built without them.
+        ...(options.collect !== undefined && { collect: options.collect }),
+        ...(options.confirmation !== undefined && { confirmation: options.confirmation }),
       });
       if (isEnded()) return;
       const frame = await createFrame({
@@ -158,13 +198,13 @@ export function createExpressElement(
       });
       // The wallet page was blocked, reloaded or never answered: no wallet can pay.
       link.on("element.failed", () => {
-        readyListeners.emit({ wallets: [] });
+        emitters.ready.emit({ wallets: [] });
         end();
       });
-      link.emit("element.options", options);
+      link.emit("element.options", pageOptions(options));
     } catch {
       // The element stays blank and reports no wallets, as when the wallet page cannot load.
-      if (!isEnded()) readyListeners.emit({ wallets: [] });
+      if (!isEnded()) emitters.ready.emit({ wallets: [] });
       end();
     }
   }

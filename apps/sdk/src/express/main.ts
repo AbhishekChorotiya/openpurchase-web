@@ -16,7 +16,7 @@ import {
   toFrameUrl,
 } from "../shared/protocol/boot-params.js";
 import { PROTOCOL_VERSION } from "../shared/protocol/envelope.js";
-import type { expressOptionsSchema } from "../shared/protocol/messages/express-options.js";
+import type { walletPageOptionsSchema } from "../shared/protocol/messages/express-options.js";
 import {
   createHostWalletLink,
   createWalletPageHostLink,
@@ -31,7 +31,7 @@ const WALLET_FRAMES = {
 // Step 2 runs Google Pay only.
 const VENDOR = "google-pay";
 
-type Options = z.output<typeof expressOptionsSchema>;
+type Options = z.output<typeof walletPageOptionsSchema>;
 
 const boot = parseBootParams(location.hash);
 if (boot?.runtime === "express") void startExpress(boot);

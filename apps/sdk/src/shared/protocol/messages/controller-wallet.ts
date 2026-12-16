@@ -34,7 +34,8 @@ const googleRequestShape = z.strictObject({
       )
       .check(z.maxLength(8)),
   }),
-  callbackIntents: z.array(z.literal("PAYMENT_AUTHORIZATION")).check(z.length(1)),
+  // Empty for manual confirmation: the sheet closes at the approval and the token goes to the controller by `wallet.authorize`.
+  callbackIntents: z.array(z.literal("PAYMENT_AUTHORIZATION")).check(z.maxLength(1)),
   emailRequired: z.exactOptional(z.boolean()),
   shippingAddressRequired: z.exactOptional(z.boolean()),
   shippingAddressParameters: z.exactOptional(z.strictObject({ phoneNumberRequired: z.boolean() })),
@@ -65,6 +66,10 @@ const authorizationShape = z.object({
         z.object({ cardHolderAuthenticated: z.boolean(), accountVerified: z.boolean() }),
       ),
       billingAddress: z.exactOptional(addressShape),
+      // A value Google adds later becomes UNKNOWN, so it cannot reject a payment the customer already approved.
+      cardFundingSource: z.exactOptional(
+        z.catch(z.enum(["CREDIT", "DEBIT", "PREPAID", "UNKNOWN"]), "UNKNOWN"),
+      ),
     }),
     tokenizationData: z.object({ type: text, token: z.string().check(z.maxLength(20_000)) }),
   }),
@@ -111,6 +116,8 @@ export const controllerToWallet = {
     "wallet.stale": z.strictObject({ wallet: z.literal("google_pay") }),
     // The wallet cannot pay now; no sheet is held for it.
     "wallet.unavailable": z.strictObject({ wallet: z.literal("google_pay") }),
+    // The approval a manual sheet left behind is over (confirmed, expired, destroyed): the button may be used again.
+    "wallet.released": z.strictObject({}),
   },
 } satisfies Messages;
 

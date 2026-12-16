@@ -1,7 +1,7 @@
 // Tests for the express checkout options schema: the merchant's keys and values are checked, nothing else gets through.
 import { describe, expect, it } from "vitest";
 
-import { expressOptionsSchema } from "./express-options.js";
+import { expressOptionsSchema, walletPageOptionsSchema } from "./express-options.js";
 
 const accepts = (options: unknown): boolean => expressOptionsSchema.safeParse(options).success;
 
@@ -13,12 +13,17 @@ describe("expressOptionsSchema", () => {
         wallets: { google_pay: "show", paypal: "hide" },
         order: ["paypal", "google_pay"],
         buttons: { height: 48, type: "buy", theme: "dark" },
+        collect: { email: true, billingAddress: false, shippingAddress: true },
+        confirmation: "manual",
       }),
     ).toBe(true);
   });
 
   it.each([
-    ["an unknown key", { collect: {} }],
+    ["an unknown key", { shippingOptions: [] }],
+    ["a phone to collect", { collect: { phone: true } }],
+    ["an unknown confirmation", { confirmation: "later" }],
+    ["a collect value that is not a boolean", { collect: { email: "yes" } }],
     ["an unknown wallet", { wallets: { samsung_pay: "show" } }],
     ["a visibility that is not show or hide", { wallets: { google_pay: "on" } }],
     [
@@ -32,5 +37,13 @@ describe("expressOptionsSchema", () => {
     ["an unknown button key", { buttons: { radius: 4 } }],
   ])("refuses %s", (name, options) => {
     expect(accepts(options)).toBe(false);
+  });
+});
+
+describe("walletPageOptionsSchema", () => {
+  it("takes the look of the buttons and nothing the sheet collects or how it pays", () => {
+    expect(walletPageOptionsSchema.safeParse({ buttons: { height: 44 } }).success).toBe(true);
+    expect(walletPageOptionsSchema.safeParse({ collect: { email: true } }).success).toBe(false);
+    expect(walletPageOptionsSchema.safeParse({ confirmation: "manual" }).success).toBe(false);
   });
 });

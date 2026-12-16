@@ -24,6 +24,9 @@ export interface FakeCall {
       readonly displayItems: readonly { readonly label: string; readonly price: string }[];
     };
     readonly shippingAddressRequired?: boolean;
+    readonly emailRequired?: boolean;
+    /** Empty for manual confirmation. */
+    readonly callbackIntents: readonly string[];
   };
 }
 
@@ -46,7 +49,7 @@ const PAY_JS = `(() => {
   const paymentData = {
     paymentMethodData: {
       type: "CARD", description: "Visa 1111",
-      info: { cardNetwork: "VISA", cardDetails: "1111", billingAddress: address },
+      info: { cardNetwork: "VISA", cardDetails: "1111", cardFundingSource: "DEBIT", billingAddress: address },
       tokenizationData: { type: "PAYMENT_GATEWAY", token: sentinel.token },
     },
     email: sentinel.email,
@@ -74,6 +77,11 @@ const PAY_JS = `(() => {
       fake.calls.push({ inHandler, userActivation: navigator.userActivation.isActive, request: JSON.parse(JSON.stringify(request)) });
       return new Promise((resolve, reject) => {
         fake.authorize = async () => {
+          // Manual confirmation has no callback: the sheet closes and the promise resolves with the data.
+          if (!this.options.paymentDataCallbacks) {
+            resolve(paymentData);
+            return { transactionState: "SUCCESS" };
+          }
           const reply = await this.options.paymentDataCallbacks.onPaymentAuthorized(paymentData);
           if (reply.transactionState === "SUCCESS") resolve(paymentData);
           return reply;

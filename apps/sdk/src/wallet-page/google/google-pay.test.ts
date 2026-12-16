@@ -340,7 +340,7 @@ describe("the Google Pay runtime", () => {
     button()?.click();
     // A newer sheet arrives while the customer is in Google's sheet.
     controller.emit("wallet.sheet", { ...sheet, id: "sheet_2" });
-    const completion = await fake.clientOptions?.paymentDataCallbacks.onPaymentAuthorized(
+    const completion = await fake.clientOptions?.paymentDataCallbacks?.onPaymentAuthorized(
       markSensitive(paymentData),
     );
     expect(completion).toEqual({ transactionState: "SUCCESS" });
@@ -358,7 +358,7 @@ describe("the Google Pay runtime", () => {
       expect(button()).not.toBeNull();
     });
     button()?.click();
-    const pending = fake.clientOptions?.paymentDataCallbacks.onPaymentAuthorized(paymentData);
+    const pending = fake.clientOptions?.paymentDataCallbacks?.onPaymentAuthorized(paymentData);
     await vi.advanceTimersByTimeAsync(25_000);
     expect(await pending).toMatchObject({
       transactionState: "ERROR",
@@ -377,7 +377,7 @@ describe("the Google Pay runtime", () => {
       expect(button()).not.toBeNull();
     });
     button()?.click();
-    expect(await fake.clientOptions?.paymentDataCallbacks.onPaymentAuthorized({})).toMatchObject({
+    expect(await fake.clientOptions?.paymentDataCallbacks?.onPaymentAuthorized({})).toMatchObject({
       transactionState: "ERROR",
     });
     expect(handler).not.toHaveBeenCalled();
@@ -420,7 +420,7 @@ describe("the Google Pay runtime", () => {
       button()?.click();
       expect(fake.loadCalls.at(-1)?.transactionInfo.totalPrice).toBe("70.40");
     });
-    await fake.clientOptions?.paymentDataCallbacks.onPaymentAuthorized(paymentData);
+    await fake.clientOptions?.paymentDataCallbacks?.onPaymentAuthorized(paymentData);
     expect(seen).toHaveBeenCalledWith("sheet_2");
   });
 
@@ -483,7 +483,7 @@ describe("the Google Pay runtime", () => {
       expect(button()).not.toBeNull();
     });
     button()?.click();
-    const pending = fake.clientOptions?.paymentDataCallbacks.onPaymentAuthorized(paymentData);
+    const pending = fake.clientOptions?.paymentDataCallbacks?.onPaymentAuthorized(paymentData);
     mounted.destroy();
     expect(await pending).toMatchObject({ error: { message: "Unknown text" } });
   });
@@ -497,8 +497,67 @@ describe("the Google Pay runtime", () => {
       expect(button()).not.toBeNull();
     });
     button()?.click();
-    expect(await fake.clientOptions?.paymentDataCallbacks.onPaymentAuthorized({})).toMatchObject({
+    expect(await fake.clientOptions?.paymentDataCallbacks?.onPaymentAuthorized({})).toMatchObject({
       error: { message: "Failed text" },
+    });
+  });
+
+  describe("manual confirmation", () => {
+    const manual = { ...sheet, request: { ...request, callbackIntents: [] as const } };
+
+    it("builds the client without callbacks, authorizes with the data the sheet resolves, and stays off until the controller releases it", async () => {
+      const fake = installFakeGoogle();
+      fake.load = () => Promise.resolve(paymentData);
+      const { controller, loader, button } = mount();
+      const seen: string[] = [];
+      controller.handle("wallet.authorize", ({ sheetId }) => {
+        seen.push(sheetId);
+        return { transactionState: "SUCCESS" };
+      });
+      loader.emit("element.options", {});
+      controller.emit("wallet.sheet", manual);
+      await vi.waitFor(() => {
+        expect(button()).not.toBeNull();
+      });
+      expect(fake.clientOptions).not.toHaveProperty("paymentDataCallbacks");
+      button()?.click();
+      await vi.waitFor(() => {
+        expect(seen).toEqual(["sheet_1"]);
+      });
+      const slot = button()?.parentElement;
+      await vi.waitFor(() => {
+        expect(slot?.hasAttribute("inert")).toBe(true);
+      });
+      // A second click during the hold opens nothing.
+      button()?.click();
+      expect(fake.loadCalls).toHaveLength(1);
+      controller.emit("wallet.released", {});
+      await vi.waitFor(() => {
+        expect(slot?.hasAttribute("inert")).toBe(false);
+      });
+      button()?.click();
+      expect(fake.loadCalls).toHaveLength(2);
+    });
+
+    it("frees the button at once when the controller refused the authorization", async () => {
+      const fake = installFakeGoogle();
+      fake.load = () => Promise.resolve(paymentData);
+      const { controller, loader, button } = mount();
+      controller.handle("wallet.authorize", () => ({
+        transactionState: "ERROR",
+        error: { intent: "PAYMENT_AUTHORIZATION", reason: "OTHER_ERROR", message: "no" },
+      }));
+      loader.emit("element.options", {});
+      controller.emit("wallet.sheet", manual);
+      await vi.waitFor(() => {
+        expect(button()).not.toBeNull();
+      });
+      button()?.click();
+      // Ignored until the refusal arrives, then it opens the sheet again.
+      await vi.waitFor(() => {
+        button()?.click();
+        expect(fake.loadCalls).toHaveLength(2);
+      });
     });
   });
 });

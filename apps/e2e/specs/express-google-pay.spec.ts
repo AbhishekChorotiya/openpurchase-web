@@ -56,6 +56,7 @@ test.describe("express checkout with Google Pay (mock confirm checks shape only)
       payment_method_type: "google_pay",
       connector: ["stripe"],
     });
+    expect(JSON.stringify(confirms.bodies()[0])).toContain('"card_funding_source":"DEBIT"');
 
     const seen = await sight();
     const everything = [

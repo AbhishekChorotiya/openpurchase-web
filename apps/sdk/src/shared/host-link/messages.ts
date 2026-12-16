@@ -1,12 +1,21 @@
 // Message schemas for the loader ↔ controller host link.
-import type { ConfirmResult, OpError, RetrievePaymentResult } from "@openpurchase/core/public";
+import type {
+  ConfirmResult,
+  OpError,
+  PaymentSessionErrorEvent,
+  RetrievePaymentResult,
+} from "@openpurchase/core/public";
 import type { SessionSnapshot } from "@openpurchase/core/session";
 import * as z from "zod/mini";
 
 import { checked } from "../protocol/messages/checked.js";
 import { type Messages } from "../protocol/messages/maps.js";
 import { opErrorSchema } from "../protocol/envelope.js";
-import { walletTypeSchema } from "../protocol/messages/express-options.js";
+import {
+  collectSchema,
+  walletIntentSchema,
+  walletTypeSchema,
+} from "../protocol/messages/express-options.js";
 import { elementTypeSchema } from "../protocol/messages/field-types.js";
 import { fieldValuesSchema } from "../protocol/messages/field-values.js";
 import {
@@ -57,6 +66,9 @@ const confirmResultShape = z.union([
 const confirmResultSchema = checked<ConfirmResult>()(confirmResultShape);
 
 // `checked` lets the schema's output type carry the public `OpError`, whose `type` is a union.
+const sessionErrorSchema = checked<PaymentSessionErrorEvent>()(
+  z.strictObject({ error: opErrorSchema }),
+);
 const refreshResultShape = z.strictObject({
   error: z.exactOptional(opErrorSchema),
 });
@@ -102,8 +114,16 @@ export const hostToController = {
         elementType: elementTypeSchema,
         // A security code field that belongs to a saved card: the only one `session.confirm` may name.
         isSavedCvc: z.boolean(),
+        // An express checkout element's options for the sheet; they arrive before its frame, so no sheet precedes them.
+        ...walletIntentSchema.shape,
       }),
       response: z.object({}),
+    },
+    // The merchant's confirm of a held wallet approval, named by the id its `wallet.approve` event carried.
+    // A value in every case: an approval no longer held answers `requires_payment_method`.
+    "wallet.resume": {
+      request: z.strictObject({ holdId: z.string().check(z.maxLength(64)) }),
+      response: confirmResultSchema,
     },
     "session.confirm": {
       request: z.strictObject({
@@ -133,6 +153,11 @@ export const hostToController = {
   },
   events: {
     "frame.gone": frameRefSchema,
+    // The merchant updated what the sheet collects; the next sheet asks for it.
+    "wallet.collect": z.strictObject({
+      frameId: frameRefSchema.shape.frameId,
+      collect: collectSchema,
+    }),
   },
 } satisfies Messages;
 
@@ -163,6 +188,27 @@ export const controllerToHost = {
       frameId: frameRefSchema.shape.frameId,
       wallets: z.array(walletTypeSchema).check(z.maxLength(3)),
     }),
+    // The merchant-visible moments of an express element, routed by frame id. The wallet is the controller's own, and no
+    // customer value is carried.
+    "wallet.click": frameRefSchema,
+    "wallet.cancel": z.strictObject({
+      frameId: frameRefSchema.shape.frameId,
+      reason: z.exactOptional(z.literal("expired")),
+    }),
+    // A manual-confirmation approval is held (sent once the hold is registered); `holdId` stays in the loader's closure.
+    "wallet.approve": z.strictObject({
+      frameId: frameRefSchema.shape.frameId,
+      holdId: z.string().check(z.maxLength(64)),
+      requested: z.strictObject({
+        email: z.boolean(),
+        phone: z.boolean(),
+        billingAddress: z.boolean(),
+        shippingAddress: z.boolean(),
+      }),
+    }),
+    // A payment no merchant `confirm()` carries ended (an express wallet payment), or failed in the background.
+    "session.result": confirmResultSchema,
+    "session.error": sessionErrorSchema,
     // A flow the controller runs for a wallet sheet starts or ends; the loader honours navigation and overlays only while one is active.
     "wallet.flow": z.strictObject({ state: z.enum(["started", "ended"]) }),
     // The first invalid element after a failed collect; the loader focuses its iframe.

@@ -13,6 +13,7 @@ export function fakeWallets(
     openSheet: vi.fn(),
     closeSheet: vi.fn(),
     authorize: vi.fn(),
+    resume: vi.fn(),
     restart: vi.fn(),
     dispose: vi.fn(),
     ...parts,

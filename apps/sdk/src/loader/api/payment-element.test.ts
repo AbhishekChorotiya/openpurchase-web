@@ -82,6 +82,7 @@ function setup() {
     createFrame,
     presentation: createPresentationStore({ requestedLocale: "en" }),
     wallets: noWallets,
+    resumeHold: () => Promise.reject(new Error("no hold")),
   });
   cleanups.push(() => {
     controller.close();

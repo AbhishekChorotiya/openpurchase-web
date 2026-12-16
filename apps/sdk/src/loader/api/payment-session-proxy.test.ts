@@ -6,6 +6,7 @@ import { createHostLink } from "../../shared/host-link/links.js";
 import type { PresentationStore } from "../presentation/presentation-store.js";
 import { initPaymentSession } from "./payment-session-proxy.js";
 import { noWallets } from "./test-utils/no-wallets.js";
+import type { WalletsExtension } from "./wallets-extension.js";
 
 const payment = { id: "pay_1", status: "succeeded", amount: 100, kind: "payment" } as const;
 const savedMethod = {
@@ -73,6 +74,45 @@ const end = (): ReturnType<typeof createHostLink> => {
   if (!first) throw new Error("no controller frame was opened");
   return first;
 };
+
+describe("the express element's resume of a held approval", () => {
+  async function openWithResume() {
+    let resume: ((holdId: string) => Promise<unknown>) | undefined;
+    const wallets: WalletsExtension = {
+      createExpress: (deps) => {
+        resume = (holdId) => deps.resume(holdId);
+        throw new Error("only the deps are read");
+      },
+    };
+    const session = await initPaymentSession(page, { clientSecret: "pay_1_secret_x" }, wallets);
+    expect(() => session.elements().create("expressCheckout")).toThrow("only the deps");
+    if (resume === undefined) throw new Error("no resume");
+    return { session, resume };
+  }
+
+  it("returns the controller's result, and a value for a controller that does not answer or a destroyed session", async () => {
+    const { session, resume } = await openWithResume();
+    const seen: unknown[] = [];
+    end().handle("wallet.resume", ({ holdId }) => {
+      seen.push(holdId);
+      return { status: "succeeded", payment: { ...snapshot.payment, status: "succeeded" } };
+    });
+    await expect(resume("hold_1")).resolves.toMatchObject({ status: "succeeded" });
+    expect(seen).toEqual(["hold_1"]);
+    end().handle("wallet.resume", () => {
+      throw new Error("refused");
+    });
+    await expect(resume("hold_1")).resolves.toMatchObject({
+      status: "unknown",
+      error: { code: "payment_outcome_unknown" },
+    });
+    session.destroy();
+    await expect(resume("hold_1")).resolves.toMatchObject({
+      status: "requires_payment_method",
+      error: { type: "wallet_error", code: "wallet_cancelled", isRetryable: true },
+    });
+  });
+});
 
 describe("session.confirm()", () => {
   it("sends only returnUrl and returns the controller's result", async () => {
@@ -381,7 +421,7 @@ describe("session.on('paymentmethodschange')", () => {
     const second = vi.fn();
     session.on("paymentmethodschange", first)();
     session.on("paymentmethodschange", second);
-    expect(() => session.on("error" as never, vi.fn())).toThrow(
+    expect(() => session.on("approve" as never, vi.fn())).toThrow(
       expect.objectContaining({ code: "invalid_option" }) as Error,
     );
     session.destroy();
@@ -661,9 +701,33 @@ describe("session.subscribe() and getSnapshot()", () => {
     );
   });
 
+  it("fires confirmresult and error from the controller's events", async () => {
+    const session = await open();
+    const onResult = vi.fn();
+    const onError = vi.fn();
+    session.on("confirmresult", onResult);
+    session.on("error", onError);
+    const result = {
+      status: "succeeded",
+      payment: { ...snapshot.payment, status: "succeeded" },
+    } as const;
+    const error = {
+      type: "api_error",
+      code: "wallet_unavailable",
+      message: "text",
+      isRetryable: true,
+    } as const;
+    end().emit("session.result", result);
+    end().emit("session.error", { error });
+    await vi.waitFor(() => {
+      expect(onError).toHaveBeenCalledExactlyOnceWith({ error });
+    });
+    expect(onResult).toHaveBeenCalledExactlyOnceWith(result);
+  });
+
   it("rejects unknown event names, including inherited keys", async () => {
     const session = await open();
-    for (const type of ["error", "toString", "constructor"]) {
+    for (const type of ["approve", "toString", "constructor"]) {
       expect(() => session.on(type as never, vi.fn())).toThrow(
         expect.objectContaining({ code: "invalid_option" }) as Error,
       );

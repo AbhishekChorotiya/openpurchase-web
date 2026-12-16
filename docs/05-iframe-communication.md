@@ -209,10 +209,7 @@ Implemented: `session.init`, `payment.retrieve`, `session.snapshot`, `session.co
 | `element.resize` | E→L | `{ height }`: integer 0..2000; the loader applies it to the iframe (the iframe cannot size itself) |
 | `element.changed` | E→L | Strict: `{ complete, empty, brand?, error?: { code, message } }`. `brand` is the `CardBrand` enum, `code` one of the 9 card validation codes. No values and no BIN |
 | `.focused` / `.blurred` / `.escaped` / `.load_failed` | E→L | not built yet |
-| `wallet.click` (RPC) | E→L | `{ walletType }` → merchant `click` resolution (must reply in 1 s) |
 | `wallet.shipping_address_changed` / `.shipping_option_changed` (RPC) | E→L | redacted address (country, region, city, postal code) / option id → merchant update |
-| `wallet.confirm_requested` (RPC) | E→L | `confirmation: 'manual'` only: public contact summary → merchant `confirm` event; the authorization stays in the element until `session.confirm()` |
-| `wallet.cancelled` | E→L | – |
 
 ### Controller ↔ Element (sibling link)
 
@@ -258,14 +255,21 @@ Three documents nest: the merchant page (loader) holds one iframe, the express f
 | C | `wallet.sheet` | C→W | `{ id, wallet, environment, request }`: Google's `PaymentDataRequest` as the controller built it, which the page passes on unchanged. Each wallet page gets its own sheet id; a newer sheet replaces the one before it |
 | C | `wallet.unavailable` | C→W | `{ wallet }`: the wallet cannot pay now |
 | C | `wallet.authorize` | W→C | RPC. `{ wallet, sheetId, authorization }` with `authorization` Sensitive (the card token and the customer's contacts); the request is capped at 24 KiB. The reply is Google's `PaymentAuthorizationResult` and comes before the payment ends where it can |
-| C | `wallet.click` | W→C | `{ wallet }`: the vendor button was clicked; an open sheet refuses a merchant `confirm()` |
+| C | `wallet.click` | W→C | `{ wallet }`: the vendor button was clicked; an open sheet or a held approval refuses a merchant `session.confirm()` |
 | C | `wallet.cancel` | W→C | `{ wallet, reason: 'user' \| 'error' }`: the sheet closed without paying |
+| C | `wallet.released` | C→W | `{}`: the approval a manual sheet left behind is over (confirmed, expired, destroyed), so the button may be used again |
 | H (`host-wallet.ts`) | `element.options` | L→S→W | the express options: `wallets` (`show` / `hide` per wallet), `order`, `buttons` (`height` 40 to 55, `type`, `theme`) |
 | H | `element.focus`, `element.blur` | L→S | `{}`: the express frame focuses or blurs the wallet iframe; nothing is relayed into the page (the Google runtime has no handler) |
 | H | `element.resize` | W→S→L | `{ height }`: the loader sets the express iframe's height |
 | H | `element.failed` | S→L | `{}`: the wallet page was blocked, reloaded or did not answer |
 | host link | `wallet.ready` | C→L | `{ frameId, wallets }`: the loader emits the element's `ready` with it, for the matching frame id only |
 | host link | `wallet.flow` | C→L | `{ state: 'started' \| 'ended' }`: brackets a wallet payment for the loader's navigation gate |
+| host link | `wallet.click` | C→L | `{ frameId }`: the merchant's `click` event. No wallet data |
+| host link | `wallet.cancel` | C→L | `{ frameId, reason?: 'expired' }`: the merchant's `cancel` event; `expired` is a manual approval nobody confirmed in 60 s, with nothing charged |
+| host link | `wallet.approve` | C→L | `{ frameId, holdId, requested }`: `confirmation: 'manual'` only, sent once the hold is registered. `requested` is four booleans of what the sheet asked for. `holdId` stays in the loader's closure and never reaches the merchant's event; the token and contacts stay in the controller |
+| host link | `wallet.resume` (RPC) | L→C | `{ holdId }` → a `ConfirmResult`, always a value: the approve event's `confirm()`. A hold that ended answers `requires_payment_method` with a retryable `wallet_cancelled` |
+| host link | `wallet.collect` | L→C | `{ frameId, collect }`: the merchant's `update({ collect })`; the next sheet asks for it |
+| host link | `session.result` / `session.error` | C→L | `ConfirmResult` of a payment no merchant `confirm()` carries (the `confirmresult` event) / `{ error }` of a background failure no call can report (the `error` event). Neither carries a customer value |
 
 Every `postMessage` here uses an exact `targetOrigin`; every receiver checks `event.origin` and `event.source`. The link C schemas (`wallet-links.ts`) are in the controller and the wallet page only; the express frame holds link H (`host-wallet-links.ts`) and `check-chunks` fails the build if its graph reaches link C's messages. The merchant page sees `frame.hello` and the port it makes for link H, and the public `wallet.ready` and `wallet.flow` on the host link; no `wallet.link`, no sheet, authorization, click or enabled message and no wallet data (the hostile-merchant e2e spec asserts this). A merchant script that frames the express page itself with the real frame id could win the first `link.hello` and drive that clone's options and height (denial of the real element, no data: link C's other end and the wallet page are unreachable to it). The loader's CSP nonce is read by nobody now: no wallet code takes a nonce.
 

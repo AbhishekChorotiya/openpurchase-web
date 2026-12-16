@@ -109,6 +109,7 @@ function setup(onCreateFrame?: () => void, wallets: WalletsExtension = noWallets
     createFrame,
     presentation,
     wallets,
+    resumeHold: () => Promise.reject(new Error("no hold")),
   });
   cleanups.push(() => {
     controller.close();

@@ -12,6 +12,7 @@ import {
   IntegrationError,
   type PaymentMethodsChange,
   type PaymentSession,
+  type PaymentSessionErrorEvent,
   type PaymentSessionOptions,
   type PaymentSessionSnapshot,
   type PaymentStatus,
@@ -51,6 +52,7 @@ const MAX_FIELDS_BYTES = 24 * 1024;
 const FORM_TIMEOUT_MS = 15_000;
 // Dev only: ids that are safe to print; anything else is only counted.
 const PLAIN_FIELD_ID = /^[a-z_.]{1,64}$/;
+const HOLD_ENDED_MESSAGE = "The approval is no longer held. Ask the customer to pay again.";
 const OUTCOME_UNKNOWN_MESSAGE =
   "We could not confirm the result of this payment. Do not pay again until it has been checked.";
 
@@ -144,6 +146,8 @@ export async function initPaymentSession(
     statuschange: createEmitter<PaymentStatusChange>(),
     expire: createEmitter<undefined>(),
     paymentmethodschange: createEmitter<PaymentMethodsChange>(),
+    confirmresult: createEmitter<ConfirmResult>(),
+    error: createEmitter<PaymentSessionErrorEvent>(),
   };
   let isDestroyed = false;
   // Dev only: the ids the merchant has rendered, to warn about `fields` ids that match none.
@@ -171,12 +175,29 @@ export async function initPaymentSession(
     }
   });
 
+  // A payment no merchant `confirm()` carries (an express wallet payment), and a failure no call can report.
+  link.on("session.result", (result) => {
+    if (!isDestroyed) emitters.confirmresult.emit(result);
+  });
+  link.on("session.error", (event) => {
+    if (!isDestroyed) emitters.error.emit(event);
+  });
+
   const elements = createElements({
     controller: link,
     controllerId: frame.controllerId,
     createFrame: createElementFrame,
     presentation,
     wallets,
+    // Never throws: a hold that is gone is a retryable value, and a controller that did not answer may have charged.
+    resumeHold: async (holdId) => {
+      if (isDestroyed) return heldEndedResult(snapshot.payment);
+      try {
+        return await link.request("wallet.resume", { holdId }, { timeoutMs: CONFIRM_TIMEOUT_MS });
+      } catch {
+        return outcomeUnknownResult(snapshot.payment);
+      }
+    },
   });
   link.on("frame.focus", ({ frameId }) => {
     elements.focusFrame(frameId);
@@ -355,6 +376,19 @@ function toConfirmRequest(params: ConfirmParams | undefined) {
               }),
             },
     }),
+  };
+}
+
+function heldEndedResult(payment: PaymentSummary): ConfirmResult {
+  return {
+    status: "requires_payment_method",
+    payment,
+    error: {
+      type: "wallet_error",
+      code: "wallet_cancelled",
+      message: HOLD_ENDED_MESSAGE,
+      isRetryable: true,
+    },
   };
 }
 

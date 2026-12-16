@@ -114,12 +114,18 @@ test.describe("a hostile merchant page", () => {
       .map((entry) => (JSON.parse(entry.text) as { data?: { type?: string } }).data?.type);
     expect(windowTypes.length).toBeGreaterThan(0);
     expect(new Set(windowTypes)).toEqual(new Set(["frame.hello"]));
-    // Over ports the merchant realm sees the loader's own links. The only wallet messages on them are the two public ones: which wallets can
-    // pay (`wallet.ready`) and that a wallet payment started or ended (`wallet.flow`, no data). No sheet, authorization, click or enabled message.
+    // Over ports the merchant realm sees the loader's own links. The only wallet messages on them are the public ones: which wallets can
+    // pay (`wallet.ready`), that a wallet payment started or ended (`wallet.flow`, no data) and the element's own events (`wallet.click`, `wallet.cancel`, `wallet.approve`: a frame id and booleans). No sheet, authorization or enabled message.
     const portTypes = log
       .filter((entry) => entry.kind === "port.send" || entry.kind === "port.receive")
       .map((entry) => (JSON.parse(entry.text) as { type?: string }).type ?? "");
-    const publicWalletTypes = new Set(["wallet.ready", "wallet.flow"]);
+    const publicWalletTypes = new Set([
+      "wallet.ready",
+      "wallet.flow",
+      "wallet.click",
+      "wallet.cancel",
+      "wallet.approve",
+    ]);
     expect(
       portTypes.filter((type) => type.startsWith("wallet.") && !publicWalletTypes.has(type)),
     ).toEqual([]);

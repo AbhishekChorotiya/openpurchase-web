@@ -11,6 +11,8 @@ const threeDsInvokeModes = [
   "three-ds-invoke-challenge",
   // Negative: the ACS page posts poll_status itself.
   "three-ds-invoke-acs-poll",
+  // A wallet payment that is challenged after the sheet, with no merchant confirm() carrying it.
+  "wallet-three-ds",
 ];
 // Scenarios that reuse a recorded fixture and only differ in the confirm outcome.
 // The `sdk-config-*` ones change only what E2 (the SDK config) answers.

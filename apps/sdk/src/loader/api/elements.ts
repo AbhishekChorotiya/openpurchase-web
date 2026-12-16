@@ -1,5 +1,6 @@
 // Implements session.elements(): creates the elements, enforces the conflict rules and tears them down with the session.
 import {
+  type ConfirmResult,
   type AddressElement,
   type AddressElementChangeEvent,
   type AddressElementUpdateOptions,
@@ -41,6 +42,7 @@ export function createElements(deps: {
   createFrame: CreateElementFrame;
   presentation: PresentationStore;
   wallets: WalletsExtension;
+  resumeHold: (holdId: string) => Promise<ConfirmResult>;
 }): Elements & { destroy(): void; focusFrame(frameId: string): void } {
   const ring = createFocusRing();
   const slots = new Map<Slot, { destroy(): void }>();
@@ -113,6 +115,7 @@ export function createElements(deps: {
         presentation: deps.presentation,
         controllerId: deps.controllerId,
         createFrame: deps.createFrame,
+        resume: deps.resumeHold,
         onDestroyed: () => {
           slots.delete("expressCheckout");
         },

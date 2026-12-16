@@ -78,17 +78,17 @@ elements.create('expressCheckout', {
   order: ['apple_pay', 'google_pay', 'paypal'],
   buttons: { height: 48, type: 'buy', theme: 'auto' },
   collect: { email: true, shippingAddress: true },
-  shippingOptions: [...],
   confirmation: 'auto',
 });
 ```
 
 - **Layout:** a responsive grid. Buttons that don't fit go behind "More options". Unavailable wallets are omitted. `ready` fires with the list of available wallets, so merchants can hide an empty section.
 - **Contact collection:**
-  - The merchant `collect` option **or** the server flags (`collect_*_details_from_wallets`, `always_collect_*`) turn on the corresponding sheet fields.
-  - Contacts feed the form schema targets ([24 §6](./24-form-builder.md#6-prefill-and-visibility)), so required billing fields are satisfied by the wallet.
-- **Events** (names follow the W3C Payment Request API): `click`, `shippingaddresschange`, `shippingoptionchange`, `cancel`, `confirm` (only for `confirmation: 'manual'`). Each mutating event exposes `event.detail.updateWith(promise)`, mirroring `PaymentRequestUpdateEvent.updateWith()`.
-- **Manual confirmation:** the authorization is held for up to 60 s while the merchant does its own checks, then the merchant calls `session.confirm()`.
+  - The merchant `collect` option **or** the server flags (`collect_*_details_from_wallets`, `always_collect_*`) turn on the corresponding sheet fields. `collect` has `email`, `billingAddress` and `shippingAddress`; no phone (its format is unverified, doc 22).
+  - Contacts feed the form schema targets ([24 §6](./24-form-builder.md#6-prefill-and-visibility)), so required billing fields are satisfied by the wallet. Besides, what the merchant asked for with `collect` is written into the confirm even where the form does not list it: `email` to root `email`, `billingAddress` to `payment_method_data.billing` (address and name), `shippingAddress` to root `shipping` (address and name), because the backend accepts them on a client-authenticated confirm (checked in the backend source). The form wins any target it already writes (ADR-046); nothing is written for `customer_id`.
+  - `collect` and `confirmation` travel in the `frame.expect` request, so no sheet can be built before them; they go to the controller only, never to the wallet page (a compromised wallet origin cannot widen what is collected).
+- **Events:** `ready`, `click` (a notification), `cancel` (`reason: 'expired'` for a manual hold that ran out) and, for `confirmation: 'manual'` only, `approve`. The controller builds each event from its own state; the payload carries the wallet name and booleans, never a customer value, a token or a nonce. Session events: `confirmresult` (a payment that no merchant `confirm()` carries) and `error` (doc 07 §5.4).
+- **Manual confirmation:** the request has no `PAYMENT_AUTHORIZATION` intent, so Google's sheet closes at the shopper's approval and `loadPaymentData` resolves with the data; the wallet page sends it to the controller, which holds it in memory for at most 60 s (`HOLD_MS`; ours, unrelated to Google's 30 s, because the sheet is closed) and then tells the loader, which fires `approve` once the hold is registered. `event.confirm()` finishes exactly that approval (like `PaymentResponse.complete()`); a plain `session.confirm()` keeps its meaning and is refused with `flow_in_progress` while an approval is held, so a card click can never become a wallet charge. After 60 s nothing is charged and `cancel { reason: 'expired' }` fires. A second authorization during a hold is refused, and the wallet page keeps its button off (and ignores clicks) until the controller says the approval is over. Destroying the element or the session ends the hold; a later `confirm()` gets the retryable value. A manual payment shows a decline in the merchant's page: there is no in-sheet error. The 3DS after the sheet runs under the same gate as an auto payment (the controller's `wallet.flow` brackets it), with no merchant `confirm()` needed.
 - **Amount integrity:**
   - If a shipping change or merchant update changes the total, the merchant must update the payment on its server and call `session.refresh()` before authorization.
   - At authorization, the engine compares the sheet total with the payment amount (+ tax + shipping) and fails with `wallet_amount_mismatch` on a difference.

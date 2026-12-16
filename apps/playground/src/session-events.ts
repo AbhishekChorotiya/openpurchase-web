@@ -33,6 +33,12 @@ export const watchSession = (session: PaymentSession): void => {
     session.on("paymentmethodschange", () => {
       append("paymentmethodschange");
     }),
+    session.on("confirmresult", (result) => {
+      append(`confirmresult ${JSON.stringify(result)}`);
+    }),
+    session.on("error", (event) => {
+      append(`error ${JSON.stringify(event)}`);
+    }),
   ];
 };
 

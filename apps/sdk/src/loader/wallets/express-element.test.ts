@@ -1,6 +1,7 @@
 // Tests for the express checkout element: it announces itself, creates the express frame through the shared frame creator, sends options
 // and reads the height over link H, and relays `ready`. Nothing here ever holds a port to the wallet page or the controller.
 // @vitest-environment jsdom
+import type { ConfirmResult } from "@openpurchase/core/public";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createHostLink, createControllerLink } from "../../shared/host-link/links.js";
@@ -15,16 +16,33 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function setup(settings: { failFrame?: boolean } = {}) {
+function setup(settings: { failFrame?: boolean; options?: object } = {}) {
   const { port1, port2 } = new MessageChannel();
   const controller = createControllerLink(port1);
   const controllerEnd = createHostLink(port2);
-  const expects: { frameId: string; elementType: string }[] = [];
+  const expects: {
+    frameId: string;
+    elementType: string;
+    collect?: object;
+    confirmation?: string;
+  }[] = [];
   const gone: string[] = [];
-  controllerEnd.handle("frame.expect", ({ frameId, elementType }) => {
-    expects.push({ frameId, elementType });
+  const collects: unknown[] = [];
+  controllerEnd.handle("frame.expect", ({ frameId, elementType, collect, confirmation }) => {
+    expects.push({
+      frameId,
+      elementType,
+      ...(collect !== undefined && { collect }),
+      ...(confirmation !== undefined && { confirmation }),
+    });
     return {};
   });
+  controllerEnd.on("wallet.collect", (event) => {
+    collects.push(event);
+  });
+  const resumeHold = vi.fn<(holdId: string) => Promise<ConfirmResult>>(() =>
+    Promise.reject(new Error("unused")),
+  );
   controllerEnd.on("frame.gone", ({ frameId }) => {
     gone.push(frameId);
   });
@@ -65,9 +83,10 @@ function setup(settings: { failFrame?: boolean } = {}) {
       controllerId: `ctl_${"0".repeat(16)}`,
       createFrame,
       presentation: createPresentationStore({ requestedLocale: "en" }),
+      resume: resumeHold,
       onDestroyed: destroyed,
     },
-    {},
+    settings.options ?? {},
   );
   const target = document.createElement("div");
   document.body.append(target);
@@ -91,6 +110,8 @@ function setup(settings: { failFrame?: boolean } = {}) {
     blur,
     destroyed,
     controllerEnd,
+    collects,
+    resumeHold,
   };
 }
 
@@ -163,6 +184,91 @@ describe("createExpressElement", () => {
       expect(ready).toHaveBeenCalledOnce();
     });
     expect(ready).toHaveBeenCalledWith({ wallets: ["google_pay"] });
+  });
+
+  it("announces collect and confirmation with the frame, never to the wallet page, and sends a later collect to the controller", async () => {
+    const { element, target, expects, options, collects } = setup({
+      options: { collect: { email: true }, confirmation: "manual", buttons: { height: 44 } },
+    });
+    element.mount(target);
+    await vi.waitFor(() => {
+      expect(options).toHaveLength(1);
+    });
+    expect(expects[0]).toMatchObject({ collect: { email: true }, confirmation: "manual" });
+    expect(options).toEqual([{ buttons: { height: 44 } }]);
+    element.update({ collect: { shippingAddress: true } });
+    element.update({ collect: undefined });
+    await vi.waitFor(() => {
+      expect(collects).toHaveLength(2);
+    });
+    expect(collects).toEqual([
+      { frameId: expects[0]?.frameId, collect: { shippingAddress: true } },
+      { frameId: expects[0]?.frameId, collect: {} },
+    ]);
+    expect(() => {
+      element.update({ confirmation: "auto" } as never);
+    }).toThrow(expect.objectContaining({ code: "invalid_option" }) as Error);
+  });
+
+  it("emits click, cancel and approve for its own frame only, and confirm() resumes exactly its hold", async () => {
+    const { element, target, expects, controllerEnd, frames, resumeHold } = setup();
+    const click = vi.fn();
+    const cancel = vi.fn();
+    const approve = vi.fn();
+    element.on("click", click);
+    element.on("cancel", cancel);
+    element.on("approve", approve);
+    element.mount(target);
+    await vi.waitFor(() => {
+      expect(frames).toHaveLength(1);
+    });
+    const frameId = expects[0]?.frameId ?? "";
+    const other = `el_${"0".repeat(16)}`;
+    const requested = { email: true, phone: false, billingAddress: false, shippingAddress: false };
+    controllerEnd.emit("wallet.click", { frameId: other });
+    controllerEnd.emit("wallet.cancel", { frameId: other });
+    controllerEnd.emit("wallet.approve", { frameId: other, holdId: "hold_9", requested });
+    controllerEnd.emit("wallet.click", { frameId });
+    controllerEnd.emit("wallet.cancel", { frameId, reason: "expired" });
+    controllerEnd.emit("wallet.approve", { frameId, holdId: "hold_1", requested });
+    await vi.waitFor(() => {
+      expect(approve).toHaveBeenCalledOnce();
+    });
+    expect(click).toHaveBeenCalledExactlyOnceWith({ wallet: "google_pay" });
+    expect(cancel).toHaveBeenCalledExactlyOnceWith({ wallet: "google_pay", reason: "expired" });
+    const event = approve.mock.calls[0]?.[0] as { confirm(): Promise<unknown> };
+    // The event carries the wallet, the booleans and confirm(): no hold id and no value.
+    expect(Object.keys(event).sort()).toEqual(["confirm", "requested", "wallet"]);
+    const done: ConfirmResult = {
+      status: "succeeded",
+      payment: { id: "pay_1", status: "succeeded", amount: 100, kind: "payment" },
+    };
+    resumeHold.mockResolvedValueOnce(done);
+    await expect(event.confirm()).resolves.toEqual(done);
+    expect(resumeHold).toHaveBeenCalledExactlyOnceWith("hold_1");
+  });
+
+  it("a throwing listener does not stop the others", async () => {
+    const { element, target, expects, controllerEnd, frames } = setup();
+    const second = vi.fn();
+    const report = vi.fn();
+    vi.stubGlobal("reportError", report);
+    cleanups.push(() => {
+      vi.unstubAllGlobals();
+    });
+    element.on("click", () => {
+      throw new Error("merchant bug");
+    });
+    element.on("click", second);
+    element.mount(target);
+    await vi.waitFor(() => {
+      expect(frames).toHaveLength(1);
+    });
+    controllerEnd.emit("wallet.click", { frameId: expects[0]?.frameId ?? "" });
+    await vi.waitFor(() => {
+      expect(second).toHaveBeenCalledOnce();
+    });
+    expect(report).toHaveBeenCalledOnce();
   });
 
   it("stays empty and reports no wallets when the frame cannot be created", async () => {

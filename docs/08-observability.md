@@ -86,6 +86,8 @@ interface TelemetryCatalog {
   'poll.completed':                   { kind: string; attempts: number; outcome: string };
   'wallet.availability':              { 'openpurchase.wallet.type': string; available: boolean; reason?: string };
   'wallet.sheet.opened' | 'wallet.sheet.cancelled' | 'wallet.sheet.authorized': { 'openpurchase.wallet.type': string };
+  'wallet.hold.started' | 'wallet.hold.expired':           { 'openpurchase.wallet.type': string };
+  'wallet.hold.resumed':              { 'openpurchase.wallet.type': string; duration_ms: number };
   'wallet.session_tokens.requested':  { wallet_count: number; call_count: number };
   'wallet.entry.selected':            { 'openpurchase.wallet.type': string; candidates: number };
   'wallet.script.load_failed':        { 'openpurchase.wallet.type': string };

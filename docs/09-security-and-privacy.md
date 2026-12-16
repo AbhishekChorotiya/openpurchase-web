@@ -12,7 +12,7 @@ Security is the top priority. The code is open source, so we assume attackers re
 | 3DS `creq`, ACS payloads | **Sensitive** | Overlay / controller |
 | Billing, shipping, email, phone, documents, IBAN, VPA, server prefill | **PII** | Elements and controller. Wallet shipping and contact data goes to the merchant on purpose (they need it for fulfilment). |
 | Payment id, status, brand, last4, amount | **Public** | Anywhere, including telemetry |
-| Which wallets can pay on this device (`ready { wallets }` of the express checkout element; in step 2d also the `confirm.has.*` booleans, derived from the sheet flags and not from what the customer entered) | **Public, per customer** | The merchant page by design (ADR-048). It tells the page that this device has Google Pay, the same as Stripe's express checkout element does. Never a value, a token or a contact |
+| Which wallets can pay on this device (`ready { wallets }` of the express checkout element; the `approve` event's `requested` booleans (what the sheet asked for), derived from the sheet flags and not from what the customer entered) | **Public, per customer** | The merchant page by design (ADR-048). It tells the page that this device has Google Pay, the same as Stripe's express checkout element does. Never a value, a token or a contact |
 
 ## 2. Threat model (STRIDE, abridged)
 

@@ -2,7 +2,7 @@
 // decide (availability, request, total, completion); this file only makes the vendor calls and relays what happens.
 import type * as z from "zod/mini";
 
-import type { expressOptionsSchema } from "../../shared/protocol/messages/express-options.js";
+import type { walletPageOptionsSchema } from "../../shared/protocol/messages/express-options.js";
 import {
   authorizationSchema,
   type SheetRequest,
@@ -25,7 +25,7 @@ const hostError = (message: string): WalletCompletion => ({
   error: { intent: "PAYMENT_AUTHORIZATION", reason: "OTHER_ERROR", message },
 });
 
-type Options = z.output<typeof expressOptionsSchema>;
+type Options = z.output<typeof walletPageOptionsSchema>;
 interface Sheet {
   readonly id: string;
   readonly environment: "TEST" | "PRODUCTION";
@@ -65,7 +65,7 @@ export function mountGooglePay({
   let isReady = false;
   // The payment methods Google's `isReadyToPay` answered for; the button must show the same ones.
   let allowedMethods: readonly unknown[] = [];
-  // Google's sheet is open: a second click would open a second one.
+  // Google's sheet is open, or a manual approval is held: a second click would open a second sheet or a second approval.
   let isOpen = false;
   // The vendor script did not load; it is not tried again for the life of the host.
   let isScriptFailed = false;
@@ -105,6 +105,11 @@ export function mountGooglePay({
     announced = { wallets: isShown, height: visibleHeight };
   };
 
+  const release = (): void => {
+    isOpen = false;
+    slot.toggleAttribute("inert", false);
+  };
+
   // SECURITY: runs inside Google's click handler, so `loadPaymentData` is called before anything else: no await, no timer, no link round trip.
   function onClick(): void {
     const current = sheet;
@@ -124,8 +129,17 @@ export function mountGooglePay({
     isOpen = true;
     controller.emit("wallet.click", { wallet: WALLET });
     payment.then(
-      () => {
-        isOpen = false;
+      (data) => {
+        if (current.request.callbackIntents.length > 0) {
+          isOpen = false;
+          return;
+        }
+        // Manual confirmation: the sheet is closed and the token goes to the controller, which holds it. The button stays off
+        // until the controller reports the approval over, unless the hold was never made.
+        slot.toggleAttribute("inert", true);
+        void onPaymentAuthorized(data).then((reply) => {
+          if (reply.transactionState === "ERROR") release();
+        });
       },
       (error: unknown) => {
         isOpen = false;
@@ -172,7 +186,10 @@ export function mountGooglePay({
     if (api !== undefined) {
       client = new api.PaymentsClient({
         environment: next.environment,
-        paymentDataCallbacks: { onPaymentAuthorized },
+        // The mode is fixed at creation, so the first sheet decides it: no callback intent means manual confirmation.
+        ...(next.request.callbackIntents.length > 0 && {
+          paymentDataCallbacks: { onPaymentAuthorized },
+        }),
       });
       allowedMethods = next.request.allowedPaymentMethods;
       try {
@@ -213,6 +230,7 @@ export function mountGooglePay({
   controller.on("wallet.stale", () => {
     sheet = undefined;
   });
+  controller.on("wallet.released", release);
   controller.on("wallet.unavailable", () => {
     generation += 1;
     sheet = undefined;

@@ -79,6 +79,9 @@
               <option value="wallet-shipping">
                 wallet-shipping (fixed shipping cost, Google Pay collects the address)
               </option>
+              <option value="wallet-three-ds">
+                wallet-three-ds (3DS challenge after the sheet)
+              </option>
               <option value="wallet-surcharge">
                 wallet-surcharge (a surcharge the wallet sheet cannot show)
               </option>
@@ -162,6 +165,16 @@
           <label>
             <input type="checkbox" id="express-toggle" />
             Also show the express checkout element
+          </label>
+        </p>
+        <p>
+          <label>
+            Express checkout options (JSON)
+            <input
+              type="text"
+              id="express-options"
+              placeholder='{"confirmation":"manual","collect":{"email":true}}'
+            />
           </label>
         </p>
         <p>
@@ -255,6 +268,10 @@
           <h3>Express checkout</h3>
           <div id="express"></div>
           <pre id="express-events" aria-live="polite"></pre>
+          <p>
+            <button type="button" id="express-confirm">approve event: confirm()</button>
+          </p>
+          <pre id="express-confirm-result" aria-live="polite"></pre>
         </section>
         <div id="payment-block" hidden>
           <div id="payment"></div>

@@ -168,12 +168,38 @@ export type ElementUpdateOptions<T> = {
 };
 
 // @public
+export interface ExpressCheckoutApproveEvent {
+    confirm(): Promise<ConfirmResult>;
+    readonly requested: {
+        readonly email: boolean;
+        readonly phone: boolean;
+        readonly billingAddress: boolean;
+        readonly shippingAddress: boolean;
+    };
+    readonly wallet: WalletType;
+}
+
+// @public
+export interface ExpressCheckoutCancelEvent {
+    readonly reason?: "expired";
+    readonly wallet: WalletType;
+}
+
+// @public
+export interface ExpressCheckoutClickEvent {
+    readonly wallet: WalletType;
+}
+
+// @public
 export interface ExpressCheckoutElement {
     blur(): void;
     destroy(): void;
     focus(): void;
     mount(target: string | MountTarget): void;
     on(type: "ready", listener: (event: ExpressCheckoutReadyEvent) => void): () => void;
+    on(type: "click", listener: (event: ExpressCheckoutClickEvent) => void): () => void;
+    on(type: "cancel", listener: (event: ExpressCheckoutCancelEvent) => void): () => void;
+    on(type: "approve", listener: (event: ExpressCheckoutApproveEvent) => void): () => void;
     unmount(): void;
     update(options: ExpressCheckoutUpdateOptions): void;
 }
@@ -185,6 +211,12 @@ export interface ExpressCheckoutElementOptions {
         readonly type?: "plain" | "buy" | "pay" | "checkout";
         readonly theme?: "auto" | "dark" | "light";
     };
+    readonly collect?: {
+        readonly email?: boolean;
+        readonly billingAddress?: boolean;
+        readonly shippingAddress?: boolean;
+    };
+    readonly confirmation?: "auto" | "manual";
     readonly order?: readonly WalletType[];
     readonly wallets?: Partial<Record<WalletType, "show" | "hide">>;
 }
@@ -195,7 +227,7 @@ export interface ExpressCheckoutReadyEvent {
 }
 
 // @public
-export type ExpressCheckoutUpdateOptions = ElementUpdateOptions<ExpressCheckoutElementOptions>;
+export type ExpressCheckoutUpdateOptions = ElementUpdateOptions<Omit<ExpressCheckoutElementOptions, "confirmation">>;
 
 // @public
 export type FieldId = string;
@@ -476,6 +508,8 @@ export interface PaymentSession {
     on(type: "paymentmethodschange", listener: (change: PaymentMethodsChange) => void): () => void;
     on(type: "statuschange", listener: (change: PaymentStatusChange) => void): () => void;
     on(type: "expire", listener: () => void): () => void;
+    on(type: "confirmresult", listener: (result: ConfirmResult) => void): () => void;
+    on(type: "error", listener: (event: PaymentSessionErrorEvent) => void): () => void;
     readonly payment: PaymentSummary;
     readonly paymentMethods: readonly AvailablePaymentMethod[];
     refresh(options?: {
@@ -487,6 +521,11 @@ export interface PaymentSession {
     readonly state: SessionState;
     subscribe(listener: () => void): () => void;
     validateForm(paymentMethodType: PaymentMethodType, values: FormValues, options?: Pick<GetFormSchemaOptions, "savedPaymentMethodId">): Promise<FormErrors>;
+}
+
+// @public
+export interface PaymentSessionErrorEvent {
+    readonly error: OpError;
 }
 
 // @public

@@ -17,6 +17,7 @@ import { createFormValidateHandler } from "./handlers/form-validate.js";
 import { createPaymentRetrieveHandler } from "./handlers/payment-retrieve.js";
 import { createSessionConfirmHandler } from "./handlers/session-confirm.js";
 import { createSessionInitHandler } from "./handlers/session-init.js";
+import { requireEngine } from "./handlers/require-engine.js";
 import { createSessionRefreshHandler } from "./handlers/session-refresh.js";
 import { createErrorMessages } from "./messages/error-messages.js";
 import { createFormLabels } from "./messages/form-labels.js";
@@ -139,10 +140,15 @@ function startController(boot: FrameBootParams): void {
       return {};
     });
 
-    host.handle("frame.expect", ({ frameId, elementType, isSavedCvc }) => {
+    host.handle("frame.expect", ({ frameId, elementType, isSavedCvc, collect, confirmation }) => {
       if (elementType === "address") registry.expectForm(frameId);
-      else if (elementType === "expressCheckout") registry.expectWallet(frameId);
-      else if (elementType === "payment") registry.expectPayment(frameId);
+      else if (elementType === "expressCheckout") {
+        registry.expectWallet(frameId);
+        walletLinks?.expect(frameId, {
+          ...(collect !== undefined && { collect }),
+          ...(confirmation !== undefined && { confirmation }),
+        });
+      } else if (elementType === "payment") registry.expectPayment(frameId);
       else registry.expect(frameId, { type: elementType, isSavedCvc });
       return {};
     });
@@ -153,6 +159,7 @@ function startController(boot: FrameBootParams): void {
       host,
       engineHolder,
       labels: () => sheetLabels,
+      messages: (code) => errorMessages(code),
       logger,
       reportRejection,
     });
@@ -177,6 +184,13 @@ function startController(boot: FrameBootParams): void {
       }),
     );
 
+    // A value in every case: a hold that ended or was used answers `requires_payment_method`.
+    host.handle("wallet.resume", ({ holdId }) =>
+      requireEngine(engineHolder.get, "wallet.resume").wallets.resume(holdId, {}),
+    );
+    host.on("wallet.collect", ({ frameId, collect }) => {
+      walletLinks?.collect(frameId, collect);
+    });
     host.handle("session.refresh", createSessionRefreshHandler(engineHolder.get));
     host.handle(
       "form.schema",
