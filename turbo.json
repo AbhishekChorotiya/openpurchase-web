@@ -7,6 +7,7 @@
       "outputs": ["dist/**", "dist-wallet/**"]
     },
     "dev": {
+      "env": ["OP_*"],
       "dependsOn": ["^build"],
       "cache": false,
       "persistent": true

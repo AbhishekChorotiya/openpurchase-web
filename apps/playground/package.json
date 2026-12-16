@@ -7,6 +7,7 @@
   "scripts": {
     "build": "vite build",
     "dev": "node server/server.ts",
+    "dev:https": "node ../../scripts/dev-https.js node server/server.ts",
     "start": "node server/server.ts --prod",
     "capture": "node server/capture.ts",
     "typecheck": "tsc -p tsconfig.json && tsc -p server",

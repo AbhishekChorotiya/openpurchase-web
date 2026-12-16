@@ -10,6 +10,7 @@
     "build:release": "pnpm build:release:wallet && vite build --config vite.frames.config.js --mode production && vite build --config vite.loader.config.js --mode production",
     "build:release:wallet": "vite build --config vite.wallet.config.js --mode production",
     "dev": "node scripts/dev.js",
+    "dev:https": "node ../../scripts/dev-https.js node scripts/dev.js",
     "dev:sdk": "node scripts/dev.js sdk",
     "dev:wallet": "node scripts/dev.js wallet",
     "typecheck": "tsc -p tsconfig.json",

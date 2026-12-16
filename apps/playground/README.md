@@ -5,11 +5,31 @@ SDK at `http://localhost:9050`, on purpose). The wallet pages of the express che
 origin, `http://127.0.0.1:9051` (another site, like the separate domain they have in a release).
 
 ```sh
+pnpm dev:https                         # repo root: the same three servers over HTTPS (see "HTTPS mode")
 pnpm dev                               # repo root: the SDK origin (:9050), the wallet origin (127.0.0.1:9051) and the playground
 pnpm dev:wallet                        # repo root: only the wallet origin, when the other two run elsewhere
 pnpm --filter @repo/playground build   # then `start` serves the built page
 pnpm --filter @repo/playground start
 ```
+
+## HTTPS mode (Apple Pay)
+
+Apple Pay needs every frame in the chain on HTTPS, so `pnpm dev:https` serves the playground
+(`https://localhost:5252`), the SDK (`https://localhost:9050`) and the wallet pages (`https://localhost:9051`)
+over TLS. It is the same dev code as `pnpm dev`, configured by `OP_SDK_ORIGIN`, `OP_WALLET_ORIGIN`,
+`OP_PLAYGROUND_ORIGIN`, `OP_TLS_CERT_FILE` and `OP_TLS_KEY_FILE` (set by `scripts/dev-https.js`). Create the
+certificate once in the repo root (mkcert's root CA must be installed); `.certs/` is gitignored:
+
+```sh
+mkcert -install && mkcert -cert-file .certs/localhost.pem -key-file .certs/localhost-key.pem localhost 127.0.0.1 ::1
+pnpm dev:https
+```
+
+The two cert paths can be overridden with `OP_TLS_CERT_FILE` and `OP_TLS_KEY_FILE`. Safari: open
+`https://localhost:5252` (not 127.0.0.1). In this mode the wallet origin is `localhost:9051`, the same site as the
+SDK (still another origin); a release uses a separate domain. Merchant validation against Apple fails locally;
+that is expected and the frames still load. Per-app: `pnpm --filter @repo/playground dev:https`, `pnpm --filter @openpurchase/sdk dev:https`.
+Plain `pnpm dev` and the e2e run stay on HTTP.
 
 The page has three steps: **create a payment**, **start the SDK session** with it, then **pay**. After
 the session starts the card element is mounted in `#card`; its `change` events (completeness, brand,

@@ -91,7 +91,13 @@ describe("pageHeaders", () => {
       "base-uri": ["'none'"],
       "object-src": ["'none'"],
       "form-action": ["'none'"],
-      "frame-ancestors": ["https:", "http://localhost:*", "http://127.0.0.1:*"],
+      "frame-ancestors": [
+        "https:",
+        "http://localhost:*",
+        "http://127.0.0.1:*",
+        "https://localhost:*",
+        "https://127.0.0.1:*",
+      ],
     });
   });
 
@@ -118,6 +124,7 @@ describe("pageHeaders", () => {
       __OP_ALLOW_LOCAL_API__: "false",
     };
     expect(csp("element.html")).toContain("http://localhost:*");
+    expect(parse(csp("element.html"))["connect-src"]).toContain("https://localhost:*");
     expect(pageHeaders(release)["element.html"].headers["Content-Security-Policy"]).not.toContain(
       "localhost",
     );

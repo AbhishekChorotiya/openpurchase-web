@@ -1,6 +1,6 @@
 // Dev servers, each a unit of its own, as they are in a release (doc 19 §4): `sdk` rebuilds openpurchase.js and the frames and serves dist/ at /v<version>/ on the SDK origin (port 9050);
-// `wallet` rebuilds the wallet pages and serves dist-wallet/ on the wallet origin (127.0.0.1:9051, another site). No argument runs both.
-import { rmSync } from "node:fs";
+// `wallet` rebuilds the wallet pages and serves dist-wallet/ on the wallet origin (127.0.0.1:9051, another site; localhost:9051 in HTTPS mode). No argument runs both.
+import { readFileSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { build, preview } from "vite";
@@ -9,6 +9,12 @@ import { sdkDefines } from "../build-config.js";
 import { pageHeaders, SDK_SITE, WALLET_SITE } from "../headers/page-headers.js";
 
 const mode = "development";
+// HTTPS dev mode (`pnpm dev:https`): the same servers over TLS, from the cert and key the wrapper script points at.
+const { OP_TLS_CERT_FILE, OP_TLS_KEY_FILE } = process.env;
+const https =
+  OP_TLS_CERT_FILE && OP_TLS_KEY_FILE
+    ? { cert: readFileSync(OP_TLS_CERT_FILE), key: readFileSync(OP_TLS_KEY_FILE) }
+    : undefined;
 const units = process.argv[2] === undefined ? ["sdk", "wallet"] : [process.argv[2]];
 if (!units.every((unit) => unit === "sdk" || unit === "wallet"))
   throw new Error("usage: node scripts/dev.js [sdk|wallet]");
@@ -51,6 +57,7 @@ const dev = {
         configFile: "vite.loader.config.js",
         mode,
         plugins: [pageHeadersPlugin(SDK_SITE)],
+        preview: { https },
       }),
     };
   },
@@ -65,7 +72,7 @@ const dev = {
         configFile: "vite.wallet.config.js",
         mode,
         plugins: [pageHeadersPlugin(WALLET_SITE)],
-        preview: { host: origin.hostname, port: Number(origin.port) },
+        preview: { host: origin.hostname, port: Number(origin.port), https },
       }),
     };
   },

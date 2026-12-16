@@ -1,11 +1,15 @@
 // The playground's merchant server: serves the page, the mock backend, and the /api/* merchant routes.
 // SECURITY: secret keys stay in this process; the page only gets publishable keys.
+import { readFileSync } from "node:fs";
+import { createServer as createHttpServer } from "node:http";
+import { createServer as createHttpsServer } from "node:https";
 import { fileURLToPath } from "node:url";
 
 import express from "express";
 import { createServer } from "vite";
 
 import type { Body } from "./mock-backend.ts";
+import { PLAYGROUND_ORIGIN } from "./playground-constants.ts";
 import {
   MOCK_PROFILE_ID,
   MOCK_PUBLISHABLE_KEY,
@@ -42,8 +46,18 @@ const seedCard = {
   card_cvc: "123",
 };
 
-const port = 5252;
-const origin = `http://localhost:${port}`;
+const origin = PLAYGROUND_ORIGIN;
+const port = Number(new URL(origin).port);
+// HTTPS dev mode (`pnpm dev:https`): the same app served over TLS from the cert and key the wrapper script points at.
+const { OP_TLS_CERT_FILE, OP_TLS_KEY_FILE } = process.env;
+const createAppServer =
+  OP_TLS_CERT_FILE && OP_TLS_KEY_FILE
+    ? (handler: express.Express) =>
+        createHttpsServer(
+          { cert: readFileSync(OP_TLS_CERT_FILE), key: readFileSync(OP_TLS_KEY_FILE) },
+          handler,
+        )
+    : (handler: express.Express) => createHttpServer(handler);
 const root = fileURLToPath(new URL("..", import.meta.url));
 
 try {
@@ -131,6 +145,7 @@ async function countSavedCards(backend: Backend): Promise<number> {
 }
 
 const app = express();
+const server = createAppServer(app);
 
 app.get("/api/backends", (req, res) => {
   const list = [...backends].map(([name, backend]) => [
@@ -205,13 +220,14 @@ app.use(mockBackend());
 if (process.argv.includes("--prod")) {
   app.use(express.static(fileURLToPath(new URL("../dist", import.meta.url))));
 } else {
-  const vite = await createServer({ root, server: { middlewareMode: true } });
+  // HMR rides the app server, so it is wss:// when the page is https.
+  const vite = await createServer({ root, server: { middlewareMode: true, ws: { server } } });
   app.use(vite.middlewares);
 }
 
 // The mock ACS and 3DS method pages are served from this loopback host: another origin than `localhost`.
-app.listen(port, "127.0.0.1");
-app.listen(port, "localhost", () => {
+createAppServer(app).listen(port, "127.0.0.1");
+server.listen(port, "localhost", () => {
   const names = [...backends.keys()].join(", ");
   console.log(`playground: ${origin} (backends: ${names})`);
 });

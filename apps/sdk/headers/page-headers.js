@@ -12,9 +12,9 @@ export function pageHeaders(defines) {
   const fontOrigins = JSON.parse(defines.__OP_FONT_ORIGINS__);
   const apiOrigins = Object.values(JSON.parse(defines.__OP_API_ORIGINS__));
   const telemetry = JSON.parse(defines.__OP_TELEMETRY_ENDPOINT__);
-  // Only development builds accept a local `apiBaseUrl` (the playground mock backend).
+  // Only development builds accept a local `apiBaseUrl` (the playground mock backend), over http or the HTTPS dev mode.
   const local = JSON.parse(defines.__OP_ALLOW_LOCAL_API__)
-    ? ["http://localhost:*", "http://127.0.0.1:*"]
+    ? ["http://localhost:*", "http://127.0.0.1:*", "https://localhost:*", "https://127.0.0.1:*"]
     : [];
 
   const common = {

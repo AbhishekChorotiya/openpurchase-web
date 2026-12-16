@@ -11,7 +11,7 @@ export function isAllowedApiOrigin(value: string): boolean {
   if (Object.values(__OP_API_ORIGINS__).includes(url.origin)) return true;
   return (
     __OP_ALLOW_LOCAL_API__ &&
-    url.protocol === "http:" &&
+    (url.protocol === "http:" || url.protocol === "https:") &&
     (url.hostname === "localhost" || url.hostname === "127.0.0.1")
   );
 }

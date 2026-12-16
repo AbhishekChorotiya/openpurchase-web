@@ -45,6 +45,17 @@ describe("OP_WALLET_ORIGIN", () => {
     expect(release({ OP_WALLET_ORIGIN: "http://wallet.example" })).toThrow(/https/);
   });
 
+  it("accepts the HTTPS dev pair on localhost, still as two origins", () => {
+    const local = {
+      OP_SDK_ORIGIN: "https://localhost:9050",
+      OP_WALLET_ORIGIN: "https://localhost:9051",
+    };
+    expect(JSON.parse(release(local)().__OP_WALLET_ORIGIN__)).toBe("https://localhost:9051");
+    expect(release({ ...local, OP_WALLET_ORIGIN: "https://localhost:9050" })).toThrow(
+      /different origin/,
+    );
+  });
+
   it("must differ from the SDK origin", () => {
     expect(release({ OP_WALLET_ORIGIN: "https://sdk.example" })).toThrow(/different origin/);
   });

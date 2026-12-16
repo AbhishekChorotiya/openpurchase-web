@@ -9,6 +9,7 @@ describe("isAllowedApiOrigin", () => {
     "https://sandbox.hyperswitch.io/",
     "http://localhost:9000",
     "http://127.0.0.1:1234",
+    "https://localhost:5252",
   ])("allows %s", (value) => {
     expect(isAllowedApiOrigin(value)).toBe(true);
   });
