@@ -3,8 +3,8 @@ import { boundaries, createConfig, reactConfig } from "@repo/eslint-config";
 import reactHooks from "eslint-plugin-react-hooks";
 
 export default [
-  // Storybook's build output.
-  { ignores: ["storybook-static/"] },
+  // Build output: Storybook's and the wallet pages' (the shared preset ignores `dist/` only).
+  { ignores: ["storybook-static/", "dist-wallet/"] },
   ...createConfig({ tsconfigRootDir: import.meta.dirname }),
   {
     files: ["src/**/*.{ts,tsx}"],
@@ -22,9 +22,26 @@ export default [
     },
   },
   {
-    // The wallet host shares the merchant page's realm: it gets the page only through the shadow root it is given, and the
-    // session only through its links. Core's engine and the data layers stay out of its bundle.
-    files: ["src/wallet-host/**/*.ts"],
+    // The wallet pages run vendor scripts on their own origin and reach the session only through their links; core's engine
+    // and the data layers stay out of their bundle.
+    files: ["src/wallet-page/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@openpurchase/core/{api,session,domain,forms,telemetry,ports}"],
+              message: "The wallet page bundle holds no engine code.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // The vendor runtime gets its window and its links from the page runtime and touches nothing else of the page.
+    files: ["src/wallet-page/google/**/*.ts"],
     rules: {
       "no-restricted-globals": [
         "error",
@@ -44,19 +61,8 @@ export default [
           "WebSocket",
         ].map((name) => ({
           name,
-          message: "The wallet host reaches the page only through its container and its links.",
+          message: "The vendor runtime reaches the page only through its window and its links.",
         })),
-      ],
-      "no-restricted-imports": [
-        "error",
-        {
-          patterns: [
-            {
-              group: ["@openpurchase/core/{api,session,domain,forms,telemetry,ports}"],
-              message: "The wallet host bundle holds no engine code.",
-            },
-          ],
-        },
       ],
     },
   },
@@ -78,8 +84,9 @@ export default [
       // Everything the loader needs for wallets, behind one install function; it may use loader types, the loader never imports it.
       loaderWallets: "src/loader/wallets",
       loader: "src/loader",
-      // The wallet host build (`wallet-host.js`): runs on the merchant page, apart from the loader and every frame.
-      walletHost: "src/wallet-host",
+      // The express frame (SDK origin, nests the wallet page) and the wallet pages (wallet origin, vendor code): neither imports the other or any frame runtime.
+      express: "src/express",
+      walletPage: "src/wallet-page",
       controller: "src/controller",
       element: "src/element",
       overlay: "src/overlay",
@@ -108,7 +115,8 @@ export default [
       loaderEntry: ["loader", "loaderWallets", "shared", "hostLink", "locales"],
       loaderWallets: ["loader", "shared", "hostLink", "locales"],
       loader: ["shared", "hostLink", "locales"],
-      walletHost: ["shared"],
+      express: ["shared"],
+      walletPage: ["shared"],
       controller: ["shared", "hostLink"],
       hostLink: ["shared"],
       element: ["shared", "cardInputs", "frame", "ui", "theme", "i18n", "a11y"],

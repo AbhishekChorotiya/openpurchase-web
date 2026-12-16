@@ -1,4 +1,4 @@
-// Google Pay in the wallet host: the vendor script, the button and the sheet. The controller decides everything it can
+// Google Pay on its wallet page: the vendor script, the button and the sheet. The controller decides everything it can
 // decide (availability, request, total, completion); this file only makes the vendor calls and relays what happens.
 import type * as z from "zod/mini";
 
@@ -9,10 +9,8 @@ import {
   type WalletCompletion,
 } from "../../shared/protocol/messages/controller-wallet.js";
 import { RpcError } from "../../shared/protocol/rpc-channel.js";
-import type {
-  createControllerWalletLink,
-  createWalletHostLink,
-} from "../../shared/protocol/wallet-links.js";
+import type { createWalletHostLink } from "../../shared/protocol/host-wallet-links.js";
+import type { createControllerWalletLink } from "../../shared/protocol/wallet-links.js";
 import { isRecord, isStyleViolation, type PaymentsClient } from "./google-api.js";
 import { loadGooglePay } from "./load-script.js";
 
@@ -42,20 +40,16 @@ const statusCodeOf = (error: unknown): unknown =>
 
 export function mountGooglePay({
   win,
-  root,
   wrapper,
   controller,
   host,
-  nonce,
   locale,
 }: {
   /** The window of the container's document, the only door to the page's globals. */
   win: Window;
-  root: ShadowRoot;
   wrapper: HTMLElement;
   controller: ReturnType<typeof createControllerWalletLink>;
   host: ReturnType<typeof createWalletHostLink>;
-  nonce: string | undefined;
   locale: string;
 }): { destroy(): void } {
   const abort = new AbortController();
@@ -93,7 +87,7 @@ export function mountGooglePay({
       const { type, theme = "auto" } = options.buttons ?? {};
       button = client.createButton({
         onClick,
-        buttonRootNode: root,
+        buttonRootNode: win.document,
         buttonSizeMode: "fill",
         allowedPaymentMethods: allowedMethods,
         buttonLocale: locale.split("-")[0] ?? "en",
@@ -167,7 +161,7 @@ export function mountGooglePay({
     // Only the cached request changed.
     if (isReady || isStyleBlocked || isScriptFailed) return;
     const mine = ++generation;
-    scriptLoad ??= loadGooglePay(win, { nonce, signal: abort.signal });
+    scriptLoad ??= loadGooglePay(win, { signal: abort.signal });
     const api = await scriptLoad;
     if (api === undefined) {
       isScriptFailed = true;
@@ -178,7 +172,6 @@ export function mountGooglePay({
     if (api !== undefined) {
       client = new api.PaymentsClient({
         environment: next.environment,
-        ...(nonce !== undefined && { nonce }),
         paymentDataCallbacks: { onPaymentAuthorized },
       });
       allowedMethods = next.request.allowedPaymentMethods;
@@ -198,8 +191,9 @@ export function mountGooglePay({
     render();
   }
 
-  // The violation is reported after `createButton` returns, from the style element in the root; it bubbles to it.
-  root.addEventListener(
+  // The violation is reported after `createButton` returns, from the style element in the document; it bubbles to it.
+  // The page's header allows inline styles, so this only guards against a header regression (doc 12).
+  win.document.addEventListener(
     "securitypolicyviolation",
     (event) => {
       if (!isStyleViolation(event) || button === undefined) return;

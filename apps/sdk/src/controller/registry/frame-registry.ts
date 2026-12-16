@@ -1,5 +1,5 @@
 // Registry of the frames the host announced: kind, type and saved-cvc flag come from `frame.expect` only.
-// One registry for card frames, the address (form) frame, the payment frame and the express checkout wallet host (no iframe), so one frame id has one answer.
+// One registry for card frames, the address (form) frame, the payment frame and the express checkout wallet page (announced as the express frame), so one frame id has one answer.
 // `payment` is a kind like `form`, not a `CardFieldType`: the public element types stay as they are.
 import type { CardFieldType } from "@openpurchase/core/public";
 
@@ -33,7 +33,7 @@ type Entry =
   // `claimed`: the field ids the address frame rendered in its last projection.
   | { readonly kind: "form"; link?: FormSiblingLink; claimed: ReadonlySet<string> }
   | { readonly kind: "payment"; link?: PaymentSiblingLink }
-  // The express checkout element's wallet host: it has no iframe and links once, over a port the loader hands the controller.
+  // The express checkout element's wallet page: it links once, over a port the express frame makes and hands to the wallet page.
   | { readonly kind: "wallet"; link?: WalletSiblingLink };
 
 export interface FrameRegistry {

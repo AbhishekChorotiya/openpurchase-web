@@ -1,4 +1,4 @@
-// What differs between the card element frame, the address (form) frame and the payment frame, plus the frameless wallet kind, so one lifecycle in field-element.ts drives them.
+// What differs between the card element frame, the address (form) frame and the payment frame so one lifecycle in field-element.ts drives them.
 import type {
   AddressElementChangeEvent,
   CardFieldChangeEvent,
@@ -13,6 +13,7 @@ import {
   type FrameElementOptions,
   parseElementOptions,
 } from "../../shared/protocol/boot-params.js";
+import type { ElementRuntime } from "../frames/create-element-frame.js";
 import { createHostFormLink } from "../../shared/protocol/form-links.js";
 import { createHostElementLink } from "../../shared/protocol/links.js";
 import { createHostPaymentLink } from "../../shared/protocol/payment-links.js";
@@ -75,7 +76,9 @@ export interface ElementKind<TOptions extends object, TChange> {
   parse(options: unknown): TOptions | undefined;
   slot(options: TOptions): Slot;
   /** SECURITY: what goes in the page-readable URL fragment; never address data. */
-  boot(options: TOptions): Pick<FrameBootParams, "runtime" | "elementType" | "options">;
+  boot(options: TOptions): Pick<FrameBootParams, "elementType" | "options"> & {
+    runtime: ElementRuntime;
+  };
   connect(
     port: MessagePort,
     on: { change: (change: TChange) => void; advance: () => void },

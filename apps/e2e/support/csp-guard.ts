@@ -1,4 +1,4 @@
-// The e2e `test`: it fails any test during which an SDK frame (element, form, payment, overlay) reports a
+// The e2e `test`: it fails any test during which an SDK frame (element, form, payment, overlay, express, wallet page) reports a
 // `securitypolicyviolation`. The frames run under their real CSP (`style-src 'self'`, no inline), so a violation is a
 // bug in the frame (an injected <style>, a style attribute), never something to allow. Specs import `test` from here.
 import { expect, test as base } from "@playwright/test";
@@ -6,7 +6,7 @@ import { expect, test as base } from "@playwright/test";
 /** Name of the page binding the init script reports through (exposed to every frame of the page). */
 const REPORT = "__opCspViolation";
 
-const FRAME_PAGE = /\/(element|form|payment|overlay)\.html$/;
+const FRAME_PAGE = /\/(element|form|payment|overlay|express|google-pay)\.html$/;
 
 export const test = base.extend({
   page: async ({ page }, use) => {

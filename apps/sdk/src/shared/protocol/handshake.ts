@@ -51,14 +51,15 @@ export class HandshakeError extends Error {
   }
 }
 
-// SECURITY: hello accepted only from this iframe's window, this origin, with the nonce we generated; port posted only to the SDK origin.
+// SECURITY: hello accepted only from this iframe's window, this origin, with the nonce we generated; port posted only to that origin.
+// `frameOrigin` is the SDK origin for SDK frames and the wallet origin for a wallet page.
 export function connectFrame(
   iframe: HTMLIFrameElement,
   {
-    sdkOrigin,
+    frameOrigin,
     boot,
     signal,
-  }: { sdkOrigin: string; boot: FrameBootParams; signal: AbortSignal | undefined },
+  }: { frameOrigin: string; boot: FrameBootParams; signal: AbortSignal | undefined },
 ): Promise<MessagePort> {
   return new Promise((resolve, reject) => {
     const startTimer = (ms: number): ReturnType<typeof setTimeout> =>
@@ -87,7 +88,7 @@ export function connectFrame(
     const onMessage = (event: MessageEvent): void => {
       // Extracting this guard into a named function costs loader bytes, so it stays inline.
       const target = iframe.contentWindow;
-      if (event.origin !== sdkOrigin || target === null || event.source !== target) return;
+      if (event.origin !== frameOrigin || target === null || event.source !== target) return;
       const hello = frameHello.safeParse(event.data);
       if (
         !hello.success ||
@@ -100,7 +101,7 @@ export function connectFrame(
       const { port1, port2 } = new MessageChannel();
       target.postMessage(
         { protocol: PROTOCOL_VERSION, type: "frame.init", frameId: boot.frameId },
-        sdkOrigin,
+        frameOrigin,
         [port2],
       );
       resolve(port1);
@@ -252,8 +253,8 @@ export function acceptSiblingLinks(
   return { forget: (frameId) => nonceByFrame.delete(frameId) };
 }
 
-// SECURITY: the loader hands the controller its end of link C in a window message; accepted only from the parent window on the
-// host origin, for a frame id the loader announced with `frame.expect` that has no link yet. `isExpected` decides both.
+// SECURITY: the wallet page's link C arrives in a window message from the express frame, accepted only from the parent window on the
+// host origin, for a frame id `isExpected` approves (it must also refuse a second link, so one id gives one link).
 export function acceptWalletLinks(
   boot: FrameBootParams,
   {
@@ -275,4 +276,36 @@ export function acceptWalletLinks(
     }
     onLink({ frameId: link.data.frameId, port });
   });
+}
+
+// SECURITY: the express frame hands link C to the wallet page it created; the port goes only to a document on `walletOrigin`, so a
+// wallet iframe navigated elsewhere never receives it, and nothing outside the SDK and wallet frames ever holds it.
+export function postWalletLink(
+  target: Window,
+  walletOrigin: string,
+  frameId: string,
+  port: MessagePort,
+): void {
+  target.postMessage({ protocol: PROTOCOL_VERSION, type: "wallet.link", frameId }, walletOrigin, [
+    port,
+  ]);
+}
+
+// SECURITY: `connectFrame` answers one hello. A later hello from the same window and origin means the wallet document reloaded or
+// navigated, and nothing would answer it; `onReload` ends the element. Returns the function that stops listening.
+export function watchFrameReload(
+  iframe: HTMLIFrameElement,
+  { frameOrigin, boot }: { frameOrigin: string; boot: FrameBootParams },
+  onReload: () => void,
+): () => void {
+  const onMessage = (event: MessageEvent): void => {
+    const target = iframe.contentWindow;
+    if (event.origin !== frameOrigin || target === null || event.source !== target) return;
+    const hello = frameHello.safeParse(event.data);
+    if (hello.success && hello.data.frameId === boot.frameId) onReload();
+  };
+  window.addEventListener("message", onMessage);
+  return () => {
+    window.removeEventListener("message", onMessage);
+  };
 }

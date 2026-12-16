@@ -1,4 +1,4 @@
-// Playwright config: Chromium, one worker, and the four dev servers the specs run against.
+// Playwright config: Chromium, one worker, and the four dev servers the specs run against (the SDK dev server serves two origins).
 import { readFileSync } from "node:fs";
 
 import { defineConfig, devices } from "@playwright/test";
@@ -24,9 +24,10 @@ export default defineConfig({
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: [
     {
-      // Rebuilds the frames and the loader, then serves them with the frame CSP.
+      // Rebuilds the frames, the wallet pages and the loader, then serves the frames on :9050 and the wallet pages on 127.0.0.1:9051 (another site) with their CSP.
+      // The wallet server starts last, so its page being up means both are.
       command: "pnpm --filter @openpurchase/sdk dev",
-      url: `http://localhost:9050/v${version}/openpurchase.js`,
+      url: `http://127.0.0.1:9051/v${version}/google-pay.html`,
       reuseExistingServer: !isCi,
       timeout: minutes(5),
     },

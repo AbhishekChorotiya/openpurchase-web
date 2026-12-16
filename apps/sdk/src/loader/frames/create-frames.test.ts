@@ -98,6 +98,28 @@ describe("element frame", () => {
     expect(iframe.name).toBe("op-el-el_1");
   });
 
+  it("frames the express runtime with the popup flags its wallet page needs, closed until a wallet can pay, and no other runtime gets them", async () => {
+    shared.connectFrame.mockResolvedValue(new MessageChannel().port1);
+    await createElementFrame({
+      ...options(),
+      elementType: "expressCheckout",
+      boot: { runtime: "express", title: "Express checkout" },
+    });
+    const iframe = queryIframe();
+    expect(iframe.getAttribute("sandbox")).toBe(
+      "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox",
+    );
+    expect(iframe.getAttribute("allow")).toBe("payment");
+    expect(iframe.style.height).toBe("0px");
+    expect(iframe.src).toContain("/express.html#");
+    iframe.remove();
+    for (const runtime of ["element", "form", "payment"] as const) {
+      await createElementFrame({ ...options(), boot: { runtime } });
+      expect(queryIframe().getAttribute("sandbox")).toBe("allow-scripts allow-same-origin");
+      queryIframe().remove();
+    }
+  });
+
   it("focuses without scrolling, and blur and remove act on the iframe element", async () => {
     shared.connectFrame.mockResolvedValue(new MessageChannel().port1);
     const frame = await createElementFrame(options());

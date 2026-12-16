@@ -40,7 +40,7 @@ Release builds of the SDK (`pnpm --filter @openpurchase/sdk build:release`) need
 ## Layout
 
 ```
-apps/sdk/            CDN artifact; src/loader = openpurchase.js (merchant page), src/wallet-host = wallet-host.js
+apps/sdk/            CDN artifact; src/loader = openpurchase.js (merchant page), src/express = express frame (SDK origin, nests the wallet page), src/wallet-page = wallet pages (wallet origin, built into dist-wallet/; `google/` holds the vendor runtime)
 apps/playground/     demo merchant page (different origin from the SDK) + merchant server (mock or sandbox, .env)
 packages/js/         @openpurchase/js: loadOpenPurchase() + public types
 packages/react/      @openpurchase/react: providers, card and address elements, hooks ('use client')

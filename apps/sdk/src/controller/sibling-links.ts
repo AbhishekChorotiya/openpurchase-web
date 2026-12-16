@@ -30,6 +30,8 @@ interface SiblingLinkDeps {
   cvcContext: CvcContext;
   engineHolder: EngineHolder;
   reportRejection: (rejection: RejectedMessage) => void;
+  /** Takes the link of an announced express frame's wallet host (wallet-links.ts). */
+  linkWallet: (frameId: string, port: MessagePort) => void;
 }
 
 const isOverlayFrameId = (frameId: string): boolean => frameId.startsWith("ov_");
@@ -61,6 +63,7 @@ export function startSiblingLinks(
     isExpected: (frameId) => isExpectedFrame(frameId, deps),
     onLink: ({ frameId, port }) => {
       if (isOverlayFrameId(frameId)) linkOverlay(frameId, port, deps);
+      else if (deps.registry.isWallet(frameId)) deps.linkWallet(frameId, port);
       else if (deps.registry.isForm(frameId)) linkForm(frameId, port, deps);
       else if (deps.registry.isPayment(frameId)) linkPayment(frameId, port, deps);
       else linkElement(frameId, port, deps);
@@ -72,9 +75,9 @@ function isExpectedFrame(
   frameId: string,
   { registry, overlayRegistry, logger }: SiblingLinkDeps,
 ): boolean {
-  // A wallet host links over its own channel (wallet-links.ts), never as a sibling frame.
-  if (!isOverlayFrameId(frameId))
-    return registry.isExpected(frameId) && !registry.isWallet(frameId);
+  // SECURITY: one link per announcement for a wallet host too; a second hello never replaces the first.
+  if (registry.isWallet(frameId)) return registry.canLinkWallet(frameId);
+  if (!isOverlayFrameId(frameId)) return registry.isExpected(frameId);
   const canLink = overlayRegistry.canLink(frameId);
   // SECURITY: one link per announcement; a second hello for the same id never replaces the first.
   if (!canLink) logUnexpectedOverlayHello(logger);

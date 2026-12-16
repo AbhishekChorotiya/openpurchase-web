@@ -1,25 +1,21 @@
-// Tests for the express checkout element: it announces itself, brokers the two links to a wallet host in the merchant's DOM, and relays `ready`.
+// Tests for the express checkout element: it announces itself, creates the express frame through the shared frame creator, sends options
+// and reads the height over link H, and relays `ready`. Nothing here ever holds a port to the wallet page or the controller.
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createHostLink, createControllerLink } from "../../shared/host-link/links.js";
-import type { WalletHostModule } from "../../shared/protocol/wallet-host-module.js";
-import { createWalletHostLink } from "../../shared/protocol/wallet-links.js";
+import { createWalletHostLink } from "../../shared/protocol/host-wallet-links.js";
+import type { CreateElementFrame, ElementFrame } from "../frames/create-element-frame.js";
 import { createPresentationStore } from "../presentation/presentation-store.js";
 import { createExpressElement } from "./express-element.js";
-import { loadWalletHost } from "./load-wallet-host.js";
-
-vi.mock("./load-wallet-host.js", () => ({ loadWalletHost: vi.fn() }));
 
 const cleanups: (() => void)[] = [];
 afterEach(() => {
   for (const cleanup of cleanups.splice(0)) cleanup();
   document.body.replaceChildren();
-  vi.mocked(loadWalletHost).mockReset();
 });
 
-function setup(host: WalletHostModule | undefined, nonce?: string) {
-  vi.mocked(loadWalletHost).mockResolvedValue(host);
+function setup(settings: { failFrame?: boolean } = {}) {
   const { port1, port2 } = new MessageChannel();
   const controller = createControllerLink(port1);
   const controllerEnd = createHostLink(port2);
@@ -32,17 +28,46 @@ function setup(host: WalletHostModule | undefined, nonce?: string) {
   controllerEnd.on("frame.gone", ({ frameId }) => {
     gone.push(frameId);
   });
-  const links: { frameId: string; port: MessagePort }[] = [];
+  // What the express frame (the other end of link H) received and answers.
+  const frames: { boot: unknown; locale: string; signal: AbortSignal; frame: ElementFrame }[] = [];
+  const frameEnds: ReturnType<typeof createWalletHostLink>[] = [];
+  const heights: number[] = [];
+  const options: unknown[] = [];
+  const removed = vi.fn();
+  const focus = vi.fn();
+  const blur = vi.fn();
+  const createFrame: CreateElementFrame = (input) => {
+    if (settings.failFrame === true) return Promise.reject(new Error("blocked"));
+    const channel = new MessageChannel();
+    cleanups.push(() => {
+      channel.port1.close();
+    });
+    const frame: ElementFrame = {
+      port: channel.port1,
+      resize: (height) => heights.push(height),
+      focus,
+      blur,
+      remove: removed,
+    };
+    const end = createWalletHostLink(channel.port2);
+    // Before the loader's first message can arrive.
+    end.on("element.options", (next) => {
+      options.push(next);
+    });
+    frameEnds.push(end);
+    frames.push({ boot: input.boot, locale: input.locale, signal: input.signal, frame });
+    return Promise.resolve(frame);
+  };
   const destroyed = vi.fn();
   const element = createExpressElement(
     {
       controller,
+      controllerId: `ctl_${"0".repeat(16)}`,
+      createFrame,
       presentation: createPresentationStore({ requestedLocale: "en" }),
-      sendWalletLink: (frameId, port) => links.push({ frameId, port }),
       onDestroyed: destroyed,
     },
     {},
-    nonce,
   );
   const target = document.createElement("div");
   document.body.append(target);
@@ -50,93 +75,84 @@ function setup(host: WalletHostModule | undefined, nonce?: string) {
     element.destroy();
     controller.close();
     controllerEnd.close();
+    for (const end of frameEnds) end.close();
   });
-  return { element, target, expects, gone, links, destroyed, controllerEnd };
-}
-
-// A host that records what it was given and answers on link H like the real one.
-function fakeHost() {
-  const mounted: { input: Parameters<WalletHostModule["mountWalletHost"]>[0] }[] = [];
-  const options: unknown[] = [];
-  const destroy = vi.fn();
-  const module: WalletHostModule = {
-    mountWalletHost(input) {
-      mounted.push({ input });
-      const link = createWalletHostLink(input.host);
-      link.on("element.options", (next) => {
-        options.push(next);
-      });
-      link.emit("element.resize", { height: 48 });
-      return {
-        destroy() {
-          destroy();
-          link.close();
-        },
-      };
-    },
+  return {
+    element,
+    target,
+    expects,
+    gone,
+    frames,
+    frameEnds,
+    heights,
+    options,
+    removed,
+    focus,
+    blur,
+    destroyed,
+    controllerEnd,
   };
-  return { module, mounted, options, destroy };
 }
 
 describe("createExpressElement", () => {
-  it("announces the wallet host before it hands out the link, then mounts it with both ports", async () => {
-    const host = fakeHost();
-    const { element, target, expects, links } = setup(host.module);
+  it("announces the element, then creates the express frame with its title and no merchant text", async () => {
+    const { element, target, expects, frames } = setup();
     element.mount(target);
     await vi.waitFor(() => {
-      expect(host.mounted).toHaveLength(1);
+      expect(frames).toHaveLength(1);
     });
-    const [announced] = expects;
-    expect(announced?.elementType).toBe("expressCheckout");
-    expect(links).toHaveLength(1);
-    expect(links[0]?.frameId).toBe(announced?.frameId);
-    expect(links[0]?.port).toBeInstanceOf(MessagePort);
-    const input = host.mounted[0]?.input;
-    expect(input?.boot).toEqual({ locale: "en", title: "Express checkout" });
-    expect(target.children).toHaveLength(1);
-    // A closed shadow root cannot be read from the page.
-    expect(target.firstElementChild?.shadowRoot).toBeNull();
+    expect(expects).toHaveLength(1);
+    expect(expects[0]?.elementType).toBe("expressCheckout");
+    expect(frames[0]?.boot).toEqual({ runtime: "express", title: "Express checkout" });
+    expect(frames[0]?.locale).toBe("en");
   });
 
-  it("gives the host the nonce of the loader's script tag", async () => {
-    const host = fakeHost();
-    const { element, target } = setup(host.module, "n0nce");
+  it("sends its options once linked, applies the frame's height, and sends changes from update()", async () => {
+    const { element, target, frameEnds, heights, options } = setup();
     element.mount(target);
     await vi.waitFor(() => {
-      expect(host.mounted).toHaveLength(1);
-    });
-    expect(host.mounted[0]?.input.boot).toEqual({
-      locale: "en",
-      title: "Express checkout",
-      nonce: "n0nce",
-    });
-  });
-
-  it("sends its options once linked, applies the host's height, and sends changes from update()", async () => {
-    const host = fakeHost();
-    const { element, target } = setup(host.module);
-    element.mount(target);
-    await vi.waitFor(() => {
-      expect(host.options).toEqual([{}]);
-    });
-    await vi.waitFor(() => {
-      expect((target.firstElementChild as HTMLElement).style.minHeight).toBe("48px");
+      expect(options).toEqual([{}]);
     });
     element.update({ buttons: { height: 44 } });
     element.update({ buttons: undefined, order: ["google_pay"] });
     await vi.waitFor(() => {
-      expect(host.options).toEqual([{}, { buttons: { height: 44 } }, { order: ["google_pay"] }]);
+      expect(options).toEqual([{}, { buttons: { height: 44 } }, { order: ["google_pay"] }]);
+    });
+    frameEnds[0]?.emit("element.resize", { height: 48 });
+    await vi.waitFor(() => {
+      expect(heights).toEqual([48]);
     });
   });
 
+  it("moves focus into the frame, and tells it, and the reverse for blur", async () => {
+    const { element, target, frameEnds, focus, blur } = setup();
+    element.mount(target);
+    await vi.waitFor(() => {
+      expect(frameEnds).toHaveLength(1);
+    });
+    const types: string[] = [];
+    frameEnds[0]?.on("element.focus", () => {
+      types.push("focus");
+    });
+    frameEnds[0]?.on("element.blur", () => {
+      types.push("blur");
+    });
+    element.focus();
+    element.blur();
+    await vi.waitFor(() => {
+      expect(types).toEqual(["focus", "blur"]);
+    });
+    expect(focus).toHaveBeenCalledOnce();
+    expect(blur).toHaveBeenCalledOnce();
+  });
+
   it("emits ready with the wallets the controller reports for its own frame only", async () => {
-    const host = fakeHost();
-    const { element, target, expects, controllerEnd } = setup(host.module);
+    const { element, target, expects, controllerEnd, frames } = setup();
     const ready = vi.fn();
     element.on("ready", ready);
     element.mount(target);
     await vi.waitFor(() => {
-      expect(host.mounted).toHaveLength(1);
+      expect(frames).toHaveLength(1);
     });
     controllerEnd.emit("wallet.ready", { frameId: `el_${"0".repeat(16)}`, wallets: ["paypal"] });
     controllerEnd.emit("wallet.ready", {
@@ -149,30 +165,47 @@ describe("createExpressElement", () => {
     expect(ready).toHaveBeenCalledWith({ wallets: ["google_pay"] });
   });
 
-  it("stays empty and reports no wallets when the host cannot load", async () => {
-    const { element, target, links } = setup(undefined);
+  it("stays empty and reports no wallets when the frame cannot be created", async () => {
+    const { element, target, gone, expects } = setup({ failFrame: true });
     const ready = vi.fn();
     element.on("ready", ready);
     element.mount(target);
     await vi.waitFor(() => {
       expect(ready).toHaveBeenCalledWith({ wallets: [] });
     });
-    expect(links).toHaveLength(0);
-  });
-
-  it("removes the host and tells the controller on unmount, and mounts again", async () => {
-    const host = fakeHost();
-    const { element, target, expects, gone } = setup(host.module);
-    element.mount(target);
-    await vi.waitFor(() => {
-      expect(host.options).toHaveLength(1);
-    });
-    element.unmount();
-    expect(target.children).toHaveLength(0);
-    expect(host.destroy).toHaveBeenCalledOnce();
     await vi.waitFor(() => {
       expect(gone).toEqual([expects[0]?.frameId]);
     });
+  });
+
+  it("ends the element when the express frame reports that its wallet page failed", async () => {
+    const { element, target, frameEnds, removed, gone, expects } = setup();
+    const ready = vi.fn();
+    element.on("ready", ready);
+    element.mount(target);
+    await vi.waitFor(() => {
+      expect(frameEnds).toHaveLength(1);
+    });
+    frameEnds[0]?.emit("element.failed", {});
+    await vi.waitFor(() => {
+      expect(ready).toHaveBeenCalledWith({ wallets: [] });
+    });
+    expect(removed).toHaveBeenCalledOnce();
+    expect(gone).toEqual([expects[0]?.frameId]);
+  });
+
+  it("removes the frame and tells the controller on unmount, aborts one still being made, and mounts again", async () => {
+    const { element, target, expects, gone, frames, removed } = setup();
+    element.mount(target);
+    await vi.waitFor(() => {
+      expect(frames).toHaveLength(1);
+    });
+    element.unmount();
+    expect(removed).toHaveBeenCalledOnce();
+    await vi.waitFor(() => {
+      expect(gone).toEqual([expects[0]?.frameId]);
+    });
+    expect(frames[0]?.signal.aborted).toBe(true);
     element.mount(target);
     await vi.waitFor(() => {
       expect(expects).toHaveLength(2);
@@ -181,7 +214,7 @@ describe("createExpressElement", () => {
   });
 
   it("throws for a missing target, an invalid update, an unknown event and use after destroy", () => {
-    const { element, target, destroyed } = setup(fakeHost().module);
+    const { element, target, destroyed } = setup();
     const code = (value: string) => expect.objectContaining({ code: value }) as Error;
     expect(() => {
       element.mount("#missing");

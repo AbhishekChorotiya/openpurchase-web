@@ -17,7 +17,7 @@ interface TrustedTypesFactory {
 const isTrustedTypes = (value: unknown): value is TrustedTypesFactory =>
   isRecord(value) && typeof value["createPolicy"] === "function";
 
-// A policy name can be created once per page unless the merchant's CSP allows duplicates, and the host can mount again.
+// A policy name can be created once per page unless the page's CSP allows duplicates, and the host can mount again.
 const policies = new WeakMap<Window, (url: string) => string>();
 
 /** The URL as the page's Trusted Types rules want it, or undefined when its `trusted-types` list does not allow our policy. */
@@ -45,7 +45,7 @@ function scriptUrl(win: Window): string | undefined {
 /** Google's API once pay.js ran, or undefined when it is blocked, fails, takes too long or `signal` aborts. */
 export function loadGooglePay(
   win: Window,
-  { nonce, signal }: { nonce: string | undefined; signal: AbortSignal },
+  { signal }: { signal: AbortSignal },
 ): Promise<GooglePaymentsApi | undefined> {
   const loaded = readGoogleApi(win);
   const src = scriptUrl(win);
@@ -76,8 +76,6 @@ export function loadGooglePay(
       settle(undefined);
     };
     script.async = true;
-    // Google asks for the same nonce on the script and on its client.
-    if (nonce !== undefined) script.nonce = nonce;
     script.src = src;
     win.document.head.append(script);
   });

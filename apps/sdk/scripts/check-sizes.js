@@ -1,7 +1,8 @@
 // Build check: the brotli size of each frame page's JavaScript graph against its budget.
-// Usage: node scripts/check-sizes.js [dist-dir] [package-json] (default: every dist/v*, and this app's package.json).
+// Usage: node scripts/check-sizes.js [dist-dir [package-json [wallet-dist-dir]]] (default: every dist/v* and dist-wallet/v*, and this app's package.json).
 // A page's size is the brotli q11 total of every script it loads, lazy chunks included (see frame-graph.js), in kB
-// of 1000 bytes. Budgets come from `frameBudgets` in package.json. Stylesheets are reported, not budgeted.
+// of 1000 bytes. Budgets come from `frameBudgets` (SDK origin pages) and `walletBudgets` (wallet pages) in package.json.
+// Stylesheets are reported, not budgeted.
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { brotliCompressSync, constants } from "node:zlib";
@@ -18,13 +19,15 @@ const brotliSize = (bytes) =>
 
 const kb = (bytes) => (bytes / 1000).toFixed(2);
 
-const root = resolve(process.argv[2] ?? "dist");
-const dirs = process.argv[2]
-  ? [root]
-  : readdirSync(root)
-      .filter((name) => name.startsWith("v"))
-      .map((name) => join(root, name));
-const { frameBudgets } = JSON.parse(
+const versionDirs = (root) =>
+  readdirSync(root)
+    .filter((name) => name.startsWith("v"))
+    .map((name) => join(root, name));
+const dirs = process.argv[2] ? [resolve(process.argv[2])] : versionDirs(resolve("dist"));
+const walletDirs = process.argv[2]
+  ? process.argv.slice(4, 5).map((dir) => resolve(dir))
+  : versionDirs(resolve("dist-wallet"));
+const { frameBudgets, walletBudgets } = JSON.parse(
   readFileSync(process.argv[3] ?? join(import.meta.dirname, "..", "package.json"), "utf8"),
 );
 
@@ -40,9 +43,11 @@ function measure(dir, page) {
 }
 
 const failures = [];
-for (const dir of dirs) {
+
+// Measures every budgeted page of one version folder and records the ones over budget.
+function checkBudgets(dir, budgets) {
   const pages = {};
-  for (const [frame, limit] of Object.entries(frameBudgets)) {
+  for (const [frame, limit] of Object.entries(budgets)) {
     pages[frame] = measure(dir, `${frame}.html`);
     const { js, css } = pages[frame];
     console.log(
@@ -50,6 +55,12 @@ for (const dir of dirs) {
     );
     if (js > limit * 1000) failures.push(`${frame}: ${kb(js)} kB is over ${limit} kB`);
   }
+  return pages;
+}
+
+for (const dir of walletDirs) checkBudgets(dir, walletBudgets);
+for (const dir of dirs) {
+  const pages = checkBudgets(dir, frameBudgets);
   // What a visitor who already has the card element's files still downloads for the form and payment frames.
   const { element } = pages;
   for (const frame of ["form", "payment"]) {

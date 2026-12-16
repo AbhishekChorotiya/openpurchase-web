@@ -106,7 +106,9 @@ apps/
 │     │  ├─ address/
 │     │  ├─ forms/                        schema renderer: render-form.tsx, field-components/
 │     │  └─ wallets/                      apple-pay/, google-pay/, paypal/, samsung-pay/, paze/, klarna/
-│     ├─ wallet-host/                     MERCHANT page, its own build (`wallet-host.js`, ES module, loaded by the loader with `import()`): the wallet buttons in a shadow root, two links, no loader or controller code (ADR-048); lint area `walletHost` allows only `shared`
+│     ├─ express/                         SDK origin, `express.html` (ADR-049): creates the wallet iframe, relays link H, makes link C and hands it to the wallet page; no card data, no vendor code; lint area `express` allows only `shared`
+│     ├─ wallet-html/                     the wallet pages' HTML (`google-pay.html`), built apart from `src/html` into `dist-wallet/` (wallet origin)
+│     ├─ wallet-page/                     WALLET origin (ADR-049): the page runtime (`start-wallet-page.ts`: takes link H and link C only from its parent on the SDK origin) and one entry per vendor (`google-pay.ts`); `google/` is the Google Pay runtime (script loader, button, sheet, authorization); no loader or controller code; lint area `walletPage` allows only `shared`
 │     ├─ overlay/                         SDK origin, fullscreen
 │     │  ├─ main.ts
 │     │  └─ views/                        three-ds-challenge/, qr-code/, voucher/, bank-transfer/, wait/, app-redirect/, popup-gate/

@@ -1,7 +1,7 @@
 // Build check: the headless forms code and catalog live in the controller only, so the frame runtimes must not carry them,
 // the form frame's own messages stay out of the card and overlay frames, and the payment frame's messages and React Aria
 // widgets stay out of the card, overlay and form frames.
-// Usage: node scripts/check-chunks.js [dist-dir] (default: every dist/v*). Run after `build`, from `pnpm size`.
+// Usage: node scripts/check-chunks.js [dist-dir [wallet-dist-dir]] (default: every dist/v* and dist-wallet/v*). Run after `build`, from `pnpm size`.
 // The scan follows the module graph of each frame page (see frame-graph.js), lazy chunks included. The loader (not in
 // assets/) and the controller carry these strings by design and are not reachable from a frame page.
 import { readdirSync, readFileSync } from "node:fs";
@@ -35,42 +35,77 @@ const PAYMENT_LINK_ONLY = [
 const PAYMENT_ARIA_ONLY = ["tablist", "tabpanel", "DisclosureGroup"];
 const PAYMENT_ONLY = [...PAYMENT_LINK_ONLY, ...PAYMENT_ARIA_ONLY];
 
-// The wallet host is its own build (`wallet-host.js`), loaded by the loader on the merchant page: no frame page or the controller
-// may reach it, it may carry no loader, controller or credential code, and no other file may carry a wallet vendor's script.
-const WALLET_HOST_EXPORT = "mountWalletHost";
-const WALLET_HOST_FORBIDDEN = [
-  "session.init",
-  "payment.retrieve",
-  "frame.expect",
-  "navigate.request",
-  "form.schema",
-  "clientSecret",
-  "publishableKey",
-];
-// Vendor strings (none yet: the Google Pay runtime arrives with the wallet runtimes); only the wallet host may carry them.
+// Vendor strings; only the wallet pages may carry them: not the loader, the controller or any frame of the SDK origin.
 const WALLET_VENDOR_ONLY = ["google.payments.api", "pay.google.com"];
+// Link C's messages (authorization, click, enabled, stale, failed): the controller and the wallet page carry them. The express frame hands link C over
+// and never parses it, and no card frame has any use for it.
+const WALLET_LINK_ONLY = [
+  "wallet.authorize",
+  "wallet.click",
+  "wallet.enabled",
+  "wallet.stale",
+  "wallet.failed",
+];
+// Controller and credential code: the express frame and the wallet pages never hold or ask for any of it.
+const SESSION_ONLY = ["session.init", "payment.retrieve", "frame.expect", "navigate.request"];
+const CREDENTIALS = ["clientSecret", "publishableKey"];
+const CARD_ONLY = ["secure_input.collect", "react-dom"];
 
 // The strings each frame page's graph must not contain.
 const PAGE_SENTINELS = {
-  "element.html": [...CONTROLLER_ONLY, ...FORM_ONLY, ...PAYMENT_ONLY],
-  "overlay.html": [...CONTROLLER_ONLY, ...FORM_ONLY, ...PAYMENT_ONLY],
-  "form.html": [...CONTROLLER_ONLY, ...PAYMENT_ONLY],
-  "payment.html": CONTROLLER_ONLY,
+  "element.html": [...CONTROLLER_ONLY, ...FORM_ONLY, ...PAYMENT_ONLY, ...WALLET_LINK_ONLY],
+  "overlay.html": [...CONTROLLER_ONLY, ...FORM_ONLY, ...PAYMENT_ONLY, ...WALLET_LINK_ONLY],
+  "form.html": [...CONTROLLER_ONLY, ...PAYMENT_ONLY, ...WALLET_LINK_ONLY],
+  "payment.html": [...CONTROLLER_ONLY, ...WALLET_LINK_ONLY],
+  // On the SDK origin, framing the wallet page: no card, controller or credential code, and no link C message.
+  "express.html": [
+    ...CONTROLLER_ONLY,
+    ...FORM_ONLY,
+    ...PAYMENT_ONLY,
+    ...WALLET_LINK_ONLY,
+    ...SESSION_ONLY,
+    ...CREDENTIALS,
+    ...CARD_ONLY,
+  ],
+};
+// The wallet pages: vendor code only, on the wallet origin, beside none of the SDK origin's code.
+const WALLET_PAGE_SENTINELS = {
+  "google-pay.html": [
+    ...CONTROLLER_ONLY,
+    ...FORM_ONLY,
+    ...PAYMENT_ONLY,
+    ...SESSION_ONLY,
+    ...CREDENTIALS,
+    ...CARD_ONLY,
+  ],
 };
 // Every page the SDK origin serves, for the wallet strings.
 const PAGES = ["controller.html", ...Object.keys(PAGE_SENTINELS)];
 
-const root = resolve(process.argv[2] ?? "dist");
-const dirs = process.argv[2]
-  ? [root]
-  : readdirSync(root)
-      .filter((name) => name.startsWith("v"))
-      .map((name) => join(root, name));
+const versionDirs = (root) =>
+  readdirSync(root)
+    .filter((name) => name.startsWith("v"))
+    .map((name) => join(root, name));
+const dirs = process.argv[2] ? [resolve(process.argv[2])] : versionDirs(resolve("dist"));
+const walletDirs = process.argv[2]
+  ? process.argv.slice(3, 4).map((dir) => resolve(dir))
+  : versionDirs(resolve("dist-wallet"));
 
 const hits = [];
 let scanned = 0;
-for (const dir of dirs) {
-  for (const [page, sentinels] of Object.entries(PAGE_SENTINELS)) {
+
+// A folder holds exactly its declared pages: a wallet page on the SDK origin's side (or the reverse) would be published there.
+function checkPageSet(dir, pages) {
+  const found = readdirSync(dir).filter((name) => name.endsWith(".html"));
+  for (const page of pages) if (!found.includes(page)) hits.push(`${dir}: missing ${page}`);
+  for (const page of found) if (!pages.includes(page)) hits.push(`${dir}: unexpected ${page}`);
+  return found;
+}
+
+for (const dir of walletDirs) {
+  const found = checkPageSet(dir, Object.keys(WALLET_PAGE_SENTINELS));
+  for (const [page, sentinels] of Object.entries(WALLET_PAGE_SENTINELS)) {
+    if (!found.includes(page)) continue;
     for (const [name, bytes] of frameGraph(dir, page)) {
       if (!name.endsWith(".js")) continue;
       scanned += 1;
@@ -79,24 +114,30 @@ for (const dir of dirs) {
         if (text.includes(sentinel)) hits.push(`${page} ${name}: ${sentinel}`);
     }
   }
-  for (const page of PAGES) {
+}
+for (const dir of dirs) {
+  const found = checkPageSet(dir, PAGES);
+  for (const [page, sentinels] of Object.entries(PAGE_SENTINELS)) {
+    if (!found.includes(page)) continue;
     for (const [name, bytes] of frameGraph(dir, page)) {
       if (!name.endsWith(".js")) continue;
+      scanned += 1;
       const text = bytes.toString("utf8");
-      for (const sentinel of [WALLET_HOST_EXPORT, ...WALLET_VENDOR_ONLY])
+      for (const sentinel of sentinels)
         if (text.includes(sentinel)) hits.push(`${page} ${name}: ${sentinel}`);
     }
   }
-  // The loader checks the module's shape by the export's name, so it carries that string by design.
+  for (const page of PAGES.filter((name) => found.includes(name))) {
+    for (const [name, bytes] of frameGraph(dir, page)) {
+      if (!name.endsWith(".js")) continue;
+      const text = bytes.toString("utf8");
+      for (const sentinel of WALLET_VENDOR_ONLY)
+        if (text.includes(sentinel)) hits.push(`${page} ${name}: ${sentinel}`);
+    }
+  }
   const loader = readFileSync(join(dir, "openpurchase.js"), "utf8");
-  // The minifier must keep the `import()` of the wallet host, or an express element would never load it.
-  if (!/import\([^)]*wallet-host\.js/.test(loader))
-    hits.push("openpurchase.js: no import() of wallet-host.js");
   for (const sentinel of WALLET_VENDOR_ONLY)
     if (loader.includes(sentinel)) hits.push(`openpurchase.js: ${sentinel}`);
-  const walletHost = readFileSync(join(dir, "wallet-host.js"), "utf8");
-  for (const sentinel of WALLET_HOST_FORBIDDEN)
-    if (walletHost.includes(sentinel)) hits.push(`wallet-host.js: ${sentinel}`);
 }
 
 if (scanned === 0) {

@@ -75,6 +75,7 @@ export default defineConfig(({ mode }) => ({
         overlay: resolve(import.meta.dirname, "src/html/overlay.html"),
         form: resolve(import.meta.dirname, "src/html/form.html"),
         payment: resolve(import.meta.dirname, "src/html/payment.html"),
+        express: resolve(import.meta.dirname, "src/html/express.html"),
       },
       output: {
         // React, React Aria and the shared visible-frame code (ui, i18n, a11y, the presentation applier) are for the visible frames only (element, overlay, form, payment); a stable name keeps the controller's size bucket honest.

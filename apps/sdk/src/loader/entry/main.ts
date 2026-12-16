@@ -11,7 +11,4 @@ declare global {
   }
 }
 
-// Read synchronously: `currentScript` is null once this script has run. The wallet host gives the nonce to Google's script and styles.
-const nonce = document.currentScript?.nonce;
-
-window.OpenPurchase ??= createOpFactory(installWallets(nonce === "" ? undefined : nonce));
+window.OpenPurchase ??= createOpFactory(installWallets());

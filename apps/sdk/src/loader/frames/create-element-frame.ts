@@ -5,10 +5,20 @@ import { connectFrame } from "../../shared/protocol/handshake.js";
 import { type FrameBootParams, toFrameUrl } from "../../shared/protocol/boot-params.js";
 import { PROTOCOL_VERSION } from "../../shared/protocol/envelope.js";
 import { randomHex } from "../../shared/random-hex.js";
+import { WALLET_SANDBOX } from "../../shared/wallet-sandbox.js";
 import { frameTitle } from "./frame-titles.js";
 
-// Height before the element reports its own; avoids a layout jump for a one-line field.
-const INITIAL_HEIGHT_PX = 44;
+export type ElementRuntime = "element" | "form" | "payment" | "express";
+
+// How each runtime is framed. `initialHeightPx` is the height before the element reports its own: a one-line field avoids a layout
+// jump, the express frame stays closed until a wallet can pay. The express frame nests the wallet page, so its sandbox must carry the
+// flags that page needs; the frame holds no card data and no vendor code.
+const PROFILES: Readonly<Record<ElementRuntime, { sandbox: string; initialHeightPx: number }>> = {
+  element: { sandbox: "allow-scripts allow-same-origin", initialHeightPx: 44 },
+  form: { sandbox: "allow-scripts allow-same-origin", initialHeightPx: 44 },
+  payment: { sandbox: "allow-scripts allow-same-origin", initialHeightPx: 44 },
+  express: { sandbox: WALLET_SANDBOX, initialHeightPx: 0 },
+};
 
 export function newElementFrameId(): string {
   return `el_${randomHex(16)}`;
@@ -27,10 +37,9 @@ export interface ElementFrame {
 export type CreateElementFrame = (options: {
   frameId: string;
   controllerId: string;
-  /** Never `expressCheckout`: the wallet host has no iframe, so it does not come through here. */
   elementType: ElementType;
-  /** The runtime and, for the card frame, the element type and options its URL fragment carries. */
-  boot: Pick<FrameBootParams, "runtime" | "elementType" | "options">;
+  /** The runtime and, for the card frame, the element type and options its URL fragment carries; the express frame carries its title. */
+  boot: Pick<FrameBootParams, "elementType" | "options" | "title"> & { runtime: ElementRuntime };
   /** The supported UI locale, for `lang`, `dir` and the title before the first paint. */
   locale: string;
   target: Element;
@@ -62,18 +71,19 @@ export const createElementFrame: CreateElementFrame = async (options) => {
     locale,
   };
 
+  const profile = PROFILES[options.boot.runtime];
   const iframe = document.createElement("iframe");
   iframe.name = `op-el-${frameId}`;
   // Each field names what it holds, so a screen reader can tell the iframes apart.
   iframe.title = frameTitle(locale, elementType);
-  // SECURITY: scripts and its own origin only: no top navigation, no popups, no forms posting out.
-  iframe.setAttribute("sandbox", "allow-scripts allow-same-origin");
+  // SECURITY: no top navigation; popups and forms only for the express frame, whose wallet page needs them.
+  iframe.setAttribute("sandbox", profile.sandbox);
   iframe.setAttribute("allow", "payment");
   iframe.referrerPolicy = "no-referrer";
-  iframe.style.cssText = `display:block;width:100%;border:0;height:${INITIAL_HEIGHT_PX}px`;
+  iframe.style.cssText = `display:block;width:100%;border:0;height:${profile.initialHeightPx}px`;
   iframe.src = toFrameUrl(__OP_SDK_ORIGIN__, __OP_VERSION__, boot);
 
-  const connection = connectFrame(iframe, { sdkOrigin: __OP_SDK_ORIGIN__, boot, signal });
+  const connection = connectFrame(iframe, { frameOrigin: __OP_SDK_ORIGIN__, boot, signal });
   target.append(iframe);
   try {
     const port = await connection;

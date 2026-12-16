@@ -7,7 +7,6 @@ import { randomHex } from "../../shared/random-hex.js";
 export async function createControllerFrame(signal: AbortSignal | undefined): Promise<{
   port: MessagePort;
   controllerId: string;
-  sendWalletLink: (frameId: string, port: MessagePort) => void;
   remove: () => void;
 }> {
   const controllerId = `ctl_${randomHex(16)}`;
@@ -32,7 +31,7 @@ export async function createControllerFrame(signal: AbortSignal | undefined): Pr
   iframe.style.cssText = "position:absolute;width:0;height:0;border:0;visibility:hidden";
   iframe.src = toFrameUrl(__OP_SDK_ORIGIN__, __OP_VERSION__, boot);
 
-  const connection = connectFrame(iframe, { sdkOrigin: __OP_SDK_ORIGIN__, boot, signal });
+  const connection = connectFrame(iframe, { frameOrigin: __OP_SDK_ORIGIN__, boot, signal });
   // May run from a `<head>` script before `<body>` exists, though the DOM types say it's never null.
   ((document.body as HTMLElement | null) ?? document.documentElement).append(iframe);
   try {
@@ -40,14 +39,6 @@ export async function createControllerFrame(signal: AbortSignal | undefined): Pr
     return {
       port,
       controllerId,
-      // SECURITY: delivered only to a document on the SDK origin; the controller accepts it only for a wallet host this page announced.
-      sendWalletLink: (frameId, walletPort) => {
-        iframe.contentWindow?.postMessage(
-          { protocol: PROTOCOL_VERSION, type: "wallet.link", frameId },
-          __OP_SDK_ORIGIN__,
-          [walletPort],
-        );
-      },
       remove: () => {
         iframe.remove();
       },

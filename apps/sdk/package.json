@@ -6,8 +6,8 @@
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
-    "build": "vite build --config vite.frames.config.js --mode development && vite build --config vite.wallet-host.config.js --mode development && vite build --config vite.loader.config.js --mode development",
-    "build:release": "vite build --config vite.frames.config.js --mode production && vite build --config vite.wallet-host.config.js --mode production && vite build --config vite.loader.config.js --mode production",
+    "build": "vite build --config vite.frames.config.js --mode development && vite build --config vite.wallet.config.js --mode development && vite build --config vite.loader.config.js --mode development",
+    "build:release": "vite build --config vite.frames.config.js --mode production && vite build --config vite.wallet.config.js --mode production && vite build --config vite.loader.config.js --mode production",
     "dev": "node scripts/dev.js",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint .",
@@ -58,11 +58,6 @@
       "name": "openpurchase.js (loader, merchant page)",
       "path": "dist/v*/openpurchase.js",
       "limit": "22 kB"
-    },
-    {
-      "name": "wallet-host.js (merchant page, loaded when an express checkout element mounts)",
-      "path": "dist/v*/wallet-host.js",
-      "limit": "16 kB"
     }
   ],
   "frameBudgets": {
@@ -70,6 +65,10 @@
     "element": 140,
     "overlay": 140,
     "form": 175,
-    "payment": 210
+    "payment": 210,
+    "express": 15
+  },
+  "walletBudgets": {
+    "google-pay": 13
   }
 }

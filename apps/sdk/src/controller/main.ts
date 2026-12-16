@@ -57,6 +57,8 @@ function startController(boot: FrameBootParams): void {
 
   watchPageHide(logger);
 
+  // Made with the host link; a wallet frame is announced through it, so none can link before it is set.
+  let walletLinks: ReturnType<typeof startWalletLinks> | undefined;
   const siblingLinks = startSiblingLinks(boot, {
     sdkOrigin,
     logger,
@@ -65,6 +67,9 @@ function startController(boot: FrameBootParams): void {
     cvcContext,
     engineHolder,
     reportRejection,
+    linkWallet: (frameId, port) => {
+      walletLinks?.link(frameId, port);
+    },
   });
 
   void linkToHost();
@@ -142,8 +147,8 @@ function startController(boot: FrameBootParams): void {
       return {};
     });
 
-    // After `frame.expect`: the loader announces a wallet host before it sends the link.
-    const walletLinks = startWalletLinks(boot, {
+    // After `frame.expect`: the loader announces the express frame before the frame sends link C.
+    walletLinks = startWalletLinks({
       registry,
       host,
       engineHolder,
@@ -184,7 +189,7 @@ function startController(boot: FrameBootParams): void {
 
     host.on("frame.gone", ({ frameId }) => {
       siblingLinks.forget(frameId);
-      walletLinks.forget(frameId);
+      walletLinks?.forget(frameId);
       overlayRegistry.forget(frameId);
       const isForm = registry.isForm(frameId);
       const gone = registry.forget(frameId);

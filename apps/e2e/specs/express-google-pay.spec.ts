@@ -1,31 +1,31 @@
-// The express checkout element with Google Pay, step 2c. The mock's confirm checks the wire shape only, so these specs
-// prove how the SDK drives Google (a fake pay.js on the real URL) and what it sends, not that a connector accepts a token.
+// The express checkout element with Google Pay on the wallet page (M3, wallet domain move). The mock's confirm checks the wire shape
+// only, so these specs prove how the SDK drives Google (a fake pay.js on the real URL, routed for the nested wallet frame) and what it
+// sends, not that a connector accepts a token.
 import { type Page } from "@playwright/test";
 
 import { expect, test } from "../support/csp-guard.js";
 
-import { type FakeCall, routeFakeGooglePay, SENTINEL } from "../support/fake-google-pay.js";
+import {
+  authorizeSheet,
+  cancelSheet,
+  fakeCalls,
+  routeFakeGooglePay,
+  SENTINEL,
+  walletPage,
+} from "../support/fake-google-pay.js";
 import { confirmResult, startSession } from "../support/playground.js";
 import { confirmBodies, watchHostSight } from "../support/watch.js";
 
 const expressEvents = (page: Page) => page.locator("#express-events");
 const events = (page: Page) => page.locator("#session-events");
 
-/** Clicks the middle of the wallet button; it sits in a closed shadow root, so no locator reaches it. */
+/** Clicks Google's button, which sits in the wallet page nested in the express frame. */
 async function clickWalletButton(page: Page): Promise<void> {
-  const element = page.locator("#express > div");
-  await element.scrollIntoViewIfNeeded();
-  // The height arrives in its own message after `ready`, so wait for the button to have its box.
-  await expect
-    .poll(async () => (await element.boundingBox())?.height ?? 0)
-    .toBeGreaterThanOrEqual(40);
-  const box = await element.boundingBox();
-  if (box === null) throw new Error("the express element has no box");
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  // The page's height arrives in its own message after `ready`, so the button is actionable only then.
+  await walletPage(page).getByRole("button", { name: "Fake Google Pay" }).click();
 }
 
-const calls = (page: Page): Promise<FakeCall[]> =>
-  page.evaluate(() => window.__fakeGoogle?.calls ?? []);
+const calls = fakeCalls;
 
 test.describe("express checkout with Google Pay (mock confirm checks shape only)", () => {
   test("opens the sheet inside the click and pays: connector in the confirm body, total equals the net total, no contact leaves the SDK", async ({
@@ -45,7 +45,7 @@ test.describe("express checkout with Google Pay (mock confirm checks shape only)
     // The mock payment is 65.40 and carries no shipping or tax.
     expect(call?.request.transactionInfo.totalPrice).toBe("65.40");
 
-    const reply = await page.evaluate(() => window.__fakeGoogle?.authorize());
+    const reply = await authorizeSheet(page);
     expect(reply).toEqual({ transactionState: "SUCCESS" });
     await expect
       .poll(async () => events(page).textContent())
@@ -122,9 +122,7 @@ test.describe("express checkout with Google Pay (mock confirm checks shape only)
       await expect(confirmResult(page)).toContainText("flow_in_progress", { timeout: 2_000 });
     }).toPass();
 
-    await page.evaluate(() => {
-      window.__fakeGoogle?.cancel();
-    });
+    await cancelSheet(page);
     // The lock is open again: the same confirm now reaches validation instead of `flow_in_progress`.
     await expect(async () => {
       await page.locator("#pay").click();

@@ -34,6 +34,15 @@ describe("toFrameUrl / parseBootParams", () => {
     }
   });
 
+  it("round-trips the express and wallet page runtimes with an accessible name, and bounds the name", () => {
+    for (const runtime of ["express", "google-pay"] as const) {
+      const url = toFrameUrl("https://wallet.example", "1.2.3", { ...boot, runtime, title: "Pay" });
+      expect(url.startsWith(`https://wallet.example/v1.2.3/${runtime}.html#`)).toBe(true);
+      expect(parseBootParams(new URL(url).hash)).toMatchObject({ runtime, title: "Pay" });
+    }
+    expect(parseBootParams(fragmentOf({ ...boot, title: "x".repeat(65) }))).toBeUndefined();
+  });
+
   it("accepts an http host origin (localhost development)", () => {
     const hash = fragmentOf({ ...boot, hostOrigin: "http://localhost:5252" });
     expect(parseBootParams(hash)?.hostOrigin).toBe("http://localhost:5252");

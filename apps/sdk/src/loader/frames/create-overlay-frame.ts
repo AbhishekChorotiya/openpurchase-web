@@ -57,7 +57,7 @@ export async function createOverlayFrame(options: {
     },
   });
   const connection = connectFrame(iframe, {
-    sdkOrigin: __OP_SDK_ORIGIN__,
+    frameOrigin: __OP_SDK_ORIGIN__,
     boot,
     signal: undefined,
   });

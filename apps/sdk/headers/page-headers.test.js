@@ -69,6 +69,12 @@ describe("pageHeaders", () => {
     }
   });
 
+  it("delegates payment from the express frame to the wallet origin only, with no agent cluster of its own", () => {
+    const { headers } = table["express.html"];
+    expect(headers["Permissions-Policy"]).toMatch(/payment=\(self "[^"]+"\)$/);
+    expect(headers["Origin-Agent-Cluster"]).toBeUndefined();
+  });
+
   it("puts the Google Pay page in its own agent cluster", () => {
     expect(table["google-pay.html"].headers["Origin-Agent-Cluster"]).toBe("?1");
   });
@@ -85,7 +91,16 @@ describe("pageHeaders", () => {
       "base-uri": ["'none'"],
       "object-src": ["'none'"],
       "form-action": ["'none'"],
+      "frame-ancestors": ["https:", "http://localhost:*", "http://127.0.0.1:*"],
     });
+  });
+
+  it("allows a release Google Pay page to be framed over https only", () => {
+    const release = { ...sdkDefines("development"), __OP_ALLOW_LOCAL_API__: "false" };
+    const policy = parse(
+      pageHeaders(release)["google-pay.html"].headers["Content-Security-Policy"],
+    );
+    expect(policy["frame-ancestors"]).toEqual(["https:"]);
   });
 
   it("lets the express frame nest the wallet origin and nothing else", () => {

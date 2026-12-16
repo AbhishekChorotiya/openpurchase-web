@@ -3,8 +3,8 @@ import type { SheetRequest } from "../../shared/protocol/messages/controller-wal
 
 export interface ButtonOptions {
   readonly onClick: () => void;
-  // Where Google puts the `<style>` tags of its button: the shadow root, not the merchant's document.
-  readonly buttonRootNode: ShadowRoot;
+  // Where Google puts the `<style>` tags of its button: the wallet page's own document.
+  readonly buttonRootNode: Document;
   readonly buttonSizeMode: "fill";
   readonly allowedPaymentMethods: readonly unknown[];
   readonly buttonLocale: string;
@@ -20,8 +20,6 @@ export interface PaymentsClient {
 
 export interface PaymentsClientOptions {
   readonly environment: "TEST" | "PRODUCTION";
-  // Google puts it on the styles it injects; without it a strict `style-src` leaves the button unstyled and dead.
-  readonly nonce?: string;
   // No `onPaymentDataChanged`: shipping is fixed, so Google never asks for a repricing.
   readonly paymentDataCallbacks: {
     readonly onPaymentAuthorized: (data: unknown) => Promise<unknown>;

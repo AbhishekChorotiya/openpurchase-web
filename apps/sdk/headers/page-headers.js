@@ -82,6 +82,9 @@ export function pageHeaders(defines) {
         "base-uri 'none'",
         "object-src 'none'",
         "form-action 'none'",
+        // SECURITY: `frame-ancestors` is checked against every ancestor, the merchant page included, so it cannot name the SDK origin alone
+        // (the browser blocks the page: measured in Chromium). The page itself pins its parent to the SDK origin in code (start-wallet-page.ts).
+        `frame-ancestors ${["https:", ...local].join(" ")}`,
       ]),
       "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(self)",
     },

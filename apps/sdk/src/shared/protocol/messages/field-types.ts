@@ -6,7 +6,7 @@ const CARD_FIELD_TYPES = ["card", "cardNumber", "cardExpiry", "cardCvc", "cardho
 /** The card element types: what an element frame (`element.html`) renders. */
 export const cardFieldTypeSchema = z.enum(CARD_FIELD_TYPES);
 
-/** Every element type the host announces with `frame.expect`. `address` is the form frame (`form.html`) and `payment` the payment frame (`payment.html`). `expressCheckout` is announced too, but has no iframe: its wallet host runs on the merchant page and links over a port the loader hands the controller. */
+/** Every element type the host announces with `frame.expect`. `address` is the form frame (`form.html`) and `payment` the payment frame (`payment.html`). `expressCheckout` is announced too, but its frame is the express frame (`express.html`), which nests the wallet page and links over a port the express frame makes for the controller. */
 export const elementTypeSchema = z.enum([
   ...CARD_FIELD_TYPES,
   "address",

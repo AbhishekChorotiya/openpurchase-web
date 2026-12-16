@@ -10,7 +10,8 @@
     "apps/sdk": {
       "entry": [
         "src/loader/entry/main.ts",
-        "src/wallet-host/main.ts",
+        "src/express/main.ts",
+        "src/wallet-page/google-pay.ts",
         "src/controller/main.ts",
         "src/element/main.ts",
         "src/overlay/main.ts",

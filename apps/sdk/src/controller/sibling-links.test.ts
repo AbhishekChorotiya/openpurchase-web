@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createControllerFormLink } from "../shared/protocol/form-links.js";
 import { createControllerPaymentLink } from "../shared/protocol/payment-links.js";
+import { createWalletSiblingLink } from "../shared/protocol/wallet-links.js";
 import { fakeEngine } from "./test-utils/fake-engine.js";
 import { createEngineHolder } from "./engine-holder.js";
 import { createCvcContext } from "./registry/cvc-context.js";
@@ -30,6 +31,7 @@ function setup(engineHolder = createEngineHolder()) {
   const logger = { log: vi.fn() };
   const overlayRegistry = createOverlayRegistry();
   const registry = createFrameRegistry();
+  const linkWallet = vi.fn();
   startSiblingLinks({ runtime: "controller" } as never, {
     sdkOrigin: "https://sdk.example",
     logger: logger as never,
@@ -38,9 +40,10 @@ function setup(engineHolder = createEngineHolder()) {
     cvcContext: createCvcContext(registry),
     engineHolder,
     reportRejection: vi.fn(),
+    linkWallet,
   });
   if (!captured) throw new Error("acceptSiblingLinks was not called");
-  return { logger, overlayRegistry, registry, options: captured };
+  return { logger, overlayRegistry, registry, linkWallet, options: captured };
 }
 
 describe("startSiblingLinks", () => {
@@ -51,10 +54,35 @@ describe("startSiblingLinks", () => {
     expect(options.isExpected("el_a")).toBe(true);
   });
 
-  it("never takes a hello for a wallet host's id as a sibling frame", () => {
-    const { options, registry } = setup();
-    registry.expectWallet("wh_a");
-    expect(options.isExpected("wh_a")).toBe(false);
+  describe("a wallet host's link, announced by the express frame", () => {
+    it("takes a hello for an announced wallet host once, and never for an unknown id", () => {
+      const { options, registry } = setup();
+      expect(options.isExpected("el_w")).toBe(false);
+      registry.expectWallet("el_w");
+      expect(options.isExpected("el_w")).toBe(true);
+    });
+
+    it("hands the port to the wallet links, not to a sibling frame link", () => {
+      const { options, registry, linkWallet } = setup();
+      registry.expectWallet("el_w");
+      const { port1, port2 } = new MessageChannel();
+      options.onLink({ frameId: "el_w", port: port1 });
+      expect(linkWallet).toHaveBeenCalledWith("el_w", port1);
+      expect(registry.linked()).toEqual([]);
+      port1.close();
+      port2.close();
+    });
+
+    it("refuses a second hello once the wallet host has a link", () => {
+      const { options, registry } = setup();
+      registry.expectWallet("el_w");
+      const { port1, port2 } = new MessageChannel();
+      const link = createWalletSiblingLink(port1);
+      registry.linkWallet("el_w", link);
+      expect(options.isExpected("el_w")).toBe(false);
+      link.close();
+      port2.close();
+    });
   });
 
   it("accepts a hello from an announced overlay that has no link yet, without logging", () => {

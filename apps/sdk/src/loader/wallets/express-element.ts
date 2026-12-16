@@ -1,4 +1,5 @@
-// The merchant-facing express checkout element: a wallet host in a closed shadow root inside the merchant's mount element, no iframe.
+// The merchant-facing express checkout element: one iframe of the SDK origin (the express frame) that nests the wallet page. Nothing the
+// wallet returns passes through this realm; the loader only sends options and reads the height over link H.
 import {
   type ExpressCheckoutElement,
   type ExpressCheckoutReadyEvent,
@@ -7,10 +8,13 @@ import {
 } from "@openpurchase/core/public";
 
 import { type ExpressOptions, parseExpressOptions } from "./express-options.js";
-import { loadWalletHost } from "./load-wallet-host.js";
 import { frameTitle } from "../frames/frame-titles.js";
-import { findMountTarget, newElementFrameId } from "../frames/create-element-frame.js";
-import { createHostWalletLink } from "../../shared/protocol/wallet-links.js";
+import {
+  type ElementFrame,
+  findMountTarget,
+  newElementFrameId,
+} from "../frames/create-element-frame.js";
+import { createHostWalletLink } from "../../shared/protocol/host-wallet-links.js";
 import { createEmitter } from "../api/emitter.js";
 import type { ExpressDeps } from "../api/wallets-extension.js";
 
@@ -19,14 +23,13 @@ const UPDATABLE = ["wallets", "order", "buttons"];
 export function createExpressElement(
   deps: ExpressDeps,
   initialOptions: ExpressOptions,
-  nonce: string | undefined,
 ): ExpressCheckoutElement {
-  const { controller, presentation } = deps;
+  const { controller, presentation, controllerId, createFrame } = deps;
   const readyListeners = createEmitter<ExpressCheckoutReadyEvent>();
   // Replaced, never mutated.
   let options = initialOptions;
-  // The link to the wallet host; undefined before it is up and after it ended.
-  let live: ReturnType<typeof createHostWalletLink> | undefined;
+  // The express frame and its link; undefined before they are up and after they ended.
+  let live: { link: ReturnType<typeof createHostWalletLink>; frame: ElementFrame } | undefined;
   let isDestroyed = false;
   let teardown: (() => void) | undefined;
   const unmount = (): void => {
@@ -70,13 +73,15 @@ export function createExpressElement(
         throw new IntegrationError("invalid_option", "update(): invalid options.");
       }
       options = next;
-      live?.emit("element.options", options);
+      live?.link.emit("element.options", options);
     },
     focus() {
-      live?.emit("element.focus", {});
+      live?.frame.focus();
+      live?.link.emit("element.focus", {});
     },
     blur() {
-      live?.emit("element.blur", {});
+      live?.link.emit("element.blur", {});
+      live?.frame.blur();
     },
     destroy() {
       if (isDestroyed) return;
@@ -101,75 +106,64 @@ export function createExpressElement(
   async function start(target: Element): Promise<void> {
     const frameId = newElementFrameId();
     const locale = presentation.bootLocale();
-    // Starts downloading now, in parallel with the controller's announcement.
-    const loading = loadWalletHost();
-    const container = document.createElement("div");
-    container.style.cssText = "display:block;width:100%";
-    // Closed for style isolation only; the host and the page share a realm.
-    const root = container.attachShadow({ mode: "closed" });
+    const abort = new AbortController();
     let hasEnded = false;
     // A function, not a flag read: `end` runs from other callers while `start` awaits.
     const isEnded = (): boolean => hasEnded;
     const stopReady = controller.on("wallet.ready", ({ frameId: readyId, wallets }) => {
       if (readyId === frameId) readyListeners.emit({ wallets });
     });
-    // What `end` runs: first only the `ready` subscription, then the whole host.
+    // What `end` runs: first only the `ready` subscription, then the frame and its link too.
     let stop = stopReady;
     const end = (): void => {
       if (hasEnded) return;
       hasEnded = true;
+      abort.abort();
       stop();
-      container.remove();
       controller.emit("frame.gone", { frameId });
     };
     teardown = end;
-    target.append(container);
     try {
+      // The controller must expect the frame before it exists; otherwise its link is refused.
       await controller.request("frame.expect", {
         frameId,
         elementType: "expressCheckout",
         isSavedCvc: false,
       });
-      const host = await loading;
       if (isEnded()) return;
-      if (host === undefined) {
-        // The page's CSP or the network kept the host out: the element stays empty and reports no wallets.
-        readyListeners.emit({ wallets: [] });
-        return;
-      }
-      const channelC = new MessageChannel();
-      const channelH = new MessageChannel();
-      deps.sendWalletLink(frameId, channelC.port1);
-      const link = createHostWalletLink(channelH.port1);
-      live = link;
-      const stopResize = link.on("element.resize", ({ height }) => {
-        container.style.minHeight = `${height}px`;
+      const frame = await createFrame({
+        frameId,
+        controllerId,
+        elementType: "expressCheckout",
+        // The title comes from the loader's own catalog, never from the merchant's options.
+        boot: { runtime: "express", title: frameTitle(locale, "expressCheckout") },
+        locale,
+        target,
+        signal: abort.signal,
       });
-      // Set before mounting, so a mount that throws still closes the link and the resize subscription.
+      const link = createHostWalletLink(frame.port);
+      live = { link, frame };
       stop = () => {
         live = undefined;
         stopReady();
-        stopResize();
         link.close();
+        frame.remove();
       };
-      const mounted = host.mountWalletHost({
-        container: root,
-        controller: channelC.port2,
-        host: channelH.port2,
-        boot: {
-          locale,
-          title: frameTitle(locale, "expressCheckout"),
-          ...(nonce !== undefined && { nonce }),
-        },
+      if (isEnded()) {
+        stop();
+        return;
+      }
+      link.on("element.resize", ({ height }) => {
+        frame.resize(height);
       });
-      const stopLink = stop;
-      stop = () => {
-        mounted.destroy();
-        stopLink();
-      };
+      // The wallet page was blocked, reloaded or never answered: no wallet can pay.
+      link.on("element.failed", () => {
+        readyListeners.emit({ wallets: [] });
+        end();
+      });
       link.emit("element.options", options);
     } catch {
-      // The element stays blank and reports no wallets, as when the host cannot load.
+      // The element stays blank and reports no wallets, as when the wallet page cannot load.
       if (!isEnded()) readyListeners.emit({ wallets: [] });
       end();
     }

@@ -81,7 +81,6 @@ function setup() {
     createFrame,
     presentation: createPresentationStore({ requestedLocale: "en" }),
     wallets: noWallets,
-    sendWalletLink: () => undefined,
   });
   cleanups.push(() => {
     controller.close();

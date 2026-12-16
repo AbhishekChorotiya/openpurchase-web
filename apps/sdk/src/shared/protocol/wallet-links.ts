@@ -1,6 +1,5 @@
-// The links of the wallet host (the express checkout element). Kept apart from links.ts so the wallet host bundle holds these schemas only.
+// Link C, between the controller and a wallet host (the express checkout element). Kept apart from links.ts so the wallet host bundle holds these schemas only, and from host-wallet-links.ts so the express frame, which relays link H, never holds them.
 import { controllerToWallet, walletToController } from "./messages/controller-wallet.js";
-import { hostToWallet, walletToHost } from "./messages/host-wallet.js";
 import { createRpcChannel, type RejectedMessage, type RpcChannel } from "./rpc-channel.js";
 
 type OnReject = (rejection: RejectedMessage) => void;
@@ -32,25 +31,6 @@ export function createControllerWalletLink(port: MessagePort, onReject?: OnRejec
     incoming: controllerToWallet,
     outgoing: walletToController,
     maxBytesByType: WALLET_MAX_BYTES,
-    onReject,
-  });
-}
-
-// The loader's end of link H; `createWalletHostLink` is the wallet host's end. Host links are NoSensitive.
-export function createHostWalletLink(port: MessagePort, onReject?: OnReject) {
-  return createRpcChannel<typeof walletToHost, typeof hostToWallet>(port, {
-    name: "host-wallet",
-    incoming: walletToHost,
-    outgoing: hostToWallet,
-    onReject,
-  });
-}
-
-export function createWalletHostLink(port: MessagePort, onReject?: OnReject) {
-  return createRpcChannel<typeof hostToWallet, typeof walletToHost>(port, {
-    name: "host-wallet",
-    incoming: hostToWallet,
-    outgoing: walletToHost,
     onReject,
   });
 }

@@ -109,7 +109,6 @@ function setup(onCreateFrame?: () => void, wallets: WalletsExtension = noWallets
     createFrame,
     presentation,
     wallets,
-    sendWalletLink: () => undefined,
   });
   cleanups.push(() => {
     controller.close();

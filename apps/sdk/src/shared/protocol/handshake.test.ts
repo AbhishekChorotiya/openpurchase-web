@@ -10,6 +10,8 @@ import {
   acceptWalletLinks,
   connectFrame,
   connectToController,
+  postWalletLink,
+  watchFrameReload,
 } from "./handshake.js";
 
 const sdkOrigin = "https://sdk.example";
@@ -92,7 +94,7 @@ describe("connectFrame", () => {
     const windowFake = createFakeWindow();
     vi.stubGlobal("window", windowFake.win);
     const { iframe, contentWindow, postMessage } = createFakeFrame();
-    const linked = connectFrame(iframe, { sdkOrigin, boot, signal: undefined });
+    const linked = connectFrame(iframe, { frameOrigin: sdkOrigin, boot, signal: undefined });
 
     windowFake.dispatch({ origin: "https://evil.example", source: contentWindow, data: hello });
     windowFake.dispatch({ origin: sdkOrigin, source: {}, data: hello });
@@ -125,7 +127,7 @@ describe("connectFrame", () => {
     vi.stubGlobal("window", windowFake.win);
     const { iframe } = createFakeFrame();
     iframe.remove();
-    const linked = connectFrame(iframe, { sdkOrigin, boot, signal: undefined });
+    const linked = connectFrame(iframe, { frameOrigin: sdkOrigin, boot, signal: undefined });
     windowFake.dispatch({ origin: sdkOrigin, source: null, data: hello });
     expect(windowFake.listenerCount()).toBe(1);
     controllerAbortNoop(linked);
@@ -136,7 +138,7 @@ describe("connectFrame", () => {
     const windowFake = createFakeWindow();
     vi.stubGlobal("window", windowFake.win);
     const { iframe } = createFakeFrame();
-    const linked = connectFrame(iframe, { sdkOrigin, boot, signal: undefined });
+    const linked = connectFrame(iframe, { frameOrigin: sdkOrigin, boot, signal: undefined });
     const assertion = expect(linked).rejects.toMatchObject({
       name: "HandshakeError",
       code: "frame_handshake_timeout",
@@ -151,7 +153,11 @@ describe("connectFrame", () => {
     vi.stubGlobal("window", windowFake.win);
     const { iframe } = createFakeFrame();
     const controller = new AbortController();
-    const linked = connectFrame(iframe, { sdkOrigin, boot, signal: controller.signal });
+    const linked = connectFrame(iframe, {
+      frameOrigin: sdkOrigin,
+      boot,
+      signal: controller.signal,
+    });
     controller.abort(new Error("destroyed"));
     await expect(linked).rejects.toThrow("destroyed");
     expect(windowFake.listenerCount()).toBe(0);
@@ -219,16 +225,12 @@ describe("acceptHostLink", () => {
 });
 
 describe("acceptSiblingLinks", () => {
-  const controllerBoot: FrameBootParams = {
-    ...boot,
-    runtime: "controller",
-    frameId: boot.controllerId,
-  };
+  const pageBoot: FrameBootParams = { ...boot, runtime: "google-pay" };
   const hello = {
     protocol: PROTOCOL_VERSION,
     type: "link.hello",
     frameId: elementId,
-    controllerId: controllerBoot.controllerId,
+    controllerId: pageBoot.controllerId,
     linkNonce: "n1",
   };
 
@@ -236,7 +238,7 @@ describe("acceptSiblingLinks", () => {
     const windowFake = createFakeWindow();
     vi.stubGlobal("window", windowFake.win);
     const links: { frameId: string; port: MessagePort }[] = [];
-    const accepted = acceptSiblingLinks(controllerBoot, {
+    const accepted = acceptSiblingLinks(pageBoot, {
       sdkOrigin,
       isExpected: (frameId) => frameId === elementId,
       onLink: (link) => links.push(link),
@@ -405,20 +407,16 @@ describe("connectToController", () => {
 });
 
 describe("acceptWalletLinks", () => {
-  const controllerBoot: FrameBootParams = {
-    ...boot,
-    runtime: "controller",
-    frameId: boot.controllerId,
-  };
+  const pageBoot: FrameBootParams = { ...boot, runtime: "google-pay" };
   const message = { protocol: PROTOCOL_VERSION, type: "wallet.link", frameId: elementId };
   const parent = {};
 
-  function createController(isExpected: (frameId: string) => boolean = () => true) {
+  function createPage(isExpected: (frameId: string) => boolean = () => true) {
     const windowFake = createFakeWindow();
     windowFake.win.parent = parent;
     vi.stubGlobal("window", windowFake.win);
     const links: { frameId: string; port: MessagePort }[] = [];
-    acceptWalletLinks(controllerBoot, { isExpected, onLink: (link) => links.push(link) });
+    acceptWalletLinks(pageBoot, { isExpected, onLink: (link) => links.push(link) });
     return { windowFake, links };
   }
   const from = (origin: string, source: unknown, data: unknown) => ({
@@ -429,7 +427,7 @@ describe("acceptWalletLinks", () => {
   });
 
   it("links an announced wallet host from the parent window on the host origin", () => {
-    const { windowFake, links } = createController((frameId) => frameId === elementId);
+    const { windowFake, links } = createPage((frameId) => frameId === elementId);
     const hello = from(boot.hostOrigin, parent, message);
     windowFake.dispatch({ ...hello, ports: [hello.port] });
     expect(links).toEqual([{ frameId: elementId, port: hello.port }]);
@@ -437,7 +435,7 @@ describe("acceptWalletLinks", () => {
   });
 
   it("ignores another origin, another source and a malformed message", () => {
-    const { windowFake, links } = createController();
+    const { windowFake, links } = createPage();
     for (const bad of [
       from("https://evil.example", parent, message),
       from(boot.hostOrigin, {}, message),
@@ -450,10 +448,93 @@ describe("acceptWalletLinks", () => {
   });
 
   it("closes the port of a frame that was not announced, or has a link already", () => {
-    const { windowFake, links } = createController(() => false);
+    const { windowFake, links } = createPage(() => false);
     const hello = from(boot.hostOrigin, parent, message);
     windowFake.dispatch({ ...hello, ports: [hello.port] });
     expect(hello.close).toHaveBeenCalledOnce();
     expect(links).toHaveLength(0);
+  });
+});
+
+describe("a wallet page frame", () => {
+  const walletOrigin = "https://wallet.example";
+  const walletBoot: FrameBootParams = { ...boot, runtime: "google-pay", hostOrigin: sdkOrigin };
+  const hello = {
+    protocol: PROTOCOL_VERSION,
+    type: "frame.hello",
+    frameId: walletBoot.frameId,
+    bootNonce: walletBoot.bootNonce,
+  };
+
+  it("takes the page's hello only from the wallet origin and answers it there", async () => {
+    const windowFake = createFakeWindow();
+    vi.stubGlobal("window", windowFake.win);
+    const { iframe, contentWindow, postMessage } = createFakeFrame();
+    const linked = connectFrame(iframe, {
+      frameOrigin: walletOrigin,
+      boot: walletBoot,
+      signal: undefined,
+    });
+    // Not even the SDK origin may answer for the wallet page.
+    windowFake.dispatch({ origin: sdkOrigin, source: contentWindow, data: hello });
+    windowFake.dispatch({ origin: "https://evil.example", source: contentWindow, data: hello });
+    expect(postMessage).not.toHaveBeenCalled();
+    windowFake.dispatch({ origin: walletOrigin, source: contentWindow, data: hello });
+    (await linked).close();
+    expect(postMessage.mock.calls[0]?.[1]).toBe(walletOrigin);
+  });
+
+  it("hands link C over with an exact target origin, the frame id and nothing else", () => {
+    const { contentWindow, postMessage } = createFakeFrame();
+    const { port } = createFakePort();
+    postWalletLink(contentWindow, walletOrigin, walletBoot.frameId, port);
+    expect(postMessage).toHaveBeenCalledExactlyOnceWith(
+      { protocol: PROTOCOL_VERSION, type: "wallet.link", frameId: walletBoot.frameId },
+      walletOrigin,
+      [port],
+    );
+  });
+
+  describe("watchFrameReload", () => {
+    function watch() {
+      const windowFake = createFakeWindow();
+      vi.stubGlobal("window", windowFake.win);
+      const { iframe, contentWindow } = createFakeFrame();
+      const onReload = vi.fn();
+      const stop = watchFrameReload(
+        iframe,
+        { frameOrigin: walletOrigin, boot: walletBoot },
+        onReload,
+      );
+      return { windowFake, contentWindow, onReload, stop };
+    }
+
+    it("reports a second hello from the same window and origin", () => {
+      const { windowFake, contentWindow, onReload } = watch();
+      windowFake.dispatch({ origin: walletOrigin, source: contentWindow, data: hello });
+      expect(onReload).toHaveBeenCalledOnce();
+    });
+
+    it("ignores another origin, another window, another frame id and a malformed message", () => {
+      const { windowFake, contentWindow, onReload } = watch();
+      windowFake.dispatch({ origin: sdkOrigin, source: contentWindow, data: hello });
+      windowFake.dispatch({ origin: walletOrigin, source: {}, data: hello });
+      windowFake.dispatch({ origin: walletOrigin, source: null, data: hello });
+      windowFake.dispatch({
+        origin: walletOrigin,
+        source: contentWindow,
+        data: { ...hello, frameId: `el_${"f".repeat(16)}` },
+      });
+      windowFake.dispatch({ origin: walletOrigin, source: contentWindow, data: { type: "x" } });
+      expect(onReload).not.toHaveBeenCalled();
+    });
+
+    it("stops listening when asked", () => {
+      const { windowFake, contentWindow, onReload, stop } = watch();
+      stop();
+      windowFake.dispatch({ origin: walletOrigin, source: contentWindow, data: hello });
+      expect(onReload).not.toHaveBeenCalled();
+      expect(windowFake.listenerCount()).toBe(0);
+    });
   });
 });

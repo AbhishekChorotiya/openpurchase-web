@@ -1,4 +1,4 @@
-// Tests for the Google Pay runtime of the wallet host against a fake `google.payments.api`.
+// Tests for the Google Pay runtime of the wallet page against a fake `google.payments.api`.
 // @vitest-environment jsdom
 import { markSensitive } from "@openpurchase/core/lib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -6,10 +6,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SheetRequest } from "../../shared/protocol/messages/controller-wallet.js";
 import {
   createHostWalletLink,
+  createWalletHostLink,
+} from "../../shared/protocol/host-wallet-links.js";
+import {
+  createControllerWalletLink,
   createWalletSiblingLink,
 } from "../../shared/protocol/wallet-links.js";
-import { mountWalletHost } from "../main.js";
 import type { ButtonOptions, PaymentsClientOptions } from "./google-api.js";
+import { mountGooglePay } from "./google-pay.js";
 
 const request: SheetRequest = {
   apiVersion: 2,
@@ -92,8 +96,9 @@ function installFakeGoogle(): Fake {
   return fake;
 }
 
-function mount(nonce?: string) {
-  const root = document.createElement("div").attachShadow({ mode: "closed" });
+function mount() {
+  // The wallet page runs the vendor on its own document.
+  const wrapper = document.body.appendChild(document.createElement("div"));
   const c = new MessageChannel();
   const h = new MessageChannel();
   const controller = createWalletSiblingLink(c.port1);
@@ -119,19 +124,31 @@ function mount(nonce?: string) {
   loader.on("element.resize", ({ height }) => {
     heights.push(height);
   });
-  const mounted = mountWalletHost({
-    container: root,
-    controller: c.port2,
-    host: h.port2,
-    boot: { locale: "en-GB", title: "Express checkout", ...(nonce !== undefined && { nonce }) },
+  const controllerEnd = createControllerWalletLink(c.port2);
+  const hostEnd = createWalletHostLink(h.port2);
+  const google = mountGooglePay({
+    win: window,
+    wrapper,
+    controller: controllerEnd,
+    host: hostEnd,
+    locale: "en-GB",
   });
+  // The page ends with its links: a request still open then ends as `rpc_closed`.
+  const mounted = {
+    destroy() {
+      google.destroy();
+      controllerEnd.close();
+      hostEnd.close();
+      wrapper.remove();
+    },
+  };
   cleanups.push(() => {
     mounted.destroy();
     controller.close();
     loader.close();
   });
-  const button = () => root.querySelector("button");
-  return { root, controller, loader, events, heights, ready, mounted, button };
+  const button = () => document.querySelector("button");
+  return { controller, loader, events, heights, ready, mounted, button };
 }
 
 describe("the Google Pay runtime", () => {
@@ -148,9 +165,9 @@ describe("the Google Pay runtime", () => {
     expect(ready).toEqual([]);
   });
 
-  it("shows Google's button in the shadow root with the nonce once Google says it can pay", async () => {
+  it("shows Google's button in the page once Google says it can pay", async () => {
     const fake = installFakeGoogle();
-    const { controller, loader, root, ready, heights, button } = mount("nonce-1");
+    const { controller, loader, ready, heights, button } = mount();
     loader.emit("element.options", { buttons: { height: 48, type: "pay", theme: "dark" } });
     controller.emit("wallet.sheet", sheet);
     await vi.waitFor(() => {
@@ -158,11 +175,11 @@ describe("the Google Pay runtime", () => {
     });
     expect(button()).not.toBeNull();
     expect(heights).toEqual([48]);
-    expect(fake.clientOptions?.nonce).toBe("nonce-1");
+    expect(fake.clientOptions).not.toHaveProperty("nonce");
     expect(fake.clientOptions?.environment).toBe("TEST");
     expect(fake.clientOptions?.paymentDataCallbacks).not.toHaveProperty("onPaymentDataChanged");
     expect(fake.buttonOptions).toMatchObject({
-      buttonRootNode: root,
+      buttonRootNode: document,
       buttonType: "pay",
       buttonColor: "black",
       buttonLocale: "en",

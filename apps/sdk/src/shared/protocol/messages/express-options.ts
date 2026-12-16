@@ -1,4 +1,4 @@
-// The express checkout element's options and the wallets it can show; the loader checks the merchant's options with this schema and the wallet host checks them again.
+// The express checkout element's options and the wallets it can show; the loader checks the merchant's options with this schema and the wallet page checks them again.
 import * as z from "zod/mini";
 
 export const walletTypeSchema = z.enum(["google_pay", "apple_pay", "paypal"]);

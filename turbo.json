@@ -4,7 +4,7 @@
     "build": {
       "dependsOn": ["^build"],
       "env": ["OP_*"],
-      "outputs": ["dist/**"]
+      "outputs": ["dist/**", "dist-wallet/**"]
     },
     "dev": {
       "dependsOn": ["^build"],

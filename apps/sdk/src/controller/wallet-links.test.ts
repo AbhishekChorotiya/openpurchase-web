@@ -6,9 +6,8 @@ import type {
   SessionEngine,
   WalletFlowPort,
 } from "@openpurchase/core/session";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import type { FrameBootParams } from "../shared/protocol/boot-params.js";
 import { PROTOCOL_VERSION } from "../shared/protocol/envelope.js";
 import { createControllerWalletLink } from "../shared/protocol/wallet-links.js";
 import { createEngineHolder } from "./engine-holder.js";
@@ -17,28 +16,6 @@ import { fakeEngine, fakeWallets } from "./test-utils/fake-engine.js";
 import { startWalletLinks } from "./wallet-links.js";
 
 const frameId = `el_${"a".repeat(16)}`;
-const boot: FrameBootParams = {
-  protocol: PROTOCOL_VERSION,
-  runtime: "controller",
-  frameId: `ctl_${"b".repeat(16)}`,
-  controllerId: `ctl_${"b".repeat(16)}`,
-  hostOrigin: "https://merchant.example",
-  bootNonce: "c".repeat(32),
-};
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
-
-function asEvent(event: {
-  origin: string;
-  source: unknown;
-  data: unknown;
-  ports: readonly MessagePort[];
-}): MessageEvent {
-  return { ...event } as MessageEvent;
-}
-
 const labels = {
   total: "Total",
   subtotal: "Subtotal",
@@ -82,19 +59,11 @@ const authorization = {
 };
 
 function setup(wallets: Partial<SessionEngine["wallets"]> = {}) {
-  let listener: ((event: MessageEvent) => void) | undefined;
-  const parent = {};
-  vi.stubGlobal("window", {
-    parent,
-    addEventListener: (type: string, next: (event: MessageEvent) => void) => {
-      listener = next;
-    },
-  });
   const registry = createFrameRegistry();
   const host = { emit: vi.fn() };
   const engineHolder = createEngineHolder();
   engineHolder.set(fakeEngine({ wallets: fakeWallets(wallets) }));
-  const links = startWalletLinks(boot, {
+  const links = startWalletLinks({
     registry,
     host,
     engineHolder,
@@ -103,14 +72,7 @@ function setup(wallets: Partial<SessionEngine["wallets"]> = {}) {
     reportRejection: vi.fn(),
   });
   const send = (id: string, port: MessagePort) => {
-    listener?.(
-      asEvent({
-        origin: boot.hostOrigin,
-        source: parent,
-        data: { protocol: PROTOCOL_VERSION, type: "wallet.link", frameId: id },
-        ports: [port],
-      }),
-    );
+    links.link(id, port);
   };
   return { registry, host, send, links };
 }
@@ -132,13 +94,29 @@ describe("startWalletLinks", () => {
     hostEnd.close();
   });
 
-  it("does not link a frame the loader did not announce", () => {
-    const { registry, send } = setup();
+  it("takes a port the express frame handed over through `link`, and sends nothing before the host enables a wallet", async () => {
+    const sheet = vi.fn(() => Promise.resolve(readySheet));
+    const { registry, host, links } = setup({ sheet });
+    registry.expectWallet(frameId);
     const channel = new MessageChannel();
-    const close = vi.spyOn(channel.port1, "close");
-    send(frameId, channel.port1);
-    expect(close).toHaveBeenCalledOnce();
-    expect(registry.isWallet(frameId)).toBe(false);
+    const sent: unknown[] = [];
+    channel.port2.onmessage = (event: MessageEvent) => {
+      sent.push(event.data);
+    };
+    links.link(frameId, channel.port1);
+    // The link is quiet until the host speaks: the port may be handed over a whole page load after it was made.
+    channel.port2.postMessage({
+      protocol: PROTOCOL_VERSION,
+      type: "wallet.ready",
+      id: 1,
+      payload: { wallets: [] },
+    });
+    await vi.waitFor(() => {
+      expect(host.emit).toHaveBeenCalledWith("wallet.ready", { frameId, wallets: [] });
+    });
+    expect(sheet).not.toHaveBeenCalled();
+    expect(sent).toEqual([]);
+    channel.port2.close();
   });
 
   it("prepares only what the host enables and sends the sheet when E3 and E5 are ready", async () => {

@@ -1,4 +1,4 @@
-// Tests for loading pay.js: the one URL, the nonce, the timeout, the abort and Trusted Types.
+// Tests for loading pay.js: the one URL, the timeout, the abort and Trusted Types.
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -15,11 +15,10 @@ const scripts = () => document.head.querySelectorAll("script");
 const run = () => ({ signal: new AbortController().signal });
 
 describe("loadGooglePay", () => {
-  it("adds one script for the allowlisted URL with the nonce and resolves with Google's API once it ran", async () => {
-    const loading = loadGooglePay(window, { nonce: "n1", ...run() });
+  it("adds one script for the allowlisted URL and resolves with Google's API once it ran", async () => {
+    const loading = loadGooglePay(window, run());
     const [script] = scripts();
     expect(script?.src).toBe("https://pay.google.com/gp/p/js/pay.js");
-    expect(script?.nonce).toBe("n1");
     Reflect.set(window, "google", { payments: { api: { PaymentsClient: vi.fn() } } });
     script?.onload?.(new Event("load"));
     expect(await loading).toBeDefined();
@@ -27,24 +26,24 @@ describe("loadGooglePay", () => {
 
   it("uses an API that is already there instead of loading a second copy", async () => {
     Reflect.set(window, "google", { payments: { api: { PaymentsClient: vi.fn() } } });
-    expect(await loadGooglePay(window, { nonce: undefined, ...run() })).toBeDefined();
+    expect(await loadGooglePay(window, run())).toBeDefined();
     expect(scripts()).toHaveLength(0);
   });
 
   it("gives up and removes the script on a load error, a timeout and an abort", async () => {
-    const failed = loadGooglePay(window, { nonce: undefined, ...run() });
+    const failed = loadGooglePay(window, run());
     scripts()[0]?.onerror?.(new Event("error"));
     expect(await failed).toBeUndefined();
     expect(scripts()).toHaveLength(0);
 
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    const slow = loadGooglePay(window, { nonce: undefined, ...run() });
+    const slow = loadGooglePay(window, run());
     await vi.advanceTimersByTimeAsync(10_000);
     expect(await slow).toBeUndefined();
     expect(scripts()).toHaveLength(0);
 
     const controller = new AbortController();
-    const aborted = loadGooglePay(window, { nonce: undefined, signal: controller.signal });
+    const aborted = loadGooglePay(window, { signal: controller.signal });
     controller.abort();
     expect(await aborted).toBeUndefined();
     expect(scripts()).toHaveLength(0);
@@ -57,17 +56,17 @@ describe("loadGooglePay", () => {
       },
     };
     Reflect.set(window, "trustedTypes", blocked);
-    expect(await loadGooglePay(window, { nonce: undefined, ...run() })).toBeUndefined();
+    expect(await loadGooglePay(window, run())).toBeUndefined();
     expect(scripts()).toHaveLength(0);
 
     const createScriptURL = vi.fn((url: string) => url);
     const createPolicy = vi.fn(() => ({ createScriptURL }));
     Reflect.set(window, "trustedTypes", { createPolicy });
-    void loadGooglePay(window, { nonce: undefined, ...run() });
+    void loadGooglePay(window, run());
     expect(createScriptURL).toHaveBeenCalledWith("https://pay.google.com/gp/p/js/pay.js");
     expect(scripts()).toHaveLength(1);
     // The policy is made once per window.
-    void loadGooglePay(window, { nonce: undefined, ...run() });
+    void loadGooglePay(window, run());
     expect(createPolicy).toHaveBeenCalledOnce();
   });
 });

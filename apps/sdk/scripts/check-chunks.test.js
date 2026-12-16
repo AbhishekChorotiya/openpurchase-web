@@ -10,12 +10,16 @@ import { afterEach, describe, expect, it } from "vitest";
 const script = fileURLToPath(new URL("check-chunks.js", import.meta.url));
 const dirs = [];
 
-const LOADER = 'import("https://sdk.example/v1/wallet-host.js")';
-const WALLET_HOST = "export const mountWalletHost = () => {}";
+const LOADER = "x()";
 
 // `entries` are the chunks every frame page loads; `pages` overrides that for single pages. Chunks they import follow by the graph.
-// `built` replaces the loader and the wallet host file, which sit beside the pages in a real build.
+// `built` replaces the loader file, which sits beside the pages in a real build.
 function run(files, entries = [], pages = {}, built = {}) {
+  return runBoth(files, entries, pages, built).result;
+}
+
+// `wallet` is the wallet build's chunks and pages ({ page: [chunk, ...] }), when the test needs one.
+function runBoth(files, entries = [], pages = {}, built = {}, wallet = undefined) {
   const dist = mkdtempSync(join(tmpdir(), "check-chunks-"));
   dirs.push(dist);
   mkdirSync(join(dist, "assets"));
@@ -28,11 +32,22 @@ function run(files, entries = [], pages = {}, built = {}) {
     "overlay.html",
     "form.html",
     "payment.html",
+    "express.html",
   ])
     writeFileSync(join(dist, page), scriptTags(pages[page] ?? entries));
   writeFileSync(join(dist, "openpurchase.js"), built.loader ?? LOADER);
-  writeFileSync(join(dist, "wallet-host.js"), built.walletHost ?? WALLET_HOST);
-  return spawnSync(process.execPath, [script, dist], { encoding: "utf8" });
+  const args = [dist];
+  if (wallet) {
+    const walletDist = mkdtempSync(join(tmpdir(), "check-chunks-wallet-"));
+    dirs.push(walletDist);
+    mkdirSync(join(walletDist, "assets"));
+    for (const [name, text] of Object.entries(wallet.files))
+      writeFileSync(join(walletDist, "assets", name), text);
+    for (const [page, names] of Object.entries(wallet.pages))
+      writeFileSync(join(walletDist, page), scriptTags(names));
+    args.push(walletDist);
+  }
+  return { result: spawnSync(process.execPath, [script, ...args], { encoding: "utf8" }), dist };
 }
 
 afterEach(() => {
@@ -128,11 +143,7 @@ describe("check-chunks", () => {
     expect(result.stderr).toContain("form.html form-a.js: billing.address.line1");
   });
 
-  it("keeps the wallet host out of every page, and the vendor scripts out of everything but the host", () => {
-    const files = { "page-a.js": 'x("mountWalletHost")', "other-a.js": "x()" };
-    const reached = run(files, ["other-a.js"], { "controller.html": ["page-a.js"] });
-    expect(reached.status).toBe(1);
-    expect(reached.stderr).toContain("controller.html page-a.js: mountWalletHost");
+  it("keeps the vendor scripts out of the loader and every page of the SDK origin", () => {
     const vendor = run({ "page-a.js": 'load("https://pay.google.com/gp/p/js/pay.js")' }, [
       "page-a.js",
     ]);
@@ -146,31 +157,98 @@ describe("check-chunks", () => {
     );
     expect(inLoader.status).toBe(1);
     expect(inLoader.stderr).toContain("openpurchase.js: google.payments.api");
-    const clean = run(
-      { "other-a.js": "x()" },
-      ["other-a.js"],
-      {},
-      { walletHost: `${WALLET_HOST};google.payments.api` },
-    );
-    expect(clean.status).toBe(0);
   });
 
-  it("keeps loader, controller and credential code out of the wallet host", () => {
-    const result = run(
-      { "other-a.js": "x()" },
-      ["other-a.js"],
-      {},
-      { walletHost: `${WALLET_HOST};send("frame.expect","clientSecret")` },
-    );
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain("wallet-host.js: frame.expect");
-    expect(result.stderr).toContain("wallet-host.js: clientSecret");
-  });
+  describe("the express frame and the wallet pages", () => {
+    const express = (files) => run(files, [], { "express.html": Object.keys(files) });
 
-  it("fails when the loader no longer imports the wallet host", () => {
-    const result = run({ "other-a.js": "x()" }, ["other-a.js"], {}, { loader: "x()" });
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain("no import() of wallet-host.js");
+    it("keeps card, controller, credential and link C code out of the express frame", () => {
+      expect(express({ "express-a.js": "x()" }).status).toBe(0);
+      for (const sentinel of [
+        "form.validate",
+        "form.project",
+        "payment.view",
+        "secure_input.collect",
+        "react-dom",
+        "session.init",
+        "clientSecret",
+        "wallet.authorize",
+        "wallet.click",
+      ]) {
+        const result = express({ "express-a.js": `x("${sentinel}")` });
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain(`express.html express-a.js: ${sentinel}`);
+      }
+    });
+
+    it("keeps link C's messages out of the card frames too", () => {
+      const result = run({ "page-a.js": 'x("wallet.authorize")' }, ["page-a.js"]);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain("element.html page-a.js: wallet.authorize");
+    });
+
+    it("keeps the vendor scripts out of the express frame", () => {
+      const result = express({ "express-a.js": 'load("https://pay.google.com/gp/p/js/pay.js")' });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain("express.html express-a.js: pay.google.com");
+    });
+
+    const wallet = (files, pages = { "google-pay.html": Object.keys(files) }) => ({ files, pages });
+
+    it("lets the wallet page carry vendor and link C code, and nothing from the SDK origin's frames", () => {
+      const clean = runBoth(
+        { "other-a.js": "x()" },
+        ["other-a.js"],
+        {},
+        {},
+        wallet({ "gp-a.js": 'x("pay.google.com","wallet.authorize")' }),
+      );
+      expect(clean.result.status).toBe(0);
+      for (const sentinel of [
+        "form.validate",
+        "payment.collect",
+        "tablist",
+        "secure_input.collect",
+        "react-dom",
+        "frame.expect",
+        "publishableKey",
+      ]) {
+        const { result } = runBoth(
+          { "other-a.js": "x()" },
+          ["other-a.js"],
+          {},
+          {},
+          wallet({ "gp-a.js": `x("${sentinel}")` }),
+        );
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain(`google-pay.html gp-a.js: ${sentinel}`);
+      }
+    });
+
+    it("fails when a wallet page is among the SDK origin's pages, or one is missing from either side", () => {
+      const planted = runBoth({ "other-a.js": "x()" }, ["other-a.js"], {}, {}, undefined);
+      writeFileSync(join(planted.dist, "google-pay.html"), "");
+      const onSdkOrigin = spawnSync(process.execPath, [script, planted.dist], {
+        encoding: "utf8",
+      });
+      expect(onSdkOrigin.status).toBe(1);
+      expect(onSdkOrigin.stderr).toContain("unexpected google-pay.html");
+      const apart = runBoth(
+        { "other-a.js": "x()" },
+        ["other-a.js"],
+        {},
+        {},
+        wallet(
+          { "gp-a.js": "x()" },
+          { "google-pay.html": ["gp-a.js"], "element.html": ["gp-a.js"] },
+        ),
+      );
+      expect(apart.result.status).toBe(1);
+      expect(apart.result.stderr).toContain("unexpected element.html");
+      const missing = runBoth({ "other-a.js": "x()" }, ["other-a.js"], {}, {}, wallet({}, {}));
+      expect(missing.result.status).toBe(1);
+      expect(missing.result.stderr).toContain("missing google-pay.html");
+    });
   });
 
   it("fails when there is nothing to scan", () => {

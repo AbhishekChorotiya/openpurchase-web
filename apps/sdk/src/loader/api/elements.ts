@@ -41,7 +41,6 @@ export function createElements(deps: {
   createFrame: CreateElementFrame;
   presentation: PresentationStore;
   wallets: WalletsExtension;
-  sendWalletLink(frameId: string, port: MessagePort): void;
 }): Elements & { destroy(): void; focusFrame(frameId: string): void } {
   const ring = createFocusRing();
   const slots = new Map<Slot, { destroy(): void }>();
@@ -112,9 +111,8 @@ export function createElements(deps: {
       {
         controller: deps.controller,
         presentation: deps.presentation,
-        sendWalletLink: (frameId, port) => {
-          deps.sendWalletLink(frameId, port);
-        },
+        controllerId: deps.controllerId,
+        createFrame: deps.createFrame,
         onDestroyed: () => {
           slots.delete("expressCheckout");
         },

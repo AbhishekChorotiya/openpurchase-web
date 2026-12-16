@@ -88,6 +88,8 @@ const DEVELOPMENT_DEFAULTS = {
 // The `@openpurchase/js` release version; this package itself is never published or bumped.
 export const VERSION = jsPkg.version;
 export const OUT_DIR = `dist/v${VERSION}`;
+// The wallet pages are served from the wallet origin; a release sync of `dist/` must never publish them on the SDK origin.
+export const WALLET_OUT_DIR = `dist-wallet/v${VERSION}`;
 
 export function sdkDefines(mode) {
   const input = {

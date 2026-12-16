@@ -177,7 +177,6 @@ export async function initPaymentSession(
     createFrame: createElementFrame,
     presentation,
     wallets,
-    sendWalletLink: frame.sendWalletLink,
   });
   link.on("frame.focus", ({ frameId }) => {
     elements.focusFrame(frameId);
