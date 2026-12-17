@@ -27,8 +27,11 @@ pnpm dev:https
 
 The two cert paths can be overridden with `OP_TLS_CERT_FILE` and `OP_TLS_KEY_FILE`. Safari: open
 `https://localhost:5252` (not 127.0.0.1). In this mode the wallet origin is `localhost:9051`, the same site as the
-SDK (still another origin); a release uses a separate domain. Merchant validation against Apple fails locally;
-that is expected and the frames still load. Per-app: `pnpm --filter @repo/playground dev:https`, `pnpm --filter @openpurchase/sdk dev:https`.
+SDK (still another origin); a release uses a separate domain. In Safari 17 or later the Apple Pay button shows (the mock
+backend returns an Apple entry, and `canMakePayments()` must be true on that Mac); clicking it opens the sheet and **merchant
+validation then fails, which is expected locally** (Apple verifies neither `localhost` nor an IP): the page aborts the sheet
+and the session log shows an `error` with `wallet_setup_failed`. The `wallet-apple-validation-fails` scenario makes the mock's second E3 call (the click's merchant
+validation) fail the way the backend does when its Apple call fails; the e2e run uses it with a fake `ApplePaySession`. See docs/19 §4. Per-app: `pnpm --filter @repo/playground dev:https`, `pnpm --filter @openpurchase/sdk dev:https`.
 Plain `pnpm dev` and the e2e run stay on HTTP.
 
 The page has three steps: **create a payment**, **start the SDK session** with it, then **pay**. After
@@ -111,7 +114,7 @@ reflects it. The confirm body's `return_url` is stored on the payment.
 | `sdk-config-malformed`         | none (card payment succeeds)                                          | E2 answers 200 `{}`; the session must still work                                                     |
 | `sdk-config-slow`              | none (card payment succeeds)                                          | E2 answers after 3 s; the card form must not wait for it                                             |
 
-A wallet confirm (`payment_method: wallet`) is checked for shape only (the backend's `GooglePayWalletData` and a `connector` list naming the E3 entry's connector); the mock cannot tell a real token from a made-up one.
+A wallet confirm (`payment_method: wallet`) is checked for shape only (the backend's `GooglePayWalletData` or `ApplePayWalletData`, where `payment_data` must be the base64 of a JSON object, and a `connector` list naming the E3 entry's connector); the mock cannot tell a real token from a made-up one. The E3 answers that carry the Apple Pay entry are counted per payment: the first is as recorded, each later one (a click's merchant validation) has a new `nonce` (`mock_nonce_2`, ...).
 
 The 3DS scenarios reuse the `cards` fixture. The mock also serves E6 `POST /payments/{id}/3ds/authentication`,
 E7 `POST /payments/{id}/complete_authorize` and E8 `GET /poll/status/{poll_id}`. Their shapes, and the
@@ -128,19 +131,20 @@ The keys are exported from `mock-backend.ts`. CORS allows the SDK origin `http:/
 and `metadata.mock_scenario`. The scenario picks the recorded responses; the new payment's id,
 amount, currency and customer replace the recorded ones (top level and `intent_data`).
 
-| Scenario               | Recorded from                   | Notes                                                                                         |
-| ---------------------- | ------------------------------- | --------------------------------------------------------------------------------------------- |
-| `cards` (default)      | USD, `no_three_ds`              | 26 methods; Google Pay, Apple Pay, PayPal sessions; E2 is Stripe-only                         |
-| `cards-all-connectors` | `cards`                         | the same, but E2 keeps every recorded connector                                               |
-| `billing-required*`    | `cards` or `customer`           | five scenarios with required billing details, see below                                       |
-| `wallet-shipping`      | `cards`                         | Google Pay asks for a shipping address; E5 has `shipping_cost` 500 and a `net_amount` with it |
-| `wallet-surcharge`     | `cards`                         | E5 reports a surcharge, so Google Pay is unavailable (the SDK fails closed)                   |
-| `three-ds`             | USD, `three_ds`                 | same methods, `authentication_type: three_ds`                                                 |
-| `ddc*`                 | `cards`                         | `ddc`, `ddc-required`, `ddc-timeout`: see above                                               |
-| `customer`             | USD, customer with a saved card | one saved Visa 4242; the customer's email is on the intent                                    |
-| `eur`                  | EUR                             | 40 methods; its own SDK config                                                                |
-| `succeeded`            | confirmed with a test card      | status `succeeded`; session tokens → `IR_16`                                                  |
-| `expired`              | `cards`, client secret expired  | every call → `IR_08`                                                                          |
+| Scenario                        | Recorded from                   | Notes                                                                                          |
+| ------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `cards` (default)               | USD, `no_three_ds`              | 26 methods; Google Pay, Apple Pay, PayPal sessions; E2 is Stripe-only                          |
+| `cards-all-connectors`          | `cards`                         | the same, but E2 keeps every recorded connector                                                |
+| `billing-required*`             | `cards` or `customer`           | five scenarios with required billing details, see below                                        |
+| `wallet-shipping`               | `cards`                         | Google Pay asks for a shipping address; E5 has `shipping_cost` 500 and a `net_amount` with it  |
+| `wallet-surcharge`              | `cards`                         | E5 reports a surcharge, so Google Pay is unavailable (the SDK fails closed)                    |
+| `wallet-apple-validation-fails` | `cards`                         | the first E3 has the Apple Pay session; a later one (the click's merchant validation) has none |
+| `three-ds`                      | USD, `three_ds`                 | same methods, `authentication_type: three_ds`                                                  |
+| `ddc*`                          | `cards`                         | `ddc`, `ddc-required`, `ddc-timeout`: see above                                                |
+| `customer`                      | USD, customer with a saved card | one saved Visa 4242; the customer's email is on the intent                                     |
+| `eur`                           | EUR                             | 40 methods; its own SDK config                                                                 |
+| `succeeded`                     | confirmed with a test card      | status `succeeded`; session tokens → `IR_16`                                                   |
+| `expired`                       | `cards`, client secret expired  | every call → `IR_08`                                                                           |
 
 A fixed payment exists per scenario: `pay_mock_<scenario>` (dashes become `_`), client secret
 `pay_mock_<scenario>_secret_MockSecret`. `pay_mock_expired` is the expired one.

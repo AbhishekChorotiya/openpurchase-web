@@ -31,6 +31,8 @@ const linkHello = z.object({
   frameId: z.string(),
   controllerId: z.string(),
   linkNonce: z.string(),
+  // Only a wallet page's link says which wallet it is for: an express frame has one link for each of its pages.
+  wallet: z.optional(z.string()),
 });
 const walletLink = z.object({
   protocol: version,
@@ -158,6 +160,7 @@ function postLinkHello(
   sdkOrigin: string,
   linkNonce: string,
   port: MessagePort,
+  wallet: string | undefined,
 ): void {
   // Named child frames are reachable through a cross-origin parent (HTML WindowProxy rules).
   window.parent[`op-ctl-${boot.controllerId}`]?.postMessage(
@@ -167,6 +170,7 @@ function postLinkHello(
       frameId: boot.frameId,
       controllerId: boot.controllerId,
       linkNonce,
+      ...(wallet !== undefined && { wallet }),
     },
     sdkOrigin,
     [port],
@@ -176,7 +180,7 @@ function postLinkHello(
 // Asks the controller frame for a link, retrying with a growing delay until it answers or the deadline passes.
 export function connectToController(
   boot: FrameBootParams,
-  { sdkOrigin }: { sdkOrigin: string },
+  { sdkOrigin, wallet }: { sdkOrigin: string; wallet?: string },
 ): Promise<MessagePort> {
   return new Promise((resolve, reject) => {
     const linkNonce = randomHex(16);
@@ -207,7 +211,7 @@ export function connectToController(
         stop(port1);
         resolve(port1);
       };
-      postLinkHello(boot, sdkOrigin, linkNonce, port2);
+      postLinkHello(boot, sdkOrigin, linkNonce, port2, wallet);
       retryTimer = setTimeout(sayHello, delay);
       delay = Math.min(delay * RETRY_BACKOFF_FACTOR, RETRY_MAX_MS);
     };
@@ -215,7 +219,7 @@ export function connectToController(
   });
 }
 
-// SECURITY: accepted only from the SDK origin, for this controller, and for announced frames.
+// SECURITY: accepted only from the SDK origin, for this controller, and for announced frames (a wallet page: announced wallets).
 export function acceptSiblingLinks(
   boot: FrameBootParams,
   {
@@ -224,33 +228,41 @@ export function acceptSiblingLinks(
     onLink,
   }: {
     sdkOrigin: string;
-    isExpected: (frameId: string) => boolean;
-    onLink: (link: { frameId: string; port: MessagePort }) => void;
+    isExpected: (frameId: string, wallet: string | undefined) => boolean;
+    onLink: (link: { frameId: string; wallet: string | undefined; port: MessagePort }) => void;
   },
 ): { forget: (frameId: string) => void } {
-  const nonceByFrame = new Map<string, string>();
+  // By frame id, and by wallet too for a wallet page: each of an express frame's pages has its own nonce.
+  const nonceByLink = new Map<string, string>();
 
   const onMessage = (event: MessageEvent): void => {
     if (event.origin !== sdkOrigin) return;
     const hello = linkHello.safeParse(event.data);
     const port = event.ports[0];
     if (!hello.success || port === undefined) return;
-    const { frameId, controllerId, linkNonce } = hello.data;
+    const { frameId, controllerId, linkNonce, wallet } = hello.data;
+    const key = `${frameId}/${wallet ?? ""}`;
     if (
       controllerId !== boot.controllerId ||
-      !isExpected(frameId) ||
-      nonceByFrame.get(frameId) === linkNonce
+      !isExpected(frameId, wallet) ||
+      nonceByLink.get(key) === linkNonce
     ) {
       port.close();
       return;
     }
-    nonceByFrame.set(frameId, linkNonce);
+    nonceByLink.set(key, linkNonce);
     port.postMessage({ protocol: PROTOCOL_VERSION, type: "link.ready", linkNonce });
-    onLink({ frameId, port });
+    onLink({ frameId, wallet, port });
   };
 
   window.addEventListener("message", onMessage);
-  return { forget: (frameId) => nonceByFrame.delete(frameId) };
+  return {
+    forget: (frameId) => {
+      for (const key of nonceByLink.keys()) {
+        if (key.startsWith(`${frameId}/`)) nonceByLink.delete(key);
+      }
+    },
+  };
 }
 
 // SECURITY: the wallet page's link C arrives in a window message from the express frame, accepted only from the parent window on the

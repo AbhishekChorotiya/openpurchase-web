@@ -1,6 +1,7 @@
 // The express frame: our page on the SDK origin that nests the wallet vendor page and wires it up. It holds no card data and no vendor
-// code. Link H (options, height) is relayed between the loader and the wallet page. Link C is created here and handed to the wallet
-// page whole, so a Google token and contacts travel wallet page -> controller and no code in this frame or the merchant page sees them.
+// code. Link H (options, height) is relayed between the loader and each wallet page. Link C is created here, one for each page, and
+// handed to that page whole, so a wallet's token and contacts travel wallet page -> controller and no code in this frame or the
+// merchant page sees them.
 import type * as z from "zod/mini";
 
 import {
@@ -22,100 +23,133 @@ import {
   createWalletPageHostLink,
 } from "../shared/protocol/host-wallet-links.js";
 import { randomHex } from "../shared/random-hex.js";
+import { WALLET_PAGES } from "../shared/wallet-pages.js";
 import { WALLET_SANDBOX } from "../shared/wallet-sandbox.js";
 
-// How each vendor page is framed; the loader frames this page with the same sandbox flags.
-const WALLET_FRAMES = {
-  "google-pay": { sandbox: WALLET_SANDBOX, allow: "payment" },
-} as const;
-// Step 2 runs Google Pay only.
-const VENDOR = "google-pay";
+// How each wallet page is framed; the loader frames this page with the same sandbox flags.
+const WALLET_FRAME = { sandbox: WALLET_SANDBOX, allow: "payment" } as const;
+// Between two visible wallet buttons.
+const GAP_PX = 8;
 
 type Options = z.output<typeof walletPageOptionsSchema>;
+
+interface Page {
+  readonly wallet: string;
+  readonly iframe: HTMLIFrameElement;
+  readonly boot: FrameBootParams;
+  readonly linked: Promise<MessagePort>;
+  /** The height the page reported; 0 until it has a button. */
+  height: number;
+  relay?: ReturnType<typeof createHostWalletLink>;
+  stopWatching?: () => void;
+}
 
 const boot = parseBootParams(location.hash);
 if (boot?.runtime === "express") void startExpress(boot);
 
 export async function startExpress(boot: FrameBootParams): Promise<void> {
-  const profile = WALLET_FRAMES[VENDOR];
-  const walletBoot: FrameBootParams = {
-    protocol: PROTOCOL_VERSION,
-    runtime: VENDOR,
-    frameId: boot.frameId,
-    controllerId: boot.controllerId,
-    // SECURITY: the wallet page's only parent is this frame; it pins this origin and never learns the merchant's.
-    hostOrigin: location.origin,
-    bootNonce: randomHex(16),
-    ...(boot.locale !== undefined && { locale: boot.locale }),
-    ...(boot.title !== undefined && { title: boot.title }),
-  };
-  const iframe = document.createElement("iframe");
-  iframe.title = boot.title ?? "";
-  iframe.setAttribute("sandbox", profile.sandbox);
-  iframe.setAttribute("allow", profile.allow);
-  iframe.referrerPolicy = "no-referrer";
-  iframe.style.display = "block";
-  iframe.style.width = "100%";
-  iframe.style.height = "100vh";
-  iframe.style.border = "0";
-  iframe.src = toFrameUrl(__OP_WALLET_ORIGIN__, __OP_VERSION__, walletBoot);
   document.body.style.margin = "0";
-
-  // The wallet page loads while the loader's link is made.
-  const wallet = connectFrame(iframe, {
-    frameOrigin: __OP_WALLET_ORIGIN__,
-    boot: walletBoot,
-    signal: undefined,
+  // The wallet pages load while the loader's link is made.
+  const pages: Page[] = WALLET_PAGES.map(({ wallet, runtime }) => {
+    const walletBoot: FrameBootParams = {
+      protocol: PROTOCOL_VERSION,
+      runtime,
+      frameId: boot.frameId,
+      controllerId: boot.controllerId,
+      // SECURITY: a wallet page's only parent is this frame; it pins this origin and never learns the merchant's.
+      hostOrigin: location.origin,
+      bootNonce: randomHex(16),
+      ...(boot.locale !== undefined && { locale: boot.locale }),
+      ...(boot.title !== undefined && { title: boot.title }),
+    };
+    const iframe = document.createElement("iframe");
+    iframe.title = boot.title ?? "";
+    iframe.setAttribute("sandbox", WALLET_FRAME.sandbox);
+    iframe.setAttribute("allow", WALLET_FRAME.allow);
+    iframe.referrerPolicy = "no-referrer";
+    iframe.style.display = "block";
+    iframe.style.width = "100%";
+    // Collapsed until the page reports its height: a page that never shows a button must not push a later one out of the frame.
+    iframe.style.height = "0";
+    iframe.style.border = "0";
+    iframe.src = toFrameUrl(__OP_WALLET_ORIGIN__, __OP_VERSION__, walletBoot);
+    const linked = connectFrame(iframe, {
+      frameOrigin: __OP_WALLET_ORIGIN__,
+      boot: walletBoot,
+      signal: undefined,
+    });
+    // Read by `connectPage`; ignored when the loader's link fails first.
+    linked.catch(() => undefined);
+    return { wallet, iframe, boot: walletBoot, linked, height: 0 };
   });
-  // Read by the `await` below; ignored when the loader's link fails first.
-  wallet.catch(() => undefined);
-  document.body.append(iframe);
+  document.body.append(...pages.map(({ iframe }) => iframe));
   let hostPort: MessagePort;
   try {
     hostPort = await acceptHostLink(boot);
   } catch {
-    iframe.remove();
+    for (const { iframe } of pages) iframe.remove();
     return;
   }
   const host = createWalletPageHostLink(hostPort);
-  // The loader sends its options right after the link, before the wallet page is linked: the newest are kept and sent then.
+  // The loader sends its options right after the link, before a wallet page is linked: the newest are kept and sent then.
   let options: Options | undefined;
-  let relay: ReturnType<typeof createHostWalletLink> | undefined;
+  const live = new Set(pages);
   host.on("element.options", (next) => {
     options = next;
-    relay?.emit("element.options", next);
+    for (const { relay } of live) relay?.emit("element.options", next);
   });
   host.on("element.focus", () => {
-    iframe.focus({ preventScroll: true });
+    [...live][0]?.iframe.focus({ preventScroll: true });
   });
   host.on("element.blur", () => {
-    iframe.blur();
+    for (const { iframe } of live) iframe.blur();
   });
 
-  let stopWatching: (() => void) | undefined;
-  const fail = (): void => {
-    stopWatching?.();
-    relay?.close();
-    iframe.remove();
-    host.emit("element.failed", {});
-  };
-  try {
-    relay = createHostWalletLink(await wallet);
-    relay.on("element.resize", (size) => {
-      host.emit("element.resize", size);
+  // The loader sizes this frame to its visible pages.
+  const reportHeight = (): void => {
+    const visible = [...live].filter(({ height }) => height > 0);
+    const gaps = Math.max(visible.length - 1, 0) * GAP_PX;
+    host.emit("element.resize", {
+      height: visible.reduce((sum, { height }) => sum + height, gaps),
     });
-    if (options !== undefined) relay.emit("element.options", options);
-    // The wallet document reloading or navigating would leave link C dead with nobody to answer: the element ends.
-    stopWatching = watchFrameReload(
-      iframe,
-      { frameOrigin: __OP_WALLET_ORIGIN__, boot: walletBoot },
-      fail,
-    );
-    // The controller link is made after the wallet page is up, so the controller has no link without a page behind it.
-    const controller = await connectToController(boot, { sdkOrigin: location.origin });
-    if (iframe.contentWindow === null) throw new Error("wallet frame is gone");
-    postWalletLink(iframe.contentWindow, __OP_WALLET_ORIGIN__, boot.frameId, controller);
-  } catch {
-    fail();
+  };
+  // A page that cannot run goes alone; the element ends when none is left.
+  const drop = (page: Page): void => {
+    if (!live.delete(page)) return;
+    page.stopWatching?.();
+    page.relay?.close();
+    page.iframe.remove();
+    if (live.size === 0) host.emit("element.failed", {});
+    else reportHeight();
+  };
+  async function connectPage(page: Page): Promise<void> {
+    try {
+      const relay = createHostWalletLink(await page.linked);
+      page.relay = relay;
+      relay.on("element.resize", ({ height }) => {
+        page.height = height;
+        page.iframe.style.height = `${height}px`;
+        reportHeight();
+      });
+      if (options !== undefined) relay.emit("element.options", options);
+      // The wallet document reloading or navigating would leave its link C dead with nobody to answer: the page ends.
+      page.stopWatching = watchFrameReload(
+        page.iframe,
+        { frameOrigin: __OP_WALLET_ORIGIN__, boot: page.boot },
+        () => {
+          drop(page);
+        },
+      );
+      // The controller link is made after the wallet page is up, so the controller has no link without a page behind it.
+      const controller = await connectToController(boot, {
+        sdkOrigin: location.origin,
+        wallet: page.wallet,
+      });
+      if (page.iframe.contentWindow === null) throw new Error("wallet frame is gone");
+      postWalletLink(page.iframe.contentWindow, __OP_WALLET_ORIGIN__, boot.frameId, controller);
+    } catch {
+      drop(page);
+    }
   }
+  await Promise.all(pages.map(connectPage));
 }

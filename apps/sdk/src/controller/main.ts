@@ -68,8 +68,8 @@ function startController(boot: FrameBootParams): void {
     cvcContext,
     engineHolder,
     reportRejection,
-    linkWallet: (frameId, port) => {
-      walletLinks?.link(frameId, port);
+    linkWallet: (frameId, wallet, port) => {
+      walletLinks?.link(frameId, wallet, port);
     },
   });
 
@@ -140,14 +140,11 @@ function startController(boot: FrameBootParams): void {
       return {};
     });
 
-    host.handle("frame.expect", ({ frameId, elementType, isSavedCvc, collect, confirmation }) => {
+    host.handle("frame.expect", ({ frameId, elementType, isSavedCvc, wallets = [], ...intent }) => {
       if (elementType === "address") registry.expectForm(frameId);
       else if (elementType === "expressCheckout") {
-        registry.expectWallet(frameId);
-        walletLinks?.expect(frameId, {
-          ...(collect !== undefined && { collect }),
-          ...(confirmation !== undefined && { confirmation }),
-        });
+        registry.expectWallet(frameId, wallets);
+        walletLinks?.expect(frameId, { wallets, ...intent });
       } else if (elementType === "payment") registry.expectPayment(frameId);
       else registry.expect(frameId, { type: elementType, isSavedCvc });
       return {};

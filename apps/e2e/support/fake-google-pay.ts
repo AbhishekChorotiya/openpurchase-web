@@ -4,7 +4,7 @@
 import { type Frame, type FrameLocator, type Page } from "@playwright/test";
 
 /** The wallet origin the dev servers use: another site than the SDK origin (`localhost`) and the merchant page. */
-const WALLET_ORIGIN = "http://127.0.0.1:9051";
+export const WALLET_ORIGIN = "http://127.0.0.1:9051";
 
 /** Strings only the customer's wallet holds; none may reach the merchant page, an event or the console. */
 export const SENTINEL = {
@@ -101,13 +101,19 @@ export async function routeFakeGooglePay(page: Page): Promise<void> {
   );
 }
 
-/** The wallet page's frame, once it exists. */
+/** The Google Pay wallet page's frame, once it exists (the express frame nests one page for each wallet). */
 export const walletFrame = (page: Page): Frame | undefined =>
-  page.frames().find((frame) => frame.url().startsWith(`${WALLET_ORIGIN}/`));
+  page
+    .frames()
+    .find(
+      (frame) =>
+        frame.url().startsWith(`${WALLET_ORIGIN}/`) && frame.url().includes("/google-pay.html"),
+    );
 
-/** The express frame nested in the merchant's mount element, and the wallet page nested in it. */
+/** The express frame nested in the merchant's mount element, and the Google Pay page nested in it. */
 export const expressFrame = (page: Page): FrameLocator => page.frameLocator("#express iframe");
-export const walletPage = (page: Page): FrameLocator => expressFrame(page).frameLocator("iframe");
+export const walletPage = (page: Page): FrameLocator =>
+  expressFrame(page).frameLocator('iframe[src*="/google-pay.html"]');
 
 /** What the fake recorded in the wallet page; empty while the page is not there. */
 export async function fakeCalls(page: Page): Promise<FakeCall[]> {

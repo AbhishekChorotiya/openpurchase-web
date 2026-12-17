@@ -1,4 +1,4 @@
-// Vite build for the wallet pages (`google-pay.html`), served from the wallet origin and never from the SDK origin.
+// Vite build for the wallet pages (`google-pay.html`, `apple-pay.html`), served from the wallet origin and never from the SDK origin.
 // A separate build and output folder: no controller, card, React or loader code exists to be pulled into a page, and a sync of
 // `dist/` cannot publish one.
 import { resolve } from "node:path";
@@ -16,7 +16,10 @@ export default defineConfig(({ mode }) => ({
     emptyOutDir: true,
     sourcemap: true,
     rolldownOptions: {
-      input: { "google-pay": resolve(import.meta.dirname, "src/wallet-html/google-pay.html") },
+      input: {
+        "google-pay": resolve(import.meta.dirname, "src/wallet-html/google-pay.html"),
+        "apple-pay": resolve(import.meta.dirname, "src/wallet-html/apple-pay.html"),
+      },
     },
   },
 }));

@@ -107,8 +107,8 @@ apps/
 │     │  ├─ forms/                        schema renderer: render-form.tsx, field-components/
 │     │  └─ wallets/                      apple-pay/, google-pay/, paypal/, samsung-pay/, paze/, klarna/
 │     ├─ express/                         SDK origin, `express.html` (ADR-049): creates the wallet iframe, relays link H, makes link C and hands it to the wallet page; no card data, no vendor code; lint area `express` allows only `shared`
-│     ├─ wallet-html/                     the wallet pages' HTML (`google-pay.html`), built apart from `src/html` into `dist-wallet/` (wallet origin)
-│     ├─ wallet-page/                     WALLET origin (ADR-049): the page runtime (`start-wallet-page.ts`: takes link H and link C only from its parent on the SDK origin) and one entry per vendor (`google-pay.ts`); `google/` is the Google Pay runtime (script loader, button, sheet, authorization); no loader or controller code; lint area `walletPage` allows only `shared`
+│     ├─ wallet-html/                     the wallet pages' HTML (`google-pay.html`, `apple-pay.html`), built apart from `src/html` into `dist-wallet/` (wallet origin)
+│     ├─ wallet-page/                     WALLET origin (ADR-049): the page runtime (`start-wallet-page.ts`: takes link H and link C only from its parent on the SDK origin) and one entry per vendor (`google-pay.ts`, `apple-pay.ts`); `google/` is the Google Pay runtime (script loader, button, sheet, authorization); `apple/` is the Apple Pay runtime (the Safari 17 gate, the `ApplePaySession` slice, the CSS button, session, validation and authorization); no loader or controller code; lint area `walletPage` allows only `shared`
 │     ├─ overlay/                         SDK origin, fullscreen
 │     │  ├─ main.ts
 │     │  └─ views/                        three-ds-challenge/, qr-code/, voucher/, bank-transfer/, wait/, app-redirect/, popup-gate/

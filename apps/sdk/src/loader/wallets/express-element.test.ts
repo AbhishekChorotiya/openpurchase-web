@@ -23,20 +23,25 @@ function setup(settings: { failFrame?: boolean; options?: object } = {}) {
   const expects: {
     frameId: string;
     elementType: string;
+    wallets?: readonly string[];
     collect?: object;
     confirmation?: string;
   }[] = [];
   const gone: string[] = [];
   const collects: unknown[] = [];
-  controllerEnd.handle("frame.expect", ({ frameId, elementType, collect, confirmation }) => {
-    expects.push({
-      frameId,
-      elementType,
-      ...(collect !== undefined && { collect }),
-      ...(confirmation !== undefined && { confirmation }),
-    });
-    return {};
-  });
+  controllerEnd.handle(
+    "frame.expect",
+    ({ frameId, elementType, wallets, collect, confirmation }) => {
+      expects.push({
+        frameId,
+        elementType,
+        ...(wallets !== undefined && { wallets }),
+        ...(collect !== undefined && { collect }),
+        ...(confirmation !== undefined && { confirmation }),
+      });
+      return {};
+    },
+  );
   controllerEnd.on("wallet.collect", (event) => {
     collects.push(event);
   });
@@ -124,6 +129,8 @@ describe("createExpressElement", () => {
     });
     expect(expects).toHaveLength(1);
     expect(expects[0]?.elementType).toBe("expressCheckout");
+    // The wallet pages the express frame nests, in display order.
+    expect(expects[0]?.wallets).toEqual(["apple_pay", "google_pay"]);
     expect(frames[0]?.boot).toEqual({ runtime: "express", title: "Express checkout" });
     expect(frames[0]?.locale).toBe("en");
   });
@@ -225,12 +232,13 @@ describe("createExpressElement", () => {
     const frameId = expects[0]?.frameId ?? "";
     const other = `el_${"0".repeat(16)}`;
     const requested = { email: true, phone: false, billingAddress: false, shippingAddress: false };
-    controllerEnd.emit("wallet.click", { frameId: other });
-    controllerEnd.emit("wallet.cancel", { frameId: other });
-    controllerEnd.emit("wallet.approve", { frameId: other, holdId: "hold_9", requested });
-    controllerEnd.emit("wallet.click", { frameId });
-    controllerEnd.emit("wallet.cancel", { frameId, reason: "expired" });
-    controllerEnd.emit("wallet.approve", { frameId, holdId: "hold_1", requested });
+    const wallet = "google_pay";
+    controllerEnd.emit("wallet.click", { frameId: other, wallet });
+    controllerEnd.emit("wallet.cancel", { frameId: other, wallet });
+    controllerEnd.emit("wallet.approve", { frameId: other, wallet, holdId: "hold_9", requested });
+    controllerEnd.emit("wallet.click", { frameId, wallet });
+    controllerEnd.emit("wallet.cancel", { frameId, wallet, reason: "expired" });
+    controllerEnd.emit("wallet.approve", { frameId, wallet, holdId: "hold_1", requested });
     await vi.waitFor(() => {
       expect(approve).toHaveBeenCalledOnce();
     });
@@ -264,7 +272,10 @@ describe("createExpressElement", () => {
     await vi.waitFor(() => {
       expect(frames).toHaveLength(1);
     });
-    controllerEnd.emit("wallet.click", { frameId: expects[0]?.frameId ?? "" });
+    controllerEnd.emit("wallet.click", {
+      frameId: expects[0]?.frameId ?? "",
+      wallet: "google_pay",
+    });
     await vi.waitFor(() => {
       expect(second).toHaveBeenCalledOnce();
     });

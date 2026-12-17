@@ -6,6 +6,13 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "../support/csp-guard.js";
 
 import {
+  APPLE_PAYMENT_DATA,
+  appleCalls,
+  applePage,
+  authorizeApple,
+  installFakeApplePay,
+} from "../support/fake-apple-pay.js";
+import {
   authorizeSheet,
   fakeCalls,
   routeFakeGooglePay,
@@ -57,6 +64,9 @@ test.describe("a hostile merchant page", () => {
       "wallet.document",
       "wallet.location",
       "wallet.fake",
+      "wallet.fakeApple",
+      "secondWallet.document",
+      "secondWallet.fake",
       "controller.document",
     ]) {
       expect(reads[name], name).toMatch(/^blocked/);
@@ -145,75 +155,163 @@ test.describe("a hostile merchant page", () => {
     expect(seen.otherRequests.join("\n")).not.toContain(SENTINEL_NONCE);
   });
 
-  test("cannot make the wallet page run by framing it directly", async ({ page }) => {
-    let payJsRequests = 0;
-    await page.route("https://pay.google.com/**", async (route) => {
-      payJsRequests += 1;
-      await route.abort();
-    });
+  test("sees no token, contact, nonce, merchant session or wallet message while an Apple Pay payment completes (fake ApplePaySession)", async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(browserName !== "webkit", "the Apple Pay page runs in Safari only");
+    await installFakeApplePay(page);
     await installHostileMerchant(page);
-    await page.goto(PLAYGROUND);
-    // The merchant frames the wallet page itself, claiming the SDK origin as its host in the boot fragment.
-    await page.evaluate(
-      ({ walletUrl, sdkOrigin, walletOrigin }) =>
-        new Promise<void>((resolve) => {
-          const boot = {
-            protocol: 1,
-            runtime: "google-pay",
-            frameId: `el_${"a".repeat(16)}`,
-            controllerId: `ctl_${"b".repeat(16)}`,
-            hostOrigin: sdkOrigin,
-            bootNonce: "c".repeat(32),
-          };
-          const fragment = btoa(JSON.stringify(boot))
-            .replace(/\+/g, "-")
-            .replace(/\//g, "_")
-            .replace(/=+$/, "");
-          const iframe = document.createElement("iframe");
-          iframe.name = "direct";
-          iframe.addEventListener("load", () => {
-            // The messages that would give the page its links, sent by a window that is not the SDK origin.
-            for (const type of ["frame.init", "wallet.link"]) {
-              const { port1, port2 } = new MessageChannel();
-              port1.onmessage = (event: MessageEvent) => {
-                window.__hostile?.attacker.push(JSON.stringify(event.data));
-              };
-              iframe.contentWindow?.postMessage(
-                { protocol: 1, type, frameId: boot.frameId },
-                walletOrigin,
-                [port2],
-              );
-            }
-            resolve();
-          });
-          iframe.src = `${walletUrl}#${fragment}`;
-          document.body.append(iframe);
-        }),
-      {
-        walletUrl: walletPageUrl(),
-        sdkOrigin: SDK_ORIGIN,
-        walletOrigin: `http://${WALLET_ORIGIN}`,
-      },
-    );
-    const frame = page.frame({ name: "direct" });
-    expect(frame?.url()).toContain(`${WALLET_ORIGIN}/`);
-    // Inside the wallet page, once every message sent before has been handled (they share one queue).
-    const mounted = await frame?.evaluate(
-      () =>
-        new Promise<number>((resolve) => {
-          const { port1, port2 } = new MessageChannel();
-          port1.onmessage = () => {
-            resolve(document.body.children.length);
-          };
-          port2.postMessage(0);
-        }),
-    );
-    // Nothing was mounted, Google's script was never asked for, and the page said nothing to the merchant.
-    expect(mounted).toBe(0);
-    expect(payJsRequests).toBe(0);
-    expect((await observed(page)).filter((entry) => entry.kind === "window.message")).toEqual([]);
+    const sight = await watchHostSight(page);
+    const confirms = confirmBodies(page);
+    await startSession(page, {
+      scenario: "cards",
+      express: { collect: { email: true, billingAddress: true, shippingAddress: true } },
+    });
+    await expect(page.locator("#express-events")).toContainText('"apple_pay"');
+
+    const { reads } = await attackFrames(page, {
+      sdk: SDK_ORIGIN,
+      wallet: `http://${WALLET_ORIGIN}`,
+    });
+    expect(reads["wallet.window"]).toBe("reachable");
+    for (const name of ["wallet.document", "wallet.fakeApple", "secondWallet.document"]) {
+      expect(reads[name], name).toMatch(/^blocked/);
+    }
+
+    await applePage(page).getByRole("button", { name: "Apple Pay" }).click();
+    await expect.poll(async () => (await appleCalls(page)).length).toBe(1);
+    await expect.poll(async () => (await appleCalls(page))[0]?.validations.length).toBe(1);
+    expect(await authorizeApple(page)).toEqual({ status: 0, errors: [] });
+    await expect
+      .poll(async () => page.locator("#session-events").textContent())
+      .toContain('statuschange {"status":"succeeded"');
+
+    // The token and the contacts did reach the backend (so the sentinels are real), and only from the controller's own request.
+    expect(confirms.count()).toBe(1);
+    const body = JSON.stringify(confirms.bodies()[0]);
+    expect(body).toContain(SENTINEL.email);
+    expect(body).toContain(btoa(JSON.stringify(APPLE_PAYMENT_DATA)));
+
+    const log = await observed(page);
+    const seen = await sight();
+    const merchantRealm = [
+      log.map((entry) => `${entry.kind} ${entry.text}`).join("\n"),
+      ...seen.received,
+      ...seen.sent,
+      ...seen.logs,
+      ...seen.urlTexts,
+      seen.pageText,
+      (await page.locator("#session-events").textContent()) ?? "",
+      (await page.locator("#express-events").textContent()) ?? "",
+      (await confirmResult(page).textContent()) ?? "",
+      await page.content(),
+    ].join("\n");
+    for (const value of [
+      ...Object.values(SENTINEL),
+      btoa(JSON.stringify(APPLE_PAYMENT_DATA)),
+      "txn_SENTINEL_1",
+      // The merchant session the validation used, and its nonce.
+      "mock_nonce",
+      "mock_merchantSessionIdentifier",
+      "mock_signature",
+    ]) {
+      expect(merchantRealm, value).not.toContain(value);
+    }
+    expect(merchantRealm).not.toContain(WALLET_ORIGIN);
+
+    // Link C's messages (sheet, authorization, validation) never cross a port the merchant realm holds.
+    const portTypes = log
+      .filter((entry) => entry.kind === "port.send" || entry.kind === "port.receive")
+      .map((entry) => (JSON.parse(entry.text) as { type?: string }).type ?? "");
+    const publicWalletTypes = new Set([
+      "wallet.ready",
+      "wallet.flow",
+      "wallet.click",
+      "wallet.cancel",
+      "wallet.approve",
+    ]);
+    expect(
+      portTypes.filter((type) => type.startsWith("wallet.") && !publicWalletTypes.has(type)),
+    ).toEqual([]);
+    expect(portTypes).toContain("wallet.flow");
     expect(await attackerReceived(page)).toEqual([]);
+    expect(log.some((entry) => entry.kind === "nonce.applied")).toBe(true);
+    expect(seen.otherRequests.join("\n")).not.toContain(SENTINEL_NONCE);
   });
+
+  for (const runtime of ["google-pay", "apple-pay"] as const) {
+    test(`cannot make the ${runtime} wallet page run by framing it directly`, async ({ page }) => {
+      let payJsRequests = 0;
+      await page.route("https://pay.google.com/**", async (route) => {
+        payJsRequests += 1;
+        await route.abort();
+      });
+      await installHostileMerchant(page);
+      await page.goto(PLAYGROUND);
+      // The merchant frames the wallet page itself, claiming the SDK origin as its host in the boot fragment.
+      await page.evaluate(
+        ({ walletUrl, runtime, sdkOrigin, walletOrigin }) =>
+          new Promise<void>((resolve) => {
+            const boot = {
+              protocol: 1,
+              runtime,
+              frameId: `el_${"a".repeat(16)}`,
+              controllerId: `ctl_${"b".repeat(16)}`,
+              hostOrigin: sdkOrigin,
+              bootNonce: "c".repeat(32),
+            };
+            const fragment = btoa(JSON.stringify(boot))
+              .replace(/\+/g, "-")
+              .replace(/\//g, "_")
+              .replace(/=+$/, "");
+            const iframe = document.createElement("iframe");
+            iframe.name = "direct";
+            iframe.addEventListener("load", () => {
+              // The messages that would give the page its links, sent by a window that is not the SDK origin.
+              for (const type of ["frame.init", "wallet.link"]) {
+                const { port1, port2 } = new MessageChannel();
+                port1.onmessage = (event: MessageEvent) => {
+                  window.__hostile?.attacker.push(JSON.stringify(event.data));
+                };
+                iframe.contentWindow?.postMessage(
+                  { protocol: 1, type, frameId: boot.frameId },
+                  walletOrigin,
+                  [port2],
+                );
+              }
+              resolve();
+            });
+            iframe.src = `${walletUrl}#${fragment}`;
+            document.body.append(iframe);
+          }),
+        {
+          walletUrl: walletPageUrl(runtime),
+          runtime,
+          sdkOrigin: SDK_ORIGIN,
+          walletOrigin: `http://${WALLET_ORIGIN}`,
+        },
+      );
+      const frame = page.frame({ name: "direct" });
+      expect(frame?.url()).toContain(`${WALLET_ORIGIN}/`);
+      // Inside the wallet page, once every message sent before has been handled (they share one queue).
+      const mounted = await frame?.evaluate(
+        () =>
+          new Promise<number>((resolve) => {
+            const { port1, port2 } = new MessageChannel();
+            port1.onmessage = () => {
+              resolve(document.body.children.length);
+            };
+            port2.postMessage(0);
+          }),
+      );
+      // Nothing was mounted, Google's script was never asked for, and the page said nothing to the merchant.
+      expect(mounted).toBe(0);
+      expect(payJsRequests).toBe(0);
+      expect((await observed(page)).filter((entry) => entry.kind === "window.message")).toEqual([]);
+      expect(await attackerReceived(page)).toEqual([]);
+    });
+  }
 
   test("serves the wallet page with its own policy: no nonce, the vendor hosts, a parent check in code", async ({
     request,
@@ -231,9 +329,9 @@ test.describe("a hostile merchant page", () => {
 });
 
 /** The wallet page's URL as the dev server serves it. */
-function walletPageUrl(): string {
+function walletPageUrl(runtime: "google-pay" | "apple-pay" = "google-pay"): string {
   const { version } = JSON.parse(
     readFileSync(new URL("../../../packages/js/package.json", import.meta.url), "utf8"),
   ) as { version: string };
-  return `http://${WALLET_ORIGIN}/v${version}/google-pay.html`;
+  return `http://${WALLET_ORIGIN}/v${version}/${runtime}.html`;
 }

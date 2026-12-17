@@ -408,7 +408,7 @@ export interface OpError {
 }
 
 // @public
-export type OpErrorCode = "card_number_incomplete" | "card_number_invalid" | "card_brand_unsupported" | "expiry_incomplete" | "expiry_invalid" | "expiry_in_past" | "cvc_incomplete" | "cvc_invalid" | "cvc_required" | "field_required" | "field_invalid" | "card_declined" | "payment_failed" | "payment_method_unavailable" | "next_action_unsupported" | "authentication_failed" | "authentication_cancelled" | "session_expired" | "session_completed" | "wallet_unavailable" | "wallet_denied" | "wallet_cancelled" | "wallet_amount_mismatch" | "wallet_requires_button" | "network_timeout" | "network_offline" | "api_unexpected_response" | "payment_outcome_unknown" | "next_action_loop_exceeded" | "internal_error";
+export type OpErrorCode = "card_number_incomplete" | "card_number_invalid" | "card_brand_unsupported" | "expiry_incomplete" | "expiry_invalid" | "expiry_in_past" | "cvc_incomplete" | "cvc_invalid" | "cvc_required" | "field_required" | "field_invalid" | "card_declined" | "payment_failed" | "payment_method_unavailable" | "next_action_unsupported" | "authentication_failed" | "authentication_cancelled" | "session_expired" | "session_completed" | "wallet_unavailable" | "wallet_denied" | "wallet_cancelled" | "wallet_amount_mismatch" | "wallet_setup_failed" | "wallet_requires_button" | "network_timeout" | "network_offline" | "api_unexpected_response" | "payment_outcome_unknown" | "next_action_loop_exceeded" | "internal_error";
 
 // @public
 export type OpErrorType = "validation_error" | "card_error" | "payment_error" | "authentication_error" | "session_error" | "api_error" | "network_error" | "wallet_error";

@@ -18,12 +18,11 @@ import {
   newElementFrameId,
 } from "../frames/create-element-frame.js";
 import { createHostWalletLink } from "../../shared/protocol/host-wallet-links.js";
+import { WALLET_PAGES } from "../../shared/wallet-pages.js";
 import { createEmitter, type Emitter } from "../api/emitter.js";
 import type { ExpressDeps } from "../api/wallets-extension.js";
 
 const UPDATABLE = ["wallets", "order", "buttons", "collect"];
-// Step 2 runs Google Pay only; the events name the wallet the controller's links are for.
-const WALLET = "google_pay";
 
 export function createExpressElement(
   deps: ExpressDeps,
@@ -132,19 +131,19 @@ export function createExpressElement(
         if (event.frameId === frameId) emitters.ready.emit({ wallets: event.wallets });
       }),
       controller.on("wallet.click", (event) => {
-        if (event.frameId === frameId) emitters.click.emit({ wallet: WALLET });
+        if (event.frameId === frameId) emitters.click.emit({ wallet: event.wallet });
       }),
       controller.on("wallet.cancel", (event) => {
         if (event.frameId !== frameId) return;
         emitters.cancel.emit({
-          wallet: WALLET,
+          wallet: event.wallet,
           ...(event.reason !== undefined && { reason: event.reason }),
         });
       }),
-      controller.on("wallet.approve", ({ frameId: approvedId, holdId, requested }) => {
+      controller.on("wallet.approve", ({ frameId: approvedId, wallet, holdId, requested }) => {
         if (approvedId !== frameId) return;
         // `holdId` stays in this closure: the page learns only what the merchant may know.
-        emitters.approve.emit({ wallet: WALLET, requested, confirm: () => deps.resume(holdId) });
+        emitters.approve.emit({ wallet, requested, confirm: () => deps.resume(holdId) });
       }),
     ];
     const stopReady = (): void => {
@@ -166,6 +165,8 @@ export function createExpressElement(
         frameId,
         elementType: "expressCheckout",
         isSavedCvc: false,
+        // The wallets the express frame nests a page for, in display order.
+        wallets: WALLET_PAGES.map(({ wallet }) => wallet),
         // Before the frame exists, so no sheet is built without them.
         ...(options.collect !== undefined && { collect: options.collect }),
         ...(options.confirmation !== undefined && { confirmation: options.confirmation }),

@@ -5,12 +5,12 @@ import type * as z from "zod/mini";
 import type { walletPageOptionsSchema } from "../../shared/protocol/messages/express-options.js";
 import {
   authorizationSchema,
+  type createGoogleWalletLink,
   type SheetRequest,
   type WalletCompletion,
-} from "../../shared/protocol/messages/controller-wallet.js";
+} from "../../shared/protocol/messages/google-wallet.js";
 import { RpcError } from "../../shared/protocol/rpc-channel.js";
 import type { createWalletPageHostLink } from "../../shared/protocol/host-wallet-links.js";
-import type { createControllerWalletLink } from "../../shared/protocol/wallet-links.js";
 import { isRecord, isStyleViolation, type PaymentsClient } from "./google-api.js";
 import { loadGooglePay } from "./load-script.js";
 
@@ -48,7 +48,7 @@ export function mountGooglePay({
   /** The window of the container's document, the only door to the page's globals. */
   win: Window;
   wrapper: HTMLElement;
-  controller: ReturnType<typeof createControllerWalletLink>;
+  controller: ReturnType<typeof createGoogleWalletLink>;
   host: ReturnType<typeof createWalletPageHostLink>;
   locale: string;
 }): { destroy(): void } {

@@ -73,6 +73,7 @@
     "express": 15
   },
   "walletBudgets": {
-    "google-pay": 13
+    "google-pay": 14,
+    "apple-pay": 14
   }
 }

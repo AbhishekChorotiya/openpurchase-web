@@ -129,8 +129,12 @@ test.describe("express checkout with Google Pay (mock confirm checks shape only)
       await page.locator("#pay").click();
       await expect(confirmResult(page)).not.toContainText("flow_in_progress", { timeout: 2_000 });
     }).toPass();
-    await clickWalletButton(page);
-    await expect.poll(async () => (await calls(page)).length).toBe(2);
+    // The card confirm above makes the session refresh its payment data, which makes the sheet stale until the wallet's session
+    // tokens are read again; a click in that window opens nothing, so click until the new sheet is there.
+    await expect(async () => {
+      await clickWalletButton(page);
+      expect((await calls(page)).length).toBe(2);
+    }).toPass();
     expect(confirms.count()).toBe(0);
   });
 });

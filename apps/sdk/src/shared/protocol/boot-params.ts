@@ -19,7 +19,16 @@ export const bootOptionsSchema = z.strictObject({
 // SECURITY: never put secrets here; the host page chooses the URL fragment and can read it.
 const bootParamsSchema = z.strictObject({
   protocol: z.literal(PROTOCOL_VERSION),
-  runtime: z.enum(["controller", "element", "overlay", "form", "payment", "express", "google-pay"]),
+  runtime: z.enum([
+    "controller",
+    "element",
+    "overlay",
+    "form",
+    "payment",
+    "express",
+    "google-pay",
+    "apple-pay",
+  ]),
   frameId: z.string().check(z.regex(/^(ctl|el|ov)_[0-9a-f]{16,32}$/)),
   controllerId: z.string().check(z.regex(/^ctl_[0-9a-f]{16,32}$/)),
   hostOrigin: z.url({ protocol: /^https?$/ }),

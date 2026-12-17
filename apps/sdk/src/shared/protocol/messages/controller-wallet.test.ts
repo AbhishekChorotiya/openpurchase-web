@@ -56,9 +56,78 @@ describe("wallet.authorize", () => {
     ).toBe(false);
   });
 
-  it("rejects an unknown wallet", () => {
+  it("rejects an unknown wallet, and a wallet's tag with the other wallet's authorization", () => {
+    expect(request.safeParse({ wallet: "paypal", sheetId: "s", authorization }).success).toBe(
+      false,
+    );
     expect(request.safeParse({ wallet: "apple_pay", sheetId: "s", authorization }).success).toBe(
       false,
     );
+  });
+
+  describe("for Apple Pay", () => {
+    const apple = {
+      paymentData: '{"data":"x"}',
+      paymentMethod: { displayName: "Visa 1111", network: "Visa", type: "debit" },
+      transactionIdentifier: "tx_1",
+    };
+    const message = (authorization: unknown) => ({
+      wallet: "apple_pay",
+      sheetId: "s",
+      authorization,
+    });
+
+    it("keeps the fields the controller reads and drops the keys Apple adds", () => {
+      const parsed = request.safeParse(
+        message({
+          ...apple,
+          paymentMethod: { ...apple.paymentMethod, paymentPass: { x: 1 } },
+          billingContact: { givenName: "Ada", extra: 1 },
+          shippingContact: { emailAddress: "a@example.com", addressLines: ["1 Road"] },
+          other: 1,
+        }),
+      );
+      expect(parsed.success).toBe(true);
+      expect(parsed.data).toEqual(
+        message({
+          ...apple,
+          billingContact: { givenName: "Ada" },
+          shippingContact: { emailAddress: "a@example.com", addressLines: ["1 Road"] },
+        }),
+      );
+    });
+
+    it("rejects a token without its data, and a payment_data over the cap", () => {
+      const { paymentData, ...without } = apple;
+      expect(paymentData).toBeTruthy();
+      expect(request.safeParse(message(without)).success).toBe(false);
+      expect(
+        request.safeParse(message({ ...apple, paymentData: "x".repeat(20_001) })).success,
+      ).toBe(false);
+    });
+
+    it("answers with a status, and a failure carries exactly one catalog text", () => {
+      const { response } = walletToController.requests["wallet.authorize"];
+      expect(response.safeParse({ status: "success" }).success).toBe(true);
+      expect(
+        response.safeParse({ status: "failure", errors: [{ code: "unknown", message: "No" }] })
+          .success,
+      ).toBe(true);
+      expect(response.safeParse({ status: "failure", errors: [] }).success).toBe(false);
+    });
+  });
+});
+
+describe("wallet.validate", () => {
+  const { request: validate, response } = walletToController.requests["wallet.validate"];
+
+  it("takes a sheet id and answers with Apple's merchant session or with none", () => {
+    expect(validate.safeParse({ sheetId: "s" }).success).toBe(true);
+    expect(validate.safeParse({ sheetId: "s", wallet: "apple_pay" }).success).toBe(false);
+    expect(
+      response.safeParse({ merchantSession: { merchantSessionIdentifier: "m" } }).success,
+    ).toBe(true);
+    expect(response.safeParse({}).success).toBe(true);
+    expect(response.safeParse({ merchantSession: "text" }).success).toBe(false);
   });
 });

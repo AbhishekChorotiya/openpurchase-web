@@ -90,6 +90,21 @@ export function pageHeaders(defines) {
     },
   };
 
+  // Apple Pay runs in Safari itself: no vendor script, style, image or request, so the policy is the strict one plus the frame
+  // ancestors (the page nests under the express frame, below the merchant's page, and `frame-ancestors` checks every ancestor).
+  // Payment and merchant validation travel over link C, so there is no `connect-src` either.
+  const applePay = {
+    site: WALLET_SITE,
+    headers: {
+      ...common,
+      "Origin-Agent-Cluster": "?1",
+      "Content-Security-Policy": directives(
+        strictPolicy(["form-action 'none'", `frame-ancestors ${["https:", ...local].join(" ")}`]),
+      ),
+      "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(self)",
+    },
+  };
+
   return {
     "controller.html": cardFrame,
     "element.html": cardFrame,
@@ -98,6 +113,7 @@ export function pageHeaders(defines) {
     "overlay.html": cardFrame,
     "express.html": expressFrame,
     "google-pay.html": googlePay,
+    "apple-pay.html": applePay,
   };
 }
 

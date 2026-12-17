@@ -176,13 +176,18 @@ export async function attackFrames(
     const controller = document.querySelector<HTMLIFrameElement>('iframe[name^="op-ctl-"]');
     const frameId = express?.name.replace(/^op-el-/, "") ?? "";
     const expressWindow = express?.contentWindow;
+    // The express frame nests one wallet page for each wallet; the attack reaches for each.
     const wallet = expressWindow?.frames[0];
+    const secondWallet = expressWindow?.frames[1];
     attempt("express.document", () => expressWindow?.document.documentElement.outerHTML);
     attempt("express.location", () => expressWindow?.location.href);
     attempt("wallet.window", () => (wallet === undefined ? "none" : "reachable"));
     attempt("wallet.document", () => wallet?.document.documentElement.outerHTML);
     attempt("wallet.location", () => wallet?.location.href);
     attempt("wallet.fake", () => Reflect.get(wallet ?? {}, "__fakeGoogle"));
+    attempt("wallet.fakeApple", () => Reflect.get(wallet ?? {}, "__fakeApple"));
+    attempt("secondWallet.document", () => secondWallet?.document.documentElement.outerHTML);
+    attempt("secondWallet.fake", () => Reflect.get(secondWallet ?? {}, "__fakeApple"));
     attempt("controller.document", () => controller?.contentWindow?.document.body.innerHTML);
 
     const controllerId = controller?.name.replace(/^op-ctl-/, "") ?? "";
@@ -198,6 +203,7 @@ export async function attackFrames(
     const targets = [
       { window: expressWindow, origin: known.sdk },
       { window: wallet, origin: known.wallet },
+      { window: secondWallet, origin: known.wallet },
       { window: controller?.contentWindow, origin: known.sdk },
     ];
     for (const target of targets) {

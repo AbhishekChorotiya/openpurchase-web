@@ -80,6 +80,16 @@ report-to csp;
 - `Cross-Origin-Opener-Policy: same-origin-allow-popups` (overlay); `Cross-Origin-Resource-Policy: cross-origin` (assets).
 - `Referrer-Policy: strict-origin-when-cross-origin`; `no-referrer` on nested third-party frames.
 
+**The wallet pages and the express frame** are declared in the same table (each page's entry is tested alone in `page-headers.test.js`; a page that needs more than the strict policy says so in its own entry and nowhere else):
+
+| Page | Origin | `script-src` | `style-src` | Other directives | `Permissions-Policy` | `Origin-Agent-Cluster` |
+|---|---|---|---|---|---|---|
+| `express.html` | SDK | `'self'` | `'self'` | `frame-src <wallet origin>`, `img-src 'self' data:`, `form-action 'none'`, Trusted Types | `payment=(self "<wallet origin>")` | no |
+| `google-pay.html` | wallet | `'self' https://pay.google.com` | `'self' 'unsafe-inline'` | `img-src` gstatic, `connect-src` and `frame-src` Google hosts, no Trusted Types, `frame-ancestors https:` | `payment=(self)` | `?1` |
+| `apple-pay.html` | wallet | `'self'` | `'self'` | nothing else: no `img-src`, `connect-src` or `frame-src`, `form-action 'none'`, Trusted Types, `frame-ancestors https:` (plus the local origins in development) | `payment=(self)` | `?1` |
+
+The Apple Pay page is strict because it loads no vendor code: Safari's session and WebKit's button appearance are the page's own, merchant validation and payment travel over link C, and the button's look comes from a stylesheet file and data attributes, never from a style attribute. Its permission to create a session comes from `allow="payment"` on its own frame and on the loader's frame above it (both hops are needed) and from the express frame's `payment=(self "<wallet origin>")`. Apple's merchant session (a vendor blob, not customer data) and the payment token reach the controller only over link C and are never logged; the hostile-merchant e2e covers Apple with the same sentinels as Google plus the merchant session and its nonce.
+
 ## 6. Merchant CSP requirements (documented publicly)
 
 ```
@@ -92,6 +102,7 @@ script-src  https://applepay.cdn-apple.com https://pay.google.com
 
 **Express checkout with Google Pay** needs nothing more from the merchant: the wallet scripts run on the wallet page, nested inside the SDK's own frame, so the merchant's CSP names only the SDK origin (`frame-src` for the express and card frames, `script-src` for the loader). It does **not** need `https://pay.google.com`, a nonce or `'unsafe-inline'` styles, and it must not list the wallet origin (the merchant page never references it; `frame-src` applies to direct children only). A merchant with `Cross-Origin-Embedder-Policy: require-corp` is not supported (the nested wallet page and Google's script would have to comply; not measured). The headless `session.wallets.start()` bridge is still a merchant-page flow (the `script-src` line above).
 
+- **Apple Pay** needs the same CSP as Google Pay (nothing: its page loads no script) plus three things from the merchant: its checkout page is the top-level page on a host registered with Apple (framed checkouts are not supported, doc 12 §9), every page above it is HTTPS, and no `Permissions-Policy: payment=()` or `frame-src` blocks the chain (doc 20). Apple verifies only that top-level host (ADR-051).
 - Google's own requirements (its payment popup, `isReadyToPay` in a nested frame, whether Google validates the wallet frame's domain against the merchant's Google console in PRODUCTION) are owner gates, doc 22.
 - The loader's `<script nonce>` is still how the merchant's CSP admits the loader; the SDK reads no nonce and passes none on.
 

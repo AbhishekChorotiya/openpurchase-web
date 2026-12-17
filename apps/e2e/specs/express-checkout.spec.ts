@@ -26,7 +26,8 @@ test.describe("express checkout element", () => {
     );
     await expect(page.locator("#express iframe")).toHaveAttribute("title", "Express checkout");
     // The wallet page is nested in the express frame, on another site, and is not in the merchant's DOM.
-    await expect(expressFrame(page).locator("iframe")).toHaveCount(1);
+    // One page for each wallet, Apple Pay's and Google Pay's.
+    await expect(expressFrame(page).locator("iframe")).toHaveCount(2);
     expect(walletFrame(page)?.parentFrame()?.url()).toMatch(
       /^http:\/\/localhost:9050\/v.+\/express\.html/,
     );
@@ -53,5 +54,19 @@ test.describe("express checkout element", () => {
     // Only the wallet page is relaxed, and no nonce is ever needed or sent.
     expect(walletHeaders["content-security-policy"]).not.toContain("nonce-");
     expect(expressHeaders["content-security-policy"]).not.toContain("'unsafe-inline'");
+  });
+
+  test("the Apple Pay page carries the strict policy: no vendor host, no inline, no network", async ({
+    page,
+  }) => {
+    await routeFakeGooglePay(page);
+    const apple = page.waitForResponse((response) => response.url().endsWith("/apple-pay.html"));
+    await startSession(page, { scenario: "cards", express: true });
+    const headers = (await apple).headers();
+    const policy = headers["content-security-policy"] ?? "";
+    expect(policy).toContain("default-src 'none'; script-src 'self'; style-src 'self'");
+    expect(policy).toContain("require-trusted-types-for 'script'");
+    expect(policy).not.toMatch(/unsafe-|nonce-|connect-src|google|apple\.com/);
+    expect(headers["permissions-policy"]).toContain("payment=(self)");
   });
 });

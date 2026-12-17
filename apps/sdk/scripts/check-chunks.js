@@ -36,11 +36,15 @@ const PAYMENT_ARIA_ONLY = ["tablist", "tabpanel", "DisclosureGroup"];
 const PAYMENT_ONLY = [...PAYMENT_LINK_ONLY, ...PAYMENT_ARIA_ONLY];
 
 // Vendor strings; only the wallet pages may carry them: not the loader, the controller or any frame of the SDK origin.
-const WALLET_VENDOR_ONLY = ["google.payments.api", "pay.google.com"];
-// Link C's messages (authorization, click, enabled, stale, failed): the controller and the wallet page carry them. The express frame hands link C over
+// Each vendor's strings are also kept off the other vendor's page.
+const GOOGLE_ONLY = ["google.payments.api", "pay.google.com"];
+const APPLE_ONLY = ["ApplePaySession"];
+const WALLET_VENDOR_ONLY = [...GOOGLE_ONLY, ...APPLE_ONLY];
+// Link C's messages (authorization, validation, click, enabled, stale, failed): the controller and the wallet page carry them. The express frame hands link C over
 // and never parses it, and no card frame has any use for it.
 const WALLET_LINK_ONLY = [
   "wallet.authorize",
+  "wallet.validate",
   "wallet.click",
   "wallet.enabled",
   "wallet.stale",
@@ -71,6 +75,16 @@ const PAGE_SENTINELS = {
 // The wallet pages: vendor code only, on the wallet origin, beside none of the SDK origin's code.
 const WALLET_PAGE_SENTINELS = {
   "google-pay.html": [
+    ...APPLE_ONLY,
+    ...CONTROLLER_ONLY,
+    ...FORM_ONLY,
+    ...PAYMENT_ONLY,
+    ...SESSION_ONLY,
+    ...CREDENTIALS,
+    ...CARD_ONLY,
+  ],
+  "apple-pay.html": [
+    ...GOOGLE_ONLY,
     ...CONTROLLER_ONLY,
     ...FORM_ONLY,
     ...PAYMENT_ONLY,

@@ -93,6 +93,8 @@ export interface Payment {
   returnUrl?: string;
   // Set by a confirm; retrieve then reports the same outcome.
   confirmed?: Outcome;
+  // The E3 answers that carried the Apple Pay entry: the first is the mount's, each later one a click's merchant validation.
+  appleSessionCalls: number;
 }
 
 export interface Outcome {
@@ -177,6 +179,7 @@ function addPayment(input: NewPayment): Payment {
     customerId: input.customerId ?? recorded.customer_id ?? null,
     expiresAt: Date.now() + (input.sessionExpiry ?? DEFAULT_SESSION_EXPIRY_SECS) * 1000,
     unlisted: new Set(),
+    appleSessionCalls: 0,
   };
   payments.set(payment.id, payment);
   return payment;

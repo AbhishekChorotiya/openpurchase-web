@@ -135,3 +135,10 @@ The UI comes from the form schema. A custom view is needed only when the method 
 - `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, CLA.
 - Issue templates ask for SDK version, browser and `X-Request-Id`.
 - "Good first issue" labels for locales, payment-method builders and docs.
+
+## 7. Apple Pay on the merchant's page
+
+- The merchant's top-level checkout host is the one registered with Apple and the one that serves the domain association file (doc 12 §9). The SDK and wallet origins are not registered.
+- Every page in the chain, from the merchant's to the wallet page, is HTTPS.
+- The merchant must not block the `payment` permission: no `Permissions-Policy: payment=()`, and a `frame-src` (or `Content-Security-Policy`) that allows the SDK origin.
+- A checkout inside a cross-origin iframe is not supported (it fails after Face ID with "Payment Not Completed"); Safari 17 or later is required.

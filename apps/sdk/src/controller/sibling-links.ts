@@ -30,8 +30,8 @@ interface SiblingLinkDeps {
   cvcContext: CvcContext;
   engineHolder: EngineHolder;
   reportRejection: (rejection: RejectedMessage) => void;
-  /** Takes the link of an announced express frame's wallet page (wallet-links.ts). */
-  linkWallet: (frameId: string, port: MessagePort) => void;
+  /** Takes the link of one wallet page of an announced express frame (wallet-links.ts). */
+  linkWallet: (frameId: string, wallet: string, port: MessagePort) => void;
 }
 
 const isOverlayFrameId = (frameId: string): boolean => frameId.startsWith("ov_");
@@ -60,10 +60,11 @@ export function startSiblingLinks(
 ): ReturnType<typeof acceptSiblingLinks> {
   return acceptSiblingLinks(boot, {
     sdkOrigin: deps.sdkOrigin,
-    isExpected: (frameId) => isExpectedFrame(frameId, deps),
-    onLink: ({ frameId, port }) => {
-      if (isOverlayFrameId(frameId)) linkOverlay(frameId, port, deps);
-      else if (deps.registry.isWallet(frameId)) deps.linkWallet(frameId, port);
+    isExpected: (frameId, wallet) => isExpectedFrame(frameId, wallet, deps),
+    onLink: ({ frameId, wallet, port }) => {
+      // Only a wallet frame's hello can name a wallet (`isExpectedFrame`).
+      if (wallet !== undefined) deps.linkWallet(frameId, wallet, port);
+      else if (isOverlayFrameId(frameId)) linkOverlay(frameId, port, deps);
       else if (deps.registry.isForm(frameId)) linkForm(frameId, port, deps);
       else if (deps.registry.isPayment(frameId)) linkPayment(frameId, port, deps);
       else linkElement(frameId, port, deps);
@@ -73,10 +74,14 @@ export function startSiblingLinks(
 
 function isExpectedFrame(
   frameId: string,
+  wallet: string | undefined,
   { registry, overlayRegistry, logger }: SiblingLinkDeps,
 ): boolean {
-  // SECURITY: one link per announcement for a wallet page too; a second hello never replaces the first.
-  if (registry.isWallet(frameId)) return registry.canLinkWallet(frameId);
+  // SECURITY: one link per announced wallet page; a second hello never replaces the first, and no other frame names a wallet.
+  if (registry.isWallet(frameId)) {
+    return wallet !== undefined && registry.canLinkWallet(frameId, wallet);
+  }
+  if (wallet !== undefined) return false;
   if (!isOverlayFrameId(frameId)) return registry.isExpected(frameId);
   const canLink = overlayRegistry.canLink(frameId);
   // SECURITY: one link per announcement; a second hello for the same id never replaces the first.

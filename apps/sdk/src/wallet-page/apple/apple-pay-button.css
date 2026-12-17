@@ -1,0 +1,28 @@
+/* Safari draws the button itself: `-apple-pay-button` is WebKit's own appearance, so the page loads no script for it. The look comes
+   from the data attributes the page sets (never from a style attribute, which the page's CSP blocks). The button's text follows
+   the `lang` of its wrapper. */
+.apple-pay-button {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  -webkit-appearance: -apple-pay-button;
+  -apple-pay-button-type: plain;
+  -apple-pay-button-style: black;
+}
+
+.apple-pay-button[data-type="buy"] {
+  -apple-pay-button-type: buy;
+}
+
+.apple-pay-button[data-type="check-out"] {
+  -apple-pay-button-type: check-out;
+}
+
+.apple-pay-button[data-style="white-outline"] {
+  -apple-pay-button-style: white-outline;
+}

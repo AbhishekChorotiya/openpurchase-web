@@ -193,7 +193,13 @@ describe("check-chunks", () => {
       expect(result.stderr).toContain("express.html express-a.js: pay.google.com");
     });
 
-    const wallet = (files, pages = { "google-pay.html": Object.keys(files) }) => ({ files, pages });
+    const wallet = (
+      files,
+      pages = { "google-pay.html": Object.keys(files), "apple-pay.html": [] },
+    ) => ({
+      files,
+      pages,
+    });
 
     it("lets the wallet page carry vendor and link C code, and nothing from the SDK origin's frames", () => {
       const clean = runBoth(
@@ -240,7 +246,7 @@ describe("check-chunks", () => {
         {},
         wallet(
           { "gp-a.js": "x()" },
-          { "google-pay.html": ["gp-a.js"], "element.html": ["gp-a.js"] },
+          { "google-pay.html": ["gp-a.js"], "apple-pay.html": [], "element.html": ["gp-a.js"] },
         ),
       );
       expect(apart.result.status).toBe(1);
@@ -248,6 +254,33 @@ describe("check-chunks", () => {
       const missing = runBoth({ "other-a.js": "x()" }, ["other-a.js"], {}, {}, wallet({}, {}));
       expect(missing.result.status).toBe(1);
       expect(missing.result.stderr).toContain("missing google-pay.html");
+      expect(missing.result.stderr).toContain("missing apple-pay.html");
+    });
+
+    it("keeps each vendor's code off the other vendor's wallet page and off the SDK origin", () => {
+      const both = (google, apple) =>
+        runBoth(
+          { "other-a.js": "x()" },
+          ["other-a.js"],
+          {},
+          {},
+          wallet(
+            { "gp-a.js": google, "ap-a.js": apple },
+            { "google-pay.html": ["gp-a.js"], "apple-pay.html": ["ap-a.js"] },
+          ),
+        ).result;
+      expect(both('x("pay.google.com")', 'x("ApplePaySession")').status).toBe(0);
+      const apple = both('x("ApplePaySession")', "x()");
+      expect(apple.status).toBe(1);
+      expect(apple.stderr).toContain("google-pay.html gp-a.js: ApplePaySession");
+      const google = both("x()", 'x("google.payments.api")');
+      expect(google.status).toBe(1);
+      expect(google.stderr).toContain("apple-pay.html ap-a.js: google.payments.api");
+      const sdk = run({ "page-a.js": "new ApplePaySession(3,{})" }, ["page-a.js"]);
+      expect(sdk.status).toBe(1);
+      expect(sdk.stderr).toContain("element.html page-a.js: ApplePaySession");
+      const validate = express({ "express-a.js": 'x("wallet.validate")' });
+      expect(validate.status).toBe(1);
     });
   });
 

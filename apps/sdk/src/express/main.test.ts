@@ -12,6 +12,10 @@ import {
 import { startExpress } from "./main.js";
 
 vi.mock("../shared/protocol/handshake.js");
+// This suite is the one-page case; `main-pages.test.ts` covers more than one.
+vi.mock("../shared/wallet-pages.js", () => ({
+  WALLET_PAGES: [{ wallet: "google_pay", runtime: "google-pay" }],
+}));
 
 const boot: FrameBootParams = {
   protocol: PROTOCOL_VERSION,
@@ -125,6 +129,7 @@ describe("startExpress", () => {
     await vi.waitFor(() => {
       expect(handshake.connectToController).toHaveBeenCalledWith(boot, {
         sdkOrigin: location.origin,
+        wallet: "google_pay",
       });
     });
     expect(handshake.postWalletLink).not.toHaveBeenCalled();

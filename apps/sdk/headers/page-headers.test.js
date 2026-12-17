@@ -18,7 +18,7 @@ const SDK_PAGES = Object.keys(table).filter((page) => table[page].site === SDK_S
 const WALLET_PAGES = Object.keys(table).filter((page) => table[page].site === WALLET_SITE);
 
 describe("pageHeaders", () => {
-  it("declares every frame page and one wallet vendor page", () => {
+  it("declares every frame page and the wallet vendor pages", () => {
     expect(SDK_PAGES.sort()).toEqual([
       "controller.html",
       "element.html",
@@ -27,7 +27,7 @@ describe("pageHeaders", () => {
       "overlay.html",
       "payment.html",
     ]);
-    expect(WALLET_PAGES).toEqual(["google-pay.html"]);
+    expect(WALLET_PAGES.sort()).toEqual(["apple-pay.html", "google-pay.html"]);
   });
 
   it.each(SDK_PAGES)("%s is strict: Trusted Types, no inline, no vendor host", (page) => {
@@ -99,6 +99,38 @@ describe("pageHeaders", () => {
         "https://127.0.0.1:*",
       ],
     });
+  });
+
+  it("gives the Apple Pay page the strict policy and nothing else: no vendor host, no inline, no network", () => {
+    const policy = parse(csp("apple-pay.html"));
+    expect(policy).toEqual({
+      "default-src": ["'none'"],
+      "script-src": ["'self'"],
+      "style-src": ["'self'"],
+      "form-action": ["'none'"],
+      "frame-ancestors": [
+        "https:",
+        "http://localhost:*",
+        "http://127.0.0.1:*",
+        "https://localhost:*",
+        "https://127.0.0.1:*",
+      ],
+      "base-uri": ["'none'"],
+      "object-src": ["'none'"],
+      "require-trusted-types-for": ["'script'"],
+      "trusted-types": ["openpurchase"],
+    });
+    expect(csp("apple-pay.html")).not.toMatch(/google|apple\.com|unsafe-/);
+    expect(table["apple-pay.html"].headers["Origin-Agent-Cluster"]).toBe("?1");
+    expect(table["apple-pay.html"].headers["Permissions-Policy"]).toBe(
+      "camera=(), microphone=(), geolocation=(), payment=(self)",
+    );
+  });
+
+  it("allows a release Apple Pay page to be framed over https only", () => {
+    const release = { ...sdkDefines("development"), __OP_ALLOW_LOCAL_API__: "false" };
+    const policy = parse(pageHeaders(release)["apple-pay.html"].headers["Content-Security-Policy"]);
+    expect(policy["frame-ancestors"]).toEqual(["https:"]);
   });
 
   it("allows a release Google Pay page to be framed over https only", () => {

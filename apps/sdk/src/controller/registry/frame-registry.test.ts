@@ -194,41 +194,52 @@ describe("createFrameRegistry", () => {
       };
     };
 
-    it("links only an announced wallet page, and only once", () => {
+    it("links only an announced wallet of a wallet frame, and each only once", () => {
       const registry = createFrameRegistry();
-      expect(registry.canLinkWallet("el_w")).toBe(false);
-      registry.expectWallet("el_w");
+      expect(registry.canLinkWallet("el_w", "google_pay")).toBe(false);
+      registry.expectWallet("el_w", ["google_pay", "apple_pay"]);
       expect(registry.isWallet("el_w")).toBe(true);
-      expect(registry.canLinkWallet("el_w")).toBe(true);
+      expect(registry.canLinkWallet("el_w", "google_pay")).toBe(true);
+      expect(registry.canLinkWallet("el_w", "paypal")).toBe(false);
       const first = walletLink();
-      registry.linkWallet("el_w", first.link);
-      expect(registry.canLinkWallet("el_w")).toBe(false);
+      registry.linkWallet("el_w", "google_pay", first.link);
+      expect(registry.canLinkWallet("el_w", "google_pay")).toBe(false);
+      expect(registry.canLinkWallet("el_w", "apple_pay")).toBe(true);
       const second = walletLink();
-      registry.linkWallet("el_w", second.link);
+      registry.linkWallet("el_w", "google_pay", second.link);
       expect(second.close).toHaveBeenCalledOnce();
       expect(first.close).not.toHaveBeenCalled();
+      const other = walletLink();
+      registry.linkWallet("el_w", "apple_pay", other.link);
+      expect(other.close).not.toHaveBeenCalled();
+      const stray = walletLink();
+      registry.linkWallet("el_w", "paypal", stray.link);
+      expect(stray.close).toHaveBeenCalledOnce();
     });
 
     it("closes a link made for a frame that is not a wallet page, and never re-types a frame", () => {
       const registry = createFrameRegistry();
       registry.expect("el_a", { type: "cardNumber", isSavedCvc: false });
-      registry.expectWallet("el_a");
+      registry.expectWallet("el_a", ["google_pay"]);
       expect(registry.isWallet("el_a")).toBe(false);
       const stray = walletLink();
-      registry.linkWallet("el_a", stray.link);
+      registry.linkWallet("el_a", "google_pay", stray.link);
       expect(stray.close).toHaveBeenCalledOnce();
     });
 
-    it("closes the link with the frame and may be announced again", () => {
+    it("closes every link with the frame and may be announced again", () => {
       const registry = createFrameRegistry();
-      registry.expectWallet("el_w");
-      const { link, close } = walletLink();
-      registry.linkWallet("el_w", link);
+      registry.expectWallet("el_w", ["google_pay", "apple_pay"]);
+      const google = walletLink();
+      const apple = walletLink();
+      registry.linkWallet("el_w", "google_pay", google.link);
+      registry.linkWallet("el_w", "apple_pay", apple.link);
       registry.forget("el_w");
-      expect(close).toHaveBeenCalledOnce();
+      expect(google.close).toHaveBeenCalledOnce();
+      expect(apple.close).toHaveBeenCalledOnce();
       expect(registry.isExpected("el_w")).toBe(false);
-      registry.expectWallet("el_w");
-      expect(registry.canLinkWallet("el_w")).toBe(true);
+      registry.expectWallet("el_w", ["google_pay"]);
+      expect(registry.canLinkWallet("el_w", "google_pay")).toBe(true);
     });
   });
 });

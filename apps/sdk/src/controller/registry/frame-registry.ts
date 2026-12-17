@@ -33,8 +33,13 @@ type Entry =
   // `claimed`: the field ids the address frame rendered in its last projection.
   | { readonly kind: "form"; link?: FormSiblingLink; claimed: ReadonlySet<string> }
   | { readonly kind: "payment"; link?: PaymentSiblingLink }
-  // The express checkout element's wallet page: it links once, over a port the express frame makes and hands to the wallet page.
-  | { readonly kind: "wallet"; link?: WalletSiblingLink };
+  // The express checkout element's wallet pages: each announced wallet links once, over a port the express frame makes and hands to
+  // that wallet's page.
+  | {
+      readonly kind: "wallet";
+      readonly wallets: readonly string[];
+      readonly links: Map<string, WalletSiblingLink>;
+    };
 
 export interface FrameRegistry {
   expect(frameId: string, frame: ExpectedFrame): void;
@@ -45,14 +50,14 @@ export interface FrameRegistry {
   get(frameId: string): ExpectedFrame | undefined;
   /** Announces the payment frame. */
   expectPayment(frameId: string): void;
-  /** Announces the wallet page of an express checkout element. */
-  expectWallet(frameId: string): void;
-  /** True only for an announced wallet page that has no link yet, so one announcement gives one link. */
-  canLinkWallet(frameId: string): boolean;
+  /** Announces the wallet pages of an express checkout element: one link per named wallet, and no other. */
+  expectWallet(frameId: string, wallets: readonly string[]): void;
+  /** True only for an announced wallet that has no link yet, so one announcement gives one link. */
+  canLinkWallet(frameId: string, wallet: string): boolean;
   /** Whether the announced frame is a wallet page. */
   isWallet(frameId: string): boolean;
-  /** Sets the wallet page's link. */
-  linkWallet(frameId: string, link: WalletSiblingLink): void;
+  /** Sets the link of one wallet's page; a wallet that was not announced or is linked already gets its link closed. */
+  linkWallet(frameId: string, wallet: string, link: WalletSiblingLink): void;
   /** Whether the announced frame is an address frame; false for a card frame and for an unknown id. */
   isForm(frameId: string): boolean;
   /** Whether the announced frame is a payment frame; false for any other and for an unknown id. */
@@ -98,22 +103,22 @@ export function createFrameRegistry(): FrameRegistry {
       if (entries.has(frameId)) return;
       entries.set(frameId, { kind: "payment" });
     },
-    expectWallet(frameId) {
+    expectWallet(frameId, wallets) {
       if (entries.has(frameId)) return;
-      entries.set(frameId, { kind: "wallet" });
+      entries.set(frameId, { kind: "wallet", wallets, links: new Map() });
     },
-    canLinkWallet(frameId) {
+    canLinkWallet(frameId, wallet) {
       const entry = entries.get(frameId);
-      return entry?.kind === "wallet" && entry.link === undefined;
+      return entry?.kind === "wallet" && entry.wallets.includes(wallet) && !entry.links.has(wallet);
     },
     isWallet: (frameId) => entries.get(frameId)?.kind === "wallet",
-    linkWallet(frameId, link) {
+    linkWallet(frameId, wallet, link) {
       const entry = entries.get(frameId);
-      if (entry?.kind !== "wallet" || entry.link !== undefined) {
+      if (entry?.kind !== "wallet" || !entry.wallets.includes(wallet) || entry.links.has(wallet)) {
         link.close();
         return;
       }
-      entry.link = link;
+      entry.links.set(wallet, link);
     },
     isExpected: (frameId) => entries.has(frameId),
     get: (frameId) => {
@@ -159,7 +164,8 @@ export function createFrameRegistry(): FrameRegistry {
     forget(frameId) {
       const entry = entries.get(frameId);
       entries.delete(frameId);
-      entry?.link?.close();
+      if (entry?.kind === "wallet") for (const link of entry.links.values()) link.close();
+      else entry?.link?.close();
       return entry?.kind === "card" ? entry.frame : undefined;
     },
     linked() {

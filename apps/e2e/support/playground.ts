@@ -29,7 +29,8 @@ export type MockScenario =
   | "payment-element-unlisted"
   | "wallet-three-ds"
   | "wallet-shipping"
-  | "wallet-surcharge";
+  | "wallet-surcharge"
+  | "wallet-apple-validation-fails";
 
 export interface StartOptions {
   readonly scenario: MockScenario;

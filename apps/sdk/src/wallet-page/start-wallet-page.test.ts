@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { FrameBootParams } from "../shared/protocol/boot-params.js";
 import { PROTOCOL_VERSION } from "../shared/protocol/envelope.js";
+import { createGoogleWalletLink } from "../shared/protocol/messages/google-wallet.js";
 import { startWalletPage } from "./start-wallet-page.js";
 
 const frameId = `el_${"a".repeat(16)}`;
@@ -68,7 +69,7 @@ function setup(hostOrigin = boot.hostOrigin) {
   });
   vi.stubGlobal("location", { ancestorOrigins: [hostOrigin] });
   const mount = vi.fn();
-  const started = startWalletPage({ ...boot, hostOrigin }, mount);
+  const started = startWalletPage({ ...boot, hostOrigin }, createGoogleWalletLink, mount);
   const send = (event: { origin: string; source?: unknown; data?: unknown; port: MessagePort }) => {
     for (const listener of [...listeners]) listener(asEvent(event));
   };

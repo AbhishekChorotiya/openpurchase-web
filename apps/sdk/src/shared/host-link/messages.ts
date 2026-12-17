@@ -114,6 +114,8 @@ export const hostToController = {
         elementType: elementTypeSchema,
         // A security code field that belongs to a saved card: the only one `session.confirm` may name.
         isSavedCvc: z.boolean(),
+        // An express checkout element's wallet pages, in display order: the controller accepts one link for each, and no other.
+        wallets: z.exactOptional(z.array(walletTypeSchema).check(z.maxLength(3))),
         // An express checkout element's options for the sheet; they arrive before its frame, so no sheet precedes them.
         ...walletIntentSchema.shape,
       }),
@@ -190,14 +192,19 @@ export const controllerToHost = {
     }),
     // The merchant-visible moments of an express element, routed by frame id. The wallet is the controller's own, and no
     // customer value is carried.
-    "wallet.click": frameRefSchema,
+    "wallet.click": z.strictObject({
+      frameId: frameRefSchema.shape.frameId,
+      wallet: walletTypeSchema,
+    }),
     "wallet.cancel": z.strictObject({
       frameId: frameRefSchema.shape.frameId,
+      wallet: walletTypeSchema,
       reason: z.exactOptional(z.literal("expired")),
     }),
     // A manual-confirmation approval is held (sent once the hold is registered); `holdId` stays in the loader's closure.
     "wallet.approve": z.strictObject({
       frameId: frameRefSchema.shape.frameId,
+      wallet: walletTypeSchema,
       holdId: z.string().check(z.maxLength(64)),
       requested: z.strictObject({
         email: z.boolean(),

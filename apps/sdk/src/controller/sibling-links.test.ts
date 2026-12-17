@@ -14,8 +14,8 @@ import { createOverlayRegistry } from "./registry/overlay-registry.js";
 import { startSiblingLinks } from "./sibling-links.js";
 
 interface Captured {
-  isExpected: (frameId: string) => boolean;
-  onLink: (link: { frameId: string; port: MessagePort }) => void;
+  isExpected: (frameId: string, wallet?: string) => boolean;
+  onLink: (link: { frameId: string; wallet?: string; port: MessagePort }) => void;
 }
 let captured: Captured | undefined;
 
@@ -55,31 +55,41 @@ describe("startSiblingLinks", () => {
   });
 
   describe("a wallet page's link, announced by the express frame", () => {
-    it("takes a hello for an announced wallet page once, and never for an unknown id", () => {
+    it("takes a hello for an announced wallet once, and never for an unknown id or wallet", () => {
       const { options, registry } = setup();
+      expect(options.isExpected("el_w", "google_pay")).toBe(false);
+      registry.expectWallet("el_w", ["google_pay"]);
+      expect(options.isExpected("el_w", "google_pay")).toBe(true);
+      expect(options.isExpected("el_w", "apple_pay")).toBe(false);
       expect(options.isExpected("el_w")).toBe(false);
-      registry.expectWallet("el_w");
-      expect(options.isExpected("el_w")).toBe(true);
+    });
+
+    it("refuses a wallet name from any frame that is not a wallet frame", () => {
+      const { options, registry } = setup();
+      registry.expect("el_a", { type: "cardNumber", isSavedCvc: false });
+      expect(options.isExpected("el_a", "google_pay")).toBe(false);
+      expect(options.isExpected("el_a")).toBe(true);
     });
 
     it("hands the port to the wallet links, not to a sibling frame link", () => {
       const { options, registry, linkWallet } = setup();
-      registry.expectWallet("el_w");
+      registry.expectWallet("el_w", ["google_pay"]);
       const { port1, port2 } = new MessageChannel();
-      options.onLink({ frameId: "el_w", port: port1 });
-      expect(linkWallet).toHaveBeenCalledWith("el_w", port1);
+      options.onLink({ frameId: "el_w", wallet: "google_pay", port: port1 });
+      expect(linkWallet).toHaveBeenCalledWith("el_w", "google_pay", port1);
       expect(registry.linked()).toEqual([]);
       port1.close();
       port2.close();
     });
 
-    it("refuses a second hello once the wallet page has a link", () => {
+    it("refuses a second hello once the wallet has a link, and still takes the other wallet's", () => {
       const { options, registry } = setup();
-      registry.expectWallet("el_w");
+      registry.expectWallet("el_w", ["google_pay", "apple_pay"]);
       const { port1, port2 } = new MessageChannel();
       const link = createWalletSiblingLink(port1);
-      registry.linkWallet("el_w", link);
-      expect(options.isExpected("el_w")).toBe(false);
+      registry.linkWallet("el_w", "google_pay", link);
+      expect(options.isExpected("el_w", "google_pay")).toBe(false);
+      expect(options.isExpected("el_w", "apple_pay")).toBe(true);
       link.close();
       port2.close();
     });

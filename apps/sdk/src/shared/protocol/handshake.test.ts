@@ -282,6 +282,39 @@ describe("acceptSiblingLinks", () => {
     });
   });
 
+  it("keeps a nonce for each wallet page of a frame, and forgets them all with the frame", () => {
+    const windowFake = createFakeWindow();
+    vi.stubGlobal("window", windowFake.win);
+    const links: { frameId: string; wallet: string | undefined }[] = [];
+    const isExpected = vi.fn((frameId: string, wallet: string | undefined) => {
+      return frameId === elementId && wallet !== undefined;
+    });
+    const accepted = acceptSiblingLinks(pageBoot, {
+      sdkOrigin,
+      isExpected,
+      onLink: ({ frameId, wallet }) => links.push({ frameId, wallet }),
+    });
+    const send = (wallet: string) => {
+      const fake = createFakePort();
+      windowFake.dispatch({ origin: sdkOrigin, data: { ...hello, wallet }, ports: [fake.port] });
+      return fake;
+    };
+    send("google_pay");
+    send("apple_pay");
+    expect(links).toEqual([
+      { frameId: elementId, wallet: "google_pay" },
+      { frameId: elementId, wallet: "apple_pay" },
+    ]);
+    expect(isExpected).toHaveBeenCalledWith(elementId, "apple_pay");
+    // The same nonce again for a wallet that linked is a retry.
+    expect(send("google_pay").close).toHaveBeenCalled();
+    expect(links).toHaveLength(2);
+    accepted.forget(elementId);
+    send("google_pay");
+    send("apple_pay");
+    expect(links).toHaveLength(4);
+  });
+
   it("closes the port of wrong controllers and unannounced frames", () => {
     const { windowFake, links } = createController();
 

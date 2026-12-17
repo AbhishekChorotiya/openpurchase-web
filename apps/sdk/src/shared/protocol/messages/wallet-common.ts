@@ -1,0 +1,39 @@
+// What every wallet page's link C carries, whatever the wallet: the events about the sheet's life and the wallet's state.
+import * as z from "zod/mini";
+
+import { walletTypeSchema } from "./express-options.js";
+
+export const text = z.string().check(z.maxLength(512));
+export const sheetId = z.string().check(z.maxLength(64));
+
+// A Google token is a few kB, an Apple merchant session carries a long signature; the reply carries the request type, so the
+// cap bounds the completion too.
+export const WALLET_MAX_BYTES = { "wallet.authorize": 24 * 1024, "wallet.validate": 24 * 1024 };
+
+export const toWalletEvents = {
+  // The sheet this host holds is out of date (the payment data is being refreshed): a click opens nothing until a newer one arrives.
+  "wallet.stale": z.strictObject({ wallet: walletTypeSchema }),
+  // The wallet cannot pay now; no sheet is held for it.
+  "wallet.unavailable": z.strictObject({ wallet: walletTypeSchema }),
+  // The approval a manual sheet left behind is over (confirmed, expired, destroyed): the button may be used again.
+  "wallet.released": z.strictObject({}),
+};
+
+export const fromWalletEvents = {
+  // The wallets the element's options show. Sent before anything else: the controller prepares only these.
+  "wallet.enabled": z.strictObject({ wallets: z.array(walletTypeSchema).check(z.maxLength(3)) }),
+  // The wallets that can pay here and now, in display order.
+  "wallet.ready": z.strictObject({ wallets: z.array(walletTypeSchema).check(z.maxLength(3)) }),
+  // The vendor button was clicked and its sheet is opening.
+  "wallet.click": z.strictObject({ wallet: walletTypeSchema }),
+  // The wallet cannot run: the vendor script did not load, the page's CSP blocked its button styles, or a click found no sheet to open. Enums only, never vendor text.
+  "wallet.failed": z.strictObject({
+    wallet: walletTypeSchema,
+    reason: z.enum(["script", "not_ready", "styles"]),
+  }),
+  // The sheet closed without paying: the customer cancelled, or the wallet failed.
+  "wallet.cancel": z.strictObject({
+    wallet: walletTypeSchema,
+    reason: z.enum(["user", "error"]),
+  }),
+};

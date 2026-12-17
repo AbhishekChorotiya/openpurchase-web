@@ -4,21 +4,22 @@
 import { acceptHostLink, acceptWalletLinks } from "../shared/protocol/handshake.js";
 import type { FrameBootParams } from "../shared/protocol/boot-params.js";
 import { createWalletPageHostLink } from "../shared/protocol/host-wallet-links.js";
-import { createControllerWalletLink } from "../shared/protocol/wallet-links.js";
 
-interface VendorMount {
+interface VendorMount<Controller> {
   /** The page's document, the root of the vendor's button and the window of its script. */
   win: Window;
   wrapper: HTMLElement;
-  controller: ReturnType<typeof createControllerWalletLink>;
+  controller: Controller;
   host: ReturnType<typeof createWalletPageHostLink>;
   locale: string;
 }
 
 /** Runs a vendor page; false when the page is not the express frame's child on the SDK origin and nothing runs. */
-export async function startWalletPage(
+export async function startWalletPage<Controller>(
   boot: FrameBootParams,
-  mount: (input: VendorMount) => unknown,
+  // The vendor's own end of link C, so the page holds only its own wallet's messages.
+  createController: (port: MessagePort) => Controller,
+  mount: (input: VendorMount<Controller>) => unknown,
 ): Promise<boolean> {
   // SECURITY: the parent must be the SDK origin this build serves, not whatever the fragment says: a page that frames this one directly
   // (a merchant, with its own fragment) fails here, and `acceptHostLink` pins the real parent to `hostOrigin`. Where the browser
@@ -48,7 +49,7 @@ export async function startWalletPage(
     mount({
       win: window,
       wrapper,
-      controller: createControllerWalletLink(walletPort),
+      controller: createController(walletPort),
       host: createWalletPageHostLink(hostPort),
       locale: boot.locale ?? "en",
     });

@@ -21,7 +21,12 @@ import {
 import { checkAddressShapes, checkRequiredBilling } from "./mock-billing.ts";
 import { deriveConnectorOnly } from "./derive-config.ts";
 import { checkMethodConfirm } from "./mock-method-oracle.ts";
-import { checkWalletConfirm, withWalletFlags } from "./mock-wallet.ts";
+import {
+  checkWalletConfirm,
+  sheetWallets,
+  withAppleSession,
+  withWalletFlags,
+} from "./mock-wallet.ts";
 import { methodRedirectOutcome, outcomeOf, succeeded } from "./mock-outcomes.ts";
 import { isPaymentElementPayment, paymentElementEligibility } from "./mock-payment-element.ts";
 import {
@@ -309,7 +314,7 @@ export function registerApiRoutes(router: Router): void {
       return;
     }
     send(res, payment, "sessionTokens", (body) =>
-      withWalletFlags(filterWallets(body, wallets), payment),
+      withAppleSession(withWalletFlags(filterWallets(body, wallets), payment), payment),
     );
   });
 
@@ -364,16 +369,19 @@ export function registerApiRoutes(router: Router): void {
     const payment = findPayment(req, res, req.params.id, clientSecret);
     if (payment === undefined) return;
     // The wallet sheet's confirm; the payment element's wallet methods (redirects) go through `confirmMethod`.
-    const isGooglePay = method === "wallet" && body.payment_method_type === "google_pay";
+    const isSheetWallet =
+      method === "wallet" &&
+      typeof body.payment_method_type === "string" &&
+      sheetWallets.includes(body.payment_method_type);
     // `connector` is a wallet's: the SDK names the connector of the E3 entry it opened the sheet with.
     const unknownKey = Object.keys(body).find(
-      (key) => !confirmKeys.has(key) && !(isGooglePay && key === "connector"),
+      (key) => !confirmKeys.has(key) && !(isSheetWallet && key === "connector"),
     );
     if (unknownKey !== undefined) {
       fail(res, 422, "IR_06", `Json deserialize error: unknown field \`${unknownKey}\``);
       return;
     }
-    if (isGooglePay) {
+    if (isSheetWallet) {
       if (
         !checkWalletConfirm(res, payment, body as Record<string, unknown>) ||
         !checkAddressShapes(res, body as Record<string, unknown>)
