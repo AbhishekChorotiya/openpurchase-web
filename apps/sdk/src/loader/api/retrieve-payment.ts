@@ -3,7 +3,7 @@ import type { OpenPurchase, RetrievePaymentResult } from "@openpurchase/core/pub
 import { createControllerLink } from "../../shared/host-link/links.js";
 import { createControllerFrame } from "../frames/create-controller-frame.js";
 import { toErrorResult } from "./controller-errors.js";
-import { pickCredential } from "./credentials.js";
+import { pickCredential } from "./pick-credential.js";
 
 // Longer than the engine's worst case for E5: 3 attempts of 10 s plus backoff.
 const RETRIEVE_TIMEOUT_MS = 45_000;

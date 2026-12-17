@@ -1,4 +1,5 @@
-// Vite build for the controller, element, overlay, form and payment HTML frames, output into the SDK's version folder.
+// Vite build for the SDK origin's HTML frames (controller, element, overlay, form, payment, express), output into the SDK's version folder.
+// The page list is the table in headers/page-headers.js.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
@@ -9,6 +10,7 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 import { OUT_DIR, VERSION, sdkDefines } from "./build-config.js";
+import { pagesOf, SDK_SITE } from "./headers/page-headers.js";
 
 const require = createRequire(import.meta.url);
 const CATALOG_IMPORT = /^@openpurchase\/assets\/locales\/(en|ar)\.json$/;
@@ -18,7 +20,7 @@ const VIRTUAL_CATALOG = "\0op-catalog:";
 // frames ship no ICU parser: the parser import inside intl-messageformat is pointed at its no-parser entry.
 function precompiledCatalogs() {
   return {
-    name: "op-precompiled-catalogs",
+    name: "op:precompiled-catalogs",
     enforce: "pre",
     async resolveId(source, importer, options) {
       const catalog = CATALOG_IMPORT.exec(source);
@@ -69,14 +71,12 @@ export default defineConfig(({ mode }) => ({
     sourcemap: true,
     // One build for all the entries, so they share hashed chunks.
     rolldownOptions: {
-      input: {
-        controller: resolve(import.meta.dirname, "src/html/controller.html"),
-        element: resolve(import.meta.dirname, "src/html/element.html"),
-        overlay: resolve(import.meta.dirname, "src/html/overlay.html"),
-        form: resolve(import.meta.dirname, "src/html/form.html"),
-        payment: resolve(import.meta.dirname, "src/html/payment.html"),
-        express: resolve(import.meta.dirname, "src/html/express.html"),
-      },
+      input: Object.fromEntries(
+        pagesOf(SDK_SITE).map((page) => [
+          page,
+          resolve(import.meta.dirname, `src/html/${page}.html`),
+        ]),
+      ),
       output: {
         // React, React Aria and the shared visible-frame code (ui, i18n, a11y, the presentation applier) are for the visible frames only (element, overlay, form, payment); a stable name keeps the controller's size bucket honest.
         advancedChunks: {
@@ -100,7 +100,7 @@ export default defineConfig(({ mode }) => ({
             },
             {
               name: "ui",
-              test: /node_modules\/(\.pnpm\/)?(react|react-dom|scheduler|react-aria-components|@react-aria|@react-stately|@react-types|@internationalized|tailwind-variants|tailwind-merge)|src\/shared\/((ui|i18n|a11y)\/|frame\/presentation-apply\.ts)/,
+              test: /node_modules\/(\.pnpm\/)?(react|react-dom|scheduler|react-aria-components|@react-aria|@react-stately|@react-types|@internationalized|tailwind-variants|tailwind-merge)|src\/shared\/((ui|i18n|a11y)\/|frame\/(presentation-apply|deferred)\.ts)/,
             },
           ],
         },

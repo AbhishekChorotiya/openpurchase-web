@@ -10,7 +10,7 @@ import {
 } from "./controller-form.js";
 import { boundedString, MAX_FIELD_ID_LENGTH } from "./field-values.js";
 import { MAX_FIELDS } from "./form-field.js";
-import type { Messages } from "./maps.js";
+import type { RpcMessages } from "./rpc-specs.js";
 import {
   MAX_LIST_ITEMS,
   MAX_TOKEN_ID_LENGTH,
@@ -108,7 +108,7 @@ export const controllerToPayment = {
     // The confirm is over: the frame thaws.
     "payment.settled": z.strictObject({}),
   },
-} satisfies Messages;
+} satisfies RpcMessages;
 
 export const paymentToController = {
   requests: {
@@ -129,4 +129,4 @@ export const paymentToController = {
     },
   },
   events: {},
-} satisfies Messages;
+} satisfies RpcMessages;

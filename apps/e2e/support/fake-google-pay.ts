@@ -112,8 +112,33 @@ export const walletFrame = (page: Page): Frame | undefined =>
 
 /** The express frame nested in the merchant's mount element, and the Google Pay page nested in it. */
 export const expressFrame = (page: Page): FrameLocator => page.frameLocator("#express iframe");
-export const walletPage = (page: Page): FrameLocator =>
+const walletPage = (page: Page): FrameLocator =>
   expressFrame(page).frameLocator('iframe[src*="/google-pay.html"]');
+
+/**
+ * Clicks Google's button the way a customer does. The wallet page sits two cross-origin frames down and the playground page is long, so
+ * the button starts below the fold. A frame that is off screen gets no animation frames, which Playwright's actionability checks wait
+ * on, and its click scrolls and clicks before Chromium has told the nested frame where it now is: the click lands outside the frame and
+ * the page never sees it (no pointer event at all, about 1 run in 15 under load). So the page is scrolled first, and the click waits for
+ * the wallet page's own report that the button is on screen, which it gets only once the browser has told it its new position.
+ */
+export async function clickGoogleButton(page: Page): Promise<void> {
+  await page.locator("#express").scrollIntoViewIfNeeded();
+  const button = walletPage(page).getByRole("button", { name: "Fake Google Pay" });
+  await button.evaluate(
+    (element) =>
+      new Promise<void>((resolve) => {
+        const observer = new IntersectionObserver((entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            observer.disconnect();
+            resolve();
+          }
+        });
+        observer.observe(element);
+      }),
+  );
+  await button.click();
+}
 
 /** What the fake recorded in the wallet page; empty while the page is not there. */
 export async function fakeCalls(page: Page): Promise<FakeCall[]> {

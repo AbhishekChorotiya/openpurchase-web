@@ -3,11 +3,11 @@ import type { FormValues } from "@openpurchase/core/public";
 import type { Sensitive } from "@openpurchase/core/lib";
 import * as z from "zod/mini";
 
-import { checked } from "./checked.js";
+import { checked } from "./checked-schema.js";
 import { sessionViewSchema } from "./controller-element.js";
 import { boundedString, fieldValuesSchema, MAX_FIELD_ID_LENGTH } from "./field-values.js";
 import { MAX_FIELDS, projectedSchemaSchema } from "./form-field.js";
-import type { Messages } from "./maps.js";
+import type { RpcMessages } from "./rpc-specs.js";
 
 // SECURITY: `checked` marks the entries as Sensitive, so only a sibling link (both ends on the SDK origin) can carry them.
 export const valuesSchema = checked<Sensitive<FormValues>>()(fieldValuesSchema);
@@ -73,7 +73,7 @@ export const controllerToForm = {
     // The payment methods changed: the frame asks for a projection again.
     "form.stale": z.strictObject({}),
   },
-} satisfies Messages;
+} satisfies RpcMessages;
 
 export const formToController = {
   requests: {
@@ -89,4 +89,4 @@ export const formToController = {
     },
   },
   events: {},
-} satisfies Messages;
+} satisfies RpcMessages;

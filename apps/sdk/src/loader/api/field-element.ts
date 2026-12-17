@@ -239,7 +239,7 @@ export function createFieldElement<
       stopListening = linkElementFrame(
         wire,
         created,
-        !kind.bootCarriesOptions || options !== bootOptions,
+        !kind.hasBootOptions || options !== bootOptions,
       );
       if (hasPendingFocus) {
         hasPendingFocus = false;

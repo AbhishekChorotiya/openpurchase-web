@@ -15,7 +15,7 @@ export type FieldOption = NonNullable<ProjectedField["options"]>[number];
 /** A projected field; `isEnglish` marks option labels from the frame's own English data (subdivision names). */
 export type RenderField = ProjectedField & { readonly isEnglish?: true };
 
-export interface Messages {
+export interface ValidationMessages {
   readonly field_required: string;
   readonly field_invalid: string;
 }
@@ -29,7 +29,7 @@ export interface Projection {
   readonly dependsOnCountry?: string;
   readonly fields: readonly RenderField[];
   readonly defaults: Readonly<Record<string, string>>;
-  readonly messages: Messages;
+  readonly messages: ValidationMessages;
   /** The country the fields were compiled for, when known. */
   readonly country?: string;
   /** The dial code of that country, to suggest in a phone code field. */

@@ -8,7 +8,7 @@ import { createLatestRequest, type LatestRequest } from "../../shared/frame/late
 import { toCountryKey } from "../../shared/form-render/projection-store.js";
 import type { Projection, ProjectReply } from "../../shared/form-render/types.js";
 import type { paymentToController } from "../../shared/protocol/messages/controller-payment.js";
-import { type MethodRef, methodKey, type Panel } from "../selection/reducer.js";
+import { type MethodRef, panelKey, type Panel } from "../selection/reducer.js";
 
 type ProjectRequest = z.input<(typeof paymentToController)["requests"]["form.project"]["request"]>;
 
@@ -68,17 +68,17 @@ export function createMethodProjections(options: MethodProjectionsOptions): Meth
     store.onApply((projection) => {
       options.onApply(projection, method);
     });
-    stores.set(methodKey(method), store);
+    stores.set(panelKey(method), store);
     store.refresh();
     return store;
   };
 
   const forMethod = (method: MethodRef): LatestRequest<string, Projection> =>
-    stores.get(methodKey(method)) ?? create(method);
+    stores.get(panelKey(method)) ?? create(method);
 
   return {
     forMethod,
-    peek: (method) => stores.get(methodKey(method)),
+    peek: (method) => stores.get(panelKey(method)),
     countryChanged(method, country) {
       const key = toCountryKey(country);
       if (key !== undefined && !isDisposed) forMethod(method).change(key);

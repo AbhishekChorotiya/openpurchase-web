@@ -6,8 +6,8 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, describe, expect, it } from "vitest";
 
 import { PaymentElement, type PaymentElementHandle } from "./payment-element.jsx";
-import { setPaymentLocale } from "./messages.js";
-import { BANK, createFixtureModel, EMAIL, type FixtureConfig } from "./payment-fixtures.js";
+import { setPaymentLocale } from "./payment-text.js";
+import { BANK, createFixtureModel, EMAIL, type FixtureConfig } from "./payment.fixtures.js";
 import {
   CARD,
   IDEAL,
@@ -16,7 +16,7 @@ import {
   SAVED_EXPIRED,
   SAVED_OTHER,
   view,
-} from "./selection/fixtures.js";
+} from "./selection/selection.fixtures.js";
 
 afterEach(async () => {
   cleanup();

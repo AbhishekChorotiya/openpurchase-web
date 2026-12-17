@@ -1,6 +1,6 @@
 // Creates the overlay iframe inside a modal dialog and links to it; the dialog stays closed until `show`.
 import { connectFrame, HandshakeError } from "../../shared/protocol/handshake.js";
-import { createHostOverlayLink } from "../../shared/protocol/links.js";
+import { createHostOverlayLink } from "../../shared/protocol/element-links.js";
 import { type FrameBootParams, toFrameUrl } from "../../shared/protocol/boot-params.js";
 import { PROTOCOL_VERSION } from "../../shared/protocol/envelope.js";
 import { randomHex } from "../../shared/random-hex.js";

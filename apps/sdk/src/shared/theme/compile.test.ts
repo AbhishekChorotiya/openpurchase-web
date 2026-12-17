@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import { compileAppearance, LAYER_ORDER } from "./compile.js";
-import { EMITTED_SELECTOR } from "./parts.js";
+import { EMITTED_SELECTOR } from "./parts.fixtures.js";
 
 // Removes every `@layer name{...}` block and the order statement; anything left would be an unlayered rule.
 function withoutLayers(sheet: string): string {

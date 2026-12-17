@@ -37,8 +37,8 @@ function minifyWrittenLoader() {
 
 export default defineConfig(({ mode, isPreview }) => ({
   define: sdkDefines(mode),
-  // The preview server is the local SDK origin; it serves every version folder in dist/.
-  preview: { port: 9050, strictPort: true, cors: true },
+  // The preview server is the local SDK origin (scripts/dev.js sets its port from `OP_SDK_ORIGIN`); it serves every version folder in dist/.
+  preview: { strictPort: true, cors: true },
   plugins: [minifyWrittenLoader()],
   build: {
     outDir: isPreview ? "dist" : OUT_DIR,

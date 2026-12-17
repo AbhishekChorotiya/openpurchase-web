@@ -1,6 +1,5 @@
-// Tests for an express frame with more than one wallet page: one iframe and one link C for each, summed height, and a page that fails alone.
+// Tests for an express frame with the real wallet table (Apple Pay and Google Pay), so more than one wallet page: one iframe and one link C for each, summed height, and a page that fails alone.
 // @vitest-environment jsdom
-import type * as WalletPages from "../shared/wallet-pages.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { FrameBootParams } from "../shared/protocol/boot-params.js";
@@ -13,14 +12,6 @@ import {
 import { startExpress } from "./main.js";
 
 vi.mock("../shared/protocol/handshake.js");
-vi.mock("../shared/wallet-pages.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof WalletPages>()),
-  WALLET_PAGES: [
-    { wallet: "apple_pay", runtime: "apple-pay" },
-    { wallet: "google_pay", runtime: "google-pay" },
-  ],
-}));
-
 const boot: FrameBootParams = {
   protocol: PROTOCOL_VERSION,
   runtime: "express",

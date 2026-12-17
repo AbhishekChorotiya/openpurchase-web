@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { COUNTRY, field, projection } from "./projection-fixtures.js";
+import { COUNTRY, field, projection } from "./projection.fixtures.js";
 import { fieldKey, keepIfOption, startValue } from "./values.js";
 
 describe("fieldKey", () => {

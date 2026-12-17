@@ -8,8 +8,8 @@ import { expect, userEvent, within } from "storybook/test";
 import { configureLocale } from "../shared/i18n/intl.js";
 import { I18nProvider } from "../shared/i18n/provider.jsx";
 import { PaymentElement } from "./payment-element.jsx";
-import { setPaymentLocale } from "./messages.js";
-import { BANK, createFixtureModel, EMAIL, type FixtureConfig } from "./payment-fixtures.js";
+import { setPaymentLocale } from "./payment-text.js";
+import { BANK, createFixtureModel, EMAIL, type FixtureConfig } from "./payment.fixtures.js";
 import {
   CARD,
   IDEAL,
@@ -18,7 +18,7 @@ import {
   SAVED_EXPIRED,
   SAVED_OTHER,
   view,
-} from "./selection/fixtures.js";
+} from "./selection/selection.fixtures.js";
 
 function Fixture(config: FixtureConfig) {
   const [{ model, cardInputs }] = useState(() => createFixtureModel(config));

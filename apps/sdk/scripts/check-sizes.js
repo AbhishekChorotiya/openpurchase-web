@@ -1,12 +1,13 @@
 // Build check: the brotli size of each frame page's JavaScript graph against its budget.
-// Usage: node scripts/check-sizes.js [dist-dir [package-json [wallet-dist-dir]]] (default: every dist/v* and dist-wallet/v*, and this app's package.json).
+// Usage: node scripts/check-sizes.js [dist-dir [wallet-dist-dir [package-json]]] (default: every dist/v* and dist-wallet/v*, and this app's package.json).
 // A page's size is the brotli q11 total of every script it loads, lazy chunks included (see frame-graph.js), in kB
 // of 1000 bytes. Budgets come from `frameBudgets` (SDK origin pages) and `walletBudgets` (wallet pages) in package.json.
 // Stylesheets are reported, not budgeted.
-import { readdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { brotliCompressSync, constants } from "node:zlib";
 
+import { distFolders } from "./dist-dirs.js";
 import { frameGraph } from "./frame-graph.js";
 
 const brotliSize = (bytes) =>
@@ -19,16 +20,10 @@ const brotliSize = (bytes) =>
 
 const kb = (bytes) => (bytes / 1000).toFixed(2);
 
-const versionDirs = (root) =>
-  readdirSync(root)
-    .filter((name) => name.startsWith("v"))
-    .map((name) => join(root, name));
-const dirs = process.argv[2] ? [resolve(process.argv[2])] : versionDirs(resolve("dist"));
-const walletDirs = process.argv[2]
-  ? process.argv.slice(4, 5).map((dir) => resolve(dir))
-  : versionDirs(resolve("dist-wallet"));
+const args = process.argv.slice(2);
+const { dirs, walletDirs } = distFolders(args);
 const { frameBudgets, walletBudgets } = JSON.parse(
-  readFileSync(process.argv[3] ?? join(import.meta.dirname, "..", "package.json"), "utf8"),
+  readFileSync(args[2] ?? join(import.meta.dirname, "..", "package.json"), "utf8"),
 );
 
 // Brotli size by file name for the files of one page, split into scripts and stylesheets.

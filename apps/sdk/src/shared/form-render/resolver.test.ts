@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { createResolver } from "./resolver.js";
-import { field, MESSAGES } from "./projection-fixtures.js";
+import { field, MESSAGES } from "./projection.fixtures.js";
 import { fieldKey } from "./values.js";
 
 const run = (fields: Parameters<typeof createResolver>[0], values: Record<string, string>) =>

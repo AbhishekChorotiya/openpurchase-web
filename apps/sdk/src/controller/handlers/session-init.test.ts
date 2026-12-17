@@ -9,11 +9,11 @@ import { createSessionEngine, type SessionEngine } from "@openpurchase/core/sess
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import ar from "@openpurchase/assets/locales/ar.forms.json";
-import { fakeWallets } from "../test-utils/fake-engine.js";
+import { fakeWallets } from "../fake-engine.fixtures.js";
 import { createEngineHolder } from "../engine-holder.js";
 import { createFormLabels } from "../messages/form-labels.js";
 import { createFrameRegistry } from "../registry/frame-registry.js";
-import { createSelectionContext } from "../registry/selection-context.js";
+import { createSelectionContext } from "../state/selection-context.js";
 import { sendFormView, sendPaymentView, sendView } from "../sibling-links.js";
 import { createCredentialClaim } from "./credential-claim.js";
 import { createSessionInitHandler } from "./session-init.js";

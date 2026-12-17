@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { createDeferred } from "./deferred.js";
 import {
   attempt,
   capWarnings,
-  createDeferred,
   createPresentationApplier,
   FIRST_CONFIGURE_TIMEOUT_MS,
   MAX_WARNING_LENGTH,
@@ -61,7 +61,9 @@ describe("createPresentationApplier", () => {
       applyLocale: () => Promise.reject(new Error("catalog")),
       createTheme,
     });
-    expect(await apply({}, { locale: true, theme: true })).toEqual(["i18n: not applied"]);
+    expect(await apply({}, { shouldApplyLocale: true, shouldApplyTheme: true })).toEqual([
+      "i18n: not applied",
+    ]);
     expect(createTheme).not.toHaveBeenCalled();
   });
 
@@ -70,14 +72,14 @@ describe("createPresentationApplier", () => {
     const themeApply = vi.fn(() => Promise.resolve(["fonts: ignored"]));
     const createTheme = vi.fn(() => Promise.resolve({ apply: themeApply }));
     const apply = createPresentationApplier({ applyLocale, createTheme });
-    expect(await apply({ appearance: {} }, { locale: false, theme: true })).toEqual([
-      "fonts: ignored",
-    ]);
-    await apply({}, { locale: false, theme: true });
+    expect(
+      await apply({ appearance: {} }, { shouldApplyLocale: false, shouldApplyTheme: true }),
+    ).toEqual(["fonts: ignored"]);
+    await apply({}, { shouldApplyLocale: false, shouldApplyTheme: true });
     expect(createTheme).toHaveBeenCalledTimes(1);
     expect(themeApply).toHaveBeenCalledTimes(2);
     expect(applyLocale).not.toHaveBeenCalled();
-    await apply({}, { locale: true, theme: false });
+    await apply({}, { shouldApplyLocale: true, shouldApplyTheme: false });
     expect(applyLocale).toHaveBeenCalledTimes(1);
     expect(themeApply).toHaveBeenCalledTimes(2);
   });

@@ -1,7 +1,7 @@
 // Asks the address frames (the form frames) for the customer's entries at confirm, and shows the engine's refusals in them.
 // SECURITY: the entries are customer data on a sibling link; they are revealed once here, merged and sealed again for the engine. Nothing is logged.
 import { markSensitive, revealSensitive, type Sensitive } from "@openpurchase/core/lib";
-import type { FormError } from "@openpurchase/core/session";
+import type { FormError } from "@openpurchase/core/forms";
 
 import { RpcError } from "../../shared/protocol/rpc-channel.js";
 import type { FrameRegistry } from "../registry/frame-registry.js";

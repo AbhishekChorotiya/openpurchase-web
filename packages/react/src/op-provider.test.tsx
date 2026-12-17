@@ -4,8 +4,8 @@ import { StrictMode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { OpProvider } from "./op-provider.js";
-import { createFakeOp } from "./test-utils/fake-op.js";
-import { flush } from "./test-utils/wait.js";
+import { createFakeOp } from "./fake-op.fixtures.js";
+import { flush } from "./wait.fixtures.js";
 import { useOpenPurchase } from "./use-open-purchase.js";
 
 function Probe() {

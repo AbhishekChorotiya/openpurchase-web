@@ -8,14 +8,17 @@ import { readPresentation } from "../shared/i18n/presentation.js";
 import { setDocumentLocale } from "../shared/i18n/resolve.js";
 import { acceptHostLink, connectToController } from "../shared/protocol/handshake.js";
 import { capWarnings, waitForFirstPresentation } from "../shared/frame/presentation-apply.js";
-import { createControllerSiblingLink, createElementHostLink } from "../shared/protocol/links.js";
+import {
+  createControllerSiblingLink,
+  createElementHostLink,
+} from "../shared/protocol/element-links.js";
 import {
   type FrameBootParams,
   type FrameElementOptions,
   parseBootParams,
 } from "../shared/protocol/boot-params.js";
 import { CardElement, type CardElementHandle } from "../shared/card-inputs/card-element.jsx";
-import type { CardChange } from "../shared/card-inputs/card-fields.js";
+import type { CardChange } from "../shared/card-inputs/card-field-rules.js";
 import { markSensitive } from "@openpurchase/core/lib";
 import {
   SplitFieldElement,
@@ -41,7 +44,7 @@ async function startElement(
   // The right lang and dir before the first paint; `element.configure` refines the tag.
   if (boot.locale) setDocumentLocale(document, boot.locale);
   // The theme chunk downloads in parallel with the host link, and is awaited only when something needs theming.
-  const themeModule = import("../shared/theme/presentation.js");
+  const themeModule = import("../shared/theme/theme-applier.js");
   const [hostPort, controllerPort] = await Promise.all([
     acceptHostLink(boot),
     connectToController(boot, { sdkOrigin: location.origin }),

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { enrichProjection } from "./enrich.js";
-import { COUNTRY, field, reply, STATE } from "./projection-fixtures.js";
+import { COUNTRY, field, reply, STATE } from "./projection.fixtures.js";
 
 const phoneCode = field("code", { kind: "phone_country_code" });
 

@@ -1,19 +1,20 @@
 // Tests for the SecureInputProvider that fans collect out to the element frames over their sibling links.
 import { markSensitive, revealSensitive } from "@openpurchase/core/lib";
 import { type OpErrorCode, type CardFieldType } from "@openpurchase/core/public";
-import { ERROR_MESSAGES_EN, toSecureFieldRef } from "@openpurchase/core/session";
+import { ERROR_MESSAGES_EN } from "@openpurchase/core/session";
+import { toSecureFieldRef } from "@openpurchase/core/ports";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   createControllerSiblingLink,
   createElementSiblingLink,
-} from "../../shared/protocol/links.js";
+} from "../../shared/protocol/element-links.js";
 import {
   createControllerPaymentLink,
   createPaymentSiblingLink,
 } from "../../shared/protocol/payment-links.js";
 import { createFrameRegistry } from "../registry/frame-registry.js";
-import { createSelectionContext } from "../registry/selection-context.js";
+import { createSelectionContext } from "../state/selection-context.js";
 import { createElementSecureInput } from "./element-secure-input.js";
 
 const cleanups: (() => void)[] = [];

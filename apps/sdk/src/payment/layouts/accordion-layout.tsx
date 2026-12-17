@@ -7,10 +7,10 @@ import {
   Heading,
 } from "react-aria-components";
 
-import { keyOfMethod } from "../selection/reducer.js";
-import { methodLabel, usePaymentMessage } from "../messages.js";
-import { selectionId } from "./selection-id.js";
-import type { MethodsLayoutProps } from "./types.js";
+import { selectionKeyOf } from "../selection/reducer.js";
+import { methodLabel, usePaymentMessage } from "../payment-text.js";
+import { selectionId } from "../selection/selection-id.js";
+import type { MethodsLayoutProps } from "./methods-layout-props.js";
 
 export function AccordionLayout({
   methods,
@@ -21,13 +21,13 @@ export function AccordionLayout({
   panelFor,
 }: MethodsLayoutProps) {
   const message = usePaymentMessage();
-  const selectedId = selected && selectionId(keyOfMethod(selected));
+  const selectedId = selected && selectionId(selectionKeyOf(selected));
   return (
     <DisclosureGroup
       isDisabled={isDisabled}
       expandedKeys={selectedId === undefined ? [] : [selectedId]}
       onExpandedChange={(keys) => {
-        const picked = methods.find((method) => keys.has(selectionId(keyOfMethod(method))));
+        const picked = methods.find((method) => keys.has(selectionId(selectionKeyOf(method))));
         if (picked) onSelect(picked);
         else onCollapse();
       }}
@@ -35,8 +35,8 @@ export function AccordionLayout({
     >
       {methods.map((method) => (
         <Disclosure
-          key={selectionId(keyOfMethod(method))}
-          id={selectionId(keyOfMethod(method))}
+          key={selectionId(selectionKeyOf(method))}
+          id={selectionId(selectionKeyOf(method))}
           data-part="accordion-item"
           className="rounded-container border border-border bg-surface"
         >
@@ -50,7 +50,7 @@ export function AccordionLayout({
             </Button>
           </Heading>
           <DisclosurePanel className="px-control-x pb-control-y">
-            {selectedId === selectionId(keyOfMethod(method)) ? panelFor(method) : null}
+            {selectedId === selectionId(selectionKeyOf(method)) ? panelFor(method) : null}
           </DisclosurePanel>
         </Disclosure>
       ))}

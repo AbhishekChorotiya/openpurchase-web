@@ -4,13 +4,13 @@ import { IntegrationError } from "@openpurchase/core/public";
 import type { SessionEngine } from "@openpurchase/core/session";
 import { describe, expect, it, vi } from "vitest";
 
-import { fakeWallets } from "../test-utils/fake-engine.js";
+import { fakeWallets } from "../fake-engine.fixtures.js";
 import { RpcError } from "../../shared/protocol/rpc-channel.js";
-import { fakeFormLink } from "../test-utils/fake-form-link.js";
+import { fakeFormLink } from "../fake-form-link.fixtures.js";
 import { createFormCollect, type FormCollect } from "../providers/form-collect.js";
 import { createPaymentCollect } from "../providers/payment-collect.js";
 import { createFrameRegistry, type FrameRegistry } from "../registry/frame-registry.js";
-import { createSelectionContext } from "../registry/selection-context.js";
+import { createSelectionContext } from "../state/selection-context.js";
 import { createSessionConfirmHandler } from "./session-confirm.js";
 
 const registry = createFrameRegistry();

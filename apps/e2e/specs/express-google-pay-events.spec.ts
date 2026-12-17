@@ -6,10 +6,10 @@ import { expect, test } from "../support/csp-guard.js";
 import {
   authorizeSheet,
   cancelSheet,
+  clickGoogleButton,
   fakeCalls,
   routeFakeGooglePay,
   SENTINEL,
-  walletPage,
 } from "../support/fake-google-pay.js";
 import { acsFrame, confirmResult, overlayDialog, startSession } from "../support/playground.js";
 import { confirmBodies, watchHostSight } from "../support/watch.js";
@@ -17,9 +17,6 @@ import { confirmBodies, watchHostSight } from "../support/watch.js";
 const expressEvents = (page: Page) => page.locator("#express-events");
 const sessionEvents = (page: Page) => page.locator("#session-events");
 const approveResult = (page: Page) => page.locator("#express-confirm-result");
-
-const clickWalletButton = (page: Page) =>
-  walletPage(page).getByRole("button", { name: "Fake Google Pay" }).click();
 
 /** Every text the merchant page can read, to check no wallet value is among it. */
 async function pageTexts(page: Page): Promise<string> {
@@ -45,12 +42,12 @@ test.describe("express checkout events (fake Google, mock confirm checks shape o
     await startSession(page, { scenario: "wallet-three-ds", express: true });
     await expect(expressEvents(page)).toContainText('"google_pay"');
 
-    await clickWalletButton(page);
+    await clickGoogleButton(page);
     await expect(expressEvents(page)).toContainText("click");
     await expect.poll(async () => (await fakeCalls(page)).length).toBe(1);
     await cancelSheet(page);
     await expect(expressEvents(page)).toContainText("cancel");
-    await clickWalletButton(page);
+    await clickGoogleButton(page);
     await expect.poll(async () => (await fakeCalls(page)).length).toBe(2);
 
     expect(await authorizeSheet(page)).toEqual({ transactionState: "SUCCESS" });
@@ -85,7 +82,7 @@ test.describe("express checkout events (fake Google, mock confirm checks shape o
     });
     await expect(expressEvents(page)).toContainText('"google_pay"');
 
-    await clickWalletButton(page);
+    await clickGoogleButton(page);
     await expect.poll(async () => (await fakeCalls(page)).length).toBe(1);
     const [call] = await fakeCalls(page);
     expect(call?.request.callbackIntents).toEqual([]);
@@ -135,7 +132,7 @@ test.describe("express checkout events (fake Google, mock confirm checks shape o
     const confirms = confirmBodies(page);
     await startSession(page, { scenario: "cards", express: { confirmation: "manual" } });
     await expect(expressEvents(page)).toContainText('"google_pay"');
-    await clickWalletButton(page);
+    await clickGoogleButton(page);
     await expect.poll(async () => (await fakeCalls(page)).length).toBe(1);
     await authorizeSheet(page);
     await expect(expressEvents(page)).toContainText("approve");

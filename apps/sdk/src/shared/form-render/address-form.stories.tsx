@@ -5,7 +5,7 @@ import { expect, userEvent, within } from "storybook/test";
 import { AddressForm } from "./address-form.jsx";
 import { enrichProjection } from "./enrich.js";
 import { createProjectionStore } from "./projection-store.js";
-import { COUNTRY, field, FIRST, LAST, LINE1, reply, STATE } from "./projection-fixtures.js";
+import { COUNTRY, field, FIRST, LAST, LINE1, reply, STATE } from "./projection.fixtures.js";
 import type { ProjectReply } from "./types.js";
 
 const CITY = field("city", { kind: "text", label: "City", layout: { row: "r", weight: 1 } });

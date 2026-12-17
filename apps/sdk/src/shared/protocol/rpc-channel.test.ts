@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import * as z from "zod/mini";
 
 import { PROTOCOL_VERSION } from "./envelope.js";
-import type { Messages } from "./messages/maps.js";
+import type { RpcMessages } from "./messages/rpc-specs.js";
 import { createRpcChannel, type RejectedMessage, RpcError } from "./rpc-channel.js";
 
 const callerSends = {
@@ -17,9 +17,9 @@ const callerSends = {
   events: {
     "note.sent": z.object({ text: z.string() }),
   },
-} satisfies Messages;
+} satisfies RpcMessages;
 
-const responderSends = { requests: {}, events: {} } satisfies Messages;
+const responderSends = { requests: {}, events: {} } satisfies RpcMessages;
 
 const cleanups: (() => void)[] = [];
 afterEach(() => {

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as BootParamsModule from "../shared/protocol/boot-params.js";
 import type * as HandshakeModule from "../shared/protocol/handshake.js";
-import type * as LinksModule from "../shared/protocol/links.js";
+import type * as LinksModule from "../shared/protocol/element-links.js";
 import type * as PresentationApplyModule from "../shared/frame/presentation-apply.js";
 
 type Handler = (payload: unknown) => void;
@@ -37,7 +37,7 @@ vi.mock("../shared/frame/presentation-apply.js", async (importOriginal) => ({
   waitForFirstPresentation: (first: Promise<void>) => first,
 }));
 
-vi.mock("../shared/protocol/links.js", async (importOriginal) => ({
+vi.mock("../shared/protocol/element-links.js", async (importOriginal) => ({
   ...(await importOriginal<typeof LinksModule>()),
   createElementHostLink: () => ({
     on: (type: string, handler: Handler) => {

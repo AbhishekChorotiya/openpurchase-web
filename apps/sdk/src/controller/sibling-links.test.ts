@@ -5,10 +5,10 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createControllerFormLink } from "../shared/protocol/form-links.js";
 import { createControllerPaymentLink } from "../shared/protocol/payment-links.js";
-import { createWalletSiblingLink } from "../shared/protocol/wallet-links.js";
-import { fakeEngine } from "./test-utils/fake-engine.js";
+import { createWalletSiblingLink } from "../shared/protocol/controller-wallet-links.js";
+import { fakeEngine } from "./fake-engine.fixtures.js";
 import { createEngineHolder } from "./engine-holder.js";
-import { createCvcContext } from "./registry/cvc-context.js";
+import { createCvcContext } from "./state/cvc-context.js";
 import { createFrameRegistry } from "./registry/frame-registry.js";
 import { createOverlayRegistry } from "./registry/overlay-registry.js";
 import { startSiblingLinks } from "./sibling-links.js";

@@ -2,13 +2,13 @@
 import type { CardFieldChangeEvent, FrameElement } from "@openpurchase/core/public";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createElementHostLink } from "../../shared/protocol/links.js";
+import { createElementHostLink } from "../../shared/protocol/element-links.js";
 import { createControllerLink, createHostLink } from "../../shared/host-link/links.js";
 import type * as ElementFrameModule from "../frames/create-element-frame.js";
 import type { CreateElementFrame } from "../frames/create-element-frame.js";
 import { createPresentationStore } from "../presentation/presentation-store.js";
 import { createElements } from "./elements.js";
-import { noWallets } from "./test-utils/no-wallets.js";
+import { noWallets } from "./no-wallets.fixtures.js";
 import type { WalletsExtension } from "./wallets-extension.js";
 
 vi.mock("../frames/create-element-frame.js", async (importOriginal) => ({

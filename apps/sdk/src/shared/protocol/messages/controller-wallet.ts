@@ -14,7 +14,7 @@ import {
   googleCompletionSchema,
   googleSheetMessage,
 } from "./google-wallet.js";
-import type { Messages } from "./maps.js";
+import type { RpcMessages } from "./rpc-specs.js";
 import { fromWalletEvents, toWalletEvents } from "./wallet-common.js";
 
 export const controllerToWallet = {
@@ -23,7 +23,7 @@ export const controllerToWallet = {
     "wallet.sheet": z.discriminatedUnion("wallet", [googleSheetMessage, appleSheetMessage]),
     ...toWalletEvents,
   },
-} satisfies Messages;
+} satisfies RpcMessages;
 
 export const walletToController = {
   requests: {
@@ -34,4 +34,4 @@ export const walletToController = {
     "wallet.validate": appleValidateMessage,
   },
   events: fromWalletEvents,
-} satisfies Messages;
+} satisfies RpcMessages;

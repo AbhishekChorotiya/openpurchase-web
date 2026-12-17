@@ -1,7 +1,7 @@
 // The frame's current `payment.view` (the supported methods and the masked saved cards): the shared latest-request
 // helper with no key, so a reply is asked for again on `payment.stale` and retried while it is unavailable.
 import { createLatestRequest, type LatestRequest } from "../../shared/frame/latest-request.js";
-import type { PaymentView } from "../selection/derive.js";
+import type { PaymentView } from "../selection/selection-view.js";
 
 export interface ViewStoreOptions {
   request: (signal: AbortSignal) => Promise<PaymentView>;

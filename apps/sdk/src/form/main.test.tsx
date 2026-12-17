@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as BootParamsModule from "../shared/protocol/boot-params.js";
 import type * as HandshakeModule from "../shared/protocol/handshake.js";
 import type * as PresentationApplyModule from "../shared/frame/presentation-apply.js";
-import { COUNTRY, FIRST, reply } from "../shared/form-render/projection-fixtures.js";
+import { COUNTRY, FIRST, reply } from "../shared/form-render/projection.fixtures.js";
 
 type Handler = (payload: unknown) => unknown;
 const hostHandlers = new Map<string, Handler>();

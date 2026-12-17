@@ -1,6 +1,6 @@
 // The payment frame's selection: a pure `(state, event) -> { state, effects }`. The frame owns the selection (doc 06);
 // the engine keeps none. A switch over `event.type` with a `never` check, and no value that is written after an await.
-// The effective selection (the default saved card, the first method) is derived in derive.ts and never stored here.
+// The effective selection (the default saved card, the first method) is derived in selection-view.ts and never stored here.
 import type { SelectionKey } from "../../shared/protocol/messages/controller-payment.js";
 
 export interface MethodRef {
@@ -12,7 +12,7 @@ const sameMethod = (a: MethodRef, b: MethodRef): boolean =>
   a.category === b.category && a.type === b.type;
 
 /** One name for a method in maps; JSON keeps two different pairs from ever sharing one. */
-export const methodKey = (method: MethodRef): string =>
+export const panelKey = (method: MethodRef): string =>
   JSON.stringify([method.category, method.type]);
 
 export type Intent =
@@ -56,7 +56,7 @@ export type Event =
   | { readonly type: "select.method"; readonly method: MethodRef }
   | { readonly type: "select.saved"; readonly id: string }
   | { readonly type: "collapse" }
-  | { readonly type: "consent"; readonly key: SelectionKey; readonly checked: boolean }
+  | { readonly type: "consent"; readonly key: SelectionKey; readonly isChecked: boolean }
   | {
       readonly type: "cvc";
       readonly id: string;
@@ -108,7 +108,7 @@ const hasMethod = (available: Available, method: MethodRef): boolean =>
   available.methods.some((own) => sameMethod(own, method));
 
 /** The selection key a method or saved id stands for; a new card is the method `card`/`card`. */
-export const keyOfMethod = (method: MethodRef): SelectionKey => ({
+export const selectionKeyOf = (method: MethodRef): SelectionKey => ({
   kind: "new",
   category: method.category,
   type: method.type,
@@ -132,8 +132,8 @@ function applyList(state: State, available: Available): Step {
     (intent.tag === "saved" && !available.saved.includes(intent.id));
   const panels = Object.fromEntries(
     available.methods.flatMap((method) => {
-      const panel = state.panels[methodKey(method)];
-      return panel === undefined ? [] : [[methodKey(method), panel] as const];
+      const panel = state.panels[panelKey(method)];
+      return panel === undefined ? [] : [[panelKey(method), panel] as const];
     }),
   );
   const { lastMethod, cvc, tick } = state;
@@ -188,7 +188,7 @@ export function reduce(state: State, event: Event): Step {
       }
       return {
         state: {
-          ...switchTo(state, { tag: "method", method: event.method }, keyOfMethod(event.method)),
+          ...switchTo(state, { tag: "method", method: event.method }, selectionKeyOf(event.method)),
           lastMethod: event.method,
         },
         effects: SELECTED,
@@ -208,7 +208,7 @@ export function reduce(state: State, event: Event): Step {
     case "consent":
       if (isFrozen) return none(state);
       return {
-        state: { ...state, tick: event.checked ? event.key : undefined },
+        state: { ...state, tick: event.isChecked ? event.key : undefined },
         effects: CHANGE,
       };
     case "cvc":
@@ -228,7 +228,7 @@ export function reduce(state: State, event: Event): Step {
           ...state,
           panels: {
             ...state.panels,
-            [methodKey(event.method)]: { complete: event.complete, empty: event.empty },
+            [panelKey(event.method)]: { complete: event.complete, empty: event.empty },
           },
         },
         effects: CHANGE,

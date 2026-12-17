@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Pins the attributes each card input renders (name, autofill, keypad, direction, length) and the security code cut on a brand change.
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { CardPart } from "@openpurchase/core/session";
+import type { CardPart } from "@openpurchase/core/ports";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CardElement } from "./card-element.jsx";

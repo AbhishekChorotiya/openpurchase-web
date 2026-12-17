@@ -6,14 +6,14 @@ import { useEffect, useSyncExternalStore } from "react";
 import { useAddressMessage } from "../../shared/form-render/address-messages.jsx";
 import { toRows } from "../../shared/form-render/layout-rows.js";
 import { CardElement, type CardElementHandle } from "../../shared/card-inputs/card-element.jsx";
-import { methodLabel, usePaymentMessage } from "../messages.js";
-import type { ViewMethod } from "../selection/derive.js";
-import type { PaymentModel } from "../store/payment-model.js";
+import { methodLabel, usePaymentMessage } from "../payment-text.js";
+import type { ViewMethod } from "../selection/selection-view.js";
+import type { PaymentStore } from "../store/payment-store.js";
 import type { RefObject } from "react";
 import { StoreField } from "./store-field.jsx";
 
 export interface MethodPanelProps {
-  readonly model: PaymentModel;
+  readonly model: PaymentStore;
   readonly cardRef: RefObject<CardElementHandle | null>;
   readonly method: ViewMethod;
   readonly isDisabled: boolean;

@@ -1,9 +1,9 @@
 // Input masking shared by the card element and the split field elements.
 import { maskCardNumber, maskExpiry } from "@openpurchase/core/domain";
 import type { CardBrand } from "@openpurchase/core/public";
-import type { CardPart } from "@openpurchase/core/session";
+import type { CardPart } from "@openpurchase/core/ports";
 
-import { brandOf, digitsOf, EMPTY_VALUES } from "./card-fields.js";
+import { brandOf, digitsOf, EMPTY_VALUES } from "./card-field-rules.js";
 
 /**
  * Masks what the customer typed into a field, keeping the caret in place. `brand` is the brand known so far

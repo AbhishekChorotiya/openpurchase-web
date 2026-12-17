@@ -11,8 +11,9 @@ pnpm dev        # SDK runtimes on http://localhost:9050 (SDK origin)
                 # playground on http://localhost:5252 (merchant origin; different origin on purpose)
                 # mock backend on the same server (apps/playground/server/mock-backend.ts)
                 # sandbox payments: copy apps/playground/.env.example to .env (apps/playground/README.md)
-pnpm check      # typecheck + lint + tests + package checks (publint, attw, API report) + size limits
-pnpm ssr:smoke  # import every built package in plain Node (after pnpm build)
+pnpm check      # typecheck + lint + tests + package checks (publint, attw, API report) + chunk placement + size limits
+pnpm check:ssr  # import every built package in plain Node (after pnpm build)
+pnpm check:catalog  # the web and core dependency catalogs agree
 
 git submodule update --remote core   # move core/ to the latest core main, then commit `core`
 
@@ -26,6 +27,7 @@ pnpm --filter @openpurchase/sdk storybook   # design-system and card element com
 pnpm example <name>   # run an example app (next-app-router, nuxt, sveltekit, …) against the local SDK
 ```
 
+- **Script names:** every check is `check:<what>` (`check:matrix`, `check:catalog`, `check:ssr`, and per package `check:package`, `check:chunks`); the commands that change files (`format`, `contract`, `core:pin`) and the ones that run something (`dev`, `build`, `test`, `size`) keep their plain verbs.
 - `localhost` already counts as a secure context, so M0 runs on plain http. Local HTTPS with `mkcert` comes with wallets, which need it.
 - Hot reload works across runtimes: Vite HMR in frames; the loader rebuilds and the playground reloads.
 - XState machines can be opened in the Stately inspector in development builds, to see flows live.

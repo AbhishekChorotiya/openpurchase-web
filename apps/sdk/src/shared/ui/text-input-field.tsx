@@ -3,7 +3,7 @@ import { type ReactNode, type Ref, useMemo } from "react";
 import { FieldError, Input, type InputProps, Label, TextField } from "react-aria-components";
 import { tv } from "tailwind-variants/lite";
 
-import { guardedInputRef } from "./block-value-attribute.js";
+import { guardedInputRef } from "./guarded-input-ref.js";
 
 const textInputField = tv({
   slots: {

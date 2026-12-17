@@ -21,3 +21,6 @@ export function frameGraph(dir, page) {
   }
   return files;
 }
+
+/** The scripts among a page's files, as [name, bytes] pairs (stylesheets left out). */
+export const scriptsOf = (files) => Array.from(files).filter(([name]) => name.endsWith(".js"));

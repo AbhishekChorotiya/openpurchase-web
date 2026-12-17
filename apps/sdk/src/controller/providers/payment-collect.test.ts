@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { RpcError } from "../../shared/protocol/rpc-channel.js";
 import { createFrameRegistry } from "../registry/frame-registry.js";
-import { fakePaymentLink } from "../test-utils/fake-payment-link.js";
+import { fakePaymentLink } from "../fake-payment-link.fixtures.js";
 import { createPaymentCollect } from "./payment-collect.js";
 
 function setup(request?: (type: string) => unknown) {

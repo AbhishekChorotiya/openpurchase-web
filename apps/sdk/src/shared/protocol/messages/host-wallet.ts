@@ -3,7 +3,7 @@ import * as z from "zod/mini";
 
 import { walletPageOptionsSchema } from "./express-options.js";
 import { sharedElementToHostEvents } from "./host-element.js";
-import type { Messages } from "./maps.js";
+import type { RpcMessages } from "./rpc-specs.js";
 
 export const hostToWallet = {
   requests: {},
@@ -13,7 +13,7 @@ export const hostToWallet = {
     "element.focus": z.strictObject({}),
     "element.blur": z.strictObject({}),
   },
-} satisfies Messages;
+} satisfies RpcMessages;
 
 export const walletToHost = {
   requests: {},
@@ -23,4 +23,4 @@ export const walletToHost = {
     // The express frame could not bring up its wallet page (blocked, not answering or reloaded); the loader ends the element.
     "element.failed": z.strictObject({}),
   },
-} satisfies Messages;
+} satisfies RpcMessages;

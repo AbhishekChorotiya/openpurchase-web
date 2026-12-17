@@ -16,7 +16,8 @@
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint .",
     "test": "vitest run",
-    "size": "size-limit && node scripts/check-chunks.js && node scripts/check-sizes.js",
+    "size": "size-limit && node scripts/check-sizes.js",
+    "check:chunks": "node scripts/check-chunks.js",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build --quiet"
   },

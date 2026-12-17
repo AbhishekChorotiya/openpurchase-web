@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, type Mock, vi } from "vitest";
 import { createHostLink } from "../../shared/host-link/links.js";
 import type { PresentationStore } from "../presentation/presentation-store.js";
 import { initPaymentSession } from "./payment-session-proxy.js";
-import { noWallets } from "./test-utils/no-wallets.js";
+import { noWallets } from "./no-wallets.fixtures.js";
 import type { WalletsExtension } from "./wallets-extension.js";
 
 const payment = { id: "pay_1", status: "succeeded", amount: 100, kind: "payment" } as const;

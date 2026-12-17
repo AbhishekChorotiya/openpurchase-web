@@ -1,5 +1,5 @@
 // DOM lookups shared by the card element and the split field elements.
-import type { CardPart } from "@openpurchase/core/session";
+import type { CardPart } from "@openpurchase/core/ports";
 
 /** The `name` of each input, which is also what browsers use for autofill. */
 export const INPUT_NAMES: Record<CardPart, string> = {

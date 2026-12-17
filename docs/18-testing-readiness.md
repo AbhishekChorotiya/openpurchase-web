@@ -8,7 +8,7 @@ The unit layer is running in core (lib, readers, credential parsing, failure map
 2. **Effects through ports.** No direct `fetch`, timers, `Date.now()` or `Math.random()` in core (lint-enforced).
 3. **Machines take their effects as input.** XState machines declare actors and actions by name; the engine provides real ones with `machine.provide()`, tests provide fakes. Actors use the injected clock.
 4. **Factories, no singletons.** Every service is created per instance.
-5. **Protocol handlers are separate from transport.** Handlers are plain functions; the link factories in `shared/protocol/links.ts` only wire them.
+5. **Protocol handlers are separate from transport.** Handlers are plain functions; the link factories in `shared/protocol/*-links.ts` only wire them.
 6. **Stable DOM hooks.** Prefer accessible queries (role + name), which React Aria makes reliable. `data-testid="op-<element>-<part>"` only where no accessible query fits.
 7. **Deterministic ids** via `RandomPort`.
 8. **Fixtures as you go.** Every endpoint mapper and form compilation adds an anonymized fixture to `fixtures/` in the core repo ([03 §2](./03-repository-and-folder-structure.md#2-openpurchase-core-shared-packages)).
@@ -21,7 +21,7 @@ The unit layer is running in core (lib, readers, credential parsing, failure map
 | Unit | **Running**; grows with the code | Vitest | core: brands, validation, masking, request contributors (incl. allowlist), readers (incl. unknown-value fallbacks), CAC evaluator, form compiler, resolvers, machines, redaction. Web: `loadOpenPurchase`, loader options |
 | Contract | Later | Vitest + fixtures, live sandbox smoke test, compatibility matrix | readers vs real responses; contributor list vs doc 10 table; unknown-value fallbacks; capability variants; superposition seed → golden schemas ([28 §7](./28-contract-evolution-and-changeability.md#7-detecting-backend-changes-early)) |
 | Protocol | **Running** (`apps/sdk`) | Vitest + MessageChannel | handshake, origin checks, schema rejection, timeouts, sensitivity typing (including a type-level test that `secure_input.collect` carries `Sensitive` and host messages cannot) |
-| Component | **Started** (`packages/react` against a fake session; `apps/sdk`: `shared/ui`, `element/card`; jsdom via a `// @vitest-environment jsdom` docblock per file); axe and Storybook interaction tests in CI later | Vitest + Testing Library (React) + axe + Storybook interaction tests | fields, form renderer, payment element layouts; React bindings in `packages/react` (Testing Library plus `test-utils/fake-op.ts`, which follows the real emitter and the element-conflict rule) |
+| Component | **Started** (`packages/react` against a fake session; `apps/sdk`: `shared/ui`, `element/card`; jsdom via a `// @vitest-environment jsdom` docblock per file); axe and Storybook interaction tests in CI later | Vitest + Testing Library (React) + axe + Storybook interaction tests | fields, form renderer, payment element layouts; React bindings in `packages/react` (Testing Library plus `fake-op.fixtures.ts`, which follows the real emitter and the element-conflict rule) |
 | E2E | Later | Playwright (Chromium, WebKit, Firefox) | playground + sandbox: card, 3DS challenge, redirects, wallets (mocked), split fields, headless forms and saved cards, tokenization |
 | Security | Later | Playwright | hostile host page: spoofed messages, data exfiltration attempts, CSP reports |
 | Visual | Later | Playwright screenshots | themes × color schemes × locales (incl. RTL) |

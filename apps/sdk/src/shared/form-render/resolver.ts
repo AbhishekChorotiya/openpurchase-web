@@ -3,14 +3,14 @@ import { markSensitive } from "@openpurchase/core/lib";
 import { validateForm } from "@openpurchase/core/forms";
 import type { Resolver } from "react-hook-form";
 
-import type { Messages, RenderField } from "./types.js";
+import type { ValidationMessages, RenderField } from "./types.js";
 import { fieldKey } from "./values.js";
 
 export type Values = Record<string, string>;
 
 export function createResolver(
   fields: readonly RenderField[],
-  messages: Messages,
+  messages: ValidationMessages,
 ): Resolver<Values> {
   return (values) => {
     // No defaults: a cleared prefilled field is blank here, so the customer sees what is sent.

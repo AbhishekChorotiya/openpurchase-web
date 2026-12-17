@@ -1,7 +1,7 @@
 // Pure rules for the split field elements: one value per element, so validation, change summaries and collect parts are per part.
 import { validateCardholderName, validateExpiry } from "@openpurchase/core/domain";
 import type { CardBrand } from "@openpurchase/core/public";
-import type { CardParts, CardPart } from "@openpurchase/core/session";
+import type { CardParts, CardPart } from "@openpurchase/core/ports";
 
 import { message } from "../i18n/intl.js";
 import {
@@ -16,7 +16,7 @@ import {
   MAX_CVC_LENGTH,
   splitExpiry,
   validateField,
-} from "./card-fields.js";
+} from "./card-field-rules.js";
 
 /** What an unbranded security code field learns from the controller; a branded one never uses it. */
 export interface CvcContext {

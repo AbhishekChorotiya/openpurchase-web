@@ -39,15 +39,15 @@ Every exception we removed so far (ADR-042 and the exception audit) existed beca
 | A schema needs a type the schema library cannot infer, so `as unknown as` was used | A checked identity helper whose signature enforces the relation | `checked<T>()(shape)` for the `Checked` message schemas: an overload whose declared return is `Checked<T, S>` and whose implementation returns the schema as is, so no cast is needed. A `Sensitive` brand is minted and revealed by one assertion each (`markSensitive`, `revealSensitive`), the only place the brand is added or removed. |
 | A test reaches into another area's fixtures | Import the defining module; share fixtures from a module the area owns, not through its barrel or a policy | Fixtures are imported from their defining modules; there is no testing barrel and no per-file override. |
 | A value typed `any` (for example `AbortSignal.reason`) is rejected or thrown and a rule objects | Give it the type it really has instead of changing what is thrown: read it as `unknown`; the preset allows rejecting `unknown`, as `fetch` does | `rpc-channel.ts` and `handshake.ts` reject with `const reason: unknown = signal?.reason`, so an aborted call still rejects with the caller's reason unchanged. |
-| A parent window's named child frame is looked up with a cast | Type the name pattern once, in an ambient declaration | `shared/protocol/window-frames.d.ts` declares `Window[`op-ctl-${string}`]`, so `window.parent[`op-ctl-${id}`]` needs no cast. |
-| A test double needs a cast, so the production signature was widened | Keep the real type in production; build the double type-correctly | `fakeEngine()` in `controller/test-utils` returns a full `SessionEngine` of mocks; handshake tests use a real jsdom iframe and `fonts` tests a real jsdom `Document`. A narrower interface is accepted only when it is the better design, and then it is stated as such. |
+| A parent window's named child frame is looked up with a cast | Type the name pattern once, in an ambient declaration | `ambient/window-frames.d.ts` declares `Window[`op-ctl-${string}`]`, so `window.parent[`op-ctl-${id}`]` needs no cast. |
+| A test double needs a cast, so the production signature was widened | Keep the real type in production; build the double type-correctly | `fakeEngine()` in `controller/fake-engine.fixtures.ts` returns a full `SessionEngine` of mocks; handshake tests use a real jsdom iframe and `fonts` tests a real jsdom `Document`. A narrower interface is accepted only when it is the better design, and then it is stated as such. |
 | A global declaration for a test or e2e helper is silenced | Declare it with `declare global` in that package's support file | `apps/e2e/support/watch.ts` declares `Window.__cspViolations`. |
 
 ## 5. What is allowed (decided once, by category)
 
 These are not exceptions, because they apply to a file **category** in the shared presets (`core/tooling`, through `createConfig` and `boundaries`), never to a file name:
 
-- test files (`**/*.test.{ts,tsx}`, `**/test-utils/**`) and type tests (`**/*.test-d.ts`; `@ts-expect-error` with a description is allowed there, since negative type tests are their purpose);
+- test files (`**/*.test.{ts,tsx}`, `**/*.fixtures.{ts,tsx}`) and type tests (`**/*.test-d.ts`; `@ts-expect-error` with a description is allowed there, since negative type tests are their purpose);
 - generated code (`**/generated/**`);
 - framework-mandated files (Next.js app router files, Storybook stories and config: default exports);
 - build, config and scripts (`*.config.js`, `scripts/**`) and declaration files (`**/*.d.ts`);

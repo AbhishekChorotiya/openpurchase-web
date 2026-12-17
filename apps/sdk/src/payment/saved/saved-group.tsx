@@ -2,15 +2,15 @@
 import { RadioGroup } from "react-aria-components";
 
 import type { RefObject } from "react";
-import { selectionId } from "../layouts/selection-id.js";
-import { usePaymentMessage } from "../messages.js";
-import type { ViewSaved } from "../selection/derive.js";
-import type { PaymentModel } from "../store/payment-model.js";
+import { selectionId } from "../selection/selection-id.js";
+import { usePaymentMessage } from "../payment-text.js";
+import type { ViewSaved } from "../selection/selection-view.js";
+import type { PaymentStore } from "../store/payment-store.js";
 import type { SplitFieldHandle } from "../../shared/card-inputs/split-field-element.jsx";
 import { SavedRow } from "./saved-row.jsx";
 
 export interface SavedGroupProps {
-  readonly model: PaymentModel;
+  readonly model: PaymentStore;
   readonly cvcRef: RefObject<SplitFieldHandle | null>;
   readonly saved: readonly ViewSaved[];
   /** The selected saved card, when a saved card is the selection. */

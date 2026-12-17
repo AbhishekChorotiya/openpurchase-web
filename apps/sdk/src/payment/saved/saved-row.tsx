@@ -8,15 +8,15 @@ import {
   SplitFieldElement,
   type SplitFieldHandle,
 } from "../../shared/card-inputs/split-field-element.jsx";
-import { RADIO_ROW } from "../layouts/radio-row.js";
-import { selectionId } from "../layouts/selection-id.js";
-import { savedLabel, usePaymentMessage } from "../messages.js";
+import { RADIO_ROW } from "../selection/radio-row-style.js";
+import { selectionId } from "../selection/selection-id.js";
+import { savedLabel, usePaymentMessage } from "../payment-text.js";
 import { BRAND_NAMES } from "../../shared/card-inputs/brand-names.js";
-import { isUsable, type ViewSaved } from "../selection/derive.js";
-import type { PaymentModel } from "../store/payment-model.js";
+import { isUsable, type ViewSaved } from "../selection/selection-view.js";
+import type { PaymentStore } from "../store/payment-store.js";
 
 export interface SavedRowProps {
-  readonly model: PaymentModel;
+  readonly model: PaymentStore;
   readonly cvcRef: RefObject<SplitFieldHandle | null>;
   readonly saved: ViewSaved;
   readonly isSelected: boolean;

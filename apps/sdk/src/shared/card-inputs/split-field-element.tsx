@@ -1,6 +1,6 @@
 // A single card field element (card number, expiry, security code or cardholder name) for merchants who lay out their own form.
 import { markSensitive, type Sensitive } from "@openpurchase/core/lib";
-import type { CardParts, CardPart } from "@openpurchase/core/session";
+import type { CardParts, CardPart } from "@openpurchase/core/ports";
 import { type Ref, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
@@ -16,7 +16,7 @@ import {
   readClock,
   EMPTY_VALUES,
   type FieldErrorCode,
-} from "./card-fields.js";
+} from "./card-field-rules.js";
 import { INPUT_NAMES, inputOf } from "./field-dom.js";
 import { maskPart } from "./mask-field.js";
 import { onNumberBackspace, onNumberPaste } from "./number-key-handlers.js";

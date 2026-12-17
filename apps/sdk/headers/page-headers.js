@@ -7,6 +7,33 @@ const WALLET_SITE = "wallet";
 
 const directives = (list) => list.join("; ");
 
+// The origin that serves each header policy.
+const POLICY_SITES = {
+  cardFrame: SDK_SITE,
+  expressFrame: SDK_SITE,
+  googlePay: WALLET_SITE,
+  applePay: WALLET_SITE,
+};
+
+// Every page the two origins serve, and the header policy each gets. This is the one list of pages: the Vite builds, the size and chunk
+// checks and the budgets in package.json read their page names from here (a test keeps them in step).
+const PAGE_POLICIES = {
+  controller: "cardFrame",
+  element: "cardFrame",
+  form: "cardFrame",
+  payment: "cardFrame",
+  overlay: "cardFrame",
+  express: "expressFrame",
+  "google-pay": "googlePay",
+  "apple-pay": "applePay",
+};
+
+/** The page names (without `.html`) served from `site`. */
+export const pagesOf = (site) =>
+  Object.entries(PAGE_POLICIES)
+    .filter(([, policy]) => POLICY_SITES[policy] === site)
+    .map(([name]) => name);
+
 export function pageHeaders(defines) {
   const walletOrigin = JSON.parse(defines.__OP_WALLET_ORIGIN__);
   const fontOrigins = JSON.parse(defines.__OP_FONT_ORIGINS__);
@@ -37,7 +64,7 @@ export function pageHeaders(defines) {
 
   // Frames that hold or sit beside card data. ACS, 3DS and connector pages are arbitrary https origins.
   const cardFrame = {
-    site: SDK_SITE,
+    site: POLICY_SITES.cardFrame,
     headers: {
       ...common,
       "Content-Security-Policy": directives(
@@ -55,7 +82,7 @@ export function pageHeaders(defines) {
 
   // Our own page that nests the wallet vendor page: no card data, no network, one child origin.
   const expressFrame = {
-    site: SDK_SITE,
+    site: POLICY_SITES.expressFrame,
     headers: {
       ...common,
       "Content-Security-Policy": directives(
@@ -68,7 +95,7 @@ export function pageHeaders(defines) {
   // Google's script and styles need these hosts and `'unsafe-inline'` styles; Trusted Types are not required.
   // Its own agent cluster: nothing else runs on the wallet origin. The SDK-origin frames stay without it: with it on `controller.html` Chromium stops delivering mouse input to the merchant page (doc 19 §4).
   const googlePay = {
-    site: WALLET_SITE,
+    site: POLICY_SITES.googlePay,
     headers: {
       ...common,
       "Origin-Agent-Cluster": "?1",
@@ -94,7 +121,7 @@ export function pageHeaders(defines) {
   // ancestors (the page nests under the express frame, below the merchant's page, and `frame-ancestors` checks every ancestor).
   // Payment and merchant validation travel over link C, so there is no `connect-src` either.
   const applePay = {
-    site: WALLET_SITE,
+    site: POLICY_SITES.applePay,
     headers: {
       ...common,
       "Origin-Agent-Cluster": "?1",
@@ -105,16 +132,10 @@ export function pageHeaders(defines) {
     },
   };
 
-  return {
-    "controller.html": cardFrame,
-    "element.html": cardFrame,
-    "form.html": cardFrame,
-    "payment.html": cardFrame,
-    "overlay.html": cardFrame,
-    "express.html": expressFrame,
-    "google-pay.html": googlePay,
-    "apple-pay.html": applePay,
-  };
+  const policies = { cardFrame, expressFrame, googlePay, applePay };
+  return Object.fromEntries(
+    Object.entries(PAGE_POLICIES).map(([name, policy]) => [`${name}.html`, policies[policy]]),
+  );
 }
 
 export { SDK_SITE, WALLET_SITE };

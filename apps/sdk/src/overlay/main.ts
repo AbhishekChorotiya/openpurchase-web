@@ -6,16 +6,19 @@ import { createRoot } from "react-dom/client";
 
 import { configureLocale } from "../shared/i18n/intl.js";
 import { I18nProvider } from "../shared/i18n/provider.jsx";
-import { type Presentation, readPresentation } from "../shared/i18n/presentation.js";
+import { type PresentationPayload, readPresentation } from "../shared/i18n/presentation.js";
 import { setDocumentLocale } from "../shared/i18n/resolve.js";
 import { acceptHostLink, connectToController } from "../shared/protocol/handshake.js";
+import { createDeferred } from "../shared/frame/deferred.js";
 import {
   capWarnings,
-  createDeferred,
   createPresentationApplier,
   waitForFirstPresentation,
 } from "../shared/frame/presentation-apply.js";
-import { createOverlayControllerLink, createOverlayHostLink } from "../shared/protocol/links.js";
+import {
+  createOverlayControllerLink,
+  createOverlayHostLink,
+} from "../shared/protocol/element-links.js";
 import { type FrameBootParams, parseBootParams } from "../shared/protocol/boot-params.js";
 import { createEscapeBus } from "./escape-bus.js";
 import { OverlayView } from "./overlay-view.jsx";
@@ -30,7 +33,7 @@ if (boot?.runtime === "overlay" && rootNode) {
 
 async function startOverlay(boot: FrameBootParams, rootNode: HTMLElement): Promise<void> {
   if (boot.locale) setDocumentLocale(document, boot.locale);
-  const themeModule = import("../shared/theme/presentation.js");
+  const themeModule = import("../shared/theme/theme-applier.js");
   const [hostPort, controllerPort] = await Promise.all([
     acceptHostLink(boot),
     connectToController(boot, { sdkOrigin: location.origin }),
@@ -39,7 +42,7 @@ async function startOverlay(boot: FrameBootParams, rootNode: HTMLElement): Promi
   const controller = createOverlayControllerLink(controllerPort);
   withReactAriaPressableStyle(document);
   const root = createRoot(rootNode);
-  const applyPresentation = createPresentationApplier<Presentation>({
+  const applyPresentation = createPresentationApplier<PresentationPayload>({
     applyLocale: (next) => configureLocale(document, next),
     createTheme: async () => (await themeModule).createThemeApplier(document, __OP_FONT_ORIGINS__),
   });
@@ -51,7 +54,10 @@ async function startOverlay(boot: FrameBootParams, rootNode: HTMLElement): Promi
   host.on("overlay.configure", (payload) => {
     const next = readPresentation(payload);
     applying = applying.then(async () => {
-      const issues = await applyPresentation(next, { locale: true, theme: true });
+      const issues = await applyPresentation(next, {
+        shouldApplyLocale: true,
+        shouldApplyTheme: true,
+      });
       // SECURITY: names only, never merchant values.
       for (const warning of capWarnings(issues)) console.warn(`OpenPurchase: ${warning}`);
       firstApplied.resolve();

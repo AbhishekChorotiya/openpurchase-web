@@ -6,8 +6,8 @@ export const MAX_WARNING_LENGTH = 120;
 
 /** Which parts of a presentation a message changed and so need applying. */
 export interface AppliedAreas {
-  locale: boolean;
-  theme: boolean;
+  shouldApplyLocale: boolean;
+  shouldApplyTheme: boolean;
 }
 
 // A failure in one part of the presentation never stops the frame; it is reported by name.
@@ -23,15 +23,6 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, ms);
   });
-}
-
-/** A promise that settles from outside, so a handler can signal "the first presentation is in". */
-export function createDeferred(): { promise: Promise<void>; resolve: () => void } {
-  let resolve: () => void = () => undefined;
-  const promise = new Promise<void>((resolveNow) => {
-    resolve = resolveNow;
-  });
-  return { promise, resolve };
 }
 
 /** Waits for the first applied presentation, but never longer than {@link FIRST_CONFIGURE_TIMEOUT_MS}. */
@@ -67,8 +58,12 @@ export function createPresentationApplier<P extends Themable>(appliers: {
   let theme: ThemeLike<P> | undefined;
   return async (next, areas) => {
     const issues: string[] = [];
-    if (areas.locale) issues.push(...(await attempt(() => appliers.applyLocale(next), "i18n")));
-    if (areas.theme && (theme || next.appearance !== undefined || next.fonts !== undefined)) {
+    if (areas.shouldApplyLocale)
+      issues.push(...(await attempt(() => appliers.applyLocale(next), "i18n")));
+    if (
+      areas.shouldApplyTheme &&
+      (theme || next.appearance !== undefined || next.fonts !== undefined)
+    ) {
       issues.push(
         ...(await attempt(async () => {
           theme ??= await appliers.createTheme();

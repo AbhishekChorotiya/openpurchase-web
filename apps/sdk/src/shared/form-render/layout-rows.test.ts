@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { toRows } from "./layout-rows.js";
-import { field } from "./projection-fixtures.js";
+import { field } from "./projection.fixtures.js";
 
 const withLayout = (id: string, row: string, weight: number) =>
   field(id, { kind: "text", layout: { row, weight } });

@@ -11,10 +11,16 @@ vi.mock("../i18n/intl.js", async (importOriginal) => ({
 
 describe("changedAreas", () => {
   it("treats configure as changing everything and updates by their keys", () => {
-    expect(changedAreas({}, true)).toEqual({ locale: true, theme: true });
-    expect(changedAreas({ locale: "fr" }, false)).toEqual({ locale: true, theme: false });
-    expect(changedAreas({ localeOverrides: {} }, false).locale).toBe(true);
-    expect(changedAreas({ fonts: [] }, false)).toEqual({ locale: false, theme: true });
+    expect(changedAreas({}, true)).toEqual({ shouldApplyLocale: true, shouldApplyTheme: true });
+    expect(changedAreas({ locale: "fr" }, false)).toEqual({
+      shouldApplyLocale: true,
+      shouldApplyTheme: false,
+    });
+    expect(changedAreas({ localeOverrides: {} }, false).shouldApplyLocale).toBe(true);
+    expect(changedAreas({ fonts: [] }, false)).toEqual({
+      shouldApplyLocale: false,
+      shouldApplyTheme: true,
+    });
   });
 });
 

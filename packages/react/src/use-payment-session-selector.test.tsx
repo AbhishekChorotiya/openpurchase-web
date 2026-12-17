@@ -16,7 +16,7 @@ import { describe, expect, it, vi, type MockInstance } from "vitest";
 
 import { OpProvider } from "./op-provider.js";
 import { PaymentSessionProvider } from "./payment-session-provider.js";
-import { createFakeOp, type FakeOp } from "./test-utils/fake-op.js";
+import { createFakeOp, type FakeOp } from "./fake-op.fixtures.js";
 import { usePaymentSession } from "./use-payment-session.js";
 import { usePaymentSessionSelector } from "./use-payment-session-selector.js";
 

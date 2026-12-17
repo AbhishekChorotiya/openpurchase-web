@@ -4,7 +4,7 @@ import { expect, fireEvent, userEvent, within } from "storybook/test";
 
 import { configureLocale } from "../i18n/intl.js";
 import { I18nProvider } from "../i18n/provider.jsx";
-import { createThemeApplier } from "../theme/presentation.js";
+import { createThemeApplier } from "../theme/theme-applier.js";
 import { CardElement } from "./card-element.jsx";
 
 const meta = {

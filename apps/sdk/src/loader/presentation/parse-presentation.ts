@@ -1,7 +1,7 @@
 // Structural gate for `elements(options)` and `elements.update(options)`; the frames do the full validation.
 import { type ElementsOptions, IntegrationError } from "@openpurchase/core/public";
 
-export type Presentation = { -readonly [Key in keyof ElementsOptions]: ElementsOptions[Key] };
+export type ParsedPresentation = { -readonly [Key in keyof ElementsOptions]: ElementsOptions[Key] };
 
 // Bytes of appearance, fonts and overrides together: the wire cap is larger, so a valid input is never dropped.
 const MAX_BYTES = 24 * 1024;
@@ -34,7 +34,7 @@ const SHAPES: Readonly<Record<string, (value: unknown) => boolean>> = {
 };
 
 /** Copies `options` after checking it is plain data within the caps; throws `invalid_option` otherwise. */
-export function parsePresentation(options: unknown, source: string): Presentation {
+export function parsePresentation(options: unknown, source: string): ParsedPresentation {
   const fail = (what: string): never => {
     throw new IntegrationError("invalid_option", `${source}: ${what}.`);
   };

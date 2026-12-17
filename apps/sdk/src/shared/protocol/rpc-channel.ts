@@ -16,7 +16,7 @@ import {
   MAX_MESSAGE_BYTES,
   PROTOCOL_VERSION,
 } from "./envelope.js";
-import type { Messages, RequestMap } from "./messages/maps.js";
+import type { RpcMessages, RequestMap } from "./messages/rpc-specs.js";
 import { isTooLarge, typeOf } from "./message-size.js";
 
 export interface RejectedMessage {
@@ -27,8 +27,8 @@ export interface RejectedMessage {
 
 interface RpcChannelOptions {
   readonly name: string;
-  readonly incoming: Messages;
-  readonly outgoing: Messages;
+  readonly incoming: RpcMessages;
+  readonly outgoing: RpcMessages;
   readonly maxBytesByType?: Readonly<Record<string, number>>;
   readonly onReject?: ((rejection: RejectedMessage) => void) | undefined;
 }
@@ -45,8 +45,8 @@ type RequestHandler<Spec extends RequestMap[string]> = (
 ) => Promise<Input<Spec["response"]>> | Input<Spec["response"]>;
 
 export interface RpcChannel<
-  In extends Messages,
-  Out extends Messages,
+  In extends RpcMessages,
+  Out extends RpcMessages,
   AllowsSensitive extends boolean = false,
 > {
   request<T extends keyof Out["requests"] & string>(
@@ -72,8 +72,8 @@ export interface RpcChannel<
 const DEFAULT_TIMEOUT_MS = 30_000;
 
 export function createRpcChannel<
-  In extends Messages,
-  Out extends Messages,
+  In extends RpcMessages,
+  Out extends RpcMessages,
   AllowsSensitive extends boolean = false,
 >(port: MessagePort, options: RpcChannelOptions): RpcChannel<In, Out, AllowsSensitive> {
   const { name, incoming, outgoing, maxBytesByType = {}, onReject } = options;

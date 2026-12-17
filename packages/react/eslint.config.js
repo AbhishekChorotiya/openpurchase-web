@@ -30,7 +30,7 @@ export default [
   },
   {
     // Tests and fakes may read globals to assert on them, and use `react-dom` for hydration.
-    files: ["src/**/*.test.{ts,tsx}", "src/test-utils/**"],
+    files: ["src/**/*.{test,fixtures}.{ts,tsx}"],
     rules: { "no-restricted-globals": "off", "no-restricted-imports": "off" },
   },
 ];

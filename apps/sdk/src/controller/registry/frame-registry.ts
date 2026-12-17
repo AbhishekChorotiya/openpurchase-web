@@ -4,9 +4,9 @@
 import type { CardFieldType } from "@openpurchase/core/public";
 
 import type { FormSiblingLink } from "../../shared/protocol/form-links.js";
-import type { ElementSiblingLink } from "../../shared/protocol/links.js";
+import type { ElementSiblingLink } from "../../shared/protocol/element-links.js";
 import type { PaymentSiblingLink } from "../../shared/protocol/payment-links.js";
-import type { WalletSiblingLink } from "../../shared/protocol/wallet-links.js";
+import type { WalletSiblingLink } from "../../shared/protocol/controller-wallet-links.js";
 
 interface ExpectedFrame {
   readonly type: CardFieldType;

@@ -14,10 +14,10 @@ import {
 } from "../support/fake-apple-pay.js";
 import {
   authorizeSheet,
+  clickGoogleButton,
   fakeCalls,
   routeFakeGooglePay,
   SENTINEL,
-  walletPage,
 } from "../support/fake-google-pay.js";
 import {
   attackFrames,
@@ -72,7 +72,7 @@ test.describe("a hostile merchant page", () => {
       expect(reads[name], name).toMatch(/^blocked/);
     }
 
-    await walletPage(page).getByRole("button", { name: "Fake Google Pay" }).click();
+    await clickGoogleButton(page);
     await expect.poll(async () => (await fakeCalls(page)).length).toBe(1);
     expect(await authorizeSheet(page)).toEqual({ transactionState: "SUCCESS" });
     await expect

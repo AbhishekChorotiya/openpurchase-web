@@ -3,7 +3,7 @@ import type { OpErrorCode } from "@openpurchase/core/public";
 import ar from "@openpurchase/assets/locales/ar.errors.json";
 import en from "@openpurchase/assets/locales/en.errors.json";
 
-import { canonicalLocales, matchLocale } from "../../shared/protocol/locale.js";
+import { canonicalLocales, matchLocale } from "../../shared/locales/locale.js";
 
 // Typed so a catalog that lacks a code fails to compile.
 const MESSAGES: Readonly<Record<string, Readonly<Record<OpErrorCode, string>>>> = { en, ar };

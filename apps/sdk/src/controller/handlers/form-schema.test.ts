@@ -1,15 +1,15 @@
 // Tests for the form.schema and form.validate host-link handlers.
 import { IntegrationError } from "@openpurchase/core/public";
-import type { InternalFormSchema, SessionEngine } from "@openpurchase/core/session";
+import type { FormApiSchema, SessionEngine } from "@openpurchase/core/session";
 import ar from "@openpurchase/assets/locales/ar.forms.json";
 import { describe, expect, it, vi } from "vitest";
 
 import { createFormLabels } from "../messages/form-labels.js";
-import { fakeEngine } from "../test-utils/fake-engine.js";
+import { fakeEngine } from "../fake-engine.fixtures.js";
 import { createFormSchemaHandler } from "./form-schema.js";
 import { createFormValidateHandler } from "./form-validate.js";
 
-const schema: InternalFormSchema = {
+const schema: FormApiSchema = {
   version: 1,
   paymentMethodType: "card",
   requiresCardFields: true,

@@ -6,7 +6,7 @@ import {
   createHostElementLink,
   createHostOverlayLink,
   createOverlayHostLink,
-} from "../links.js";
+} from "../element-links.js";
 import { elementToHost } from "./host-element.js";
 import { PRESENTATION_MAX_BYTES } from "./presentation.js";
 

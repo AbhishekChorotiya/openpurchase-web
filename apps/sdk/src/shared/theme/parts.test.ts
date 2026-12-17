@@ -1,7 +1,8 @@
 // Tests the parts compiler: selectors from fixed enums, the property allowlist, the focus guard and the length clamps.
 import { describe, expect, it } from "vitest";
 
-import { compileParts, EMITTED_SELECTOR } from "./parts.js";
+import { compileParts } from "./parts.js";
+import { EMITTED_SELECTOR } from "./parts.fixtures.js";
 
 const PARTS = [
   "input",

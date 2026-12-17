@@ -2,7 +2,7 @@
 import type { AvailablePaymentMethod, SavedPaymentMethod } from "@openpurchase/core/public";
 import { describe, expect, it, vi } from "vitest";
 
-import { fakeEngine } from "../test-utils/fake-engine.js";
+import { fakeEngine } from "../fake-engine.fixtures.js";
 import { createPaymentViewHandler } from "./payment-view.js";
 
 const method = (category: string, type: string): AvailablePaymentMethod => ({

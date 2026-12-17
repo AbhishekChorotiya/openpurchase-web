@@ -2,12 +2,12 @@
 // Tests each split field element: rendering, validation, collect parts, auto-advance, security code length and clearing.
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { revealSensitive } from "@openpurchase/core/lib";
-import type { CardPart } from "@openpurchase/core/session";
+import type { CardPart } from "@openpurchase/core/ports";
 import { createRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { FrameElementOptions } from "../protocol/boot-params.js";
-import type { CardChange } from "./card-fields.js";
+import type { CardChange } from "./card-field-rules.js";
 import { SplitFieldElement, type SplitFieldHandle } from "./split-field-element.jsx";
 import type { CvcContext } from "./split-field-rules.js";
 

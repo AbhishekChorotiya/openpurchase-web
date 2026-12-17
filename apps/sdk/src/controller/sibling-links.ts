@@ -1,5 +1,5 @@
 // The controller's links to its sibling frames: element frames, the address frame, the payment frame and the overlay frame.
-import type { SessionSnapshot } from "@openpurchase/core/session";
+import type { PaymentSessionSnapshot } from "@openpurchase/core/public";
 import { type Logger, safe } from "@openpurchase/core/telemetry";
 
 import { acceptSiblingLinks } from "../shared/protocol/handshake.js";
@@ -12,13 +12,14 @@ import {
   createControllerOverlayLink,
   createElementSiblingLink,
   type ElementSiblingLink,
-} from "../shared/protocol/links.js";
+} from "../shared/protocol/element-links.js";
 import { type FrameBootParams } from "../shared/protocol/boot-params.js";
 import { type RejectedMessage } from "../shared/protocol/rpc-channel.js";
 import type { EngineHolder } from "./engine-holder.js";
-import { createFormProjectHandler, createMethodProjectHandler } from "./handlers/form-project.js";
+import { createFormProjectHandler } from "./handlers/form-project.js";
+import { createMethodProjectHandler } from "./handlers/method-project.js";
 import { createPaymentViewHandler } from "./handlers/payment-view.js";
-import type { CvcContext } from "./registry/cvc-context.js";
+import type { CvcContext } from "./state/cvc-context.js";
 import type { FrameRegistry } from "./registry/frame-registry.js";
 import type { OverlayRegistry } from "./registry/overlay-registry.js";
 
@@ -36,15 +37,15 @@ interface SiblingLinkDeps {
 
 const isOverlayFrameId = (frameId: string): boolean => frameId.startsWith("ov_");
 
-export function sendView(link: ElementSiblingLink, snapshot: SessionSnapshot): void {
+export function sendView(link: ElementSiblingLink, snapshot: PaymentSessionSnapshot): void {
   link.emit("session.view", { sessionId: snapshot.id, state: snapshot.state });
 }
 
-export function sendFormView(link: FormSiblingLink, snapshot: SessionSnapshot): void {
+export function sendFormView(link: FormSiblingLink, snapshot: PaymentSessionSnapshot): void {
   link.emit("session.view", { sessionId: snapshot.id, state: snapshot.state });
 }
 
-export function sendPaymentView(link: PaymentSiblingLink, snapshot: SessionSnapshot): void {
+export function sendPaymentView(link: PaymentSiblingLink, snapshot: PaymentSessionSnapshot): void {
   link.emit("session.view", { sessionId: snapshot.id, state: snapshot.state });
 }
 

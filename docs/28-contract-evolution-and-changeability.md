@@ -38,7 +38,7 @@ We follow the **Tolerant Reader** pattern (Fowler) and Postel's robustness princ
 |---|---|
 | Read only what we use | Each response has a Zod schema with **only the fields the SDK reads**. Zod objects drop unknown keys, so new fields never break us |
 | Optional by default | A field is required in our schema only if the flow cannot work without it. A missing optional field gets a documented default |
-| Unknown enum values | Enums are read as `string` and mapped with `readEnum(value, known, { location, fallback })` (`readers/tolerant.ts`). Each enum site has a defined fallback (table below) |
+| Unknown enum values | Enums are read as `string` and mapped with `readEnum(value, known, { location, fallback })` (`api/tolerant.ts`). Each enum site has a defined fallback (table below) |
 | One reader per endpoint | `readers/<endpoint>.ts`: wire → domain. A renamed field is one line here |
 | Schema failure is reported | `contract.schema_mismatch { endpoint, path }` telemetry, without values. The flow then fails with `api_unexpected_response` (never a crash) |
 | Reader schemas are typed by wire types | `const schema: z.ZodType<ClientPaymentMethodsListWire> = z.object({…})`. The wire type is checked against the backend spec (§3.1). Because enums are `string`, a new backend enum value never fails parsing |
@@ -162,7 +162,7 @@ Registries are typed as `Record<Name, Definition>`, so a missing entry is a comp
 |---|---|---|
 | **Wire sync bot** | nightly + on each backend release tag | Pins the latest backend release, regenerates the spec types in `@openpurchase/hyperswitch-wire`, and opens a PR "chore(wire): sync to backend X". **The spec check (§3.1) names every SDK wire type that no longer matches**, and every `…NotInSpec` entry that has landed. v1 today; v2 when the SDK uses it |
 | **Relevant-change filter** (planned) | same PR | An `oasdiff` changelog filtered to the **contract manifest**: the endpoints and fields the SDK actually uses |
-| **Contract manifest** | generated at build | JSON Schema of every reader schema (Zod v4 `z.toJSONSchema`) + every contributor's output type + endpoint list. Source: `CONTRACT` in `core/api/contract.ts`. Committed as `packages/wire/contract-manifest.json` (`pnpm contract`); CI fails when it is stale (`pnpm contract:check`). Contributors are added with the request composer's first real contributors (M1) |
+| **Contract manifest** | generated at build | JSON Schema of every reader schema (Zod v4 `z.toJSONSchema`) + every contributor's output type + endpoint list. Source: `CONTRACT` in `core/api/contract.ts`. Committed as `packages/wire/src/generated/contract-manifest.json` (`pnpm contract`); CI fails when it is stale (`pnpm contract:check`). Contributors are added with the request composer's first real contributors (M1) |
 | **Live contract smoke test** | nightly | Runs the readers against the backend sandbox, including endpoints missing from the OpenAPI spec (SDK config, `calculate_tax`). Catches undocumented changes |
 | **Compatibility matrix** | every release | Example flows against: latest backend release, backend `main` (non-blocking), oldest supported release (§5) |
 | **Production signal** | always | `contract.unknown_value`, `contract.schema_mismatch` and `api_unexpected_response` rates per backend version |

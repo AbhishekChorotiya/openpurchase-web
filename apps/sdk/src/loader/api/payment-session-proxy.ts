@@ -31,7 +31,7 @@ import { isNavigableUrl, navigatePage } from "../navigation/navigate.js";
 import { createOverlayManager } from "../overlay/overlay-manager.js";
 import { createPresentationStore } from "../presentation/presentation-store.js";
 import { isNoAnswerError, toErrorResult, toPublicError } from "./controller-errors.js";
-import { pickCredential } from "./credentials.js";
+import { pickCredential } from "./pick-credential.js";
 import { createEmitter, type Emitter } from "./emitter.js";
 import { createElements } from "./elements.js";
 import { frameIdOf } from "./field-element.js";

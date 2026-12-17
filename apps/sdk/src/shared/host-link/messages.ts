@@ -4,12 +4,12 @@ import type {
   OpError,
   PaymentSessionErrorEvent,
   RetrievePaymentResult,
+  PaymentSessionSnapshot,
 } from "@openpurchase/core/public";
-import type { SessionSnapshot } from "@openpurchase/core/session";
 import * as z from "zod/mini";
 
-import { checked } from "../protocol/messages/checked.js";
-import { type Messages } from "../protocol/messages/maps.js";
+import { checked } from "../protocol/messages/checked-schema.js";
+import { type RpcMessages } from "../protocol/messages/rpc-specs.js";
 import { opErrorSchema } from "../protocol/envelope.js";
 import {
   collectSchema,
@@ -26,7 +26,7 @@ import {
   savedPaymentMethodSchema,
 } from "../protocol/messages/payment-methods.js";
 import { sessionStateSchema } from "../protocol/messages/session-state.js";
-import { formRequests } from "./forms.js";
+import { formRequests } from "./form-requests.js";
 
 const optionalString = z.exactOptional(z.string());
 
@@ -49,7 +49,7 @@ const sessionSnapshotShape = z.object({
   paymentMethods: z.array(paymentMethodSchema).check(z.maxLength(MAX_LIST_ITEMS)),
   savedPaymentMethods: z.array(savedPaymentMethodSchema).check(z.maxLength(MAX_LIST_ITEMS)),
 });
-const sessionSnapshotSchema = checked<SessionSnapshot>()(sessionSnapshotShape);
+const sessionSnapshotSchema = checked<PaymentSessionSnapshot>()(sessionSnapshotShape);
 
 // `checked` lets the schema's output type be the public ConfirmResult, whose `error` is tied to `status`.
 const confirmResultShape = z.union([
@@ -161,7 +161,7 @@ export const hostToController = {
       collect: collectSchema,
     }),
   },
-} satisfies Messages;
+} satisfies RpcMessages;
 
 export const controllerToHost = {
   requests: {
@@ -223,4 +223,4 @@ export const controllerToHost = {
     // The confirm is over: the loader removes the overlay, restores scroll and focus.
     "overlay.release": z.strictObject({}),
   },
-} satisfies Messages;
+} satisfies RpcMessages;

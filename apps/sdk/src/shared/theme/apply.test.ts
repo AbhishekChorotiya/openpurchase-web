@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { applyTheme } from "./apply.js";
 import { compileAppearance } from "./compile.js";
-import { createThemeApplier } from "./presentation.js";
+import { createThemeApplier } from "./theme-applier.js";
 
 afterEach(() => {
   vi.unstubAllGlobals();

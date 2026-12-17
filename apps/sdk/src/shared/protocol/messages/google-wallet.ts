@@ -5,8 +5,8 @@ import type { GooglePayAuthorization, GooglePayRequest } from "@openpurchase/cor
 import * as z from "zod/mini";
 
 import { createRpcChannel, type RejectedMessage } from "../rpc-channel.js";
-import { checked } from "./checked.js";
-import type { Messages } from "./maps.js";
+import { checked } from "./checked-schema.js";
+import type { RpcMessages } from "./rpc-specs.js";
 import {
   fromWalletEvents,
   sheetId,
@@ -126,14 +126,14 @@ export const googleAuthorizeRequest = z.strictObject({
 const googleToWallet = {
   requests: {},
   events: { "wallet.sheet": googleSheetMessage, ...toWalletEvents },
-} satisfies Messages;
+} satisfies RpcMessages;
 
 const googleFromWallet = {
   requests: {
     "wallet.authorize": { request: googleAuthorizeRequest, response: googleCompletionSchema },
   },
   events: fromWalletEvents,
-} satisfies Messages;
+} satisfies RpcMessages;
 
 type OnReject = (rejection: RejectedMessage) => void;
 

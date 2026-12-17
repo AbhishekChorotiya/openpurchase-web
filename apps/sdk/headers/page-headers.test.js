@@ -1,8 +1,20 @@
 // The per-page header table: strict everywhere except the declared wallet vendor page.
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import { sdkDefines } from "../build-config.js";
-import { pageHeaders, SDK_SITE, WALLET_SITE } from "./page-headers.js";
+import { PAGE_SENTINELS, WALLET_PAGE_SENTINELS } from "../scripts/chunk-sentinels.js";
+import { WALLET_PAGES as WALLET_RUNTIMES } from "../src/shared/wallet-pages.js";
+import frames from "../vite.frames.config.js";
+import wallet from "../vite.wallet.config.js";
+import { pageHeaders, pagesOf, SDK_SITE, WALLET_SITE } from "./page-headers.js";
+
+const app = join(import.meta.dirname, "..");
+const readJson = (file) => JSON.parse(readFileSync(join(app, file), "utf8"));
+const inputsOf = (config) =>
+  Object.keys(config({ mode: "development" }).build.rolldownOptions.input).sort();
 
 const table = pageHeaders(sdkDefines("development"));
 const csp = (page) => table[page].headers["Content-Security-Policy"];
@@ -161,4 +173,57 @@ describe("pageHeaders", () => {
       "localhost",
     );
   });
+});
+
+// The page table is the one list of pages; everything else that names a page is read from it or must agree with it.
+describe("the page list", () => {
+  const sdkPages = pagesOf(SDK_SITE).sort();
+  const walletPages = pagesOf(WALLET_SITE).sort();
+
+  it("is what the headers table declares", () => {
+    expect(sdkPages.map((page) => `${page}.html`)).toEqual(SDK_PAGES.sort());
+    expect(walletPages.map((page) => `${page}.html`)).toEqual(WALLET_PAGES.sort());
+  });
+
+  it("is the set of pages in src/html", () => {
+    const files = readdirSync(join(app, "src/html")).filter((name) => name.endsWith(".html"));
+    expect(files.sort()).toEqual(
+      [...sdkPages, ...walletPages].sort().map((page) => `${page}.html`),
+    );
+  });
+
+  it("is what the express frame's wallet table runs", () => {
+    expect(WALLET_RUNTIMES.map(({ runtime }) => runtime).sort()).toEqual(walletPages);
+  });
+
+  it("is what the two Vite builds take as inputs", () => {
+    expect(inputsOf(frames)).toEqual(sdkPages);
+    expect(inputsOf(wallet)).toEqual(walletPages);
+  });
+
+  it("is what the size budgets in package.json name", () => {
+    const { frameBudgets, walletBudgets } = readJson("package.json");
+    expect(Object.keys(frameBudgets).sort()).toEqual(sdkPages);
+    expect(Object.keys(walletBudgets).sort()).toEqual(walletPages);
+  });
+
+  it("has chunk sentinels for every page but the controller, which carries the controller-only code", () => {
+    expect(Object.keys(PAGE_SENTINELS).sort()).toEqual(
+      sdkPages.filter((page) => page !== "controller").map((page) => `${page}.html`),
+    );
+    expect(Object.keys(WALLET_PAGE_SENTINELS).sort()).toEqual(
+      walletPages.map((page) => `${page}.html`),
+    );
+  });
+
+  it.each([...sdkPages, ...walletPages])(
+    "%s has a page whose entry script is a knip entry",
+    (page) => {
+      const html = readFileSync(join(app, "src/html", `${page}.html`), "utf8");
+      const entry = /<script type="module" src="\.\.\/([^"]+)"/.exec(html)?.[1];
+      expect(entry).toBeDefined();
+      const knip = JSON.parse(readFileSync(join(app, "../../knip.json"), "utf8"));
+      expect(knip.workspaces["apps/sdk"].entry).toContain(`src/${entry}`);
+    },
+  );
 });

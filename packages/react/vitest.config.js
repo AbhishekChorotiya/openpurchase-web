@@ -14,7 +14,7 @@ export default defineConfig({
           name: "default",
           include: ["src/**/*.test.{ts,tsx}"],
           exclude: [productionTests, "**/node_modules/**"],
-          setupFiles: ["src/test-utils/cleanup.ts"],
+          setupFiles: ["src/cleanup.fixtures.ts"],
           typecheck: {
             enabled: true,
             include: ["src/**/*.test-d.ts"],

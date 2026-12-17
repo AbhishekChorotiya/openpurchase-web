@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AddressForm, type AddressFormHandle, type AddressFormProps } from "./address-form.jsx";
 import { enrichProjection } from "./enrich.js";
 import { createProjectionStore } from "./projection-store.js";
-import { COUNTRY, field, FIRST, LAST, LINE1, reply, STATE } from "./projection-fixtures.js";
+import { COUNTRY, field, FIRST, LAST, LINE1, reply, STATE } from "./projection.fixtures.js";
 import type { ProjectReply, ProjectRequest } from "./types.js";
 
 afterEach(cleanup);

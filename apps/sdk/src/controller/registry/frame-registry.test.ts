@@ -1,8 +1,8 @@
 // Tests for the frame registry: types come from frame.expect only, links are per frame and dropped with it.
 import { describe, expect, it, vi } from "vitest";
 
-import type { ElementSiblingLink } from "../../shared/protocol/links.js";
-import type { WalletSiblingLink } from "../../shared/protocol/wallet-links.js";
+import type { ElementSiblingLink } from "../../shared/protocol/element-links.js";
+import type { WalletSiblingLink } from "../../shared/protocol/controller-wallet-links.js";
 import { createFrameRegistry } from "./frame-registry.js";
 
 const fakeLink = (): { link: ElementSiblingLink; close: ReturnType<typeof vi.fn> } => {

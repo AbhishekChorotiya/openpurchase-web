@@ -3,19 +3,19 @@
 import { toOpError } from "@openpurchase/core/api";
 import { err, markSensitive, ok, revealSensitive, type Sensitive } from "@openpurchase/core/lib";
 import { IntegrationError, type OpError, type OpErrorCode } from "@openpurchase/core/public";
+import type { CardDetails } from "@openpurchase/core/domain";
 import type {
-  CardDetails,
   CollectRequest,
   FieldErrors,
   SecureInputProvider,
   CardPart,
   CardParts,
-} from "@openpurchase/core/session";
+} from "@openpurchase/core/ports";
 
 import type { SelectionKey } from "../../shared/protocol/messages/controller-payment.js";
 import { RpcError } from "../../shared/protocol/rpc-channel.js";
 import type { FrameRegistry, LinkedFrame, LinkedPaymentFrame } from "../registry/frame-registry.js";
-import type { PaymentFrameSelection, SelectionContext } from "../registry/selection-context.js";
+import type { PaymentFrameSelection, SelectionContext } from "../state/selection-context.js";
 
 // Collecting only validates and reads the element's state, so a slow answer means a broken frame.
 const COLLECT_TIMEOUT_MS = 5000;

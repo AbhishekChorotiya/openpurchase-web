@@ -2,7 +2,7 @@
 import { IntegrationError } from "@openpurchase/core/public";
 import { describe, expect, it, vi } from "vitest";
 
-import { fakeEngine } from "../test-utils/fake-engine.js";
+import { fakeEngine } from "../fake-engine.fixtures.js";
 import { createSessionRefreshHandler } from "./session-refresh.js";
 
 describe("createSessionRefreshHandler", () => {

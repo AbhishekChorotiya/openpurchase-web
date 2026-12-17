@@ -18,7 +18,7 @@ import { FieldView } from "./field-view.jsx";
 import { toRows } from "./layout-rows.js";
 import type { ProjectionStore } from "./projection-store.js";
 import { createResolver, readValue, type Values } from "./resolver.js";
-import type { AddressChange, Messages, Projection, RenderField } from "./types.js";
+import type { AddressChange, ValidationMessages, Projection, RenderField } from "./types.js";
 import { fieldKey, keepIfOption, startValue } from "./values.js";
 
 type ErrorCode = "field_required" | "field_invalid";
@@ -65,7 +65,7 @@ function useProjection(store: ProjectionStore): Projection | undefined {
 }
 
 const NO_FIELDS: readonly RenderField[] = [];
-const NO_MESSAGES: Messages = { field_required: "", field_invalid: "" };
+const NO_MESSAGES: ValidationMessages = { field_required: "", field_invalid: "" };
 
 export function AddressForm({ ref, store, options, onChange }: AddressFormProps) {
   const message = useAddressMessage();

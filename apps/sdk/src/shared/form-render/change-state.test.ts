@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { changeKey, deriveChange } from "./change-state.js";
-import { field } from "./projection-fixtures.js";
+import { field } from "./projection.fixtures.js";
 
 const fields = [field("a"), field("b", { kind: "text", required: false })];
 const valuesOf = (values: Record<string, string>) => (id: string) => values[id] ?? "";

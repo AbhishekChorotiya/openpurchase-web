@@ -1,6 +1,6 @@
 // What the form and payment frames share: opening the host and controller links, the presentation queue, warnings, the
 // host's focus and blur, and the order of the first render (presentation and options in, then render, resize, ready).
-import type { ThemeApplier } from "../theme/presentation.js";
+import type { ThemeApplier } from "../theme/theme-applier.js";
 import { readPresentation } from "../i18n/presentation.js";
 import { setDocumentLocale } from "../i18n/resolve.js";
 import type { FrameBootParams } from "../protocol/boot-params.js";
@@ -9,13 +9,13 @@ import type {
   sharedElementToHostEvents,
   sharedHostToElementEvents,
 } from "../protocol/messages/host-element.js";
-import type { Messages } from "../protocol/messages/maps.js";
+import type { RpcMessages } from "../protocol/messages/rpc-specs.js";
 import type { RpcChannel } from "../protocol/rpc-channel.js";
 import { observeHeight } from "./observe-height.js";
 import { capWarnings, waitForFirstPresentation } from "./presentation-apply.js";
 import { createPresentationQueue } from "./presentation-queue.js";
 
-interface SharedMessages<TEvents extends Messages["events"]> extends Messages {
+interface SharedMessages<TEvents extends RpcMessages["events"]> extends RpcMessages {
   readonly events: TEvents;
 }
 
@@ -35,7 +35,7 @@ export interface FrameLinks {
 export async function openFrameLinks(boot: FrameBootParams): Promise<FrameLinks> {
   if (boot.locale) setDocumentLocale(document, boot.locale);
   // The theme chunk is awaited only when something needs theming.
-  const themeModule = import("../theme/presentation.js");
+  const themeModule = import("../theme/theme-applier.js");
   const createTheme = async (): Promise<ThemeApplier> =>
     (await themeModule).createThemeApplier(document, __OP_FONT_ORIGINS__);
   const [hostPort, controllerPort] = await Promise.all([

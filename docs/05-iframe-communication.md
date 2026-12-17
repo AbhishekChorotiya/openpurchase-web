@@ -162,7 +162,7 @@ export function createHostLink(port: MessagePort, onReject?: OnReject): HostLink
   - Any other error becomes `internal_error` with a fixed message, so nothing unexpected leaks across the boundary.
 - An aborted `request()` rejects with the signal's `reason`, like `fetch`.
 - Messages over 256 KB are dropped, except `session.view` on sibling links (form schemas), which has a 1 MB limit.
-- Sibling links are created with `AllowsSensitive = true`: both ends are on the SDK origin, so their payloads may contain `Sensitive` values. All link factories live in `shared/protocol/links.ts`, except the host ↔ controller pair in `shared/host-link/links.ts` (kept apart so its schemas stay out of the chunk the visible frames share); either way both ends of a link use the same message maps.
+- Sibling links are created with `AllowsSensitive = true`: both ends are on the SDK origin, so their payloads may contain `Sensitive` values. The link factories live in `shared/protocol/` (`element-links.ts`, `form-links.ts`, `payment-links.ts`, `host-wallet-links.ts`, `controller-wallet-links.ts`), except the host ↔ controller pair in `shared/host-link/links.ts` (kept apart so its schemas stay out of the chunk the visible frames share); either way both ends of a link use the same message maps.
 
 ## 6. Message catalog (protocol v1)
 
@@ -272,7 +272,7 @@ Three documents nest: the merchant page (loader) holds one iframe, the express f
 | host link | `wallet.collect` | L→C | `{ frameId, collect }`: the merchant's `update({ collect })`; the next sheet asks for it |
 | host link | `session.result` / `session.error` | C→L | `ConfirmResult` of a payment no merchant `confirm()` carries (the `confirmresult` event) / `{ error }` of a background failure no call can report (the `error` event). Neither carries a customer value |
 
-Every `postMessage` here uses an exact `targetOrigin`; every receiver checks `event.origin` and `event.source`. The link C schemas are in the controller and the wallet pages only, one file for each wallet (`messages/google-wallet.ts`, `messages/apple-wallet.ts`, so a page holds only its own wallet's messages) and the controller's union (`controller-wallet.ts`, `wallet-links.ts`); the express frame holds link H (`host-wallet-links.ts`) and `check-chunks` fails the build if its graph reaches link C's messages. The merchant page sees `frame.hello` and the port it makes for link H, and the public `wallet.ready` and `wallet.flow` on the host link; no `wallet.link`, no sheet, authorization, click or enabled message and no wallet data (the hostile-merchant e2e spec asserts this). A merchant script that frames the express page itself with the real frame id could win the first `link.hello` and drive that clone's options and height (denial of the real element, no data: link C's other end and the wallet page are unreachable to it). The loader's CSP nonce is read by nobody now: no wallet code takes a nonce.
+Every `postMessage` here uses an exact `targetOrigin`; every receiver checks `event.origin` and `event.source`. The link C schemas are in the controller and the wallet pages only, one file for each wallet (`messages/google-wallet.ts`, `messages/apple-wallet.ts`, so a page holds only its own wallet's messages) and the controller's union (`controller-wallet.ts`, `controller-wallet-links.ts`); the express frame holds link H (`host-wallet-links.ts`) and `check-chunks` fails the build if its graph reaches link C's messages. The merchant page sees `frame.hello` and the port it makes for link H, and the public `wallet.ready` and `wallet.flow` on the host link; no `wallet.link`, no sheet, authorization, click or enabled message and no wallet data (the hostile-merchant e2e spec asserts this). A merchant script that frames the express page itself with the real frame id could win the first `link.hello` and drive that clone's options and height (denial of the real element, no data: link C's other end and the wallet page are unreachable to it). The loader's CSP nonce is read by nobody now: no wallet code takes a nonce.
 
 ### Loader ↔ Payment frame (host link)
 
@@ -347,6 +347,6 @@ The overlay's own document is not `popover`-based: the dialog gives native inert
 1. Add the type to the sending direction's `requests` or `events` in `shared/protocol/messages/*.ts`, or `shared/host-link/messages.ts` for the host ↔ controller link (for example `hostToController.requests`).
 2. Add its Zod schema there (request and response schemas for a request).
 3. Decide sensitivity. Host-link messages must type-check as `NoSensitive`. Exceptions need an ADR.
-4. One handler (`link.handle(…)` or `link.on(…)`) in the runtime that receives it. The link factories (`shared/protocol/links.ts`, `shared/host-link/links.ts`) pick up the new map entry.
+4. One handler (`link.handle(…)` or `link.on(…)`) in the runtime that receives it. The link factories (`shared/protocol/element-links.ts` and its siblings, `shared/host-link/links.ts`) pick up the new map entry.
 5. Add a telemetry event if the message changes flow state.
 6. Update §6.

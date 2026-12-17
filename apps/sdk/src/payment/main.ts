@@ -4,7 +4,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 
 import { announce } from "../shared/a11y/live-region.js";
-import { createDeferred } from "../shared/frame/presentation-apply.js";
+import { createDeferred } from "../shared/frame/deferred.js";
 import { createVisibleFrame, openFrameLinks } from "../shared/frame/visible-frame.js";
 import { setAddressLocale } from "../shared/form-render/address-catalog.js";
 import { enrichProjection } from "../shared/form-render/enrich.js";
@@ -18,9 +18,9 @@ import {
 } from "../shared/protocol/payment-links.js";
 import type { CardElementHandle } from "../shared/card-inputs/card-element.jsx";
 import type { SplitFieldHandle } from "../shared/card-inputs/split-field-element.jsx";
-import { setPaymentLocale } from "./messages.js";
+import { setPaymentLocale } from "./payment-text.js";
 import { PaymentElement, type PaymentElementHandle } from "./payment-element.jsx";
-import { createPaymentModel } from "./store/payment-model.js";
+import { createPaymentStore } from "./store/payment-store.js";
 import { withReactAriaPressableStyle } from "../shared/workarounds/with-react-aria-pressable-style.js";
 
 // The engine waits up to 11 s for the field configuration, so a projection may take that long.
@@ -60,7 +60,7 @@ async function startPayment(boot: FrameBootParams, rootNode: HTMLElement): Promi
     focus: () => handle.current?.focus(),
   });
 
-  const model = createPaymentModel({
+  const model = createPaymentStore({
     // SECURITY: the replies (lists, defaults, country) travel on the sibling link only.
     requestView: (signal) =>
       controller.request("payment.view", {}, { signal, timeoutMs: VIEW_TIMEOUT_MS }),

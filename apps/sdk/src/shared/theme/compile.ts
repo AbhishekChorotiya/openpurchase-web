@@ -1,6 +1,6 @@
 // Compiles an `Appearance` into one stylesheet text plus the token values, with a list of what was dropped.
 import { compileParts } from "./parts.js";
-import { field, isRecord, safeName } from "./issues.js";
+import { field, isRecord, safeName } from "./record-guards.js";
 import { resolveTokens } from "./tokens.js";
 
 /** Declared first in every sheet so the layer order holds even if this sheet loads before the others. */

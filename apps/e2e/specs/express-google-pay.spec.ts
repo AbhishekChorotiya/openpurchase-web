@@ -8,22 +8,16 @@ import { expect, test } from "../support/csp-guard.js";
 import {
   authorizeSheet,
   cancelSheet,
+  clickGoogleButton,
   fakeCalls,
   routeFakeGooglePay,
   SENTINEL,
-  walletPage,
 } from "../support/fake-google-pay.js";
 import { confirmResult, startSession } from "../support/playground.js";
 import { confirmBodies, watchHostSight } from "../support/watch.js";
 
 const expressEvents = (page: Page) => page.locator("#express-events");
 const events = (page: Page) => page.locator("#session-events");
-
-/** Clicks Google's button, which sits in the wallet page nested in the express frame. */
-async function clickWalletButton(page: Page): Promise<void> {
-  // The page's height arrives in its own message after `ready`, so the button is actionable only then.
-  await walletPage(page).getByRole("button", { name: "Fake Google Pay" }).click();
-}
 
 const calls = fakeCalls;
 
@@ -37,7 +31,7 @@ test.describe("express checkout with Google Pay (mock confirm checks shape only)
     await startSession(page, { scenario: "cards", express: true });
     await expect(expressEvents(page)).toContainText('"google_pay"');
 
-    await clickWalletButton(page);
+    await clickGoogleButton(page);
     await expect.poll(async () => (await calls(page)).length).toBe(1);
     const [call] = await calls(page);
     expect(call?.inHandler).toBe(true);
@@ -85,7 +79,7 @@ test.describe("express checkout with Google Pay (mock confirm checks shape only)
     await routeFakeGooglePay(page);
     await startSession(page, { scenario: "wallet-shipping", express: true });
     await expect(expressEvents(page)).toContainText('"google_pay"');
-    await clickWalletButton(page);
+    await clickGoogleButton(page);
     await expect.poll(async () => (await calls(page)).length).toBe(1);
     const [call] = await calls(page);
     expect(call?.request.shippingAddressRequired).toBe(true);
@@ -114,7 +108,7 @@ test.describe("express checkout with Google Pay (mock confirm checks shape only)
     await expect(expressEvents(page)).toContainText('"google_pay"');
     const confirms = confirmBodies(page);
 
-    await clickWalletButton(page);
+    await clickGoogleButton(page);
     await expect.poll(async () => (await calls(page)).length).toBe(1);
     // The controller learns of the click over another link than the merchant's confirm: retry until the lock is closed.
     // The card is empty, so a confirm that arrives early is refused by validation and sends nothing.
@@ -132,7 +126,7 @@ test.describe("express checkout with Google Pay (mock confirm checks shape only)
     // The card confirm above makes the session refresh its payment data, which makes the sheet stale until the wallet's session
     // tokens are read again; a click in that window opens nothing, so click until the new sheet is there.
     await expect(async () => {
-      await clickWalletButton(page);
+      await clickGoogleButton(page);
       expect((await calls(page)).length).toBe(2);
     }).toPass();
     expect(confirms.count()).toBe(0);

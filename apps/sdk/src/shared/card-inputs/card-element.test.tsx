@@ -5,7 +5,7 @@ import { createRef } from "react";
 import { revealSensitive } from "@openpurchase/core/lib";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { CardChange } from "./card-fields.js";
+import type { CardChange } from "./card-field-rules.js";
 import { CardElement, type CardElementHandle } from "./card-element.jsx";
 
 afterEach(cleanup);

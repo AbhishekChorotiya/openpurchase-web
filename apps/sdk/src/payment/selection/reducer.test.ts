@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { available, CARD, IDEAL, KLARNA, ref, stateWith, PAYPAL } from "./fixtures.js";
+import { available, CARD, IDEAL, KLARNA, ref, stateWith, PAYPAL } from "./selection.fixtures.js";
 import {
   type Effect,
   type Event,
   type Intent,
-  keyOfMethod,
-  methodKey,
+  selectionKeyOf,
+  panelKey,
   reduce,
   type State,
 } from "./reducer.js";
@@ -85,8 +85,8 @@ describe("list", () => {
       cvc: { id: "pm_a", complete: true, empty: false },
       tick: savedKey("pm_a"),
       panels: {
-        [methodKey(ideal)]: { complete: true, empty: false },
-        [methodKey(klarna)]: { complete: true, empty: false },
+        [panelKey(ideal)]: { complete: true, empty: false },
+        [panelKey(klarna)]: { complete: true, empty: false },
       },
     });
     const { state } = reduce(start, {
@@ -96,12 +96,14 @@ describe("list", () => {
     expect(state.lastMethod).toBeUndefined();
     expect(state.cvc).toBeUndefined();
     expect(state.tick).toBeUndefined();
-    expect(Object.keys(state.panels)).toEqual([methodKey(klarna)]);
+    expect(Object.keys(state.panels)).toEqual([panelKey(klarna)]);
   });
 
   it("keeps a tick whose selection is still listed", () => {
-    const start = build("method, valid", { tick: keyOfMethod(card) });
-    expect(reduce(start, { type: "list", available: LISTS }).state.tick).toEqual(keyOfMethod(card));
+    const start = build("method, valid", { tick: selectionKeyOf(card) });
+    expect(reduce(start, { type: "list", available: LISTS }).state.tick).toEqual(
+      selectionKeyOf(card),
+    );
   });
 });
 
@@ -120,7 +122,7 @@ describe("select.method", () => {
   });
 
   it("does nothing for the method already chosen", () => {
-    const start = build("method, valid", { tick: keyOfMethod(ideal) });
+    const start = build("method, valid", { tick: selectionKeyOf(ideal) });
     expect(reduce(start, { type: "select.method", method: ideal })).toEqual({
       state: start,
       effects: [],
@@ -174,7 +176,7 @@ describe("collapse", () => {
     "from %s: closes the open method and clears the tick and the code",
     (name) => {
       const start = build(name, {
-        tick: keyOfMethod(ideal),
+        tick: selectionKeyOf(ideal),
         cvc: { id: "pm_a", complete: true, empty: false },
       });
       const { state, effects } = reduce(start, { type: "collapse" });
@@ -195,15 +197,15 @@ describe("consent", () => {
   it("ties the tick to the key it was ticked for, and unticks", () => {
     const ticked = reduce(build("method, valid"), {
       type: "consent",
-      key: keyOfMethod(ideal),
-      checked: true,
+      key: selectionKeyOf(ideal),
+      isChecked: true,
     });
-    expect(ticked.state.tick).toEqual(keyOfMethod(ideal));
+    expect(ticked.state.tick).toEqual(selectionKeyOf(ideal));
     expect(ticked.effects).toEqual([CHANGE]);
     const unticked = reduce(ticked.state, {
       type: "consent",
-      key: keyOfMethod(ideal),
-      checked: false,
+      key: selectionKeyOf(ideal),
+      isChecked: false,
     });
     expect(unticked.state.tick).toBeUndefined();
   });
@@ -237,7 +239,7 @@ describe("panel and card", () => {
       complete: true,
       empty: false,
     });
-    expect(state.panels[methodKey(ideal)]).toEqual({ complete: true, empty: false });
+    expect(state.panels[panelKey(ideal)]).toEqual({ complete: true, empty: false });
   });
 
   it("drops a report from a method that is not listed", () => {
@@ -256,10 +258,10 @@ describe("panel and card", () => {
 describe("clear and completed", () => {
   const typed = (): State =>
     build("method, valid", {
-      tick: keyOfMethod(ideal),
+      tick: selectionKeyOf(ideal),
       cvc: { id: "pm_a", complete: true, empty: false },
       card: { complete: true, empty: false },
-      panels: { [methodKey(ideal)]: { complete: true, empty: false } },
+      panels: { [panelKey(ideal)]: { complete: true, empty: false } },
     });
 
   it.each(["clear", "completed"] as const)(
@@ -270,14 +272,14 @@ describe("clear and completed", () => {
       expect(state.tick).toBeUndefined();
       expect(state.cvc).toBeUndefined();
       expect(state.card).toEqual({ complete: false, empty: true });
-      expect(state.panels[methodKey(ideal)]).toEqual({ complete: true, empty: true });
+      expect(state.panels[panelKey(ideal)]).toEqual({ complete: true, empty: true });
       expect(effects).toEqual([{ type: "clear" }, CHANGE]);
     },
   );
 });
 
 describe("freeze and thaw", () => {
-  const key = keyOfMethod(ideal);
+  const key = selectionKeyOf(ideal);
   const frozen = (name = "method, valid"): State => build(name, { frozen: key });
 
   it("freeze stores the key and thaw removes it", () => {
@@ -294,7 +296,7 @@ describe("freeze and thaw", () => {
     { type: "select.method", method: klarna },
     { type: "select.saved", id: "pm_b" },
     { type: "collapse" },
-    { type: "consent", key, checked: true },
+    { type: "consent", key, isChecked: true },
     { type: "cvc", id: "pm_a", complete: true, empty: false },
     { type: "panel", method: ideal, complete: true, empty: false },
     { type: "card", complete: true, empty: false },
@@ -343,13 +345,13 @@ describe("invariants over random event sequences", () => {
         { type: "select.method", method },
         { type: "select.saved", id },
         { type: "collapse" },
-        { type: "consent", key: pick([keyOfMethod(method), savedKey(id)]), checked: true },
+        { type: "consent", key: pick([selectionKeyOf(method), savedKey(id)]), isChecked: true },
         { type: "cvc", id, complete: true, empty: false },
         { type: "panel", method, complete: true, empty: false },
         { type: "card", complete: true, empty: false },
         { type: "clear" },
         { type: "completed" },
-        { type: "freeze", key: keyOfMethod(method) },
+        { type: "freeze", key: selectionKeyOf(method) },
         { type: "thaw" },
       ]);
     });
@@ -369,7 +371,7 @@ describe("invariants over random event sequences", () => {
           expect(lists.methods).toContainEqual({ category, type });
         }
         for (const key of Object.keys(state.panels)) {
-          expect(lists.methods.map(methodKey)).toContain(key);
+          expect(lists.methods.map(panelKey)).toContain(key);
         }
         if (state.intent.tag === "saved") expect(lists.saved).toContain(state.intent.id);
       }

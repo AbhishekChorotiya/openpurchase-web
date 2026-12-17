@@ -3,7 +3,7 @@ import ar from "@openpurchase/assets/locales/ar.payment.json";
 import en from "@openpurchase/assets/locales/en.payment.json";
 import type { SheetLabels } from "@openpurchase/core/session";
 
-import { canonicalLocales, matchLocale } from "../../shared/protocol/locale.js";
+import { canonicalLocales, matchLocale } from "../../shared/locales/locale.js";
 
 // Typed so an `ar` catalog that lacks a key of `en` fails to compile.
 const CATALOGS: Readonly<Record<string, Readonly<Record<keyof typeof en, string>>>> = { en, ar };

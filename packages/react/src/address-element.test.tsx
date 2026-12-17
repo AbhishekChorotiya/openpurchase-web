@@ -7,8 +7,8 @@ import { describe, expect, it, vi } from "vitest";
 import { AddressElement } from "./address-element.js";
 import { OpProvider } from "./op-provider.js";
 import { PaymentSessionProvider } from "./payment-session-provider.js";
-import { createFakeOp, type FakeOp } from "./test-utils/fake-op.js";
-import { flush } from "./test-utils/wait.js";
+import { createFakeOp, type FakeOp } from "./fake-op.fixtures.js";
+import { flush } from "./wait.fixtures.js";
 
 function Tree({ fake, children }: { fake: FakeOp; children: ReactNode }) {
   return (

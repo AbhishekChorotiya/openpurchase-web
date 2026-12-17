@@ -1,5 +1,5 @@
 // Validates merchant font descriptors and loads them with the FontFace API; never emits @font-face or CSS.
-import { field, hasForbiddenChars, isRecord, safeName } from "./issues.js";
+import { field, hasForbiddenChars, isRecord, safeName } from "./record-guards.js";
 
 const MAX_FONTS = 8;
 const MAX_SRC_LENGTH = 2048;

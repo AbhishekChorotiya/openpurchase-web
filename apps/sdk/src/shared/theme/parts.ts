@@ -1,6 +1,6 @@
 // Compiles merchant `parts` styles into `[data-part]` rules from fixed enums; merchant text never reaches a selector.
 import { isVisibleColor, sanitizeValue } from "./css-value.js";
-import { field, isRecord, isUnsafeKey, safeName } from "./issues.js";
+import { field, isRecord, isUnsafeKey, safeName } from "./record-guards.js";
 
 const MAX_SELECTORS = 64;
 // `field` and `brand` are internal and cannot be styled; parts with no component yet match nothing.
@@ -118,10 +118,6 @@ const FOCUS_WIDTH_VAR = "var(--op-border-width-focus)";
 const FOCUS_COLOUR_VAR = "var(--op-color-focus-ring)";
 const WIDTH = /^(\d*\.?\d+)(px|rem|em)$/;
 const OFFSET = /^(-?)(\d*\.?\d+)(px|rem|em)$/;
-
-/** Every selector this module emits looks like this (checked again in the tests). */
-export const EMITTED_SELECTOR =
-  /^\[data-part="[a-z-]+"\](\[data-[a-z-]+\]|:[a-z-]+|\[aria-(invalid|selected)="true"\])*(::placeholder|::selection)?$/;
 
 export interface CompiledParts {
   readonly css: string;

@@ -10,6 +10,6 @@
     "${configDir}/src/**/*.test.ts",
     "${configDir}/src/**/*.test.tsx",
     "${configDir}/src/**/*.test-d.ts",
-    "${configDir}/src/test-utils"
+    "${configDir}/src/**/*.fixtures.ts"
   ]
 }

@@ -165,7 +165,7 @@ Then use the API in [07](./07-merchant-api.md) directly.
 
 ## 9. Verification in CI
 
-- **Import smoke test** (`pnpm ssr:smoke`, [29 §9](./29-repository-build-and-toolchain.md#9-quality-tooling)): every published package is imported in Node 26 and 22.12, as ESM and CJS. No errors and no global access. An edge runtime (`workerd` / `edge-runtime`) is added with the framework bindings.
+- **Import smoke test** (`pnpm check:ssr`, [29 §9](./29-repository-build-and-toolchain.md#9-quality-tooling)): every published package is imported in Node 26 and 22.12, as ESM and CJS. No errors and no global access. An edge runtime (`workerd` / `edge-runtime`) is added with the framework bindings.
 - **Example apps** (in `examples/`; `nextjs` and `vite` exist and run in the Playwright suite in `apps/e2e` against the mock backend on every CI run) are built and run with Playwright on every release: Next.js App Router (SSR + static page), React Router v7 (SSR), Vite SPA, Nuxt, SvelteKit, Angular SSR, Astro (static), plain HTML.
 - **Hydration check:** jsdom tests on the React development build spy on `console.error` and `onRecoverableError` for the element placeholders, the selector, `useFormSchema` and `OpResourceHints`; the Next production build runs in Playwright and a console error from the page's own scripts fails the test. The Vite example under StrictMode is the authority for "one payment frame after each layout switch, no `element_conflict`".
 - The react package's tests import `@openpurchase/js` at runtime (`getSdkScriptUrl`), so build it first (`pnpm --filter @openpurchase/js run build`).

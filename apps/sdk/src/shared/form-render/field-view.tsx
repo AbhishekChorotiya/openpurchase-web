@@ -3,7 +3,7 @@ import { type Control, useController } from "react-hook-form";
 
 import { useAddressMessage } from "./address-messages.jsx";
 import { TextInputField } from "../ui/text-input-field.jsx";
-import { SelectField } from "./ui/select-field.jsx";
+import { SelectField } from "../ui/select-field.jsx";
 import { readValue, type Values } from "./resolver.js";
 import type { RenderField } from "./types.js";
 import { fieldKey } from "./values.js";

@@ -3,7 +3,7 @@ import { type CSSToken, tokenize, TokenType } from "@csstools/css-tokenizer";
 
 import tokenList from "@openpurchase/assets/tokens.json";
 
-import { hasForbiddenChars } from "./issues.js";
+import { hasForbiddenChars } from "./record-guards.js";
 
 interface PublicToken {
   readonly type: string;

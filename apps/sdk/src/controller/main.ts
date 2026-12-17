@@ -8,7 +8,8 @@ import { type FrameBootParams, parseBootParams } from "../shared/protocol/boot-p
 import { isAllowedApiOrigin } from "../shared/api-origin.js";
 import { type RejectedMessage } from "../shared/protocol/rpc-channel.js";
 import { createHostLink } from "../shared/host-link/links.js";
-import { createBasePorts, createClientInfo } from "./client-info.js";
+import { createBasePorts } from "./base-ports.js";
+import { createClientInfo } from "./client-info.js";
 import { createEngineHolder } from "./engine-holder.js";
 import { browserClock, browserRandom } from "./ports/browser-ports.js";
 import { createCredentialClaim } from "./handlers/credential-claim.js";
@@ -25,12 +26,12 @@ import { createSheetLabels } from "./messages/payment-labels.js";
 import { createFormCollect } from "./providers/form-collect.js";
 import { createPaymentCollect } from "./providers/payment-collect.js";
 import { createOverlayPresenter } from "./providers/overlay-presenter.js";
-import { createCvcContext } from "./registry/cvc-context.js";
+import { createCvcContext } from "./state/cvc-context.js";
 import { createFrameRegistry } from "./registry/frame-registry.js";
 import { createOverlayRegistry } from "./registry/overlay-registry.js";
-import { createSelectionContext } from "./registry/selection-context.js";
+import { createSelectionContext } from "./state/selection-context.js";
 import { sendPaymentStale, startSiblingLinks } from "./sibling-links.js";
-import { startWalletLinks } from "./wallet-links.js";
+import { startWalletLinks } from "./start-wallet-links.js";
 import { createTelemetryTransport, noTelemetry } from "./ports/telemetry-transport.js";
 
 const boot = parseBootParams(location.hash);

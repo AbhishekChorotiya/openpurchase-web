@@ -9,8 +9,8 @@ import type {
 import * as z from "zod/mini";
 
 import { createRpcChannel, type RejectedMessage } from "../rpc-channel.js";
-import { checked } from "./checked.js";
-import type { Messages } from "./maps.js";
+import { checked } from "./checked-schema.js";
+import type { RpcMessages } from "./rpc-specs.js";
 import {
   fromWalletEvents,
   sheetId,
@@ -104,7 +104,7 @@ export const appleValidateMessage = {
 const appleToWallet = {
   requests: {},
   events: { "wallet.sheet": appleSheetMessage, ...toWalletEvents },
-} satisfies Messages;
+} satisfies RpcMessages;
 
 const appleFromWallet = {
   requests: {
@@ -112,7 +112,7 @@ const appleFromWallet = {
     "wallet.validate": appleValidateMessage,
   },
   events: fromWalletEvents,
-} satisfies Messages;
+} satisfies RpcMessages;
 
 type OnReject = (rejection: RejectedMessage) => void;
 

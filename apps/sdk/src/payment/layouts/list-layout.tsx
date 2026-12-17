@@ -3,13 +3,13 @@
 import { Fragment, type ReactNode } from "react";
 import { RadioButton, RadioField, RadioGroup } from "react-aria-components";
 
-import { RADIO_ROW } from "./radio-row.js";
-import { selectionId } from "./selection-id.js";
-import { methodLabel, usePaymentMessage } from "../messages.js";
-import type { ViewSaved } from "../selection/derive.js";
-import { keyOfMethod } from "../selection/reducer.js";
+import { RADIO_ROW } from "../selection/radio-row-style.js";
+import { selectionId } from "../selection/selection-id.js";
+import { methodLabel, usePaymentMessage } from "../payment-text.js";
+import type { ViewSaved } from "../selection/selection-view.js";
+import { selectionKeyOf } from "../selection/reducer.js";
 import type { SelectionKey } from "../../shared/protocol/messages/controller-payment.js";
-import type { MethodsLayoutProps } from "./types.js";
+import type { MethodsLayoutProps } from "./methods-layout-props.js";
 
 export interface ListLayoutProps extends MethodsLayoutProps {
   readonly saved: readonly ViewSaved[];
@@ -32,7 +32,7 @@ export function ListLayout({
 }: ListLayoutProps) {
   const message = usePaymentMessage();
   const selectedKey: SelectionKey | undefined = selected
-    ? keyOfMethod(selected)
+    ? selectionKeyOf(selected)
     : selectedSavedId === undefined
       ? undefined
       : { kind: "saved", id: selectedSavedId };
@@ -47,7 +47,7 @@ export function ListLayout({
           onSelectSaved(pickedSaved);
           return;
         }
-        const picked = methods.find((method) => selectionId(keyOfMethod(method)) === value);
+        const picked = methods.find((method) => selectionId(selectionKeyOf(method)) === value);
         if (picked) onSelect(picked);
       }}
       data-part="container"
@@ -58,16 +58,17 @@ export function ListLayout({
       ))}
       {methods.map((method) => (
         <div
-          key={selectionId(keyOfMethod(method))}
+          key={selectionId(selectionKeyOf(method))}
           data-part="accordion-item"
           className="flex flex-col"
         >
-          <RadioField value={selectionId(keyOfMethod(method))}>
+          <RadioField value={selectionId(selectionKeyOf(method))}>
             <RadioButton data-part="radio" className={RADIO_ROW}>
               {methodLabel(message, method.type)}
             </RadioButton>
           </RadioField>
-          {selected && selectionId(keyOfMethod(selected)) === selectionId(keyOfMethod(method)) ? (
+          {selected &&
+          selectionId(selectionKeyOf(selected)) === selectionId(selectionKeyOf(method)) ? (
             <div
               role="group"
               aria-label={methodLabel(message, method.type)}

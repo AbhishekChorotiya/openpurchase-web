@@ -2,7 +2,7 @@ import { revealSensitive } from "@openpurchase/core/lib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createProjectionStore, type ProjectionStoreOptions } from "./projection-store.js";
-import { COUNTRY, projection, reply } from "./projection-fixtures.js";
+import { COUNTRY, projection, reply } from "./projection.fixtures.js";
 import type { ProjectReply, ProjectRequest } from "./types.js";
 
 interface Call {

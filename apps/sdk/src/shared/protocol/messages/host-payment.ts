@@ -3,7 +3,7 @@ import * as z from "zod/mini";
 
 import { boundedString, MAX_FIELD_ID_LENGTH } from "./field-values.js";
 import { sharedElementToHostEvents, sharedHostToElementEvents } from "./host-element.js";
-import type { Messages } from "./maps.js";
+import type { RpcMessages } from "./rpc-specs.js";
 import { paymentOptionsSchema } from "./payment-options.js";
 
 export const hostToPayment = {
@@ -14,7 +14,7 @@ export const hostToPayment = {
     // Closes the open method and clears the selection (accordion and list; the frame ignores it for tabs).
     "element.collapse": z.strictObject({}),
   },
-} satisfies Messages;
+} satisfies RpcMessages;
 
 export const paymentToHost = {
   requests: {},
@@ -41,4 +41,4 @@ export const paymentToHost = {
       ),
     }),
   },
-} satisfies Messages;
+} satisfies RpcMessages;

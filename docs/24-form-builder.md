@@ -87,10 +87,10 @@ interface FieldConfigProvider {
   fieldsFor(request: FieldConfigRequest): FieldConfigResult;
 }
 // request: payment method, wire types and card networks, country, mandate type, currency, intentHasEmail (provider-neutral data)
-// result:  { specs: FieldSpec[]; dependsOnCountry: boolean; diagnostics: counts }   (dependsOnCountry: the provider says the country changes its answer)
+// result:  { specs: FieldSpec[]; isCountrySensitive: boolean; diagnostics: counts }   (isCountrySensitive: the provider says the country changes its answer)
 ```
 
-`FieldSpec` is generic: id, kind, required, target (write path), `prefillFrom`, rules (`RuleRef`), options, label and placeholder, order, `renderWhenPrefilled`, `maxLength`, `autocomplete`. A provider may carry its own diagnostics as counts. The lint boundary (`eslint.config.js`) is: `forms` imports only `lib`, `errors` and `domain`, never a provider or `api`; `field-config` imports `forms` (types and public helpers, imported from the defining `forms/` modules), `lib`, `errors` and `domain`; `api` may import `forms` (the contributor reuses the builder's write-path check); `session` imports both and constructs the provider (`createSessionEngine` builds the Superposition one; tests inject a fake). The memo of provider results lives in the provider, not in the builder. Replacing Superposition (a v2 `required_fields` source, another backend) is a new provider with no change to the builder, see [28 §6.2](./28-contract-evolution-and-changeability.md#62-everything-variable-is-a-registry-entry). The stage names in the diagram below are the same split: stages 1 to 3 belong to the provider, 4 to 6 and the runtime to the builder.
+`FieldSpec` is generic: id, kind, required, target (write path), `prefillFrom`, rules (`RuleRef`), options, label and placeholder, order, `shouldRenderWhenPrefilled`, `maxLength`, `autocomplete`. A provider may carry its own diagnostics as counts. The lint boundary (`eslint.config.js`) is: `forms` imports only `lib`, `errors` and `domain`, never a provider or `api`; `field-config` imports `forms` (types and public helpers, imported from the defining `forms/` modules), `lib`, `errors` and `domain`; `api` may import `forms` (the contributor reuses the builder's write-path check); `session` imports both and constructs the provider (`createSessionEngine` builds the Superposition one; tests inject a fake). The memo of provider results lives in the provider, not in the builder. Replacing Superposition (a v2 `required_fields` source, another backend) is a new provider with no change to the builder, see [28 §6.2](./28-contract-evolution-and-changeability.md#62-everything-variable-is-a-registry-entry). The stage names in the diagram below are the same split: stages 1 to 3 belong to the provider, 4 to 6 and the runtime to the builder.
 
 ```
  Sources                       Core (pure, shared web + RN)                           Consumers
@@ -248,6 +248,7 @@ The schema has no functions, so it can be sent over `postMessage` / RN bridges a
 ## 5. Field identity
 
 - `FieldId` is the **base name** without the `dynamic_fields.` prefix (for example `billing.address.line1`, `bank_redirect.eps.bank_name`).
+- In core's code the engine's own types are `PlannedFieldId`, `PlannedField` and `CompiledFormSchema` (in `forms/types.ts`), so they are not mixed up with the public `FieldId`, `FormField` and `FormSchema`; this doc keeps the design names.
 - It is stable across releases. Merchants use it in headless forms and in `fields` policies. Changing it is a breaking change.
 - The request target (`payment_method_data.billing.address.line1`) is internal and may differ. Merchants never deal with request paths.
 - Two ids are not plain base names: the canonical email input is `email` (it fans out to every required billing-contact email target), and the name is two ids (`billing.address.first_name`, `billing.address.last_name`).
@@ -385,7 +386,7 @@ Values are never logged, and neither are connector names, merchant ids or patter
 ## 12. Tests
 
 - Core: the provider and builder tests move with their code (`field-config/superposition/**`, `forms/**`); golden schemas from the recorded config, per-pair evaluation, the four `mandate_type` cases, country normalisation and the enum filter, merge (minimum `maxLength`, every distinct regex kept, options rule), plan (visibility, atomic groups, the email fan-out prefill matrix, an invalid implicit value becoming missing), patch (trim, case, `description` rejected), validate, the confirm contributor, saved card, enforcement on and off, and a privacy suite with sentinel values (typed values, E1 prefill, E4/E5 responses, thrown paths, `OpError` message and field, the snapshot, logs, `JSON.stringify` of the payment-method list and of `CompiledForm`).
-- Web: `apps/sdk/src/controller/forms/forms-conformance.test.ts` (§13), the mock oracle's request spec `apps/e2e/specs/mock-billing.spec.ts` (§13), a chunk-graph check (forms code only in the controller chunk).
+- Web: `apps/sdk/src/controller/handlers/forms-conformance.test.ts` (§13), the mock oracle's request spec `apps/e2e/specs/mock-billing.spec.ts` (§13), a chunk-graph check (forms code only in the controller chunk).
 - Later: shared CAC conformance fixtures with RN, ideally generated from the Rust `superposition_types` tests; golden schemas per `(fixture, pm, country)` for the non-card methods.
 
 ## 13. Verification against the recorded config (M2 step 1)

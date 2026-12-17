@@ -3,7 +3,7 @@ import * as z from "zod/mini";
 
 import { bootOptionsSchema } from "../boot-params.js";
 import { cardBrandSchema } from "./card-brand.js";
-import type { Messages } from "./maps.js";
+import type { RpcMessages } from "./rpc-specs.js";
 import { presentationSchema } from "./presentation.js";
 import { cardValidationCodeSchema } from "./validation-codes.js";
 
@@ -37,7 +37,7 @@ export const hostToElement = {
     // The full effective options, not a delta; `brand` is pinned at boot and never travels here.
     "element.options": z.omit(bootOptionsSchema, { brand: true }),
   },
-} satisfies Messages;
+} satisfies RpcMessages;
 
 export const elementToHost = {
   requests: {},
@@ -58,4 +58,4 @@ export const elementToHost = {
     // Typing at the end completed the field; the loader focuses the next element in mount order.
     "element.advance": z.strictObject({}),
   },
-} satisfies Messages;
+} satisfies RpcMessages;

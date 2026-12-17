@@ -4,7 +4,7 @@ import { RpcError } from "../../shared/protocol/rpc-channel.js";
 import { describe, expect, it, vi } from "vitest";
 
 import { createFrameRegistry } from "../registry/frame-registry.js";
-import { fakeFormLink } from "../test-utils/fake-form-link.js";
+import { fakeFormLink } from "../fake-form-link.fixtures.js";
 import { createFormCollect } from "./form-collect.js";
 
 function setup(request: (type: string) => unknown) {

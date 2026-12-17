@@ -24,6 +24,9 @@
     "check:package": {
       "dependsOn": ["build"]
     },
+    "check:chunks": {
+      "dependsOn": ["build"]
+    },
     "size": {
       "dependsOn": ["build"]
     },

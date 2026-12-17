@@ -3,8 +3,8 @@ import type { NextActionView, PresenterOutcome } from "@openpurchase/core/ports"
 import * as z from "zod/mini";
 
 import { backendMessageSchema } from "./backend-redirect.js";
-import { checked } from "./checked.js";
-import type { Messages } from "./maps.js";
+import { checked } from "./checked-schema.js";
+import type { RpcMessages } from "./rpc-specs.js";
 
 const originsSchema = z
   .array(z.string().check(z.maxLength(256)))
@@ -40,12 +40,12 @@ export const controllerToOverlay = {
   requests: {},
   // Shown again when a later hop needs another view: the overlay replaces what it was showing.
   events: { "view.show": viewSchema },
-} satisfies Messages;
+} satisfies RpcMessages;
 
 export const overlayToController = {
   requests: {},
   events: { "view.outcome": outcomeSchema },
-} satisfies Messages;
+} satisfies RpcMessages;
 
 // The view carries the creq (8192 chars) and a URL (8192 chars), so it may be larger than other messages.
 export const VIEW_SHOW_MAX_BYTES = 24 * 1024;

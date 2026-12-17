@@ -47,7 +47,7 @@ function run(budgets, walletBudgets = {}) {
   );
   const manifest = join(dist, "package.json");
   writeFileSync(manifest, JSON.stringify({ frameBudgets: budgets, walletBudgets }));
-  return spawnSync(process.execPath, [script, dist, manifest, walletDist], { encoding: "utf8" });
+  return spawnSync(process.execPath, [script, dist, walletDist, manifest], { encoding: "utf8" });
 }
 
 afterEach(() => {

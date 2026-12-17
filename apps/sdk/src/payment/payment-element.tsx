@@ -10,18 +10,18 @@ import {
 } from "react";
 import { Button } from "react-aria-components";
 
-import { Consent } from "./consent/consent.jsx";
+import { Consent } from "./method/consent.jsx";
 import { AccordionLayout } from "./layouts/accordion-layout.jsx";
 import { ListLayout } from "./layouts/list-layout.jsx";
 import { TabsLayout } from "./layouts/tabs-layout.jsx";
 import { MethodPanel } from "./method/method-panel.jsx";
 import type { CardElementHandle } from "../shared/card-inputs/card-element.jsx";
 import type { SplitFieldHandle } from "../shared/card-inputs/split-field-element.jsx";
-import { methodLabel, usePaymentMessage } from "./messages.js";
+import { methodLabel, usePaymentMessage } from "./payment-text.js";
 import { SavedGroup } from "./saved/saved-group.jsx";
 import { SavedRow } from "./saved/saved-row.jsx";
-import { differentMethod, type ViewMethod } from "./selection/derive.js";
-import type { PaymentModel } from "./store/payment-model.js";
+import { differentMethod, type ViewMethod } from "./selection/selection-view.js";
+import type { PaymentStore } from "./store/payment-store.js";
 
 export interface PaymentElementHandle {
   /** Focuses the first invalid input, else the selected tab or the first input. */
@@ -30,7 +30,7 @@ export interface PaymentElementHandle {
 
 export interface PaymentElementProps {
   readonly ref?: Ref<PaymentElementHandle>;
-  readonly model: PaymentModel;
+  readonly model: PaymentStore;
   readonly cardInputs: {
     readonly card: RefObject<CardElementHandle | null>;
     readonly cvc: RefObject<SplitFieldHandle | null>;

@@ -1,12 +1,13 @@
 // Message schemas for the controller ↔ element sibling link.
-import type { CardDetails, CardParts } from "@openpurchase/core/session";
+import type { CardDetails } from "@openpurchase/core/domain";
+import type { CardParts } from "@openpurchase/core/ports";
 import type { Sensitive } from "@openpurchase/core/lib";
 import * as z from "zod/mini";
 
 import { cardBrandSchema } from "./card-brand.js";
 import { cardPartSchema } from "./field-types.js";
-import { checked } from "./checked.js";
-import type { Messages } from "./maps.js";
+import { checked } from "./checked-schema.js";
+import type { RpcMessages } from "./rpc-specs.js";
 import { sessionStateSchema } from "./session-state.js";
 import { cardValidationCodeSchema } from "./validation-codes.js";
 
@@ -68,7 +69,7 @@ export const controllerToElement = {
       cvcLength: z.exactOptional(z.union([z.literal(3), z.literal(4)])),
     }),
   },
-} satisfies Messages;
+} satisfies RpcMessages;
 
 export const elementToController = {
   requests: {},
@@ -80,7 +81,7 @@ export const elementToController = {
       brand: z.exactOptional(cardBrandSchema),
     }),
   },
-} satisfies Messages;
+} satisfies RpcMessages;
 
 // session.view carries form schemas, so it may be larger than other messages.
 export const SESSION_VIEW_MAX_BYTES = 1024 * 1024;

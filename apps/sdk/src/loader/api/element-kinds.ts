@@ -15,7 +15,7 @@ import {
 } from "../../shared/protocol/boot-params.js";
 import type { ElementRuntime } from "../frames/create-element-frame.js";
 import { createHostFormLink } from "../../shared/protocol/form-links.js";
-import { createHostElementLink } from "../../shared/protocol/links.js";
+import { createHostElementLink } from "../../shared/protocol/element-links.js";
 import { createHostPaymentLink } from "../../shared/protocol/payment-links.js";
 import { addressOptionsSchema } from "../../shared/protocol/messages/address-options.js";
 import type {
@@ -69,7 +69,7 @@ export interface ElementWire<TOptions> {
 export interface ElementKind<TOptions extends object, TChange> {
   readonly type: ElementType;
   /** True when the URL fragment carries the options, so only a later change needs `element.options`. */
-  readonly bootCarriesOptions: boolean;
+  readonly hasBootOptions: boolean;
   /** The keys `update()` accepts. */
   readonly updatable: readonly string[];
   /** Undefined when `options` do not fit the kind. */
@@ -100,7 +100,7 @@ export function cardKind(
 ): ElementKind<FrameElementOptions, CardFieldChangeEvent> {
   return {
     type,
-    bootCarriesOptions: true,
+    hasBootOptions: true,
     updatable: CARD_UPDATABLE,
     parse(options) {
       const parsed = parseElementOptions(options);
@@ -140,7 +140,7 @@ export type AddressOptions = z.output<typeof addressOptionsSchema>;
 
 export const addressKind: ElementKind<AddressOptions, AddressElementChangeEvent> = {
   type: "address",
-  bootCarriesOptions: false,
+  hasBootOptions: false,
   updatable: ["disabled", "defaultValues"],
   parse: parseWith(addressOptionsSchema),
   slot: () => "address",
@@ -163,7 +163,7 @@ export type PaymentOptions = z.output<typeof paymentOptionsSchema>;
 // The gate is the options schema the frame checks `element.options` against (the link needs it anyway, so it costs no extra bytes): known keys, enum values, arrays of strings, one object of strings. The frame reports what the payment's methods make of the contents.
 export const paymentKind: ElementKind<PaymentOptions, PaymentElementChangeEvent> = {
   type: "payment",
-  bootCarriesOptions: false,
+  hasBootOptions: false,
   // Everything but `layout`, which is fixed at creation.
   updatable: Object.keys(paymentOptionsSchema.shape).filter((key) => key !== "layout"),
   parse: parseWith(paymentOptionsSchema),

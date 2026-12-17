@@ -4,21 +4,22 @@
 import { toOpError } from "@openpurchase/core/api";
 import { findMethodRow } from "@openpurchase/core/api";
 import { markSensitive, revealSensitive, type Sensitive } from "@openpurchase/core/lib";
-import { type ConfirmResult, IntegrationError, type OpErrorCode } from "@openpurchase/core/public";
 import {
-  type ConfirmOptions,
-  type FormError,
-  type SessionEngine,
-  type SessionSnapshot,
-  toSecureFieldRef,
-} from "@openpurchase/core/session";
+  type ConfirmResult,
+  IntegrationError,
+  type OpErrorCode,
+  type PaymentSessionSnapshot,
+} from "@openpurchase/core/public";
+import { type ConfirmOptions, type SessionEngine } from "@openpurchase/core/session";
+import { type FormError } from "@openpurchase/core/forms";
+import { toSecureFieldRef } from "@openpurchase/core/ports";
 import { type Logger, safe } from "@openpurchase/core/telemetry";
 
 import type { SelectionKey } from "../../shared/protocol/messages/controller-payment.js";
 import type { CollectedForm, FormCollect } from "../providers/form-collect.js";
 import type { CollectedPayment, PaymentCollect } from "../providers/payment-collect.js";
 import type { FrameRegistry } from "../registry/frame-registry.js";
-import type { PaymentFrameSelection, SelectionContext } from "../registry/selection-context.js";
+import type { PaymentFrameSelection, SelectionContext } from "../state/selection-context.js";
 import { requireEngine } from "./require-engine.js";
 
 interface ConfirmRequest {
@@ -63,11 +64,11 @@ const NEW_CARD_KEY: SelectionKey = { kind: "new", category: "card", type: "card"
 
 // What the lists were when the payment frame was asked; a refresh in between makes the answer stale (identity, like the store's).
 interface Lists {
-  readonly methods: SessionSnapshot["paymentMethods"];
-  readonly saved: SessionSnapshot["savedPaymentMethods"];
+  readonly methods: PaymentSessionSnapshot["paymentMethods"];
+  readonly saved: PaymentSessionSnapshot["savedPaymentMethods"];
 }
 
-const listsOf = ({ paymentMethods, savedPaymentMethods }: SessionSnapshot): Lists => ({
+const listsOf = ({ paymentMethods, savedPaymentMethods }: PaymentSessionSnapshot): Lists => ({
   methods: paymentMethods,
   saved: savedPaymentMethods,
 });
@@ -227,7 +228,7 @@ export function createSessionConfirmHandler(
 // It bypasses the payment frame for the selection: the host names it, and the frame verifies the key it is asked for.
 function planExplicit(
   { paymentMethod, returnUrl }: ConfirmRequest,
-  snapshot: SessionSnapshot,
+  snapshot: PaymentSessionSnapshot,
   registry: FrameRegistry,
 ): Selected | undefined {
   if (paymentMethod === undefined) return undefined;
@@ -264,7 +265,7 @@ function planSaved(
 // A type alone names a method only when the list holds it once (`sepa` exists under two categories).
 function planByType(
   { type, save }: { type: string; save?: boolean | undefined },
-  snapshot: SessionSnapshot,
+  snapshot: PaymentSessionSnapshot,
   registry: FrameRegistry,
 ): Selected {
   if (type === "card") {
@@ -324,7 +325,7 @@ function fromFrame(paid: Extract<CollectedPayment, { kind: "selected" }>, lists:
 function requireReturnUrl(
   selected: Selected,
   returnUrl: string | undefined,
-  snapshot: SessionSnapshot,
+  snapshot: PaymentSessionSnapshot,
 ): void {
   if (selected.kind !== "method" || (returnUrl ?? snapshot.payment.returnUrl) !== undefined) return;
   throw new IntegrationError(
@@ -336,7 +337,7 @@ function requireReturnUrl(
 // The key must still name a listed, usable choice: a saved card that is gone or expired, a method the list no longer holds or the SDK cannot confirm.
 function isStale(
   key: SelectionKey,
-  { paymentMethods, savedPaymentMethods }: SessionSnapshot,
+  { paymentMethods, savedPaymentMethods }: PaymentSessionSnapshot,
 ): boolean {
   if (key.kind === "saved") {
     return !savedPaymentMethods.some(

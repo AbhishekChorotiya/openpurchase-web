@@ -30,14 +30,15 @@ Release builds of the SDK (`pnpm --filter @openpurchase/sdk build:release`, whic
 - **Packages are SSR-safe** (doc 27): no DOM access at import time; `loadOpenPurchase()` returns `null` without a DOM.
 - **Public types are authored in `@openpurchase/core/public`** and re-exported by `@openpurchase/js` (doc 07 §11).
 - **Expected failures are values** (`OpError`); integration mistakes throw `IntegrationError` (doc 14).
-- **Imports:** another top-level folder of `src` through the module that defines the symbol (`../shared/protocol/links.js`), never through an `index.ts`; `index.ts` exists only as a package entry (`package.json` `exports`) and code never imports its own package's entry (ADR-042). Lint enforces it (doc 03 §5).
+- **Imports:** another top-level folder of `src` through the module that defines the symbol (`../shared/protocol/element-links.js`), never through an `index.ts`; `index.ts` exists only as a package entry (`package.json` `exports`) and code never imports its own package's entry (ADR-042). Lint enforces it (doc 03 §5).
 - **Names** follow doc 04: kebab-case files, named exports only, no enums, `is/has/can…` booleans.
+- **Test data is `*.fixtures.ts`** (recorded responses, builders, fakes such as `fake-engine.fixtures.ts`), next to the code it serves; there are no `test-utils/` folders. Only `*.test.*`, `*.stories.*` and other `*.fixtures.*` files may import one (`openpurchase/no-fixture-import`).
 - **Unit tests are colocated** (`foo.test.ts` next to `foo.ts`, Vitest); new parsing, mapping or protocol behavior comes with them (doc 18). `pnpm test` runs every package's, core's included.
 - **Normal flow first.** Browser quirks go in a `with<Workaround>` wrapper in a `workarounds/` folder, with a JSDoc that says when to remove it (doc 04 §10).
 - **Security** (doc 09): exact `targetOrigin`, no HTML sinks, no PII in logs or errors. Mark security reasoning with `// SECURITY:`.
 - **Core is a git submodule** (`core/`). Change it in its own repo first, then commit the new pointer here (CONTRIBUTING.md). Shared tsconfig, ESLint and Vite presets come from `core/tooling`.
 - **Browser testing:** `pnpm dev`, then the playground at http://localhost:5252 (`apps/playground/README.md`): mock backend, or the Hyperswitch sandbox when `apps/playground/.env` is filled in. Never print or commit `.env` values, client secrets or keys.
-- **Dependencies:** versions live in the catalog in `pnpm-workspace.yaml`; use `catalog:` in `package.json`. New versions must be at least 3 days old. Entries core also pins must match `core/pnpm-workspace.yaml` (`pnpm catalog:check`, run by CI).
+- **Dependencies:** versions live in the catalog in `pnpm-workspace.yaml`; use `catalog:` in `package.json`. New versions must be at least 3 days old. Entries core also pins must match `core/pnpm-workspace.yaml` (`pnpm check:catalog`, run by CI).
 
 ## Layout
 

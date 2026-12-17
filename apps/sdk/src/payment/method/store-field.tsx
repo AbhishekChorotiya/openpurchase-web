@@ -4,10 +4,10 @@ import { useSyncExternalStore } from "react";
 
 import { useAddressMessage } from "../../shared/form-render/address-messages.jsx";
 import type { Projection, RenderField } from "../../shared/form-render/types.js";
-import { SelectField } from "../../shared/form-render/ui/select-field.jsx";
+import { SelectField } from "../../shared/ui/select-field.jsx";
 import { TextInputField } from "../../shared/ui/text-input-field.jsx";
-import { usePaymentMessage } from "../messages.js";
-import type { PaymentModel } from "../store/payment-model.js";
+import { usePaymentMessage } from "../payment-text.js";
+import type { PaymentStore } from "../store/payment-store.js";
 import { bankLabel, useBankLabels } from "./bank-labels.js";
 
 // Email, phone numbers, codes and dates stay left-to-right in right-to-left languages.
@@ -25,7 +25,7 @@ const INPUT_MODES: Readonly<Partial<Record<RenderField["kind"], "email" | "tel">
 export interface StoreFieldProps {
   readonly field: RenderField;
   readonly messages: Projection["messages"];
-  readonly model: PaymentModel;
+  readonly model: PaymentStore;
   readonly isDisabled: boolean;
 }
 

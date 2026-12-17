@@ -6,7 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { I18nProvider } from "../shared/i18n/provider.jsx";
 import { currentLocaleTag } from "../shared/i18n/intl.js";
 import { resolveCatalogLocale } from "../shared/i18n/resolve.js";
-import { createDeferred } from "../shared/frame/presentation-apply.js";
+import { createDeferred } from "../shared/frame/deferred.js";
 import { createVisibleFrame, openFrameLinks } from "../shared/frame/visible-frame.js";
 import { type FrameBootParams, parseBootParams } from "../shared/protocol/boot-params.js";
 import { createControllerFormLink, createFormHostLink } from "../shared/protocol/form-links.js";

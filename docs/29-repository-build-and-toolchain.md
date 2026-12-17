@@ -91,7 +91,7 @@ Most backend contract changes touch core (a reader or contributor) and sometimes
 |---|---|
 | Dependencies between workspace packages use `workspace:*` | pnpm |
 | Every third-party version is defined once per repo, in the **catalog**. The web catalog also covers everything core's packages use (they are workspace packages there) | `catalog:` in each `package.json`; `catalogMode: strict` makes pnpm refuse a raw version |
-| The two catalogs agree: core builds against the same versions standalone and as the submodule. Renovate updates each repo on its own, so a bump lands in both before it merges here | `pnpm catalog:check` (`scripts/check-catalog-sync.js`) in web CI compares shared catalog entries, supply-chain settings and `.node-version` |
+| The two catalogs agree: core builds against the same versions standalone and as the submodule. Renovate updates each repo on its own, so a bump lands in both before it merges here | `pnpm check:catalog` (`scripts/check-catalog-sync.js`) in web CI compares shared catalog entries, supply-chain settings and `.node-version` |
 | Packages depend on each other only in the allowed direction (`core` ← `core-react`; core packages ← `apps/sdk`; `js` ← bindings) | `eslint-plugin-boundaries` + TS project references |
 | Published packages: ESM + CJS, `exports` map, `sideEffects: false`, `types` first in each condition | publint + Are The Types Wrong in CI |
 | Private packages have `"private": true`: every core package, and the web apps | Changesets versions only the published web packages |
@@ -212,7 +212,7 @@ Vite (with its Rolldown bundler and Oxc transforms) builds every JavaScript arti
 | Style Dictionary | core | `packages/assets/tokens/*.tokens.json` | CSS variables, Tailwind `@theme`, RN token objects, token-name types (published in `@openpurchase/assets`) |
 | `@formatjs/cli` | core | `packages/assets/locales/*.json` | precompiled catalogs + `MessageKey` type (published in `@openpurchase/assets`) |
 | openapi-typescript | core | backend OpenAPI spec (pinned backend version) | `packages/wire/src/generated` (used only by the spec check) |
-| contract manifest | core | reader schemas + contributor types | `packages/wire/contract-manifest.json` ([28 §7](./28-contract-evolution-and-changeability.md#7-detecting-backend-changes-early)) |
+| contract manifest | core | reader schemas + contributor types | `packages/wire/src/generated/contract-manifest.json` ([28 §7](./28-contract-evolution-and-changeability.md#7-detecting-backend-changes-early)) |
 
 Generated files are committed when they are reviewed as part of a change (spec types, contract manifest), and git-ignored when they are pure build outputs (CSS, compiled catalogs). The committed ones are not part of `gen`: they have their own commands (`pnpm --filter @openpurchase/hyperswitch-wire generate`, `pnpm contract`).
 
@@ -250,7 +250,7 @@ Generated files are committed when they are reviewed as part of a change (spec t
 | Unit / component tests | Vitest + Testing Library + axe | Per package through turbo; web `pnpm test` runs core's too (§3.1) |
 | E2E | Playwright | Against the playground and examples |
 | Package checks | publint, Are The Types Wrong, API Extractor | `check:package` task |
-| SSR import smoke test | `scripts/ssr-smoke.js` (`pnpm ssr:smoke`) | Imports each published package's built ESM and CJS entry in plain Node with throwing `window` / `document` / `navigator` / `location` getters; `loadOpenPurchase()` must resolve to `null` ([27 §9](./27-frameworks-ssr-ssg.md#9-verification-in-ci)) |
+| SSR import smoke test | `scripts/ssr-smoke.js` (`pnpm check:ssr`) | Imports each published package's built ESM and CJS entry in plain Node with throwing `window` / `document` / `navigator` / `location` getters; `loadOpenPurchase()` must resolve to `null` ([27 §9](./27-frameworks-ssr-ssg.md#9-verification-in-ci)) |
 | Size | size-limit | [15 §3](./15-performance-and-bundle.md#3-size-tracking-guardrails) |
 | Dead code / unused dependencies | knip | Workspace-aware |
 | Git hooks | Lefthook | pre-commit: Prettier + ESLint on staged files; commit-msg: commitlint. In web, `pnpm install` runs `scripts/setup-hooks.js`, which installs them for web and for the `core/` submodule (setting `core.hooksPath` to each repo's git folder, because a submodule's `.git` is a file). Skipped in CI |

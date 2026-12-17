@@ -4,7 +4,7 @@ import * as z from "zod/mini";
 import { addressOptionsSchema } from "./address-options.js";
 import { boundedString, MAX_FIELD_ID_LENGTH } from "./field-values.js";
 import { sharedElementToHostEvents, sharedHostToElementEvents } from "./host-element.js";
-import type { Messages } from "./maps.js";
+import type { RpcMessages } from "./rpc-specs.js";
 
 export const hostToForm = {
   requests: {},
@@ -12,7 +12,7 @@ export const hostToForm = {
     ...sharedHostToElementEvents,
     "element.options": addressOptionsSchema,
   },
-} satisfies Messages;
+} satisfies RpcMessages;
 
 export const formToHost = {
   requests: {},
@@ -31,4 +31,4 @@ export const formToHost = {
       ),
     }),
   },
-} satisfies Messages;
+} satisfies RpcMessages;

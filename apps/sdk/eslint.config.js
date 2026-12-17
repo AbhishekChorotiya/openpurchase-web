@@ -22,9 +22,9 @@ export default [
     },
   },
   {
-    // The wallet pages run vendor scripts on their own origin and reach the session only through their links; core's engine
-    // and the data layers stay out of their bundle.
-    files: ["src/wallet-page/**/*.ts"],
+    // The express frame and the wallet pages hold no card, controller or engine code: core's engine and data layers stay out of
+    // their bundles, so one pattern keeps both areas to the same core entries.
+    files: ["src/express/**/*.ts", "src/wallet-page/**/*.ts"],
     rules: {
       "no-restricted-imports": [
         "error",
@@ -32,7 +32,7 @@ export default [
           patterns: [
             {
               group: ["@openpurchase/core/{api,session,domain,forms,telemetry,ports}"],
-              message: "The wallet page bundle holds no engine code.",
+              message: "The express frame and the wallet pages hold no engine code.",
             },
           ],
         },
@@ -40,8 +40,8 @@ export default [
     },
   },
   {
-    // The vendor runtime gets its window and its links from the page runtime and touches nothing else of the page.
-    files: ["src/wallet-page/google/**/*.ts"],
+    // Each vendor runtime (Google Pay, Apple Pay) gets its window and its links from the page runtime and touches nothing else of the page.
+    files: ["src/wallet-page/{google,apple}/**/*.ts"],
     rules: {
       "no-restricted-globals": [
         "error",
@@ -94,7 +94,7 @@ export default [
       // The payment frame: imports both shared renderers.
       payment: "src/payment",
       // The loader ↔ controller link: its message schemas must stay out of the chunk the visible frames share.
-      // Importers reach `links.ts` directly (there is no barrel), so only the loader and the controller import it.
+      // Importers reach its modules directly (there is no barrel), so only the loader and the controller import them.
       hostLink: "src/shared/host-link",
       ui: "src/shared/ui",
       // The card inputs and their rules, shared by the card frame and the payment frame.
@@ -103,7 +103,7 @@ export default [
       formRender: "src/shared/form-render",
       // The visible frames' shared runtime code (presentation, height); it comes before `shared` so it matches first.
       frame: "src/shared/frame",
-      // Constants only (the shipped locale list), so the loader and the catalog code share one copy.
+      // The shipped locale list and the locale matcher (no imports), so the loader, the controller and the catalog code share one copy.
       locales: "src/shared/locales",
       // Imports only packages (no `shared`), so it can be loaded lazily on its own.
       theme: "src/shared/theme",
@@ -117,7 +117,7 @@ export default [
       loader: ["shared", "hostLink", "locales"],
       express: ["shared"],
       walletPage: ["shared"],
-      controller: ["shared", "hostLink"],
+      controller: ["shared", "hostLink", "locales"],
       hostLink: ["shared"],
       element: ["shared", "cardInputs", "frame", "ui", "theme", "i18n", "a11y"],
       overlay: ["shared", "frame", "ui", "theme", "i18n", "a11y"],

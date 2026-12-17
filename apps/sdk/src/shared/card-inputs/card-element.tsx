@@ -16,8 +16,6 @@ import {
   CARD_FIELDS,
   type CardChange,
   type CardField,
-  collectCard,
-  type CollectOutcome,
   cvcLengthOf,
   digitsOf,
   EMPTY_VALUES,
@@ -28,7 +26,8 @@ import {
   readClock,
   toChange,
   validateField,
-} from "./card-fields.js";
+} from "./card-field-rules.js";
+import { collectCard, type CollectOutcome } from "./collect-card.js";
 import { INPUT_NAMES, inputOf } from "./field-dom.js";
 
 import type { CardDetails } from "@openpurchase/core/domain";
