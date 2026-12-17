@@ -24,6 +24,9 @@ interface PageLife {
   readonly stop: () => void;
   readonly resend: () => void;
 }
+// How long a wallet page has to answer (ready or failed) before the element's `ready` stops waiting for it: room for a cold
+// wallet page load plus the backend's session-token call on a slow network.
+const ANSWER_LIMIT_MS = 5000;
 const DEFAULT_INTENT = { collect: {}, confirmation: "auto" } as const;
 const NOTHING_REQUESTED = {
   email: false,
@@ -69,6 +72,55 @@ export function startWalletLinks({
   >();
   // The wallets of each element whose page reported its button shown.
   const shown = new Map<string, Set<WalletType>>();
+  // Per element: the wallets whose page has answered, and the time limit of each page still to answer. The element's `ready` goes
+  // out once, when the last page answered or ran out of time (ADR-051); a later change of what is shown does not send another.
+  const answering = new Map<
+    string,
+    {
+      answered: Set<WalletType>;
+      timers: Map<WalletType, ReturnType<typeof setTimeout>>;
+      isDone: boolean;
+    }
+  >();
+  const stateOf = (frameId: string) => {
+    let state = answering.get(frameId);
+    if (state === undefined) {
+      state = { answered: new Set(), timers: new Map(), isDone: false };
+      answering.set(frameId, state);
+    }
+    return state;
+  };
+  const sendReady = (frameId: string): void => {
+    const state = stateOf(frameId);
+    if (state.isDone) return;
+    state.isDone = true;
+    for (const timer of state.timers.values()) clearTimeout(timer);
+    state.timers.clear();
+    const set = shown.get(frameId) ?? new Set<WalletType>();
+    const order = intents.get(frameId)?.wallets ?? [...set];
+    host.emit("wallet.ready", { frameId, wallets: order.filter((one) => set.has(one)) });
+  };
+  // A page's answer; the element is ready when every wallet it nests answered.
+  const answer = (frameId: string, wallet: WalletType): void => {
+    const state = stateOf(frameId);
+    clearTimeout(state.timers.get(wallet));
+    state.timers.delete(wallet);
+    state.answered.add(wallet);
+    const wanted = intents.get(frameId)?.wallets ?? [wallet];
+    if (wanted.every((one) => state.answered.has(one))) sendReady(frameId);
+  };
+  // Starts a wallet's time limit again; a page that never links, or never answers, cannot hold the element's `ready`.
+  const limit = (frameId: string, wallet: WalletType): void => {
+    const state = stateOf(frameId);
+    if (state.isDone) return;
+    clearTimeout(state.timers.get(wallet));
+    state.timers.set(
+      wallet,
+      setTimeout(() => {
+        answer(frameId, wallet);
+      }, ANSWER_LIMIT_MS),
+    );
+  };
   const attach = (frameId: string, walletName: string, port: MessagePort): void => {
     const parsed = walletTypeSchema.safeParse(walletName);
     if (!parsed.success) {
@@ -85,9 +137,10 @@ export function startWalletLinks({
       shown.set(frameId, set);
       if (ready.includes(wallet)) set.add(wallet);
       else set.delete(wallet);
-      const order = intents.get(frameId)?.wallets ?? [wallet];
-      host.emit("wallet.ready", { frameId, wallets: order.filter((one) => set.has(one)) });
+      answer(frameId, wallet);
     });
+    // A page's time starts when it is up; a page that failed has answered too.
+    limit(frameId, wallet);
     const engine = engineHolder.get();
     if (engine === undefined) return;
     const { wallets } = engine;
@@ -153,6 +206,7 @@ export function startWalletLinks({
       sendSheet();
     });
     link.on("wallet.failed", ({ reason }) => {
+      answer(frameId, wallet);
       if (reason === "script") {
         logger.log(
           "wallet.script.load_failed",
@@ -249,9 +303,13 @@ export function startWalletLinks({
       lives.delete(frameId);
       intents.delete(frameId);
       shown.delete(frameId);
+      for (const timer of answering.get(frameId)?.timers.values() ?? []) clearTimeout(timer);
+      answering.delete(frameId);
     },
     expect(frameId, { wallets, collect = {}, confirmation = "auto" }) {
       intents.set(frameId, { wallets, collect, confirmation });
+      // Every page has a time limit from the announcement; one that links later has it restarted.
+      for (const wallet of wallets) limit(frameId, wallet);
     },
     collect(frameId, collect) {
       const intent = intents.get(frameId);

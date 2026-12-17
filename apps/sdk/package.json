@@ -61,6 +61,7 @@
     {
       "name": "openpurchase.js (loader, merchant page)",
       "path": "dist/v*/openpurchase.js",
+      "brotli": true,
       "limit": "22 kB"
     }
   ],

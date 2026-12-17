@@ -56,6 +56,11 @@ const authorization = {
   },
 };
 
+// Lets the messages already posted reach their ports; timers may be fake, so no `waitFor`.
+async function flush(): Promise<void> {
+  for (let i = 0; i < 5; i++) await new Promise<void>((resolve) => setImmediate(resolve));
+}
+
 function setup(wallets: Partial<SessionEngine["wallets"]> = {}) {
   const registry = createFrameRegistry();
   const host = { emit: vi.fn() };
@@ -107,31 +112,60 @@ describe("startWalletLinks", () => {
       return { ...harness, google: pair("google_pay"), apple: pair("apple_pay") };
     }
 
-    it("reports the wallets every page shows in the element's order, each page speaking for its own wallet only", async () => {
+    it("reports ready once, after every page answered, in the element's order; later changes send no second one", async () => {
       const { host, google, apple } = twoPages();
       google.emit("wallet.ready", { wallets: ["google_pay"] });
+      await flush();
+      expect(host.emit).not.toHaveBeenCalled();
       apple.emit("wallet.ready", { wallets: ["apple_pay"] });
       await vi.waitFor(() => {
-        expect(host.emit).toHaveBeenLastCalledWith("wallet.ready", {
+        expect(host.emit).toHaveBeenCalledWith("wallet.ready", {
           frameId,
           wallets: ["apple_pay", "google_pay"],
         });
       });
       google.emit("wallet.ready", { wallets: [] });
-      await vi.waitFor(() => {
-        expect(host.emit).toHaveBeenLastCalledWith("wallet.ready", {
-          frameId,
-          wallets: ["apple_pay"],
-        });
-      });
       // Google's page claiming Apple's wallet does not show it.
       google.emit("wallet.ready", { wallets: ["apple_pay"] });
       apple.emit("wallet.ready", { wallets: [] });
+      await flush();
+      expect(host.emit).toHaveBeenCalledTimes(1);
+      google.close();
+      apple.close();
+    });
+
+    it("counts a failed page as answered", async () => {
+      const { host, google, apple } = twoPages();
+      apple.emit("wallet.ready", { wallets: ["apple_pay"] });
+      google.emit("wallet.failed", { wallet: "google_pay", reason: "script" });
       await vi.waitFor(() => {
-        expect(host.emit).toHaveBeenLastCalledWith("wallet.ready", { frameId, wallets: [] });
+        expect(host.emit).toHaveBeenCalledWith("wallet.ready", { frameId, wallets: ["apple_pay"] });
       });
       google.close();
       apple.close();
+    });
+
+    it("stops waiting for a page that does not answer within its time limit, and a late answer sends no second ready", async () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        const { host, google, apple } = twoPages();
+        google.emit("wallet.ready", { wallets: ["google_pay"] });
+        await flush();
+        vi.advanceTimersByTime(4999);
+        expect(host.emit).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(1);
+        expect(host.emit).toHaveBeenCalledExactlyOnceWith("wallet.ready", {
+          frameId,
+          wallets: ["google_pay"],
+        });
+        apple.emit("wallet.ready", { wallets: ["apple_pay"] });
+        await flush();
+        expect(host.emit).toHaveBeenCalledTimes(1);
+        google.close();
+        apple.close();
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it("names the wallet of the link in what the merchant hears, whatever the page says, and asks E3 for each page's own wallet", async () => {
@@ -522,13 +556,15 @@ describe("startWalletLinks", () => {
       },
     });
     await vi.waitFor(() => {
-      expect(host.emit).toHaveBeenCalledTimes(6);
+      expect(host.emit).toHaveBeenCalledTimes(7);
     });
     expect(host.emit.mock.calls).toEqual([
       ["wallet.click", { frameId, wallet: "google_pay" }],
       ["wallet.cancel", { frameId, wallet: "google_pay" }],
       ["wallet.cancel", { frameId, wallet: "google_pay" }],
       ["session.error", error(true)],
+      // A page that failed has answered: the element is ready with no wallet.
+      ["wallet.ready", { frameId, wallets: [] }],
       ["session.error", error(false)],
       ["session.error", error(true)],
     ]);

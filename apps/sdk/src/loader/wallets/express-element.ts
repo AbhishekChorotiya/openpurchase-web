@@ -18,7 +18,7 @@ import {
   newElementFrameId,
 } from "../frames/create-element-frame.js";
 import { createHostWalletLink } from "../../shared/protocol/host-wallet-links.js";
-import { WALLET_PAGES } from "../../shared/wallet-pages.js";
+import { inOrder, WALLET_PAGES } from "../../shared/wallet-pages.js";
 import { createEmitter, type Emitter } from "../api/emitter.js";
 import type { ExpressDeps } from "../api/wallets-extension.js";
 
@@ -123,12 +123,22 @@ export function createExpressElement(
     const locale = presentation.bootLocale();
     const abort = new AbortController();
     let hasEnded = false;
+    // `ready` fires once per mount: the controller's, or the empty one of a frame that failed, whichever comes first.
+    let isReadyEmitted = false;
+    const emitReady = (wallets: ExpressCheckoutReadyEvent["wallets"]): void => {
+      if (isReadyEmitted) return;
+      isReadyEmitted = true;
+      emitters.ready.emit({ wallets });
+    };
     // A function, not a flag read: `end` runs from other callers while `start` awaits.
     const isEnded = (): boolean => hasEnded;
     // The controller builds every event from its own state; the loader only routes by frame id and adds the wallet.
     const stopEvents = [
       controller.on("wallet.ready", (event) => {
-        if (event.frameId === frameId) emitters.ready.emit({ wallets: event.wallets });
+        // In the merchant's order as it is now: `update({ order })` may have changed it since the frame was announced.
+        if (event.frameId === frameId) {
+          emitReady(inOrder(event.wallets, (wallet) => wallet, options.order));
+        }
       }),
       controller.on("wallet.click", (event) => {
         if (event.frameId === frameId) emitters.click.emit({ wallet: event.wallet });
@@ -166,7 +176,11 @@ export function createExpressElement(
         elementType: "expressCheckout",
         isSavedCvc: false,
         // The wallets the express frame nests a page for, in display order.
-        wallets: WALLET_PAGES.map(({ wallet }) => wallet),
+        wallets: inOrder(
+          WALLET_PAGES.map(({ wallet }) => wallet),
+          (wallet) => wallet,
+          options.order,
+        ),
         // Before the frame exists, so no sheet is built without them.
         ...(options.collect !== undefined && { collect: options.collect }),
         ...(options.confirmation !== undefined && { confirmation: options.confirmation }),
@@ -199,13 +213,13 @@ export function createExpressElement(
       });
       // The wallet page was blocked, reloaded or never answered: no wallet can pay.
       link.on("element.failed", () => {
-        emitters.ready.emit({ wallets: [] });
+        emitReady([]);
         end();
       });
       link.emit("element.options", pageOptions(options));
     } catch {
       // The element stays blank and reports no wallets, as when the wallet page cannot load.
-      if (!isEnded()) emitters.ready.emit({ wallets: [] });
+      if (!isEnded()) emitReady([]);
       end();
     }
   }

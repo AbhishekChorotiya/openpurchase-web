@@ -24,7 +24,7 @@ These are measured with telemetry spans ([08 §9](./08-observability.md#9-perfor
 
 `size-limit` measures every artifact on every PR (`apps/sdk/package.json`). `pnpm check` fails when `openpurchase.js` is over its limit and prints every artifact's size. A PR comment with the diff against `main` comes later.
 
-Sizes are brotli-compressed, as size-limit measures them.
+Sizes are brotli-compressed, as size-limit measures them (`"brotli": true` is set on the loader entry; size-limit 14 defaults to brotli, and the loader measures 19.64 kB).
 
 | Artifact | Guardrail | Notes |
 |---|---|---|

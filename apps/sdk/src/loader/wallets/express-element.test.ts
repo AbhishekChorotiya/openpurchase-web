@@ -193,6 +193,44 @@ describe("createExpressElement", () => {
     expect(ready).toHaveBeenCalledWith({ wallets: ["google_pay"] });
   });
 
+  it("fires ready once per mount, in the merchant's order, and announces the wallets in that order", async () => {
+    const { element, target, expects, controllerEnd, frames } = setup({
+      options: { order: ["google_pay", "apple_pay"] },
+    });
+    const ready = vi.fn();
+    element.on("ready", ready);
+    element.mount(target);
+    await vi.waitFor(() => {
+      expect(frames).toHaveLength(1);
+    });
+    expect(expects[0]?.wallets).toEqual(["google_pay", "apple_pay"]);
+    const frameId = expects[0]?.frameId ?? "";
+    controllerEnd.emit("wallet.ready", { frameId, wallets: ["apple_pay", "google_pay"] });
+    controllerEnd.emit("wallet.ready", { frameId, wallets: [] });
+    await vi.waitFor(() => {
+      expect(ready).toHaveBeenCalledOnce();
+    });
+    expect(ready).toHaveBeenCalledWith({ wallets: ["google_pay", "apple_pay"] });
+    // A remount is a new lifecycle with its own ready.
+    element.mount(target);
+    await vi.waitFor(() => {
+      expect(expects).toHaveLength(2);
+    });
+    controllerEnd.emit("wallet.ready", { frameId: expects[1]?.frameId ?? "", wallets: [] });
+    await vi.waitFor(() => {
+      expect(ready).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it("puts wallets the order does not list after the listed ones, in table order", async () => {
+    const { element, target, expects, frames } = setup({ options: { order: ["google_pay"] } });
+    element.mount(target);
+    await vi.waitFor(() => {
+      expect(frames).toHaveLength(1);
+    });
+    expect(expects[0]?.wallets).toEqual(["google_pay", "apple_pay"]);
+  });
+
   it("announces collect and confirmation with the frame, never to the wallet page, and sends a later collect to the controller", async () => {
     const { element, target, expects, options, collects } = setup({
       options: { collect: { email: true }, confirmation: "manual", buttons: { height: 44 } },

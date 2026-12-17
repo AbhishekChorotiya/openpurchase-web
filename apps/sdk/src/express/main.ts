@@ -23,7 +23,7 @@ import {
   createWalletPageHostLink,
 } from "../shared/protocol/host-wallet-links.js";
 import { randomHex } from "../shared/random-hex.js";
-import { WALLET_PAGES } from "../shared/wallet-pages.js";
+import { inOrder, WALLET_PAGES } from "../shared/wallet-pages.js";
 import { WALLET_SANDBOX } from "../shared/wallet-sandbox.js";
 
 // How each wallet page is framed; the loader frames this page with the same sandbox flags.
@@ -49,6 +49,9 @@ if (boot?.runtime === "express") void startExpress(boot);
 
 export async function startExpress(boot: FrameBootParams): Promise<void> {
   document.body.style.margin = "0";
+  // The buttons are laid out with `order`, not by moving the iframes: a moved iframe reloads and would lose its links.
+  document.body.style.display = "flex";
+  document.body.style.flexDirection = "column";
   // The wallet pages load while the loader's link is made.
   const pages: Page[] = WALLET_PAGES.map(({ wallet, runtime }) => {
     const walletBoot: FrameBootParams = {
@@ -96,6 +99,7 @@ export async function startExpress(boot: FrameBootParams): Promise<void> {
   const live = new Set(pages);
   host.on("element.options", (next) => {
     options = next;
+    layout();
     for (const { relay } of live) relay?.emit("element.options", next);
   });
   host.on("element.focus", () => {
@@ -105,8 +109,21 @@ export async function startExpress(boot: FrameBootParams): Promise<void> {
     for (const { iframe } of live) iframe.blur();
   });
 
+  // The pages follow the merchant's `order`, the others in table order; a gap sits between two visible buttons only.
+  function layout(): void {
+    const sorted = inOrder(pages, ({ wallet }) => wallet, options?.order);
+    sorted.forEach(({ iframe }, index) => {
+      iframe.style.order = String(index);
+    });
+    let isFirst = true;
+    for (const { iframe, height } of sorted) {
+      iframe.style.marginTop = height > 0 && !isFirst ? `${GAP_PX}px` : "0";
+      if (height > 0) isFirst = false;
+    }
+  }
   // The loader sizes this frame to its visible pages.
   const reportHeight = (): void => {
+    layout();
     const visible = [...live].filter(({ height }) => height > 0);
     const gaps = Math.max(visible.length - 1, 0) * GAP_PX;
     host.emit("element.resize", {
@@ -122,6 +139,7 @@ export async function startExpress(boot: FrameBootParams): Promise<void> {
     if (live.size === 0) host.emit("element.failed", {});
     else reportHeight();
   };
+  layout();
   async function connectPage(page: Page): Promise<void> {
     try {
       const relay = createHostWalletLink(await page.linked);

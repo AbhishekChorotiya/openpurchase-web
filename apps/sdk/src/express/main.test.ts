@@ -1,5 +1,6 @@
 // Tests for the express frame: the wallet page it nests, link H relayed and link C handed over, and what ends the element.
 // @vitest-environment jsdom
+import type * as WalletPages from "../shared/wallet-pages.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { parseBootParams, type FrameBootParams } from "../shared/protocol/boot-params.js";
@@ -13,7 +14,8 @@ import { startExpress } from "./main.js";
 
 vi.mock("../shared/protocol/handshake.js");
 // This suite is the one-page case; `main-pages.test.ts` covers more than one.
-vi.mock("../shared/wallet-pages.js", () => ({
+vi.mock("../shared/wallet-pages.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof WalletPages>()),
   WALLET_PAGES: [{ wallet: "google_pay", runtime: "google-pay" }],
 }));
 

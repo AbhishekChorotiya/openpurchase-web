@@ -1,5 +1,6 @@
 // Tests for an express frame with more than one wallet page: one iframe and one link C for each, summed height, and a page that fails alone.
 // @vitest-environment jsdom
+import type * as WalletPages from "../shared/wallet-pages.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { FrameBootParams } from "../shared/protocol/boot-params.js";
@@ -12,7 +13,8 @@ import {
 import { startExpress } from "./main.js";
 
 vi.mock("../shared/protocol/handshake.js");
-vi.mock("../shared/wallet-pages.js", () => ({
+vi.mock("../shared/wallet-pages.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof WalletPages>()),
   WALLET_PAGES: [
     { wallet: "apple_pay", runtime: "apple-pay" },
     { wallet: "google_pay", runtime: "google-pay" },
@@ -120,6 +122,26 @@ describe("startExpress with two wallet pages", () => {
     first?.emit("element.resize", { height: 0 });
     await vi.waitFor(() => {
       expect(heights).toHaveBeenLastCalledWith({ height: 48 });
+    });
+  });
+
+  it("lays the buttons out in the merchant's order without moving an iframe, with the gap between visible ones only", async () => {
+    const { loaderLink, pageLinks } = setup();
+    await startExpress(boot);
+    const [apple, google] = document.querySelectorAll("iframe");
+    // Table order until the merchant says otherwise.
+    expect([apple?.style.order, google?.style.order]).toEqual(["0", "1"]);
+    loaderLink.emit("element.options", { order: ["google_pay", "apple_pay"] });
+    await vi.waitFor(() => {
+      expect([apple?.style.order, google?.style.order]).toEqual(["1", "0"]);
+    });
+    // A moved iframe would reload and lose its links.
+    expect([...document.querySelectorAll("iframe")]).toEqual([apple, google]);
+    pageLinks[0]?.emit("element.resize", { height: 40 });
+    pageLinks[1]?.emit("element.resize", { height: 40 });
+    await vi.waitFor(() => {
+      // Apple comes second now, so it carries the gap.
+      expect([apple?.style.marginTop, google?.style.marginTop]).toEqual(["8px", "0px"]);
     });
   });
 
