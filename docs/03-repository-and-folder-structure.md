@@ -82,61 +82,72 @@ Terms. The **host** is the merchant's page and the loader (`openpurchase.js`) th
 ```
 apps/
 ├─ sdk/
+│  ├─ headers/                            page-headers.js (the one table of pages: CSP, Permissions-Policy, caching, serving origin), page-headers-plugin.js (dev and build servers)
+│  ├─ scripts/                            check-chunks.js, check-sizes.js, chunk-sentinels.js, frame-graph.js, dist-dirs.js, dev.js
+│  ├─ vite.loader.config.js · vite.frames.config.js · vite.wallet.config.js · build-config.js · vitest.config.js
+│  ├─ .storybook/                         main.ts, preview.ts
 │  └─ src/
 │     ├─ loader/                          HOST origin (strictest rules)
-│     │  ├─ main.ts                       IIFE: defines window.OpenPurchase
-│     │  ├─ api/                          open-purchase.ts, payment-session-proxy.ts, payment-method-session-proxy.ts,
-│     │  │                                elements.ts, element.ts, wallets-proxy.ts
-│     │  ├─ options/                      merchant option schemas + normalization
+│     │  ├─ entry/main.ts                 IIFE: defines window.OpenPurchase
+│     │  ├─ api/                          create-op-factory.ts, payment-session-proxy.ts, elements.ts, element-kinds.ts, field-element.ts, controller-link.ts, controller-errors.ts,
+│     │  │                                emitter.ts, focus-ring.ts, pick-credential.ts, retrieve-payment.ts, wallets-extension.ts
+│     │  ├─ options/                      op-options.ts, publishable-key.ts (merchant option schemas + normalization)
 │     │  ├─ presentation/                 parse-presentation.ts (shape gate), presentation-store.ts (configure / update / overlay.configure)
-│     │  ├─ frames/                       create-controller-frame.ts, preconnect.ts, frame-registry.ts, overlay-host.ts, auto-height.ts
-│     │  ├─ navigation/                   navigate.ts (URL policy re-check)
-│     │  ├─ wallet-bridge/                apple-pay-bridge.ts, google-pay-bridge.ts (headless sheets)
-│     │  └─ workarounds/
+│     │  ├─ frames/                       create-controller-frame.ts, create-element-frame.ts, create-overlay-frame.ts, frame-titles.ts, preconnect.ts
+│     │  ├─ overlay/                      overlay-manager.ts, overlay-dialog.ts, scroll-lock.ts
+│     │  ├─ wallets/                      install-wallets.ts, express-element.ts, express-options.ts (the express frame; no wallet vendor code in the loader)
+│     │  └─ navigation/                   navigate.ts (URL policy re-check)
 │     ├─ controller/                      SDK origin, hidden
-│     │  ├─ main.ts
-│     │  ├─ ports/                        browser-ports.ts (clock, random, device), fetch-http.ts, telemetry-transport.ts (session-storage.ts, page-visibility.ts in M1)
-│     │  ├─ providers/                    element-secure-input.ts, overlay-presenter.ts, merchant-presenter.ts
-│     │  └─ workarounds/
-│     ├─ element/                         SDK origin, visible
-│     │  ├─ main.ts                       reads boot params → lazy-loads element type
-│     │  ├─ payment/                      payment-element.tsx, layouts/, method-list/, saved-methods/, save-consent/
-│     │  ├─ card/                         card-element.tsx (combined number + expiry + CVC), card-fields.ts, brand-names.ts; split fields and cardholder name later
-│     │  ├─ express-checkout/
-│     │  ├─ address/
-│     │  ├─ forms/                        schema renderer: render-form.tsx, field-components/
-│     │  └─ wallets/                      apple-pay/, google-pay/, paypal/, samsung-pay/, paze/, klarna/
-│     ├─ express/                         SDK origin, `express.html` (ADR-049): creates the wallet iframe, relays link H, makes link C and hands it to the wallet page; no card data, no vendor code; lint area `express` allows only `shared`, and like the wallet pages it may not import core's engine entries
-│     ├─ wallet-page/                     WALLET origin (ADR-049): the page runtime (`start-wallet-page.ts`: takes link H and link C only from its parent on the SDK origin) and one entry per vendor, named after its page (`google-pay.ts`, `apple-pay.ts`); `google/` is the Google Pay runtime (`mount-google-pay.ts`, script loader, button, sheet, authorization); `apple/` is the Apple Pay runtime (`mount-apple-pay.ts` (the Safari 17 gate, the `ApplePaySession` slice, the CSS button, session, validation and authorization); no loader or controller code; lint area `walletPage` allows only `shared`
-│     ├─ overlay/                         SDK origin, fullscreen
-│     │  ├─ main.ts
-│     │  └─ views/                        three-ds-challenge/, qr-code/, voucher/, bank-transfer/, wait/, app-redirect/, popup-gate/
+│     │  ├─ main.ts, engine-holder.ts, base-ports.ts, client-info.ts, sibling-links.ts, start-wallet-links.ts
+│     │  ├─ handlers/                     one file per host request: session-init.ts, session-confirm.ts, session-refresh.ts, payment-retrieve.ts, payment-view.ts, form-schema.ts, form-validate.ts, form-project.ts, method-project.ts, credential-claim.ts, …
+│     │  ├─ messages/                     error-messages.ts, form-labels.ts, payment-labels.ts (localized text for the elements)
+│     │  ├─ ports/                        browser-ports.ts (clock, random, device), fetch-http.ts, telemetry-transport.ts, next-action-host.ts, hidden-frame.ts
+│     │  ├─ providers/                    element-secure-input.ts, form-collect.ts, payment-collect.ts, overlay-presenter.ts
+│     │  ├─ registry/                     frame-registry.ts, overlay-registry.ts
+│     │  └─ state/                        cvc-context.ts, selection-context.ts
+│     ├─ element/main.ts                  SDK origin, visible: reads boot params → mounts the card / split-field element (`element.html`)
+│     ├─ form/main.ts                     SDK origin, visible: the schema-driven form frame (`form.html`)
+│     ├─ payment/                         SDK origin, visible: the Payment Element (`payment.html`)
+│     │  ├─ main.ts, payment-element.tsx, payment-text.ts
+│     │  ├─ layouts/                      list-layout.tsx, tabs-layout.tsx, accordion-layout.tsx, methods-layout-props.ts
+│     │  ├─ method/                       method-panel.tsx, consent.tsx, store-field.tsx, bank-labels.ts
+│     │  ├─ saved/                        saved-group.tsx, saved-row.tsx
+│     │  ├─ selection/                    reducer.ts, selection-view.ts, selection-id.ts, radio-row-style.ts
+│     │  └─ store/                        payment-store.ts, view-store.ts, value-store.ts, method-projections.ts
+│     ├─ express/                         SDK origin, `express.html` (ADR-049): creates the wallet iframe, relays link H, makes link C and hands it to the wallet page; no card data, no vendor code; lint area `express` allows only `shared`, and like the wallet pages it may not import core's engine entries (today `main.ts`)
+│     ├─ wallet-page/                     WALLET origin (ADR-049): the page runtime (`start-wallet-page.ts`: takes link H and link C only from its parent on the SDK origin) and one entry per vendor, named after its page (`google-pay.ts`, `apple-pay.ts`); `google/` is the Google Pay runtime (`mount-google-pay.ts`, `google-api.ts`, `load-script.ts`); `apple/` is the Apple Pay runtime (`mount-apple-pay.ts` (the Safari 17 gate, the `ApplePaySession` slice, session, validation and authorization), `apple-api.ts`, `safari-version.ts`, `apple-pay-button.css`); no loader or controller code; lint area `walletPage` allows only `shared`
+│     ├─ overlay/                         SDK origin, fullscreen: main.ts, overlay-view.tsx, redirect-frame.tsx, three-ds-challenge-frame.tsx, nested-frame.tsx, post-form.ts, escape-bus.ts, use-overlay-effects.ts
 │     ├─ shared/                          shared by SDK-origin runtimes (loader may import only protocol/, host-link/, random-hex.ts and api-origin.ts)
-│     │  ├─ protocol/                     envelope.ts, rpc-channel.ts, element-links.ts (host ↔ element and ↔ overlay, controller ↔ element and ↔ overlay), form-links.ts, payment-links.ts, host-wallet-links.ts (link H), controller-wallet-links.ts (link C), one factory per link end;
-│     │  │                                handshake.ts (host + sibling), boot-params.ts, messages/*.ts (foreign-window.ts added with redirect / 3DS, M1)
+│     │  ├─ protocol/                     envelope.ts, rpc-channel.ts, handshake.ts, boot-params.ts, message-size.ts, foreign-window.ts;
+│     │  │                                element-links.ts (host ↔ element and ↔ overlay, controller ↔ element and ↔ overlay), form-links.ts, payment-links.ts, host-wallet-links.ts (link H), controller-wallet-links.ts (link C), one factory per link end;
+│     │  │                                messages/*.ts: one schema file per link and topic (host-*.ts, controller-*.ts, apple-wallet.ts, google-wallet.ts, wallet-common.ts, presentation.ts, rpc-specs.ts, …)
 │     │  ├─ host-link/                    loader ↔ controller link: links.ts (createHostLink, createControllerLink), messages.ts, form-requests.ts; own lint area, only loader and controller may import it, so its schemas stay out of the frames' shared chunk
 │     │  ├─ locales/                      supported-locales.ts (the shipped locale list) and locale.ts (locale matching): no imports, shared by the loader, the controller and i18n/resolve.ts
-│     │  ├─ card-inputs/                the card secure inputs (split-field components), shared by `element` and `payment`; no index.ts
-│     │  ├─ form-render/                  the schema renderer and its projection store (React Hook Form), shared by `form` and `payment`; no index.ts
-│     │  ├─ ui/                           design-system components on React Aria + tailwind-variants (today: text-input-field.tsx, field-group.tsx, brand-badge.tsx; no barrel)
-│     │  ├─ theme/                        css-value (tokenizer sanitizer), tokens, parts, compile (layers, one sheet), apply (adopted stylesheet or token-only fallback), fonts (FontFace), theme-applier; lazy `ui-theme` chunk, imports packages only
+│     │  ├─ card-inputs/                  the card secure inputs, shared by `element` and `payment`; no index.ts: card-element.tsx (combined number + expiry + CVC), split-field-element.tsx, card-brand-badge.tsx, collect-card.ts, mask-field.ts, field-dom.ts, card-field-rules.ts, split-field-rules.ts, number-key-handlers.ts, brand-names.ts
+│     │  ├─ form-render/                  the schema renderer and its projection store (React Hook Form), shared by `form` and `payment`; no index.ts: address-form.tsx, field-view.tsx, projection-store.ts, resolver.ts, layout-rows.ts, values.ts, enrich.ts, address-catalog.ts, dial-codes.ts, state-options.ts, …
+│     │  ├─ frame/                        frame helpers: deferred.ts, latest-request.ts, observe-height.ts, visible-frame.ts, presentation-apply.ts, presentation-queue.ts
+│     │  ├─ ui/                           design-system components on React Aria + tailwind-variants: text-input-field.tsx, select-field.tsx, field-group.tsx, brand-badge.tsx, guarded-input-ref.ts; no barrel
+│     │  ├─ theme/                        css-value (tokenizer sanitizer), tokens, parts, compile (layers, one sheet), apply (adopted stylesheet or token-only fallback), fonts (FontFace), theme-applier, record-guards; lazy `ui-theme` chunk, imports packages only
 │     │  ├─ styles/                       tailwind.css: @layer order, Tailwind parts into layers, tokens.css into op.theme, hand-written @theme inline mapping to var(--op-*)
-│     │  ├─ i18n/                         catalogs.ts (`en` bundled, `ar` lazy), intl.ts (`createIntl`, `message(key)`), resolve.ts (locale match, `dir`), presentation.ts (configure/update merge), provider.tsx (`useMessage`, `useLocaleTag`)
+│     │  ├─ i18n/                         catalogs.ts (`en` bundled, `ar` lazy), intl.ts (`createIntl`, `message(key)`), resolve.ts (locale match, `dir`), presentation.ts (configure/update merge), overrides.ts, field.ts, provider.tsx (`useMessage`, `useLocaleTag`)
 │     │  ├─ a11y/                         live-region.ts (`announce`), focus.ts (`focusFirstInvalid`)
-│     │  ├─ dom/                          safe DOM helpers, script-loader.ts
+│     │  ├─ workarounds/                  with-react-aria-pressable-style.ts
 │     │  ├─ random-hex.ts                 randomHex() for nonces and frame ids (Web Crypto)
-│     │  └─ api-origin.ts                 allowed API origins (loader and controller both check)
+│     │  ├─ api-origin.ts                 allowed API origins (loader and controller both check)
+│     │  └─ frame-url.ts, wallet-pages.ts, wallet-sandbox.ts   frame URLs, the wallet page list, the wallet iframe sandbox
 │     ├─ ambient/                         declaration files in one place: build-config.d.ts (build-time defines), window-frames.d.ts (`op-ctl-*` frame names)
-│     ├─ types/                           ambient types for Apple Pay JS, Google Pay, PayPal, …
 │     └─ html/                            every page the table in `headers/page-headers.js` names: controller, element, form, payment, overlay and express (SDK origin, built into `dist/`) and google-pay and apple-pay (wallet origin, built apart into `dist-wallet/`); the vite configs, the size budgets and the chunk sentinels read the same list (a test keeps them in step)
-└─ playground/
+├─ playground/                            merchant demo and mock backend (not shipped)
+│  ├─ src/                                one file per demo area: main.ts, session.ts, payment-element.ts, express.ts, address.ts, appearance.ts, saved-cards.ts, new-card.ts, return-flow.ts, …
+│  └─ server/                             server.ts (dev server), mock-backend.ts and mock-backend/ (routes, store, scenarios, outcomes), mock-pages.ts, capture.ts (records real responses), generate-mock-lists.ts, fixtures/<scenario>/ (recorded responses)
+└─ e2e/                                   Playwright: specs/*.spec.ts (one per feature), support/ (fake Apple Pay and Google Pay, mock API, CSP guard, page helpers)
 packages/
 ├─ js/                                    @openpurchase/js: loadOpenPurchase() + re-export of the public types from @openpurchase/core/public (SSR-safe)
 ├─ react/                                 @openpurchase/react: providers, element components, hooks ('use client')
-└─ vue/ · angular/ · svelte/              merchant bindings (P1/P2)
+└─ vue/ · angular/ · svelte/              merchant bindings (P1/P2; not created yet)
 core/                                     git submodule → openpurchase-core (its tooling/ provides the ESLint, tsconfig and Vite presets)
-scripts/                                  ssr-smoke.js, check-catalog-sync.js, core-pin.js, setup-hooks.js
-examples/nextjs/ · examples/vite/        reference integrations (packages @repo/example-*, ADR-034); later: react-router, nuxt, sveltekit, angular-ssr, astro, html
+scripts/                                  ssr-smoke.js, check-catalog-sync.js, check-coverage-matrix.js, cac-differential.js, core-pin.js, dev-https.js, setup-hooks.js
+examples/nextjs/ · examples/vite/         reference integrations (packages @repo/example-*, ADR-034); later: react-router, nuxt, sveltekit, angular-ssr, astro, html
 AGENTS.md                                 conventions for contributors and AI assistants (doc 26 §13)
 docs/                                     design docs
 ```
