@@ -385,7 +385,9 @@ describe("usePaymentSessionSelector", () => {
       act(() => {
         fake.sessions[0]?.setState("busy");
       });
-      expect(screen.getByTestId("probe").textContent).toBe("gone");
+      await waitFor(() => {
+        expect(screen.getByTestId("probe").textContent).toBe("gone");
+      });
       expect(secondRenders.mock.calls.length).toBe(rendersBefore);
       expect(errors).not.toHaveBeenCalled();
       expect(fake.sessions[0]?.listenerCount()).toBe(3);
@@ -411,14 +413,20 @@ describe("usePaymentSessionSelector", () => {
         ),
       );
       await ready();
+      // `ready()` can resolve before React ran the consumers' subscribe effects (they are scheduled outside `act`, so `act` does not
+      // flush them); a publish before that is caught when they do run. So each step waits for what it should show, never reads at once.
       act(() => {
         fake.sessions[0]?.setState("busy");
       });
-      expect(screen.getByTestId("late").textContent).toBe("busy");
+      await waitFor(() => {
+        expect(screen.getByTestId("late").textContent).toBe("busy");
+      });
       act(() => {
         fake.sessions[0]?.setState("expired");
       });
-      expect(screen.getByTestId("late").textContent).toBe("expired");
+      await waitFor(() => {
+        expect(screen.getByTestId("late").textContent).toBe("expired");
+      });
     });
   });
 
