@@ -65,6 +65,7 @@ async function flush(): Promise<void> {
 function setup(wallets: Partial<SessionEngine["wallets"]> = {}) {
   const registry = createFrameRegistry();
   const host = { emit: vi.fn() };
+  const logger = { log: vi.fn() };
   const engineHolder = createEngineHolder();
   engineHolder.set(fakeEngine({ wallets: fakeWallets(wallets) }));
   const links = startWalletLinks({
@@ -73,13 +74,13 @@ function setup(wallets: Partial<SessionEngine["wallets"]> = {}) {
     engineHolder,
     labels: () => labels,
     messages: (code) => `text for ${code}`,
-    logger: { log: vi.fn() },
+    logger,
     reportRejection: vi.fn(),
   });
   const send = (id: string, port: MessagePort, wallet = "google_pay") => {
     links.link(id, wallet, port);
   };
-  return { registry, host, send, links };
+  return { registry, host, logger, send, links };
 }
 
 describe("startWalletLinks", () => {
@@ -145,6 +146,25 @@ describe("startWalletLinks", () => {
       google.close();
       apple.close();
     });
+
+    it.each(["script", "styles", "policy"] as const)(
+      "counts a %s failure in telemetry, with no session error",
+      async (reason) => {
+        const { host, logger, google, apple } = twoPages();
+        apple.emit("wallet.ready", { wallets: ["apple_pay"] });
+        google.emit("wallet.failed", { wallet: "google_pay", reason });
+        await vi.waitFor(() => {
+          expect(host.emit).toHaveBeenCalledWith("wallet.ready", {
+            frameId,
+            wallets: ["apple_pay"],
+          });
+        });
+        expect(logger.log).toHaveBeenCalledTimes(1);
+        expect(host.emit.mock.calls.filter(([type]) => type === "session.error")).toEqual([]);
+        google.close();
+        apple.close();
+      },
+    );
 
     it("stops waiting for a page that does not answer within its time limit, and a late answer sends no second ready", async () => {
       vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -351,17 +371,15 @@ describe("startWalletLinks", () => {
     }
     const sheetId = "sheet_p";
 
-    it("counts a page whose Trusted Types policy was blocked as answered and reports one error that is not retryable", async () => {
+    it("counts a page whose Trusted Types policy was blocked as answered, with no session error", async () => {
       const { page, host } = paypalPage();
       page.emit("wallet.failed", { wallet: "paypal", reason: "policy" });
       await vi.waitFor(() => {
         expect(host.emit).toHaveBeenCalledWith("wallet.ready", { frameId, wallets: [] });
       });
-      const errors = vi.mocked(host.emit).mock.calls.filter(([name]) => name === "session.error");
-      expect(errors).toHaveLength(1);
-      expect(errors[0]?.[1]).toMatchObject({
-        error: { code: "wallet_unavailable", isRetryable: false },
-      });
+      expect(vi.mocked(host.emit).mock.calls.filter(([name]) => name === "session.error")).toEqual(
+        [],
+      );
     });
 
     it("is the click: the merchant sees it, the core is asked for the order and the page gets the id", async () => {
@@ -644,26 +662,26 @@ describe("startWalletLinks", () => {
     walletEnd.emit("wallet.cancel", { wallet: "google_pay", reason: "error" });
     walletEnd.emit("wallet.failed", { wallet: "google_pay", reason: "script" });
     walletEnd.emit("wallet.failed", { wallet: "google_pay", reason: "not_ready" });
-    const error = (isRetryable: boolean) => ({
+    const error = {
       error: {
         type: "wallet_error",
         code: "wallet_unavailable",
         message: "text for wallet_unavailable",
-        isRetryable,
+        isRetryable: true,
       },
-    });
+    };
     await vi.waitFor(() => {
-      expect(host.emit).toHaveBeenCalledTimes(7);
+      expect(host.emit).toHaveBeenCalledTimes(6);
     });
     expect(host.emit.mock.calls).toEqual([
       ["wallet.click", { frameId, wallet: "google_pay" }],
       ["wallet.cancel", { frameId, wallet: "google_pay" }],
       ["wallet.cancel", { frameId, wallet: "google_pay" }],
-      ["session.error", error(true)],
-      // A page that failed has answered: the element is ready with no wallet.
+      ["session.error", error],
+      // A page whose script failed has answered: the element is ready with no wallet, and the merchant gets no error for it.
       ["wallet.ready", { frameId, wallets: [] }],
-      ["session.error", error(false)],
-      ["session.error", error(true)],
+      // A click that found no sheet is the customer's failure and is reported.
+      ["session.error", error],
     ]);
     walletEnd.close();
   });

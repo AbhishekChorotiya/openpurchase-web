@@ -282,6 +282,18 @@ test.describe("express checkout with PayPal (fake v6 SDK, mock confirm checks th
     expect(await paypalSetup(page)).toMatchObject({ eligibilityCalls: [{ currencyCode: "USD" }] });
   });
 
+  test("a vendor script that fails to load (ad-blocker, no network) leaves PayPal out of ready and gives the merchant no session error", async ({
+    page,
+  }) => {
+    await page.route("https://www.sandbox.paypal.com/web-sdk/**", (route) => route.abort());
+    await startSession(page, { scenario: "cards", express: ONLY_PAYPAL });
+    await expect(expressEvents(page)).toContainText('"wallets": []');
+    await expect(
+      expressFrame(page).frameLocator('iframe[src*="/paypal.html"]').getByRole("button"),
+    ).toHaveCount(0);
+    await expect(sessionEvents(page)).not.toContainText("error");
+  });
+
   test("PayPal is shown by default, with no option for it: the express element lists it", async ({
     page,
   }) => {

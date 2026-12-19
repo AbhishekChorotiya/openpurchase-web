@@ -18,6 +18,7 @@ import { WALLET_ANSWER_LIMIT_MS } from "../shared/wallet-pages.js";
 import type { EngineHolder } from "./engine-holder.js";
 import type { SheetTexts } from "./messages/payment-labels.js";
 import type { FrameRegistry } from "./registry/frame-registry.js";
+import { WALLET_FAILURE_AUDIENCE } from "./wallet-failure-audience.js";
 
 type WalletIntent = z.output<typeof walletIntentSchema>;
 type WalletCollect = NonNullable<WalletIntent["collect"]>;
@@ -156,9 +157,9 @@ export function startWalletLinks({
     // An approval is held until the flow ends; the page keeps its button off meanwhile.
     let isHeld = false;
     // A failure no merchant call can report; the text is the catalog's, never the wallet's.
-    const fail = (isRetryable: boolean): void => {
+    const fail = (): void => {
       host.emit("session.error", {
-        error: toOpError("wallet_unavailable", messages, { isRetryable }),
+        error: toOpError("wallet_unavailable", messages, { isRetryable: true }),
       });
     };
     const push = async (): Promise<void> => {
@@ -219,7 +220,8 @@ export function startWalletLinks({
           "WARN",
         );
       }
-      fail(reason === "not_ready");
+      // Vendor-side failures are counted above and leave the wallet out of `ready`; only the table's public ones reach the merchant.
+      if (WALLET_FAILURE_AUDIENCE[reason] === "public") fail();
     });
     // The merchant validation of this sheet failed and the merchant has its error; the page's cancel that follows adds none.
     let isSetupReported = false;
@@ -232,7 +234,7 @@ export function startWalletLinks({
     link.on("wallet.cancel", ({ reason }) => {
       wallets.closeSheet(wallet, reason === "user" ? "cancelled" : "failed");
       host.emit("wallet.cancel", { frameId, wallet });
-      if (reason === "error" && !isSetupReported) fail(true);
+      if (reason === "error" && !isSetupReported) fail();
       isSetupReported = false;
     });
     // A wallet that validates the merchant at its click (Apple) asks for a fresh session; the page aborts its sheet without one.
