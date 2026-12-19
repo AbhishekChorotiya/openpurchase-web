@@ -1,4 +1,4 @@
-// The mock's wallet side: what a Google Pay or Apple Pay confirm must look like (doc 10 §4) and how a wallet scenario shapes E3.
+// The mock's wallet side: what a Google Pay, Apple Pay or PayPal confirm must look like (doc 10 §4) and how a wallet scenario shapes E3.
 // SECURITY: messages name keys and paths, never the values a customer's wallet sent.
 import type { Response } from "express";
 
@@ -15,8 +15,29 @@ const APPLE_KEYS = ["payment_data", "payment_method", "transaction_identifier"];
 // The SDK sends only these; the rest of the backend's `ApplepayPaymentMethod` is filled by the backend.
 const APPLE_METHOD_KEYS = ["display_name", "network", "type"];
 
-/** The wallets whose confirm carries a sheet's token. */
-export const sheetWallets = ["google_pay", "apple_pay"];
+// The key under `payment_method_data.wallet` that holds the token of each wallet whose confirm carries one: PayPal's is the
+// backend's `paypal_sdk` (its order id), not its type, so it never collides with the payment element's `paypal_redirect`.
+const SHEET_VARIANTS: Readonly<Record<string, string>> = {
+  google_pay: "google_pay",
+  apple_pay: "apple_pay",
+  paypal: "paypal_sdk",
+};
+
+/** The order id E9 returns for PayPal; the mock never talks to PayPal. A PayPal confirm must carry exactly this one. */
+export const MOCK_PAYPAL_ORDER_ID = "MOCKPAYPALORDER0001";
+
+/** Whether this confirm body is a wallet sheet's payment (and not a redirect method of the payment element). */
+export function isSheetWalletConfirm(body: Record<string, unknown>): boolean {
+  const type = body["payment_method_type"];
+  if (body["payment_method"] !== "wallet" || typeof type !== "string") return false;
+  const variant = SHEET_VARIANTS[type];
+  if (variant === undefined) return false;
+  const data = body["payment_method_data"];
+  const wallet = isRecord(data) ? data["wallet"] : undefined;
+  // A body that holds another variant (a redirect method) is not this wallet's sheet.
+  const keys = isRecord(wallet) ? Object.keys(wallet) : [];
+  return keys.length === 0 || keys.includes(variant);
+}
 
 const unprocessable = (res: Response, problem: string): false => {
   fail(res, 422, "IR_06", `Json deserialize error: ${problem}`);
@@ -91,10 +112,37 @@ function checkApplePay(res: Response, wallet: Record<string, unknown>): boolean 
   return true;
 }
 
+// The backend's `PayPalWalletData`: the order id E9 made. The SDK also sends the experience, as the old SDK did.
+function checkPaypalSdk(
+  res: Response,
+  wallet: Record<string, unknown>,
+  body: Record<string, unknown>,
+): boolean {
+  const paypal = wallet["paypal_sdk"];
+  if (!isRecord(paypal)) return false;
+  const unknownKey = Object.keys(paypal).find((key) => key !== "token");
+  if (unknownKey !== undefined) return unprocessable(res, `unknown field \`${unknownKey}\``);
+  if (typeof paypal["token"] !== "string") {
+    missingParam(res, "payment_method_data.wallet.paypal_sdk.token");
+    return false;
+  }
+  if (body["payment_experience"] !== "invoke_sdk_client") {
+    missingParam(res, "payment_experience");
+    return false;
+  }
+  // The only order this mock made: a token that is not it was invented by the page or the SDK.
+  if (paypal["token"] !== MOCK_PAYPAL_ORDER_ID) {
+    fail(res, 400, "IR_07", "The order was not created for this payment");
+    return false;
+  }
+  return true;
+}
+
 /**
- * Checks the confirm body of a wallet sheet's payment: the wire shape of the backend's `GooglePayWalletData` or
- * `ApplePayWalletData`, and that `connector` names the connector E3 offered. Returns false after answering with the error.
- * It checks shape only; the mock cannot tell a real token from a made-up one.
+ * Checks the confirm body of a wallet sheet's payment: the wire shape of the backend's `GooglePayWalletData`,
+ * `ApplePayWalletData` or `PayPalWalletData`, and that `connector` names the connector E3 offered. Returns false after
+ * answering with the error. It checks shape only; the mock cannot tell a real token from a made-up one (PayPal's order id is
+ * the one exception: the mock made it).
  */
 export function checkWalletConfirm(
   res: Response,
@@ -102,20 +150,24 @@ export function checkWalletConfirm(
   body: Record<string, unknown>,
 ): boolean {
   const type = body["payment_method_type"];
-  if (typeof type !== "string" || !sheetWallets.includes(type)) {
+  const variant = typeof type === "string" ? SHEET_VARIANTS[type] : undefined;
+  if (typeof type !== "string" || variant === undefined) {
     fail(res, 400, "IR_07", "The payment method type is not enabled for this payment");
     return false;
   }
   const data = body["payment_method_data"];
   const wallet = isRecord(data) ? data["wallet"] : undefined;
-  if (!isRecord(wallet) || !isRecord(wallet[type])) {
-    missingParam(res, `payment_method_data.wallet.${type}`);
+  if (!isRecord(wallet) || !isRecord(wallet[variant])) {
+    missingParam(res, `payment_method_data.wallet.${variant}`);
     return false;
   }
   if (Object.keys(wallet).length !== 1) return unprocessable(res, "wallet holds one variant");
-  if (!(type === "google_pay" ? checkGooglePay(res, wallet) : checkApplePay(res, wallet))) {
-    return false;
-  }
+  const isValid = (): boolean => {
+    if (type === "google_pay") return checkGooglePay(res, wallet);
+    if (type === "apple_pay") return checkApplePay(res, wallet);
+    return checkPaypalSdk(res, wallet, body);
+  };
+  if (!isValid()) return false;
   const connector = body["connector"];
   if (!Array.isArray(connector) || connector.length === 0) {
     missingParam(res, "connector");

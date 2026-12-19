@@ -26,8 +26,8 @@ test.describe("express checkout element", () => {
     );
     await expect(page.locator("#express iframe")).toHaveAttribute("title", "Express checkout");
     // The wallet page is nested in the express frame, on another site, and is not in the merchant's DOM.
-    // One page for each wallet, Apple Pay's and Google Pay's.
-    await expect(expressFrame(page).locator("iframe")).toHaveCount(2);
+    // One page for each wallet: Apple Pay's, Google Pay's and PayPal's (hidden unless the merchant shows it).
+    await expect(expressFrame(page).locator("iframe")).toHaveCount(3);
     expect(walletFrame(page)?.parentFrame()?.url()).toMatch(
       /^http:\/\/localhost:9050\/v.+\/express\.html/,
     );

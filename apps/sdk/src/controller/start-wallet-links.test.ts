@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 import { PROTOCOL_VERSION } from "../shared/protocol/envelope.js";
 import { createAppleWalletLink } from "../shared/protocol/messages/apple-wallet.js";
 import { createGoogleWalletLink } from "../shared/protocol/messages/google-wallet.js";
+import { createPaypalWalletLink } from "../shared/protocol/messages/paypal-wallet.js";
 import { createEngineHolder } from "./engine-holder.js";
 import { createFrameRegistry } from "./registry/frame-registry.js";
 import { fakeEngine, fakeWallets } from "./fake-engine.fixtures.js";
@@ -335,6 +336,102 @@ describe("startWalletLinks", () => {
       });
       links.forget(frameId);
       expect(seen?.aborted).toBe(true);
+      page.close();
+    });
+  });
+
+  describe("a wallet page that asks for an order", () => {
+    function paypalPage(wallets: Partial<SessionEngine["wallets"]> = {}) {
+      const harness = setup(wallets);
+      harness.registry.expectWallet(frameId, ["paypal"]);
+      harness.links.expect(frameId, { wallets: ["paypal"] });
+      const channel = new MessageChannel();
+      harness.send(frameId, channel.port1, "paypal");
+      return { ...harness, page: createPaypalWalletLink(channel.port2) };
+    }
+    const sheetId = "sheet_p";
+
+    it("counts a page whose Trusted Types policy was blocked as answered and reports one error that is not retryable", async () => {
+      const { page, host } = paypalPage();
+      page.emit("wallet.failed", { wallet: "paypal", reason: "policy" });
+      await vi.waitFor(() => {
+        expect(host.emit).toHaveBeenCalledWith("wallet.ready", { frameId, wallets: [] });
+      });
+      const errors = vi.mocked(host.emit).mock.calls.filter(([name]) => name === "session.error");
+      expect(errors).toHaveLength(1);
+      expect(errors[0]?.[1]).toMatchObject({
+        error: { code: "wallet_unavailable", isRetryable: false },
+      });
+    });
+
+    it("is the click: the merchant sees it, the core is asked for the order and the page gets the id", async () => {
+      const createOrder = vi.fn(() =>
+        Promise.resolve({ kind: "order" as const, orderId: markSensitive("ORDER_SENTINEL") }),
+      );
+      const { page, host } = paypalPage({ createOrder });
+      const answer = await page.request("wallet.order", { sheetId });
+      expect(answer).toEqual({ orderId: "ORDER_SENTINEL" });
+      expect(createOrder).toHaveBeenCalledWith(sheetId, expect.any(AbortSignal));
+      expect(host.emit).toHaveBeenCalledWith("wallet.click", { frameId, wallet: "paypal" });
+      // The merchant's events carry no order id.
+      expect(JSON.stringify(host.emit.mock.calls)).not.toContain("ORDER_SENTINEL");
+      page.close();
+    });
+
+    it("reports a refusal to the merchant once, answers the page without an id, and the page's cancel adds no second error", async () => {
+      const error = toOpError("wallet_setup_failed", () => "Setup failed");
+      const createOrder = vi.fn(() => Promise.resolve({ kind: "refused" as const, error }));
+      const { page, host } = paypalPage({ createOrder });
+      expect(await page.request("wallet.order", { sheetId })).toEqual({});
+      expect(host.emit).toHaveBeenCalledWith("session.error", { error });
+      page.emit("wallet.cancel", { wallet: "paypal", reason: "error" });
+      await vi.waitFor(() => {
+        expect(host.emit).toHaveBeenCalledWith("wallet.cancel", { frameId, wallet: "paypal" });
+      });
+      expect(host.emit.mock.calls.filter(([type]) => type === "session.error")).toHaveLength(1);
+      page.close();
+    });
+
+    it("reports no error for an order the customer cancelled", async () => {
+      const error = toOpError("wallet_cancelled", () => "Cancelled", { isRetryable: true });
+      const createOrder = vi.fn(() => Promise.resolve({ kind: "refused" as const, error }));
+      const { page, host } = paypalPage({ createOrder });
+      expect(await page.request("wallet.order", { sheetId })).toEqual({});
+      expect(host.emit).toHaveBeenCalledWith("wallet.click", { frameId, wallet: "paypal" });
+      expect(host.emit.mock.calls.filter(([type]) => type === "session.error")).toHaveLength(0);
+      page.close();
+    });
+
+    it("aborts the order call when the link closes", async () => {
+      let seen: AbortSignal | undefined;
+      const createOrder = vi.fn((...[, signal]: [string, AbortSignal]) => {
+        seen = signal;
+        return new Promise<never>(() => undefined);
+      });
+      const { page, links } = paypalPage({ createOrder });
+      void page.request("wallet.order", { sheetId }).catch(() => undefined);
+      await vi.waitFor(() => {
+        expect(seen).toBeDefined();
+      });
+      links.forget(frameId);
+      expect(seen?.aborted).toBe(true);
+      page.close();
+    });
+
+    it("answers the authorization with the neutral completion, and the order id never leaves the link", async () => {
+      const authorize = vi.fn((...[, flowPort]: [unknown, WalletFlowPort]) => {
+        flowPort.reply({ isOk: true });
+        return new Promise<never>(() => undefined);
+      });
+      const { page } = paypalPage({ authorize });
+      const completion = await page.request("wallet.authorize", {
+        wallet: "paypal",
+        sheetId,
+        authorization: markSensitive({ orderId: "ORDER_SENTINEL" }),
+      });
+      expect(completion).toEqual({ isOk: true });
+      const [input] = authorize.mock.calls[0] ?? [];
+      expect(input).toMatchObject({ wallet: "paypal", sheetId });
       page.close();
     });
   });

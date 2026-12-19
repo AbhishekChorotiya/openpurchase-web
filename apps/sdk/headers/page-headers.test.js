@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { sdkDefines } from "../build-config.js";
 import { PAGE_SENTINELS, WALLET_PAGE_SENTINELS } from "../scripts/chunk-sentinels.js";
 import { WALLET_PAGES as WALLET_RUNTIMES } from "../src/shared/wallet-pages.js";
+import { paypalSdkUrl } from "../src/wallet-page/paypal/paypal-api.js";
 import frames from "../vite.frames.config.js";
 import wallet from "../vite.wallet.config.js";
 import { pageHeaders, pagesOf, SDK_SITE, WALLET_SITE } from "./page-headers.js";
@@ -39,7 +40,7 @@ describe("pageHeaders", () => {
       "overlay.html",
       "payment.html",
     ]);
-    expect(WALLET_PAGES.sort()).toEqual(["apple-pay.html", "google-pay.html"]);
+    expect(WALLET_PAGES.sort()).toEqual(["apple-pay.html", "google-pay.html", "paypal.html"]);
   });
 
   it.each(SDK_PAGES)("%s is strict: Trusted Types, no inline, no vendor host", (page) => {
@@ -55,6 +56,7 @@ describe("pageHeaders", () => {
   it("sends the exact strict header and permissions for a card frame", () => {
     const release = {
       __OP_WALLET_ORIGIN__: '"https://wallet.example.com"',
+      __OP_WALLET_ENVIRONMENT__: '"production"',
       __OP_FONT_ORIGINS__: '["https://fonts.example.com"]',
       __OP_API_ORIGINS__: '{"snd":"https://sandbox.example.com","prd":"https://api.example.com"}',
       __OP_TELEMETRY_ENDPOINT__: '"https://otel.example.com/v1/traces"',
@@ -151,6 +153,78 @@ describe("pageHeaders", () => {
       pageHeaders(release)["google-pay.html"].headers["Content-Security-Policy"],
     );
     expect(policy["frame-ancestors"]).toEqual(["https:"]);
+  });
+
+  describe("the PayPal page", () => {
+    const local = [
+      "http://localhost:*",
+      "http://127.0.0.1:*",
+      "https://localhost:*",
+      "https://127.0.0.1:*",
+    ];
+    const strict = {
+      "default-src": ["'none'"],
+      "style-src": ["'self'"],
+      "base-uri": ["'none'"],
+      "object-src": ["'none'"],
+      "form-action": ["'none'"],
+      "require-trusted-types-for": ["'script'"],
+    };
+    const forBuild = (environment, extra = {}) => ({
+      ...sdkDefines("development"),
+      __OP_WALLET_ENVIRONMENT__: JSON.stringify(environment),
+      ...extra,
+    });
+    const policyOf = (defines) =>
+      parse(pageHeaders(defines)["paypal.html"].headers["Content-Security-Policy"]);
+
+    it("relaxes only its own directives: PayPal's path, its host, two policy names, and no inline or FraudNet", () => {
+      const host = "https://www.sandbox.paypal.com";
+      expect(policyOf(forBuild("test"))).toEqual({
+        ...strict,
+        "script-src": ["'self'", `${host}/web-sdk/`],
+        "img-src": ["'self'", "data:"],
+        "connect-src": [host],
+        "frame-src": [host],
+        "frame-ancestors": ["https:", ...local],
+        "trusted-types": ["openpurchase", "lit-html", "paypal-web-sdk"],
+      });
+      const header = csp("paypal.html");
+      expect(header).not.toMatch(/unsafe-|c\.paypal\.com|paypalobjects|\*\.paypal/);
+      expect(table["paypal.html"].headers["Origin-Agent-Cluster"]).toBe("?1");
+      expect(table["paypal.html"].headers["Permissions-Policy"]).toBe(
+        "camera=(), microphone=(), geolocation=(), payment=(self)",
+      );
+    });
+
+    it("lists its build's PayPal host only: a live build never the sandbox, a sandbox build never the live host", () => {
+      const live = JSON.stringify(
+        policyOf(forBuild("production", { __OP_ALLOW_LOCAL_API__: "false" })),
+      );
+      expect(live).toContain("https://www.paypal.com/web-sdk/");
+      expect(live).not.toContain("sandbox");
+      const sandbox = JSON.stringify(policyOf(forBuild("test")));
+      expect(sandbox).toContain("https://www.sandbox.paypal.com/web-sdk/");
+      expect(sandbox).not.toMatch(/https:\/\/www\.paypal\.com/);
+    });
+
+    it.each(["production", "test"])(
+      "allows the pinned script URL of a %s build, by its path and nothing wider",
+      (environment) => {
+        const url = paypalSdkUrl(environment);
+        const sources = policyOf(forBuild(environment))["script-src"];
+        const [path] = sources.filter((source) => source.startsWith("https://"));
+        expect(path?.endsWith("/web-sdk/")).toBe(true);
+        expect(url.startsWith(path)).toBe(true);
+        expect(url).toMatch(/\/web-sdk\/v\d+\.\d+\.\d+\/core$/);
+      },
+    );
+
+    it("is the only page that names PayPal or a Trusted Types policy of PayPal's", () => {
+      for (const page of Object.keys(table).filter((name) => name !== "paypal.html")) {
+        expect(csp(page)).not.toMatch(/paypal|lit-html/);
+      }
+    });
   });
 
   it("lets the express frame nest the wallet origin and nothing else", () => {

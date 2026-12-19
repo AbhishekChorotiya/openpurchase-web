@@ -7,8 +7,8 @@ import { PROTOCOL_VERSION } from "./protocol/envelope.js";
 import { WALLET_PAGES } from "./wallet-pages.js";
 
 describe("WALLET_PAGES", () => {
-  it("lists Apple Pay and Google Pay, each with a runtime its page boots from", () => {
-    expect(WALLET_PAGES.map(({ wallet }) => wallet)).toEqual(["apple_pay", "google_pay"]);
+  it("lists Apple Pay, Google Pay and PayPal, each with a runtime its page boots from", () => {
+    expect(WALLET_PAGES.map(({ wallet }) => wallet)).toEqual(["apple_pay", "google_pay", "paypal"]);
     for (const { runtime } of WALLET_PAGES) {
       const url = toFrameUrl("https://wallet.example", "1.0.0", {
         protocol: PROTOCOL_VERSION,

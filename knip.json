@@ -13,6 +13,7 @@
         "src/express/main.ts",
         "src/wallet-page/google-pay.ts",
         "src/wallet-page/apple-pay.ts",
+        "src/wallet-page/paypal.ts",
         "src/wallet-page/apple/apple-pay-button.css",
         "src/controller/main.ts",
         "src/element/main.ts",
@@ -36,7 +37,7 @@
       "entry": ["server/*.ts", "*.config.js"]
     },
     "apps/e2e": {
-      "entry": ["specs/*.spec.ts"],
+      "entry": ["specs/*.spec.ts", "scripts/*.js"],
       "project": ["**/*.ts"]
     }
   },

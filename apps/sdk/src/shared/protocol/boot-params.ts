@@ -28,6 +28,7 @@ const bootParamsSchema = z.strictObject({
     "express",
     "google-pay",
     "apple-pay",
+    "paypal",
   ]),
   frameId: z.string().check(z.regex(/^(ctl|el|ov)_[0-9a-f]{16,32}$/)),
   controllerId: z.string().check(z.regex(/^ctl_[0-9a-f]{16,32}$/)),

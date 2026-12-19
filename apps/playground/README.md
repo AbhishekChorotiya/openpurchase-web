@@ -131,20 +131,21 @@ The keys are exported from `mock-backend.ts`. CORS allows the SDK origin `http:/
 and `metadata.mock_scenario`. The scenario picks the recorded responses; the new payment's id,
 amount, currency and customer replace the recorded ones (top level and `intent_data`).
 
-| Scenario                        | Recorded from                   | Notes                                                                                          |
-| ------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `cards` (default)               | USD, `no_three_ds`              | 26 methods; Google Pay, Apple Pay, PayPal sessions; E2 is Stripe-only                          |
-| `cards-all-connectors`          | `cards`                         | the same, but E2 keeps every recorded connector                                                |
-| `billing-required*`             | `cards` or `customer`           | five scenarios with required billing details, see below                                        |
-| `wallet-shipping`               | `cards`                         | Google Pay asks for a shipping address; E5 has `shipping_cost` 500 and a `net_amount` with it  |
-| `wallet-surcharge`              | `cards`                         | E5 reports a surcharge, so Google Pay is unavailable (the SDK fails closed)                    |
-| `wallet-apple-validation-fails` | `cards`                         | the first E3 has the Apple Pay session; a later one (the click's merchant validation) has none |
-| `three-ds`                      | USD, `three_ds`                 | same methods, `authentication_type: three_ds`                                                  |
-| `ddc*`                          | `cards`                         | `ddc`, `ddc-required`, `ddc-timeout`: see above                                                |
-| `customer`                      | USD, customer with a saved card | one saved Visa 4242; the customer's email is on the intent                                     |
-| `eur`                           | EUR                             | 40 methods; its own SDK config                                                                 |
-| `succeeded`                     | confirmed with a test card      | status `succeeded`; session tokens → `IR_16`                                                   |
-| `expired`                       | `cards`, client secret expired  | every call → `IR_08`                                                                           |
+| Scenario                        | Recorded from                   | Notes                                                                                             |
+| ------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `cards` (default)               | USD, `no_three_ds`              | 26 methods; Google Pay, Apple Pay, PayPal sessions; E2 is Stripe-only                             |
+| `cards-all-connectors`          | `cards`                         | the same, but E2 keeps every recorded connector                                                   |
+| `billing-required*`             | `cards` or `customer`           | five scenarios with required billing details, see below                                           |
+| `wallet-shipping`               | `cards`                         | Google Pay asks for a shipping address; E5 has `shipping_cost` 500 and a `net_amount` with it     |
+| `wallet-surcharge`              | `cards`                         | E5 reports a surcharge, so Google Pay is unavailable (the SDK fails closed)                       |
+| `wallet-tax`                    | `cards`                         | E5 reports `order_tax_amount` 500 in `net_amount`, so PayPal is unavailable (its order omits tax) |
+| `wallet-apple-validation-fails` | `cards`                         | the first E3 has the Apple Pay session; a later one (the click's merchant validation) has none    |
+| `three-ds`                      | USD, `three_ds`                 | same methods, `authentication_type: three_ds`                                                     |
+| `ddc*`                          | `cards`                         | `ddc`, `ddc-required`, `ddc-timeout`: see above                                                   |
+| `customer`                      | USD, customer with a saved card | one saved Visa 4242; the customer's email is on the intent                                        |
+| `eur`                           | EUR                             | 40 methods; its own SDK config                                                                    |
+| `succeeded`                     | confirmed with a test card      | status `succeeded`; session tokens → `IR_16`                                                      |
+| `expired`                       | `cards`, client secret expired  | every call → `IR_08`                                                                              |
 
 A fixed payment exists per scenario: `pay_mock_<scenario>` (dashes become `_`), client secret
 `pay_mock_<scenario>_secret_MockSecret`. `pay_mock_expired` is the expired one.

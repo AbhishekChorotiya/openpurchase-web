@@ -4,6 +4,7 @@
 export const WALLET_PAGES = [
   { wallet: "apple_pay", runtime: "apple-pay" },
   { wallet: "google_pay", runtime: "google-pay" },
+  { wallet: "paypal", runtime: "paypal" },
 ] as const;
 
 /** `items` in the merchant's `order` (by the wallet each item stands for); wallets it does not list follow in their given order. */

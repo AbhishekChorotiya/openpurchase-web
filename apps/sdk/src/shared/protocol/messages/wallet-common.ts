@@ -26,10 +26,10 @@ export const fromWalletEvents = {
   "wallet.ready": z.strictObject({ wallets: z.array(walletTypeSchema).check(z.maxLength(3)) }),
   // The vendor button was clicked and its sheet is opening.
   "wallet.click": z.strictObject({ wallet: walletTypeSchema }),
-  // The wallet cannot run: the vendor script did not load, the page's CSP blocked its button styles, or a click found no sheet to open. Enums only, never vendor text.
+  // The wallet cannot run: the vendor script did not load, the page's CSP blocked its button styles or a Trusted Types policy it needs, or a click found no sheet to open. Enums only, never vendor text.
   "wallet.failed": z.strictObject({
     wallet: walletTypeSchema,
-    reason: z.enum(["script", "not_ready", "styles"]),
+    reason: z.enum(["script", "not_ready", "styles", "policy"]),
   }),
   // The sheet closed without paying: the customer cancelled, or the wallet failed.
   "wallet.cancel": z.strictObject({

@@ -76,6 +76,7 @@
   },
   "walletBudgets": {
     "google-pay": 14,
-    "apple-pay": 14
+    "apple-pay": 14,
+    "paypal": 14
   }
 }

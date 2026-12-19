@@ -2,6 +2,7 @@
 // controller sends the sheet the page opens, takes the authorization and runs the payment (ADR-048, ADR-049). The port arrives as a
 // sibling link from the express frame, which made it and handed its other end to the wallet page.
 import { toOpError } from "@openpurchase/core/api";
+import { revealSensitive } from "@openpurchase/core/lib";
 import type { OpErrorCode } from "@openpurchase/core/public";
 import { type Logger, safe } from "@openpurchase/core/telemetry";
 import type * as z from "zod/mini";
@@ -245,6 +246,23 @@ export function startWalletLinks({
         return {};
       }
       return { merchantSession: answer.merchantSession };
+    });
+    // A wallet whose popup needs an order (PayPal) asks for it inside its click handler, so this request is its click: the merchant
+    // sees it, and the core takes the sheet lock, allows one order at a time and a few per sheet. A refusal is reported once, like
+    // a failed validation; a cancel or a closed link is not an error.
+    link.handle("wallet.order", async ({ sheetId }) => {
+      isSetupReported = false;
+      host.emit("wallet.click", { frameId, wallet });
+      const order = await wallets.createOrder(sheetId, gone.signal);
+      if (order.kind === "refused") {
+        isSetupReported = true;
+        if (order.error.code !== "wallet_cancelled") {
+          host.emit("session.error", { error: order.error });
+        }
+        return {};
+      }
+      // SECURITY: the order id goes to the wallet's own page over this link; no event, log or merchant value carries it.
+      return { orderId: revealSensitive(order.orderId) };
     });
     link.handle(
       "wallet.authorize",

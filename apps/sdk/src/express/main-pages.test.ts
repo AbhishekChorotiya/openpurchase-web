@@ -1,4 +1,4 @@
-// Tests for an express frame with the real wallet table (Apple Pay and Google Pay), so more than one wallet page: one iframe and one link C for each, summed height, and a page that fails alone.
+// Tests for an express frame with the real wallet table (Apple Pay, Google Pay and PayPal), so more than one wallet page: one iframe and one link C for each, summed height, and a page that fails alone.
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -30,8 +30,8 @@ function channel() {
 
 function setup() {
   const loader = channel();
-  const pages = [channel(), channel()];
-  const controllers = [channel(), channel()];
+  const pages = [channel(), channel(), channel()];
+  const controllers = [channel(), channel(), channel()];
   vi.mocked(handshake.acceptHostLink).mockResolvedValue(loader.port2);
   let nth = 0;
   vi.mocked(handshake.connectFrame).mockImplementation(() =>
@@ -68,25 +68,26 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-describe("startExpress with two wallet pages", () => {
+describe("startExpress with three wallet pages", () => {
   it("nests a page for each wallet, in order, and makes one controller link for each, naming its wallet", async () => {
     setup();
     await startExpress(boot);
-    expect(document.querySelectorAll("iframe")).toHaveLength(2);
+    expect(document.querySelectorAll("iframe")).toHaveLength(3);
     // Collapsed until a page reports its height, so a page without a button never pushes a later one out of the frame.
     for (const iframe of document.querySelectorAll("iframe"))
       expect(iframe.style.height).toBe("0px");
     expect(
       vi.mocked(handshake.connectToController).mock.calls.map(([, input]) => input.wallet),
-    ).toEqual(["apple_pay", "google_pay"]);
-    const [apple, google] = document.querySelectorAll("iframe");
-    expect(handshake.postWalletLink).toHaveBeenCalledTimes(2);
+    ).toEqual(["apple_pay", "google_pay", "paypal"]);
+    const [apple, google, paypal] = document.querySelectorAll("iframe");
+    expect(handshake.postWalletLink).toHaveBeenCalledTimes(3);
     expect(vi.mocked(handshake.postWalletLink).mock.calls.map(([target]) => target)).toEqual([
       apple?.contentWindow,
       google?.contentWindow,
+      paypal?.contentWindow,
     ]);
     // Safari and Chrome check the payment permission at every hop, so each page's frame is allowed to take payments, sandboxed like the express frame.
-    for (const iframe of [apple, google]) {
+    for (const iframe of [apple, google, paypal]) {
       expect(iframe?.getAttribute("allow")).toBe("payment");
       expect(iframe?.getAttribute("sandbox")).toContain("allow-same-origin");
     }
@@ -94,7 +95,7 @@ describe("startExpress with two wallet pages", () => {
     const nonces = vi
       .mocked(handshake.connectFrame)
       .mock.calls.map(([, input]) => input.boot.bootNonce);
-    expect(new Set(nonces).size).toBe(2);
+    expect(new Set(nonces).size).toBe(3);
   });
 
   it("reports the visible pages' heights and a gap between them, and sizes each iframe to its page", async () => {
@@ -119,15 +120,19 @@ describe("startExpress with two wallet pages", () => {
   it("lays the buttons out in the merchant's order without moving an iframe, with the gap between visible ones only", async () => {
     const { loaderLink, pageLinks } = setup();
     await startExpress(boot);
-    const [apple, google] = document.querySelectorAll("iframe");
+    const [apple, google, paypal] = document.querySelectorAll("iframe");
     // Table order until the merchant says otherwise.
-    expect([apple?.style.order, google?.style.order]).toEqual(["0", "1"]);
+    expect([apple?.style.order, google?.style.order, paypal?.style.order]).toEqual(["0", "1", "2"]);
     loaderLink.emit("element.options", { order: ["google_pay", "apple_pay"] });
     await vi.waitFor(() => {
-      expect([apple?.style.order, google?.style.order]).toEqual(["1", "0"]);
+      expect([apple?.style.order, google?.style.order, paypal?.style.order]).toEqual([
+        "1",
+        "0",
+        "2",
+      ]);
     });
     // A moved iframe would reload and lose its links.
-    expect([...document.querySelectorAll("iframe")]).toEqual([apple, google]);
+    expect([...document.querySelectorAll("iframe")]).toEqual([apple, google, paypal]);
     pageLinks[0]?.emit("element.resize", { height: 40 });
     pageLinks[1]?.emit("element.resize", { height: 40 });
     await vi.waitFor(() => {
@@ -140,9 +145,12 @@ describe("startExpress with two wallet pages", () => {
     const { failed, reloads } = setup();
     await startExpress(boot);
     reloads[0]?.();
-    expect(document.querySelectorAll("iframe")).toHaveLength(1);
+    expect(document.querySelectorAll("iframe")).toHaveLength(2);
     expect(failed).not.toHaveBeenCalled();
     reloads[1]?.();
+    expect(document.querySelectorAll("iframe")).toHaveLength(1);
+    expect(failed).not.toHaveBeenCalled();
+    reloads[2]?.();
     await vi.waitFor(() => {
       expect(failed).toHaveBeenCalledOnce();
     });

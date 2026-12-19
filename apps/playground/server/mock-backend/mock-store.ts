@@ -201,10 +201,15 @@ function respond(recorded: Recorded, payment: Payment): Recorded {
   };
   for (const [key, value] of Object.entries(fields)) if (key in body) body[key] = value;
   if ("net_amount" in body) {
-    // A wallet scenario's charge total is the amount plus the shipping or surcharge it carries.
-    const { shippingCost = 0, surchargeAmount = 0 } = walletScenarios.get(payment.scenario) ?? {};
-    body.net_amount = payment.amount + shippingCost + surchargeAmount;
+    // A wallet scenario's charge total is the amount plus the shipping, surcharge or tax it carries.
+    const {
+      shippingCost = 0,
+      surchargeAmount = 0,
+      taxAmount = 0,
+    } = walletScenarios.get(payment.scenario) ?? {};
+    body.net_amount = payment.amount + shippingCost + surchargeAmount + taxAmount;
     if (shippingCost > 0) body["shipping_cost"] = shippingCost;
+    if (taxAmount > 0) body["order_tax_amount"] = taxAmount;
     if (surchargeAmount > 0) {
       body["surcharge_details"] = { surcharge_amount: surchargeAmount, tax_amount: 0 };
     }

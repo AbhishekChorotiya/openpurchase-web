@@ -23,7 +23,8 @@ import { deriveConnectorOnly } from "./derive-config.ts";
 import { checkMethodConfirm } from "./mock-method-oracle.ts";
 import {
   checkWalletConfirm,
-  sheetWallets,
+  isSheetWalletConfirm,
+  MOCK_PAYPAL_ORDER_ID,
   withAppleSession,
   withWalletFlags,
 } from "./mock-wallet.ts";
@@ -74,9 +75,6 @@ interface PostSessionTokensBody {
 }
 
 const postSessionWallets = ["paypal"];
-
-// A fake PayPal order id; the mock never talks to PayPal.
-const MOCK_PAYPAL_ORDER_ID = "MOCKPAYPALORDER0001";
 
 interface ConfirmBody {
   client_secret?: string;
@@ -369,10 +367,7 @@ export function registerApiRoutes(router: Router): void {
     const payment = findPayment(req, res, req.params.id, clientSecret);
     if (payment === undefined) return;
     // The wallet sheet's confirm; the payment element's wallet methods (redirects) go through `confirmMethod`.
-    const isSheetWallet =
-      method === "wallet" &&
-      typeof body.payment_method_type === "string" &&
-      sheetWallets.includes(body.payment_method_type);
+    const isSheetWallet = isSheetWalletConfirm(body as Record<string, unknown>);
     // `connector` is a wallet's: the SDK names the connector of the E3 entry it opened the sheet with.
     const unknownKey = Object.keys(body).find(
       (key) => !confirmKeys.has(key) && !(isSheetWallet && key === "connector"),

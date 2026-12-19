@@ -130,7 +130,7 @@ describe("createExpressElement", () => {
     expect(expects).toHaveLength(1);
     expect(expects[0]?.elementType).toBe("expressCheckout");
     // The wallet pages the express frame nests, in display order.
-    expect(expects[0]?.wallets).toEqual(["apple_pay", "google_pay"]);
+    expect(expects[0]?.wallets).toEqual(["apple_pay", "google_pay", "paypal"]);
     expect(frames[0]?.boot).toEqual({ runtime: "express", title: "Express checkout" });
     expect(frames[0]?.locale).toBe("en");
   });
@@ -203,7 +203,7 @@ describe("createExpressElement", () => {
     await vi.waitFor(() => {
       expect(frames).toHaveLength(1);
     });
-    expect(expects[0]?.wallets).toEqual(["google_pay", "apple_pay"]);
+    expect(expects[0]?.wallets).toEqual(["google_pay", "apple_pay", "paypal"]);
     const frameId = expects[0]?.frameId ?? "";
     controllerEnd.emit("wallet.ready", { frameId, wallets: ["apple_pay", "google_pay"] });
     controllerEnd.emit("wallet.ready", { frameId, wallets: [] });
@@ -228,7 +228,7 @@ describe("createExpressElement", () => {
     await vi.waitFor(() => {
       expect(frames).toHaveLength(1);
     });
-    expect(expects[0]?.wallets).toEqual(["google_pay", "apple_pay"]);
+    expect(expects[0]?.wallets).toEqual(["google_pay", "apple_pay", "paypal"]);
   });
 
   it("announces collect and confirmation with the frame, never to the wallet page, and sends a later collect to the controller", async () => {

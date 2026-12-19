@@ -13,6 +13,14 @@ import {
   installFakeApplePay,
 } from "../support/fake-apple-pay.js";
 import {
+  approvePaypal,
+  clickPaypalButton,
+  MOCK_ORDER_ID,
+  PAYPAL_SENTINEL,
+  paypalCalls,
+  routeFakePaypal,
+} from "../support/fake-paypal.js";
+import {
   authorizeSheet,
   clickGoogleButton,
   fakeCalls,
@@ -155,6 +163,78 @@ test.describe("a hostile merchant page", () => {
     expect(seen.otherRequests.join("\n")).not.toContain(SENTINEL_NONCE);
   });
 
+  test("sees no order id, payer id, nonce or wallet message while a PayPal payment completes (fake v6 SDK)", async ({
+    page,
+  }) => {
+    await routeFakePaypal(page);
+    await installHostileMerchant(page);
+    const sight = await watchHostSight(page);
+    const confirms = confirmBodies(page);
+    await startSession(page, {
+      scenario: "cards",
+      express: { wallets: { google_pay: "hide", apple_pay: "hide", paypal: "show" } },
+    });
+    await expect(page.locator("#express-events")).toContainText('"paypal"');
+
+    const { reads } = await attackFrames(page, {
+      sdk: SDK_ORIGIN,
+      wallet: `http://${WALLET_ORIGIN}`,
+    });
+    expect(reads["wallet.window"]).toBe("reachable");
+    for (const name of ["thirdWallet.document", "thirdWallet.fake", "wallet.document"]) {
+      expect(reads[name], name).toMatch(/^blocked/);
+    }
+
+    await clickPaypalButton(page);
+    await expect.poll(async () => (await paypalCalls(page)).length).toBe(1);
+    await expect.poll(async () => (await paypalCalls(page))[0]?.orderId).toBe(MOCK_ORDER_ID);
+    await approvePaypal(page);
+    await expect
+      .poll(async () => page.locator("#session-events").textContent())
+      .toContain('statuschange {"status":"succeeded"');
+
+    // The order id did reach the backend (so the sentinel is real), and only from the controller's own request.
+    expect(confirms.count()).toBe(1);
+    expect(JSON.stringify(confirms.bodies()[0])).toContain(MOCK_ORDER_ID);
+
+    const log = await observed(page);
+    const seen = await sight();
+    const merchantRealm = [
+      log.map((entry) => `${entry.kind} ${entry.text}`).join("\n"),
+      ...seen.received,
+      ...seen.sent,
+      ...seen.logs,
+      ...seen.urlTexts,
+      seen.pageText,
+      (await page.locator("#session-events").textContent()) ?? "",
+      (await page.locator("#express-events").textContent()) ?? "",
+      (await confirmResult(page).textContent()) ?? "",
+      await page.content(),
+    ].join("\n");
+    for (const value of [MOCK_ORDER_ID, ...Object.values(PAYPAL_SENTINEL)]) {
+      expect(merchantRealm, value).not.toContain(value);
+    }
+    expect(merchantRealm).not.toContain(WALLET_ORIGIN);
+
+    // Link C's messages (sheet, order, authorization) never cross a port the merchant realm holds.
+    const portTypes = log
+      .filter((entry) => entry.kind === "port.send" || entry.kind === "port.receive")
+      .map((entry) => (JSON.parse(entry.text) as { type?: string }).type ?? "");
+    const publicWalletTypes = new Set([
+      "wallet.ready",
+      "wallet.flow",
+      "wallet.click",
+      "wallet.cancel",
+      "wallet.approve",
+    ]);
+    expect(
+      portTypes.filter((type) => type.startsWith("wallet.") && !publicWalletTypes.has(type)),
+    ).toEqual([]);
+    expect(portTypes).toContain("wallet.flow");
+    expect(await attackerReceived(page)).toEqual([]);
+    expect(seen.otherRequests.join("\n")).not.toContain(SENTINEL_NONCE);
+  });
+
   test("sees no token, contact, nonce, merchant session or wallet message while an Apple Pay payment completes (fake ApplePaySession)", async ({
     page,
     browserName,
@@ -240,13 +320,19 @@ test.describe("a hostile merchant page", () => {
     expect(seen.otherRequests.join("\n")).not.toContain(SENTINEL_NONCE);
   });
 
-  for (const runtime of ["google-pay", "apple-pay"] as const) {
+  for (const runtime of ["google-pay", "apple-pay", "paypal"] as const) {
     test(`cannot make the ${runtime} wallet page run by framing it directly`, async ({ page }) => {
-      let payJsRequests = 0;
-      await page.route("https://pay.google.com/**", async (route) => {
-        payJsRequests += 1;
-        await route.abort();
-      });
+      let vendorRequests = 0;
+      for (const vendor of [
+        "https://pay.google.com/**",
+        "https://www.sandbox.paypal.com/**",
+        "https://www.paypal.com/**",
+      ]) {
+        await page.route(vendor, async (route) => {
+          vendorRequests += 1;
+          await route.abort();
+        });
+      }
       await installHostileMerchant(page);
       await page.goto(PLAYGROUND);
       // The merchant frames the wallet page itself, claiming the SDK origin as its host in the boot fragment.
@@ -305,9 +391,9 @@ test.describe("a hostile merchant page", () => {
             port2.postMessage(0);
           }),
       );
-      // Nothing was mounted, Google's script was never asked for, and the page said nothing to the merchant.
+      // Nothing was mounted, no vendor script was ever asked for, and the page said nothing to the merchant.
       expect(mounted).toBe(0);
-      expect(payJsRequests).toBe(0);
+      expect(vendorRequests).toBe(0);
       expect((await observed(page)).filter((entry) => entry.kind === "window.message")).toEqual([]);
       expect(await attackerReceived(page)).toEqual([]);
     });
@@ -329,7 +415,7 @@ test.describe("a hostile merchant page", () => {
 });
 
 /** The wallet page's URL as the dev server serves it. */
-function walletPageUrl(runtime: "google-pay" | "apple-pay" = "google-pay"): string {
+function walletPageUrl(runtime: "google-pay" | "apple-pay" | "paypal" = "google-pay"): string {
   const { version } = JSON.parse(
     readFileSync(new URL("../../../packages/js/package.json", import.meta.url), "utf8"),
   ) as { version: string };

@@ -6,7 +6,7 @@ import { expect, test as base } from "@playwright/test";
 /** Name of the page binding the init script reports through (exposed to every frame of the page). */
 const REPORT = "__opCspViolation";
 
-const FRAME_PAGE = /\/(element|form|payment|overlay|express|google-pay|apple-pay)\.html$/;
+const FRAME_PAGE = /\/(element|form|payment|overlay|express|google-pay|apple-pay|paypal)\.html$/;
 
 export const test = base.extend({
   page: async ({ page }, use) => {

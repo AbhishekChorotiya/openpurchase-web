@@ -85,6 +85,20 @@ export function confirmBodies(page: Page): {
   return { count: () => bodies.length, bodies: () => bodies };
 }
 
+/** Counts the E9 POSTs (`/payments/<id>/post_session_tokens`, the order a PayPal click needs) seen from the page and its frames. */
+export function orderRequests(page: Page): () => number {
+  let count = 0;
+  page.on("request", (request) => {
+    if (
+      request.method() === "POST" &&
+      /^\/payments\/[^/]+\/post_session_tokens$/.test(new URL(request.url()).pathname)
+    ) {
+      count += 1;
+    }
+  });
+  return () => count;
+}
+
 declare global {
   interface Window {
     /** What the host-page init script below saw leave through a message port, and arrive through a port or the window. */

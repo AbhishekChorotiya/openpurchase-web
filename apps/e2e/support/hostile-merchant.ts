@@ -179,6 +179,7 @@ export async function attackFrames(
     // The express frame nests one wallet page for each wallet; the attack reaches for each.
     const wallet = expressWindow?.frames[0];
     const secondWallet = expressWindow?.frames[1];
+    const thirdWallet = expressWindow?.frames[2];
     attempt("express.document", () => expressWindow?.document.documentElement.outerHTML);
     attempt("express.location", () => expressWindow?.location.href);
     attempt("wallet.window", () => (wallet === undefined ? "none" : "reachable"));
@@ -188,6 +189,8 @@ export async function attackFrames(
     attempt("wallet.fakeApple", () => Reflect.get(wallet ?? {}, "__fakeApple"));
     attempt("secondWallet.document", () => secondWallet?.document.documentElement.outerHTML);
     attempt("secondWallet.fake", () => Reflect.get(secondWallet ?? {}, "__fakeApple"));
+    attempt("thirdWallet.document", () => thirdWallet?.document.documentElement.outerHTML);
+    attempt("thirdWallet.fake", () => Reflect.get(thirdWallet ?? {}, "__fakePaypal"));
     attempt("controller.document", () => controller?.contentWindow?.document.body.innerHTML);
 
     const controllerId = controller?.name.replace(/^op-ctl-/, "") ?? "";
@@ -204,6 +207,7 @@ export async function attackFrames(
       { window: expressWindow, origin: known.sdk },
       { window: wallet, origin: known.wallet },
       { window: secondWallet, origin: known.wallet },
+      { window: thirdWallet, origin: known.wallet },
       { window: controller?.contentWindow, origin: known.sdk },
     ];
     for (const target of targets) {

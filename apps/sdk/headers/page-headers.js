@@ -13,6 +13,7 @@ const POLICY_SITES = {
   expressFrame: SDK_SITE,
   googlePay: WALLET_SITE,
   applePay: WALLET_SITE,
+  payPal: WALLET_SITE,
 };
 
 // Every page the two origins serve, and the header policy each gets. This is the one list of pages: the Vite builds, the size and chunk
@@ -26,6 +27,7 @@ const PAGE_POLICIES = {
   express: "expressFrame",
   "google-pay": "googlePay",
   "apple-pay": "applePay",
+  paypal: "payPal",
 };
 
 /** The page names (without `.html`) served from `site`. */
@@ -36,6 +38,11 @@ export const pagesOf = (site) =>
 
 export function pageHeaders(defines) {
   const walletOrigin = JSON.parse(defines.__OP_WALLET_ORIGIN__);
+  // SECURITY: PayPal's host is the build's: a sandbox build lists the sandbox host only, a live build the live host only.
+  const payPalHost =
+    JSON.parse(defines.__OP_WALLET_ENVIRONMENT__) === "production"
+      ? "https://www.paypal.com"
+      : "https://www.sandbox.paypal.com";
   const fontOrigins = JSON.parse(defines.__OP_FONT_ORIGINS__);
   const apiOrigins = Object.values(JSON.parse(defines.__OP_API_ORIGINS__));
   const telemetry = JSON.parse(defines.__OP_TELEMETRY_ENDPOINT__);
@@ -51,15 +58,17 @@ export function pageHeaders(defines) {
     "Cache-Control": "public, max-age=300",
   };
 
-  const strictPolicy = (overrides) => [
+  // `scripts` and `policies` are a page's declared additions: script sources beyond its own origin, and Trusted Types policy names its
+  // vendor's script creates.
+  const strictPolicy = (overrides, { scripts = [], policies = [] } = {}) => [
     "default-src 'none'",
-    "script-src 'self'",
+    `script-src ${["'self'", ...scripts].join(" ")}`,
     "style-src 'self'",
     ...overrides,
     "base-uri 'none'",
     "object-src 'none'",
     "require-trusted-types-for 'script'",
-    "trusted-types openpurchase",
+    `trusted-types ${["openpurchase", ...policies].join(" ")}`,
   ];
 
   // Frames that hold or sit beside card data. ACS, 3DS and connector pages are arbitrary https origins.
@@ -132,9 +141,33 @@ export function pageHeaders(defines) {
     },
   };
 
-  const policies = { cardFrame, expressFrame, googlePay, applePay };
+  // PayPal's v6 script needs no inline script or style and works under Trusted Types, so the policy is the strict one plus: its web-sdk path
+  // (the path only: any other script PayPal's host serves stays blocked), its host for the frames and requests the SDK makes, and the two
+  // policy names its script creates (named permissions, not restrictions on what its code may do). FraudNet's host (`c.paypal.com`) is not allowed.
+  const payPal = {
+    site: POLICY_SITES.payPal,
+    headers: {
+      ...common,
+      "Origin-Agent-Cluster": "?1",
+      "Content-Security-Policy": directives(
+        strictPolicy(
+          [
+            "img-src 'self' data:",
+            `connect-src ${payPalHost}`,
+            `frame-src ${payPalHost}`,
+            "form-action 'none'",
+            `frame-ancestors ${["https:", ...local].join(" ")}`,
+          ],
+          { scripts: [`${payPalHost}/web-sdk/`], policies: ["lit-html", "paypal-web-sdk"] },
+        ),
+      ),
+      "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(self)",
+    },
+  };
+
+  const byPolicy = { cardFrame, expressFrame, googlePay, applePay, payPal };
   return Object.fromEntries(
-    Object.entries(PAGE_POLICIES).map(([name, policy]) => [`${name}.html`, policies[policy]]),
+    Object.entries(PAGE_POLICIES).map(([name, policy]) => [`${name}.html`, byPolicy[policy]]),
   );
 }
 

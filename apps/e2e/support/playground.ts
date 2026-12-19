@@ -30,6 +30,7 @@ export type MockScenario =
   | "wallet-three-ds"
   | "wallet-shipping"
   | "wallet-surcharge"
+  | "wallet-tax"
   | "wallet-apple-validation-fails";
 
 export interface StartOptions {

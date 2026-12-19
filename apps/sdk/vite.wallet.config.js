@@ -1,4 +1,4 @@
-// Vite build for the wallet pages (the table's wallet-site pages: `google-pay.html`, `apple-pay.html`), served from the wallet origin and never from the SDK origin.
+// Vite build for the wallet pages (the table's wallet-site pages: `google-pay.html`, `apple-pay.html`, `paypal.html`), served from the wallet origin and never from the SDK origin.
 // A separate build and output folder: no controller, card, React or loader code exists to be pulled into a page, and a sync of
 // `dist/` cannot publish one.
 import { resolve } from "node:path";

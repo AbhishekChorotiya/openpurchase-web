@@ -14,6 +14,7 @@ export function fakeWallets(
     closeSheet: vi.fn(),
     authorize: vi.fn(),
     merchantSession: vi.fn(),
+    createOrder: vi.fn(),
     resume: vi.fn(),
     restart: vi.fn(),
     dispose: vi.fn(),

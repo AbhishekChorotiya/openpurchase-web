@@ -174,6 +174,7 @@ describe("check-chunks", () => {
         "clientSecret",
         "wallet.authorize",
         "wallet.click",
+        "wallet.order",
       ]) {
         const result = express({ "express-a.js": `x("${sentinel}")` });
         expect(result.status).toBe(1);
@@ -195,7 +196,7 @@ describe("check-chunks", () => {
 
     const wallet = (
       files,
-      pages = { "google-pay.html": Object.keys(files), "apple-pay.html": [] },
+      pages = { "google-pay.html": Object.keys(files), "apple-pay.html": [], "paypal.html": [] },
     ) => ({
       files,
       pages,
@@ -246,7 +247,12 @@ describe("check-chunks", () => {
         {},
         wallet(
           { "gp-a.js": "x()" },
-          { "google-pay.html": ["gp-a.js"], "apple-pay.html": [], "element.html": ["gp-a.js"] },
+          {
+            "google-pay.html": ["gp-a.js"],
+            "apple-pay.html": [],
+            "paypal.html": [],
+            "element.html": ["gp-a.js"],
+          },
         ),
       );
       expect(apart.result.status).toBe(1);
@@ -255,21 +261,39 @@ describe("check-chunks", () => {
       expect(missing.result.status).toBe(1);
       expect(missing.result.stderr).toContain("missing google-pay.html");
       expect(missing.result.stderr).toContain("missing apple-pay.html");
+      expect(missing.result.stderr).toContain("missing paypal.html");
     });
 
     it("keeps each vendor's code off the other vendor's wallet page and off the SDK origin", () => {
-      const both = (google, apple) =>
+      const both = (google, apple, paypal = "x()") =>
         runBoth(
           { "other-a.js": "x()" },
           ["other-a.js"],
           {},
           {},
           wallet(
-            { "gp-a.js": google, "ap-a.js": apple },
-            { "google-pay.html": ["gp-a.js"], "apple-pay.html": ["ap-a.js"] },
+            { "gp-a.js": google, "ap-a.js": apple, "pp-a.js": paypal },
+            {
+              "google-pay.html": ["gp-a.js"],
+              "apple-pay.html": ["ap-a.js"],
+              "paypal.html": ["pp-a.js"],
+            },
           ),
         ).result;
-      expect(both('x("pay.google.com")', 'x("ApplePaySession")').status).toBe(0);
+      expect(
+        both('x("pay.google.com")', 'x("ApplePaySession")', 'x("paypal-button","paypal.com")')
+          .status,
+      ).toBe(0);
+      const onGoogle = both('x("paypal-button")', "x()");
+      expect(onGoogle.status).toBe(1);
+      expect(onGoogle.stderr).toContain("google-pay.html gp-a.js: paypal-button");
+      const onApple = both("x()", 'x("createPayPalOneTimePaymentSession")');
+      expect(onApple.status).toBe(1);
+      expect(onApple.stderr).toContain("apple-pay.html ap-a.js: createPayPalOneTimePaymentSession");
+      const paypal = both("x()", "x()", 'x("pay.google.com","ApplePaySession")');
+      expect(paypal.status).toBe(1);
+      expect(paypal.stderr).toContain("paypal.html pp-a.js: pay.google.com");
+      expect(paypal.stderr).toContain("paypal.html pp-a.js: ApplePaySession");
       const apple = both('x("ApplePaySession")', "x()");
       expect(apple.status).toBe(1);
       expect(apple.stderr).toContain("google-pay.html gp-a.js: ApplePaySession");
