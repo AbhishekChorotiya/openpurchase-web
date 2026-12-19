@@ -22,8 +22,8 @@ export async function startWalletPage<Controller>(
   mount: (input: VendorMount<Controller>) => unknown,
 ): Promise<boolean> {
   // SECURITY: the parent must be the SDK origin this build serves, not whatever the fragment says: a page that frames this one directly
-  // (a merchant, with its own fragment) fails here, and `acceptHostLink` pins the real parent to `hostOrigin`. Where the browser
-  // reports `ancestorOrigins` it also checks the embedder; elsewhere the exact `targetOrigin` of the hello does.
+  // (a merchant, with its own fragment) fails here, and `acceptHostLink` pins the real parent to `hostOrigin`
+  // (the embedder check on `ancestorOrigins`, which the express frame's strict-origin policy keeps real in Firefox, and the hello's exact `targetOrigin`).
   if (boot.hostOrigin !== __OP_SDK_ORIGIN__) return false;
   // Registered before the host link says hello, so link C can never arrive before its listener.
   let isLinked = false;

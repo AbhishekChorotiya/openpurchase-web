@@ -1,14 +1,16 @@
 // Tests for elements.create('address'): coexistence with the card elements, validation, boot versus wire options, relayed events.
+import { IntegrationError } from "@openpurchase/core/public";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createControllerLink, createHostLink } from "../../shared/host-link/links.js";
 import { createFormHostLink } from "../../shared/protocol/form-links.js";
 import type * as ElementFrameModule from "../frames/create-element-frame.js";
 import type { CreateElementFrame } from "../frames/create-element-frame.js";
+import { createField } from "./create-field.fixtures.js";
 import { createPresentationStore } from "../presentation/presentation-store.js";
 import { createElements } from "./elements.js";
 import { noWallets } from "./no-wallets.fixtures.js";
-import { errorMatching, wrongly } from "../../shared/matchers.fixtures.js";
+import { callUntyped, expectIntegrationError, thrownBy } from "../../shared/matchers.fixtures.js";
 
 vi.mock("../frames/create-element-frame.js", async (importOriginal) => ({
   ...(await importOriginal<typeof ElementFrameModule>()),
@@ -94,8 +96,6 @@ function setup() {
 }
 
 const billing = { mode: "billing" } as const;
-const conflict = errorMatching({ code: "element_conflict" });
-const invalid = errorMatching({ code: "invalid_option" });
 
 describe("address element conflicts", () => {
   it("lives beside the combined card, the split fields and a saved security code, in both orders", () => {
@@ -110,7 +110,7 @@ describe("address element conflicts", () => {
     const split = setup();
     split.elements.create("address", billing);
     for (const type of ["cardNumber", "cardExpiry", "cardCvc", "cardholderName"] as const) {
-      expect(() => split.elements.create(wrongly(type))).not.toThrow();
+      expect(() => createField(split.elements, type)).not.toThrow();
     }
 
     const saved = setup();
@@ -121,7 +121,7 @@ describe("address element conflicts", () => {
   it("allows one address element, and destroying it frees the slot", () => {
     const { elements } = setup();
     const first = elements.create("address", billing);
-    expect(() => elements.create("address", billing)).toThrow(conflict);
+    expectIntegrationError(() => elements.create("address", billing), "element_conflict");
     first.destroy();
     expect(() => elements.create("address", billing)).not.toThrow();
   });
@@ -130,7 +130,7 @@ describe("address element conflicts", () => {
     const { elements } = setup();
     elements.create("address", billing);
     elements.create("cardNumber");
-    expect(() => elements.create("card")).toThrow(conflict);
+    expectIntegrationError(() => elements.create("card"), "element_conflict");
   });
 });
 
@@ -149,21 +149,18 @@ describe("elements.create('address', options)", () => {
         defaultValues: Object.fromEntries([...Array(33).keys()].map((i) => [`f${i}`, SENTINEL])),
       },
     ]) {
-      let thrown: unknown;
-      try {
-        elements.create("address", wrongly(options));
-      } catch (error) {
-        thrown = error;
-      }
-      expect(thrown).toEqual(invalid);
+      const thrown = thrownBy(() => callUntyped(elements, "create", "address", options));
+      expect(thrown).toBeInstanceOf(IntegrationError);
+      expect(thrown).toMatchObject({ code: "invalid_option" });
       expect(String(thrown)).not.toContain(SENTINEL);
     }
   });
 
   it("refuses card options on an address element", () => {
     const { elements } = setup();
-    expect(() => elements.create("address", wrongly({ ...billing, brand: "visa" }))).toThrow(
-      invalid,
+    expectIntegrationError(
+      () => callUntyped(elements, "create", "address", { ...billing, brand: "visa" }),
+      "invalid_option",
     );
   });
 });
@@ -265,9 +262,9 @@ describe("address element frame", () => {
       ]);
     });
     for (const patch of [{ mode: "billing" }, { placeholder: "x" }, { defaultValues: { a: 1 } }]) {
-      expect(() => {
-        element.update(wrongly(patch));
-      }).toThrow(invalid);
+      expectIntegrationError(() => {
+        callUntyped(element, "update", patch);
+      }, "invalid_option");
     }
   });
 

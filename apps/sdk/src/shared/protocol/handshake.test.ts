@@ -14,7 +14,7 @@ import {
   postWalletLink,
   watchFrameReload,
 } from "./handshake.js";
-import { stringMatching, wrongly } from "../matchers.fixtures.js";
+import { stringMatching } from "../matchers.fixtures.js";
 
 const sdkOrigin = "https://sdk.example";
 const elementId = `el_${"a".repeat(16)}`;
@@ -66,7 +66,11 @@ function asEvent(event: {
   data?: unknown;
   ports?: readonly MessagePort[];
 }): MessageEvent {
-  return wrongly({ source: null, ports: [], ...event });
+  // jsdom's MessageEvent takes only a real Window or port as `source`, and the tests also send other values.
+  const message = new MessageEvent("message", { origin: event.origin, data: event.data });
+  Object.defineProperty(message, "source", { value: event.source ?? null });
+  Object.defineProperty(message, "ports", { value: event.ports ?? [] });
+  return message;
 }
 
 function createFakeFrame() {

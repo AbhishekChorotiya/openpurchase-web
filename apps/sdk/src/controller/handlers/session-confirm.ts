@@ -3,7 +3,12 @@
 // element's selection, the card elements (a new card), or nothing mounted (the engine refuses).
 import { toOpError } from "@openpurchase/core/api";
 import { findMethodRow } from "@openpurchase/core/api";
-import { markSensitive, revealSensitive, type Sensitive } from "@openpurchase/core/lib";
+import {
+  markSensitive,
+  revealSensitive,
+  type Sensitive,
+  toSecureFieldRef,
+} from "@openpurchase/core/lib";
 import {
   type ConfirmResult,
   IntegrationError,
@@ -12,7 +17,6 @@ import {
 } from "@openpurchase/core/public";
 import { type ConfirmOptions, type SessionEngine } from "@openpurchase/core/session";
 import { type FormError } from "@openpurchase/core/forms";
-import { toSecureFieldRef } from "@openpurchase/core/ports";
 import { type Logger, safe } from "@openpurchase/core/telemetry";
 
 import type { SelectionKey } from "../../shared/protocol/messages/controller-payment.js";

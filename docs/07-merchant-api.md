@@ -439,6 +439,7 @@ type ConfirmResult =
 ```
 
 - `unknown` (`payment_outcome_unknown`): the confirm response was lost and retrieving the payment failed too, so the payment may have gone through. Do not let the customer pay again until your server has checked the payment.
+- Refusal order: the session's own answer comes first. A destroyed session throws `session_destroyed`, an expired one resolves `expired` and a completed one returns its result again, even while an express wallet sheet is open; only a ready session with a sheet, a hold, a refresh or another confirm in the way throws `flow_in_progress`.
 - If the SDK navigates the page (a redirect method, or `redirect: 'always'`), the promise **never settles**: the page unloads. This is documented, and the merchant handles the outcome on `returnUrl` with `op.retrievePayment`.
 - `requires_customer_action` as a final result only happens for display-type actions that the customer completes later (voucher, bank transfer details), after the view is dismissed or handed to the merchant (`nextActionUi: 'merchant'`). See [11 §7](./11-payment-flow-and-next-actions.md#7-result-mapping).
 

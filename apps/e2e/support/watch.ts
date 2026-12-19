@@ -1,6 +1,8 @@
 // Page-level watchers shared by the example specs.
 import { type Page, type Request } from "@playwright/test";
 
+import { WALLET_ORIGIN } from "./fake-google-pay.js";
+
 declare global {
   interface Window {
     /** CSP violations the init script below records in the page. */
@@ -119,6 +121,11 @@ export interface HostSight {
   readonly urlTexts: string[];
   /** Console output of the page and its frames, and uncaught page errors. */
   readonly logs: string[];
+  /**
+   * `logs` without the messages the browser itself raised inside the wallet page's document (Firefox warns about layout there, naming
+   * the page's URL). A script on the merchant page cannot read those, so they are not part of what the merchant realm saw.
+   */
+  readonly realmLogs: string[];
   /** The page's own text and form values, frames excluded. */
   readonly pageText: string;
   /** Requests other than the confirm POST: URL and body. */
@@ -146,6 +153,7 @@ function urlViews(url: string): string[] {
 export async function watchHostSight(page: Page): Promise<() => Promise<HostSight>> {
   const otherRequests: string[] = [];
   const logs: string[] = [];
+  const realmLogs: string[] = [];
   page.on("request", (request) => {
     if (!/^\/payments\/[^/]+\/confirm$/.test(new URL(request.url()).pathname)) {
       otherRequests.push(`${request.url()} ${request.postData() ?? ""}`);
@@ -153,9 +161,11 @@ export async function watchHostSight(page: Page): Promise<() => Promise<HostSigh
   });
   page.on("console", (message) => {
     logs.push(message.text());
+    if (!message.location().url.startsWith(`${WALLET_ORIGIN}/`)) realmLogs.push(message.text());
   });
   page.on("pageerror", (error) => {
     logs.push(error.message);
+    realmLogs.push(error.message);
   });
   await page.addInitScript(() => {
     // The SDK frames run this script too; only the merchant page is of interest.
@@ -225,6 +235,7 @@ export async function watchHostSight(page: Page): Promise<() => Promise<HostSigh
       received: seen.received,
       urlTexts: seen.urls.flatMap(urlViews),
       logs,
+      realmLogs,
       pageText: seen.pageText,
       otherRequests: seen.otherRequests,
     };

@@ -9,7 +9,7 @@ import { createWalletPageHostLink } from "../../shared/protocol/host-wallet-link
 import type { CreateElementFrame, ElementFrame } from "../frames/create-element-frame.js";
 import { createPresentationStore } from "../presentation/presentation-store.js";
 import { createExpressElement } from "./express-element.js";
-import { errorMatching, wrongly } from "../../shared/matchers.fixtures.js";
+import { callUntyped, expectIntegrationError } from "../../shared/matchers.fixtures.js";
 
 const cleanups: (() => void)[] = [];
 afterEach(() => {
@@ -251,9 +251,9 @@ describe("createExpressElement", () => {
       { frameId: expects[0]?.frameId, collect: { shippingAddress: true } },
       { frameId: expects[0]?.frameId, collect: {} },
     ]);
-    expect(() => {
-      element.update(wrongly({ confirmation: "auto" }));
-    }).toThrow(errorMatching({ code: "invalid_option" }));
+    expectIntegrationError(() => {
+      callUntyped(element, "update", { confirmation: "auto" });
+    }, "invalid_option");
   });
 
   it("emits click, cancel and approve for its own frame only, and confirm() resumes exactly its hold", async () => {
@@ -372,30 +372,32 @@ describe("createExpressElement", () => {
 
   it("throws for a missing target, an invalid update, an unknown event and use after destroy", () => {
     const { element, target, destroyed } = setup();
-    const code = (value: string) => errorMatching({ code: value });
-    expect(() => {
+    expectIntegrationError(() => {
       element.mount("#missing");
-    }).toThrow(code("mount_target_not_found"));
-    expect(() => {
+    }, "mount_target_not_found");
+    expectIntegrationError(() => {
       element.update({ buttons: { height: 99 } });
-    }).toThrow(code("invalid_option"));
-    expect(() => {
-      element.update(wrongly({ nope: 1 }));
-    }).toThrow(code("invalid_option"));
-    expect(() => {
-      element.update(wrongly(null));
-    }).toThrow(code("invalid_option"));
-    expect(() => {
-      element.update(wrongly([]));
-    }).toThrow(code("invalid_option"));
-    expect(() => element.on(wrongly("change"), () => undefined)).toThrow(code("invalid_option"));
+    }, "invalid_option");
+    expectIntegrationError(() => {
+      callUntyped(element, "update", { nope: 1 });
+    }, "invalid_option");
+    expectIntegrationError(() => {
+      callUntyped(element, "update", null);
+    }, "invalid_option");
+    expectIntegrationError(() => {
+      callUntyped(element, "update", []);
+    }, "invalid_option");
+    expectIntegrationError(
+      () => callUntyped(element, "on", "change", () => undefined),
+      "invalid_option",
+    );
     element.destroy();
     expect(destroyed).toHaveBeenCalledOnce();
-    expect(() => {
+    expectIntegrationError(() => {
       element.mount(target);
-    }).toThrow(code("element_destroyed"));
-    expect(() => {
+    }, "element_destroyed");
+    expectIntegrationError(() => {
       element.update({});
-    }).toThrow(code("element_destroyed"));
+    }, "element_destroyed");
   });
 });

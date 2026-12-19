@@ -99,7 +99,7 @@ describe("startExpress", () => {
       "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox",
     );
     expect(iframe?.getAttribute("allow")).toBe("payment");
-    expect(iframe?.referrerPolicy).toBe("no-referrer");
+    expect(iframe?.referrerPolicy).toBe("strict-origin");
     expect(iframe?.title).toBe("Express checkout");
     const walletBoot = parseBootParams(url.hash);
     expect(walletBoot).toMatchObject({

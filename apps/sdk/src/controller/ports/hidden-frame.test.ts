@@ -4,7 +4,8 @@ import type { ClockPort } from "@openpurchase/core/ports";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createNextActionHost } from "./next-action-host.js";
-import { anything, objectMatching, wrongly } from "../../shared/matchers.fixtures.js";
+import { keepIframeWindows } from "../../shared/iframe-window.fixtures.js";
+import { anything, objectMatching } from "../../shared/matchers.fixtures.js";
 
 const SDK_ORIGIN = "https://sdk.example";
 const METHOD_URL = "https://acs.example/method";
@@ -53,19 +54,8 @@ function post(data: unknown, from: unknown, origin: string): void {
   window.dispatchEvent(event);
 }
 
-// jsdom swaps an iframe's window when navigated; browsers keep one WindowProxy, so fake that.
-const windows = new WeakMap<HTMLIFrameElement, { location?: { href: string } }>();
+const iframeWindows = keepIframeWindows();
 beforeEach(() => {
-  vi.spyOn(HTMLIFrameElement.prototype, "contentWindow", "get").mockImplementation(function (
-    this: HTMLIFrameElement,
-  ) {
-    let win = windows.get(this);
-    if (!win) {
-      win = {};
-      windows.set(this, win);
-    }
-    return wrongly(win);
-  });
   vi.spyOn(HTMLFormElement.prototype, "submit").mockImplementation(() => undefined);
 });
 afterEach(() => {
@@ -157,20 +147,13 @@ describe("runThreeDsMethod", () => {
     const { host } = setup();
     const outcome = host.runThreeDsMethod(method("load"), { timeoutMs: 10_000, signal: signal() });
     const iframe = frame();
-    // Reading `contentWindow` creates the fake window.
-    const created = iframe?.contentWindow;
-    const win = iframe && created ? windows.get(iframe) : undefined;
-    if (!win) throw new Error("the iframe has no window");
-    win.location = { href: "about:blank" };
-    iframe?.dispatchEvent(new Event("load"));
+    if (!iframe) throw new Error("no iframe");
+    expect(iframe.contentWindow?.location.href).toBe("about:blank");
+    iframe.dispatchEvent(new Event("load"));
     expect(frame()).not.toBeNull();
     // A cross-origin window refuses the read.
-    Object.defineProperty(win, "location", {
-      get: () => {
-        throw new DOMException("blocked", "SecurityError");
-      },
-    });
-    iframe?.dispatchEvent(new Event("load"));
+    iframeWindows.refuseLocation(iframe);
+    iframe.dispatchEvent(new Event("load"));
     await expect(outcome).resolves.toEqual({ kind: "completed" });
     expect(frame()).toBeNull();
     expect(form()).toBeNull();

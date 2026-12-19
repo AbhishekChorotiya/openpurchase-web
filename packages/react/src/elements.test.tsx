@@ -10,7 +10,6 @@ import { CardExpiry } from "./card-expiry.js";
 import { CardNumber } from "./card-number.js";
 import { CardholderName } from "./cardholder-name.js";
 import { OpProvider } from "./op-provider.js";
-import { wrongly } from "./matchers.fixtures.js";
 import { PaymentSessionProvider } from "./payment-session-provider.js";
 import { createFakeOp, type FakeOp } from "./fake-op.fixtures.js";
 import { flush } from "./wait.fixtures.js";
@@ -23,7 +22,7 @@ interface Props {
   };
   readonly onReady?: () => void;
   readonly onChange?: (event: CardFieldChangeEvent) => void;
-  readonly ref?: React.Ref<never>;
+  readonly ref?: React.Ref<FrameElement<CardFieldChangeEvent>>;
   readonly className?: string;
   readonly fallbackHeight?: number;
 }
@@ -219,7 +218,7 @@ describe.each(cases)("$name", ({ renderElement, type }) => {
   it("assigns the element to an object ref and clears it on unmount; destroys after unsubscribing", async () => {
     const fake = createFakeOp();
     const ref = createRef<FrameElement<CardFieldChangeEvent>>();
-    const { unmount } = render(<Tree fake={fake}>{renderElement({ ref: wrongly(ref) })}</Tree>);
+    const { unmount } = render(<Tree fake={fake}>{renderElement({ ref })}</Tree>);
     await flush();
     const element = fake.sessions[0]?.created[0];
     expect(ref.current).toBe(element?.handle);
@@ -235,9 +234,9 @@ describe.each(cases)("$name", ({ renderElement, type }) => {
     const { unmount } = render(
       <Tree fake={fake}>
         {renderElement({
-          ref: wrongly((value: unknown) => {
+          ref: (value) => {
             calls.push(value);
-          }),
+          },
         })}
       </Tree>,
     );

@@ -10,7 +10,6 @@ import { enrichProjection } from "./enrich.js";
 import { createProjectionStore } from "./projection-store.js";
 import { COUNTRY, field, FIRST, LAST, LINE1, reply, STATE } from "./projection.fixtures.js";
 import type { ProjectReply, ProjectRequest } from "./types.js";
-import { wrongly } from "../matchers.fixtures.js";
 
 afterEach(cleanup);
 
@@ -158,7 +157,9 @@ describe("AddressForm country change", () => {
     await waitFor(() => {
       expect(requests).toHaveLength(2);
     });
-    expect(revealSensitive(requests[1]?.payload.country ?? wrongly(""))).toBe("US");
+    const country = requests[1]?.payload.country;
+    if (!country) throw new Error("no second request");
+    expect(revealSensitive(country)).toBe("US");
     type("First name", "Ada");
     await answer(1, reply([FIRST, COUNTRY, STATE], {}, { country: "US" }));
     expect(screen.getByLabelText("State").tagName).toBe("SELECT");

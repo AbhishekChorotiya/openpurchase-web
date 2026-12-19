@@ -9,7 +9,7 @@ import type { RpcMessages } from "./messages/rpc-specs.js";
 import { createRpcChannel, type RejectedMessage, RpcError } from "./rpc-channel.js";
 import { reviveError } from "./rpc-errors.js";
 import { createServingChannel } from "./rpc-handler.js";
-import { errorMatching, wrongly } from "../matchers.fixtures.js";
+import { callUntyped } from "../matchers.fixtures.js";
 
 // What a raw peer reads from a request it receives.
 const sentSchema = z.object({ id: z.number(), type: z.string() });
@@ -222,9 +222,9 @@ describe("createRpcChannel", () => {
   it("rejects a schema-invalid request and reports it on the responder", async () => {
     const { caller, responder, responderRejections } = createPair();
     responder.handle("math.add", ({ a, b }) => ({ sum: a + b }));
-    const rejection = await caller
-      .request("math.add", wrongly({ a: "nope" }))
-      .catch((e: unknown) => e);
+    const rejection = await Promise.resolve(
+      callUntyped(caller, "request", "math.add", { a: "nope" }),
+    ).catch((e: unknown) => e);
     expect(rejection).toBeInstanceOf(RpcError);
     expect(rejection).toMatchObject({ code: "invalid_request" });
     expect(responderRejections).toContainEqual({
@@ -392,9 +392,11 @@ describe("createRpcChannel", () => {
     const handler = vi.fn(() => ({ sum: 0 }));
     responder.handle("math.add", handler);
     const started = Date.now();
-    await expect(caller.request("math.add", { a: 1, b: 2 }, { timeoutMs: 60_000 })).rejects.toThrow(
-      errorMatching({ code: "too_large" }),
-    );
+    const rejection = await caller
+      .request("math.add", { a: 1, b: 2 }, { timeoutMs: 60_000 })
+      .catch((e: unknown) => e);
+    expect(rejection).toBeInstanceOf(RpcError);
+    expect(rejection).toMatchObject({ code: "too_large" });
     expect(Date.now() - started).toBeLessThan(1000);
     expect(handler).not.toHaveBeenCalled();
     expect(responderRejections).toEqual([

@@ -6,11 +6,13 @@ import { createElementHostLink } from "../../shared/protocol/element-links.js";
 import { createControllerLink, createHostLink } from "../../shared/host-link/links.js";
 import type * as ElementFrameModule from "../frames/create-element-frame.js";
 import type { CreateElementFrame } from "../frames/create-element-frame.js";
+import { createField } from "./create-field.fixtures.js";
 import { createPresentationStore } from "../presentation/presentation-store.js";
 import { createElements } from "./elements.js";
 import { noWallets } from "./no-wallets.fixtures.js";
 import type { WalletsExtension } from "./wallets-extension.js";
-import { errorMatching, wrongly } from "../../shared/matchers.fixtures.js";
+import { callUntyped, expectIntegrationError } from "../../shared/matchers.fixtures.js";
+import { fakeExpressElement } from "./fake-express-element.fixtures.js";
 
 vi.mock("../frames/create-element-frame.js", async (importOriginal) => ({
   ...(await importOriginal<typeof ElementFrameModule>()),
@@ -137,7 +139,7 @@ describe("createElements", () => {
   it("throws element_conflict for a second card element, until the first is destroyed", () => {
     const { elements } = setup();
     const first = elements.create("card");
-    expect(() => elements.create("card")).toThrow(errorMatching({ code: "element_conflict" }));
+    expectIntegrationError(() => elements.create("card"), "element_conflict");
     first.destroy();
     expect(() => elements.create("card")).not.toThrow();
   });
@@ -145,13 +147,13 @@ describe("createElements", () => {
   it("throws mount_target_not_found for a missing target and element_destroyed after destroy", () => {
     const { elements } = setup();
     const card = elements.create("card");
-    expect(() => {
+    expectIntegrationError(() => {
       card.mount("#missing");
-    }).toThrow(errorMatching({ code: "mount_target_not_found" }));
+    }, "mount_target_not_found");
     card.destroy();
-    expect(() => {
+    expectIntegrationError(() => {
       card.mount("#card");
-    }).toThrow(errorMatching({ code: "element_destroyed" }));
+    }, "element_destroyed");
   });
 
   it("relays ready, change and resize from the element frame", async () => {
@@ -241,15 +243,15 @@ describe("elements.create(type, options)", () => {
   it("rejects an unknown type and options that are not valid", () => {
     const { elements } = setup();
     for (const call of [
-      () => elements.create(wrongly("iban")),
-      () => elements.create("cardExpiry", wrongly({ showBrandIcon: true })),
-      () => elements.create("cardCvc", wrongly({ showBrandIcon: true })),
-      () => elements.create("cardNumber", wrongly({ placeholder: 5 })),
-      () => elements.create("cardCvc", wrongly({ brand: "bitcoin" })),
-      () => elements.create("cardNumber", wrongly({ brand: "visa" })),
-      () => elements.create("card", wrongly({ brand: "visa" })),
+      () => callUntyped(elements, "create", "iban"),
+      () => callUntyped(elements, "create", "cardExpiry", { showBrandIcon: true }),
+      () => callUntyped(elements, "create", "cardCvc", { showBrandIcon: true }),
+      () => callUntyped(elements, "create", "cardNumber", { placeholder: 5 }),
+      () => callUntyped(elements, "create", "cardCvc", { brand: "bitcoin" }),
+      () => callUntyped(elements, "create", "cardNumber", { brand: "visa" }),
+      () => callUntyped(elements, "create", "card", { brand: "visa" }),
     ]) {
-      expect(call).toThrow(errorMatching({ code: "invalid_option" }));
+      expectIntegrationError(call, "invalid_option");
     }
   });
 
@@ -275,13 +277,11 @@ describe("elements.create(type, options)", () => {
 });
 
 describe("element conflicts", () => {
-  const conflict = errorMatching({ code: "element_conflict" });
-
   it("allows one of each split field and then rejects a second of the same type", () => {
     const { elements } = setup();
     for (const type of ["cardNumber", "cardExpiry", "cardCvc", "cardholderName"] as const) {
-      expect(() => elements.create(wrongly(type))).not.toThrow();
-      expect(() => elements.create(wrongly(type))).toThrow(conflict);
+      expect(() => createField(elements, type)).not.toThrow();
+      expectIntegrationError(() => createField(elements, type), "element_conflict");
     }
   });
 
@@ -289,19 +289,19 @@ describe("element conflicts", () => {
     const first = setup();
     first.elements.create("card");
     for (const type of ["cardNumber", "cardExpiry", "cardCvc", "cardholderName"] as const) {
-      expect(() => first.elements.create(wrongly(type))).toThrow(conflict);
+      expectIntegrationError(() => createField(first.elements, type), "element_conflict");
     }
     const second = setup();
     second.elements.create("cardExpiry");
-    expect(() => second.elements.create("card")).toThrow(conflict);
+    expectIntegrationError(() => second.elements.create("card"), "element_conflict");
   });
 
   it("lets one branded cardCvc sit beside the new-card set, but not two", () => {
     const { elements } = setup();
     elements.create("card");
     const saved = elements.create("cardCvc", { brand: "visa" });
-    expect(() => elements.create("cardCvc", { brand: "amex" })).toThrow(conflict);
-    expect(() => elements.create("cardCvc")).toThrow(conflict);
+    expectIntegrationError(() => elements.create("cardCvc", { brand: "amex" }), "element_conflict");
+    expectIntegrationError(() => elements.create("cardCvc"), "element_conflict");
     saved.destroy();
     expect(() => elements.create("cardCvc", { brand: "amex" })).not.toThrow();
   });
@@ -333,7 +333,7 @@ describe("auto-advance and focus requests", () => {
   ) {
     const setUp = setup();
     types.forEach((type, index) => {
-      setUp.elements.create(wrongly(type), options[type]).mount(`#f${index}`);
+      createField(setUp.elements, type, options[type]).mount(`#f${index}`);
     });
     await vi.waitFor(() => {
       expect(setUp.frames).toHaveLength(types.length);
@@ -483,9 +483,9 @@ describe("auto-advance and focus requests", () => {
 
     it("rejects malformed options with invalid_option", () => {
       const { elements } = setup();
-      expect(() => {
-        elements.update(wrongly({ nope: 1 }));
-      }).toThrow(errorMatching({ code: "invalid_option" }));
+      expectIntegrationError(() => {
+        callUntyped(elements, "update", { nope: 1 });
+      }, "invalid_option");
     });
   });
 });
@@ -498,7 +498,7 @@ describe("element update, focus, blur and clear", () => {
       focus(): void;
       blur(): void;
       clear(): void;
-    } = setUp.elements.create(wrongly(type), options);
+    } = createField(setUp.elements, type, options);
     element.mount("#f");
     await vi.waitFor(() => {
       expect(setUp.frames[0]?.presented).toHaveLength(1);
@@ -539,14 +539,14 @@ describe("element update, focus, blur and clear", () => {
       { brand: undefined },
       "text",
     ]) {
-      expect(() => {
-        element.update(wrongly(bad));
-      }).toThrow(errorMatching({ code: "invalid_option" }));
+      expectIntegrationError(() => {
+        callUntyped(element, "update", bad);
+      }, "invalid_option");
     }
     const expiry = setup().elements.create("cardExpiry");
-    expect(() => {
-      expiry.update(wrongly({ showBrandIcon: true }));
-    }).toThrow(errorMatching({ code: "invalid_option" }));
+    expectIntegrationError(() => {
+      callUntyped(expiry, "update", { showBrandIcon: true });
+    }, "invalid_option");
     await settle();
     expect(frames[0]?.messages).toEqual([]);
   });
@@ -554,9 +554,9 @@ describe("element update, focus, blur and clear", () => {
   it("throws element_destroyed after destroy, and focus, blur and clear are then no-ops", async () => {
     const { element, frames } = await mounted();
     element.destroy();
-    expect(() => {
+    expectIntegrationError(() => {
       element.update({ disabled: true });
-    }).toThrow(errorMatching({ code: "element_destroyed" }));
+    }, "element_destroyed");
     element.focus();
     element.blur();
     element.clear();
@@ -637,9 +637,9 @@ describe("element update, focus, blur and clear", () => {
 
   it("update({ disabled: true }) blurs the iframe element, and update rejects an array", async () => {
     const { element, frames } = await mounted();
-    expect(() => {
-      element.update(wrongly([["disabled", true]]));
-    }).toThrow(errorMatching({ code: "invalid_option" }));
+    expectIntegrationError(() => {
+      callUntyped(element, "update", [["disabled", true]]);
+    }, "invalid_option");
     element.update({ disabled: true });
     expect(frames[0]?.blurred).toBe(1);
   });
@@ -658,12 +658,8 @@ describe("element update, focus, blur and clear", () => {
     await vi.waitFor(() => {
       expect(listener).toHaveBeenCalledTimes(3);
     });
-    expect(() => element.on("ready", wrongly("x"))).toThrow(
-      errorMatching({ code: "invalid_option" }),
-    );
-    expect(() => element.on("change", wrongly(undefined))).toThrow(
-      errorMatching({ code: "invalid_option" }),
-    );
+    expectIntegrationError(() => callUntyped(element, "on", "ready", "x"), "invalid_option");
+    expectIntegrationError(() => callUntyped(element, "on", "change", undefined), "invalid_option");
   });
 
   it("blur takes focus off the iframe element and tells the frame; clear tells the frame", async () => {
@@ -709,19 +705,15 @@ describe("the express checkout element's slot", () => {
     const created: { options: unknown; destroy: ReturnType<typeof vi.fn> }[] = [];
     const wallets: WalletsExtension = {
       createExpress: (deps, options) => {
-        const element = {
-          options,
-          destroy: vi.fn(() => {
-            deps.onDestroyed();
-          }),
-        };
-        created.push(element);
-        return wrongly(element);
+        const destroy = vi.fn(() => {
+          deps.onDestroyed();
+        });
+        created.push({ options, destroy });
+        return fakeExpressElement({ destroy });
       },
     };
     return { ...setup(undefined, wallets), created };
   }
-  const conflict = errorMatching({ code: "element_conflict" });
 
   it("is created through the wallet extension with the merchant's options", () => {
     const { elements, created } = withStub();
@@ -732,7 +724,7 @@ describe("the express checkout element's slot", () => {
   it("is allowed once per session, and again after destroy()", () => {
     const { elements } = withStub();
     const first = elements.create("expressCheckout");
-    expect(() => elements.create("expressCheckout")).toThrow(conflict);
+    expectIntegrationError(() => elements.create("expressCheckout"), "element_conflict");
     first.destroy();
     expect(() => elements.create("expressCheckout")).not.toThrow();
   });
@@ -746,7 +738,7 @@ describe("the express checkout element's slot", () => {
     expect(() => withPayment.elements.create("payment")).not.toThrow();
     expect(() => withPayment.elements.create("address", { mode: "billing" })).not.toThrow();
     // The card set is still one set: the express element is not part of it.
-    expect(() => withPayment.elements.create("card")).toThrow(conflict);
+    expectIntegrationError(() => withPayment.elements.create("card"), "element_conflict");
   });
 
   it("is destroyed with the session's elements", () => {

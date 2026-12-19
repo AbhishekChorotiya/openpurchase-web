@@ -4,13 +4,12 @@ import { describe, expect, it } from "vitest";
 import type * as z from "zod/mini";
 
 import { controllerToHost, hostToController } from "./messages.js";
-import { wrongly } from "../matchers.fixtures.js";
 
 const confirm = hostToController.requests["session.confirm"];
 const expectFrame = hostToController.requests["frame.expect"];
 
 const ovId = `ov_${"a".repeat(16)}`;
-const payment = { id: "pay_1", status: "succeeded", amount: 100, kind: "payment" };
+const payment = { id: "pay_1", status: "succeeded", amount: 100, kind: "payment" } as const;
 
 describe("frame.expect", () => {
   const frameId = `el_${"a".repeat(16)}`;
@@ -254,7 +253,7 @@ describe("payment.retrieve", () => {
 describe("host links never carry Sensitive", () => {
   it("keeps every host message payload sendable", () => {
     type ConfirmResponse = NoSensitive<z.input<typeof confirm.response>>;
-    const accepted: ConfirmResponse = { status: "succeeded", payment: wrongly(payment) };
+    const accepted: ConfirmResponse = { status: "succeeded", payment };
     expect(accepted).toBeDefined();
   });
 });

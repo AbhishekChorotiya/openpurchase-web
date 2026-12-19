@@ -69,7 +69,8 @@ export async function startExpress(boot: FrameBootParams): Promise<void> {
     iframe.title = boot.title ?? "";
     iframe.setAttribute("sandbox", WALLET_FRAME.sandbox);
     iframe.setAttribute("allow", WALLET_FRAME.allow);
-    iframe.referrerPolicy = "no-referrer";
+    // SECURITY: strict-origin, not no-referrer: Firefox reports ancestorOrigins "null" under no-referrer, so the host-origin check would refuse.
+    iframe.referrerPolicy = "strict-origin";
     iframe.style.display = "block";
     iframe.style.width = "100%";
     // Collapsed until the page reports its height: a page that never shows a button must not push a later one out of the frame.

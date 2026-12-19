@@ -1,28 +1,31 @@
 // Tests for retrievePayment: the temporary controller frame is created per call, used once and always removed.
-import { IntegrationError } from "@openpurchase/core/public";
+import {
+  IntegrationError,
+  type OpError,
+  type RetrievePaymentResult,
+} from "@openpurchase/core/public";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { HandshakeError } from "../../shared/protocol/handshake.js";
 import { createHostLink } from "../../shared/host-link/links.js";
 import { retrievePayment } from "./retrieve-payment.js";
-import { wrongly } from "../../shared/matchers.fixtures.js";
+import { applyUntyped } from "../../shared/matchers.fixtures.js";
 
 const payment = { id: "pay_1", status: "succeeded", amount: 100, kind: "payment" } as const;
 
 const created: { end: ReturnType<typeof createHostLink>; remove: ReturnType<typeof vi.fn> }[] = [];
-const frameFailure = vi.hoisted(
-  (): { error?: Error; answer?: (request: unknown) => unknown } => ({}),
-);
+type Answer = (request: unknown) => RetrievePaymentResult | Promise<RetrievePaymentResult>;
+const frameFailure = vi.hoisted((): { error?: Error; answer?: Answer } => ({}));
 vi.mock("../frames/create-controller-frame.js", () => ({
   createControllerFrame: () => {
     if (frameFailure.error !== undefined) return Promise.reject(frameFailure.error);
     const { port1, port2 } = new MessageChannel();
     const remove = vi.fn();
     const end = createHostLink(port2);
-    end.handle(
-      "payment.retrieve",
-      wrongly((request: unknown) => frameFailure.answer?.(request)),
-    );
+    end.handle("payment.retrieve", (request) => {
+      if (!frameFailure.answer) throw new Error("the test set no answer");
+      return frameFailure.answer(request);
+    });
     created.push({ end, remove });
     return Promise.resolve({ port: port1, controllerId: "ctl_1", remove });
   },
@@ -41,7 +44,7 @@ const frame = () => {
   if (!first) throw new Error("no controller frame was opened");
   return first;
 };
-const answerWith = (answer: (request: unknown) => unknown): void => {
+const answerWith = (answer: Answer): void => {
   frameFailure.answer = answer;
 };
 
@@ -85,7 +88,12 @@ describe("retrievePayment()", () => {
   });
 
   it("resolves a bare error from the controller and still removes the frame", async () => {
-    const error = { type: "api_error", code: "session_expired", message: "x", isRetryable: false };
+    const error: OpError = {
+      type: "api_error",
+      code: "session_expired",
+      message: "x",
+      isRetryable: false,
+    };
     answerWith(() => ({ error }));
     await expect(retrievePayment(page, secret)).resolves.toEqual({ error });
     expect(frame().remove).toHaveBeenCalledOnce();
@@ -121,7 +129,7 @@ describe("retrievePayment()", () => {
 
   it("needs exactly one credential and creates no frame otherwise", async () => {
     for (const options of [{}, { clientSecret: "a", sdkAuthorization: "b" }]) {
-      await expect(retrievePayment(page, wrongly(options))).rejects.toMatchObject({
+      await expect(applyUntyped(retrievePayment, page, options)).rejects.toMatchObject({
         code: "invalid_credential",
       });
     }

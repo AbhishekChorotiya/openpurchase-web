@@ -11,9 +11,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import ar from "@openpurchase/assets/locales/ar.forms.json";
 import { fakeWallets } from "../fake-engine.fixtures.js";
+import { fakeElementLink } from "../fake-element-link.fixtures.js";
 import { fakeFormLink } from "../fake-form-link.fixtures.js";
 import { fakePaymentLink } from "../fake-payment-link.fixtures.js";
-import type { ElementSiblingLink } from "../../shared/protocol/element-links.js";
 import { createEngineHolder } from "../engine-holder.js";
 import { createFormLabels } from "../messages/form-labels.js";
 import { createFrameRegistry } from "../registry/frame-registry.js";
@@ -21,7 +21,6 @@ import { createSelectionContext } from "../state/selection-context.js";
 import { sendFormView, sendPaymentView, sendView } from "../sibling-links.js";
 import { createCredentialClaim } from "./credential-claim.js";
 import { createSessionInitHandler } from "./session-init.js";
-import { double } from "../../shared/matchers.fixtures.js";
 
 vi.mock("@openpurchase/core/session", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -76,6 +75,13 @@ function fakeEngine() {
   };
 }
 
+const CARD_METHOD: AvailablePaymentMethod = {
+  type: "card",
+  category: "card",
+  saveSupport: "yes",
+  experience: [],
+};
+
 function snapshotOf(
   over: {
     state?: SessionState;
@@ -106,8 +112,8 @@ function setup(
   const registry = createFrameRegistry();
   const claim = createCredentialClaim();
   const handler = createSessionInitHandler({
-    host: double(host),
-    presenter: double({}),
+    host,
+    presenter: { present: vi.fn(), release: vi.fn() },
     registry,
     selections: createSelectionContext(),
     engineHolder,
@@ -227,7 +233,9 @@ describe("createSessionInitHandler", () => {
     const { handler, host, registry } = setup();
     const order: string[] = [];
     host.emit.mockImplementation((name: string) => void order.push(name));
-    registry.linked = () => [double({ link: double<ElementSiblingLink>({}) })];
+    registry.linked = () => [
+      { frameId: "el_n", type: "cardNumber", isSavedCvc: false, link: fakeElementLink() },
+    ];
     await handler(request);
     vi.mocked(sendView).mockImplementation(() => void order.push("view"));
     const base = snapshotOf();
@@ -240,13 +248,13 @@ describe("createSessionInitHandler", () => {
     vi.mocked(createSessionEngine).mockResolvedValue(ok(engine));
     const { handler, registry } = setup();
     const emit = vi.fn();
-    registry.linkedForms = () => [double({ frameId: "el_a", link: fakeFormLink({ emit }) })];
+    registry.linkedForms = () => [{ frameId: "el_a", link: fakeFormLink({ emit }) }];
     await handler(request);
     const base = snapshotOf();
     publish(snapshotOf({ status: "processing" }), base);
     expect(emit).not.toHaveBeenCalled();
     expect(sendFormView).toHaveBeenCalledTimes(1);
-    publish({ ...base, paymentMethods: [double<AvailablePaymentMethod>({ type: "card" })] }, base);
+    publish({ ...base, paymentMethods: [CARD_METHOD] }, base);
     expect(emit).toHaveBeenCalledExactlyOnceWith("form.stale", {});
     expect(sendFormView).toHaveBeenCalledTimes(2);
   });
@@ -256,13 +264,13 @@ describe("createSessionInitHandler", () => {
     vi.mocked(createSessionEngine).mockResolvedValue(ok(engine));
     const { handler, registry } = setup();
     const emit = vi.fn();
-    registry.linkedPayments = () => [double({ frameId: "el_p", link: fakePaymentLink({ emit }) })];
+    registry.linkedPayments = () => [{ frameId: "el_p", link: fakePaymentLink({ emit }) }];
     await handler(request);
     const base = snapshotOf();
     publish(snapshotOf({ status: "processing" }), base);
     expect(emit).not.toHaveBeenCalled();
     expect(sendPaymentView).toHaveBeenCalledTimes(1);
-    publish({ ...base, paymentMethods: [double<AvailablePaymentMethod>({ type: "card" })] }, base);
+    publish({ ...base, paymentMethods: [CARD_METHOD] }, base);
     expect(emit).toHaveBeenCalledExactlyOnceWith("payment.stale", {});
     expect(sendPaymentView).toHaveBeenCalledTimes(2);
   });

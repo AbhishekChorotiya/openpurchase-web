@@ -1,8 +1,7 @@
 // Tests for the SecureInputProvider that fans collect out to the element frames over their sibling links.
-import { isRecord, markSensitive, revealSensitive } from "@openpurchase/core/lib";
+import { isRecord, markSensitive, revealSensitive, toSecureFieldRef } from "@openpurchase/core/lib";
 import { type OpErrorCode, type CardFieldType } from "@openpurchase/core/public";
 import { ERROR_MESSAGES_EN } from "@openpurchase/core/session";
-import { toSecureFieldRef } from "@openpurchase/core/ports";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -16,7 +15,7 @@ import {
 import { createFrameRegistry } from "../registry/frame-registry.js";
 import { createSelectionContext } from "../state/selection-context.js";
 import { createElementSecureInput } from "./element-secure-input.js";
-import { wrongly } from "../../shared/matchers.fixtures.js";
+import { callUntyped } from "../../shared/matchers.fixtures.js";
 
 const cleanups: (() => void)[] = [];
 afterEach(() => {
@@ -268,9 +267,9 @@ describe("collect with split elements", () => {
 
   it("returns internal_error for an answer that breaks the schema, without echoing it", async () => {
     const { provider, answer } = setup([{ id: "el_card", type: "card" }]);
-    answer("el_card").handle("secure_input.collect", () =>
-      wrongly({ card: { ...CARD, number: "9".repeat(40) } }),
-    );
+    callUntyped(answer("el_card"), "handle", "secure_input.collect", () => ({
+      card: { ...CARD, number: "9".repeat(40) },
+    }));
     const result = await provider.collect(request());
     expect(JSON.stringify(result)).not.toContain("9999");
     expect(result).toMatchObject({ ok: false, error: { code: "internal_error" } });

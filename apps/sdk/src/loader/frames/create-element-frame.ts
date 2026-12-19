@@ -81,7 +81,8 @@ export const createElementFrame: CreateElementFrame = async (options) => {
   // SECURITY: no top navigation; popups and forms only for the express frame, whose wallet page needs them.
   iframe.setAttribute("sandbox", profile.sandbox);
   iframe.setAttribute("allow", "payment");
-  iframe.referrerPolicy = "no-referrer";
+  // SECURITY: strict-origin, not no-referrer: Firefox reports ancestorOrigins "null" under no-referrer, so the host-origin check would refuse.
+  iframe.referrerPolicy = "strict-origin";
   iframe.style.cssText = `display:block;width:100%;border:0;height:${profile.initialHeightPx}px`;
   iframe.src = toFrameUrl(__OP_SDK_ORIGIN__, __OP_VERSION__, boot);
 

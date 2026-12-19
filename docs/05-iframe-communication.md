@@ -60,8 +60,8 @@ interface FrameBootParams {
 - **Why the fragment:** it is never sent to servers, never appears in Referer, and is not in CDN logs.
 - **Host-origin pinning:**
   - Frames only ever *send* to `hostOrigin`. If a page lies about its origin, the browser drops the message.
-  - Where available (Chromium, WebKit), `location.ancestorOrigins[0]` is cross-checked. A mismatch aborts the boot and logs `security.host_origin_mismatch`.
-- Iframes get `referrerpolicy="origin"`.
+  - `location.ancestorOrigins[0]` is cross-checked in Chromium, WebKit and Firefox. A mismatch aborts the boot and logs `security.host_origin_mismatch`.
+- **Why `strict-origin`:** every iframe whose document runs this check (the controller, element, overlay and express frames and the express frame's wallet iframes) gets `referrerpolicy="strict-origin"`. Under `no-referrer` Firefox reports `ancestorOrigins[0]` as `"null"`, so the check refused every element and the express frame never created its wallet frames (Chromium and WebKit report the real parent). `strict-origin` sends only the origin (never a path or query), and only over HTTPS to an HTTPS target (nothing downgrades to HTTP). The merchant origin is already in the boot fragment and the controller frame already sent it; the wallet origin receives the SDK origin, which its build already pins. No sandbox, CSP or Permissions-Policy entry changed, and each page's own `<meta name="referrer" content="no-referrer">` still governs what it sends on. Nested third-party frames (3DS, hidden iframes) keep `no-referrer`; they run no host check. The spike is `research/payment-element-wallets/firefox-spike.md`.
 
 ## 4. Handshakes
 
@@ -143,7 +143,7 @@ interface ErrorPayload { error: { code: string; message: string; name?: string; 
 ```
 
 - `createRpcChannel(port, { name, incoming, outgoing, timeoutMs?, maxBytesByType?, onReject? })` (`shared/protocol/rpc-channel.ts`) gives typed `request(type, payload, { signal })`, `emit(type, payload)`, `handle(type, handler)`, `on(type, listener)` and `close()`. `incoming` and `outgoing` are `{ requests, events }` message sets (`messages/*.ts`, one per direction, for example `hostToController`): this side answers and accepts `incoming`, sends `outgoing`, and checks the peer's responses against `outgoing.requests`.
-- **Sensitivity in the type system** (`Sensitive` / `NoSensitive` live in `@openpurchase/core/lib`):
+- **Sensitivity in the type system** (`Sensitive` / `NoSensitive` live in `@openpurchase/core/lib`, declared in the one brand module `lib/brand.ts`, doc 30):
 
 ```ts
 declare const sensitiveBrand: unique symbol;
@@ -323,9 +323,9 @@ The overlay message maps (`controllerToOverlay`, `overlayToController`) live in 
 | Frame | `sandbox` | `allow` | Other |
 |---|---|---|---|
 | Controller | `allow-scripts allow-same-origin allow-forms` | – | `name="op-ctl-<id>"`, `aria-hidden`, `tabindex=-1`, hidden |
-| Element | `allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox` | `payment` (+ `publickey-credentials-get` for Paze if required ❓) | localized `title`, `referrerpolicy="origin"`. **Built differs:** `sandbox="allow-scripts allow-same-origin"` (no forms, no popups; wallets need the wider set later), `allow="payment"`, `referrerpolicy="no-referrer"`, and an English `title` per element type (not localized yet) |
-| Express (built, ADR-049) | `allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox` (one constant, `shared/wallet-sandbox.ts`, shared with the wallet iframe the express frame creates) | `payment` | `name="op-el-<id>"`, localized `title`, `referrerpolicy="no-referrer"`, height 0 until the wallet page reports one. A nested frame gets the intersection of the flags above it, so this frame carries what the wallet page needs; it holds no card data and no vendor code (`check-chunks` enforces it) |
-| Wallet page (built, ADR-049) | the same set, set by the express frame | `payment` | its `title` from the loader's own catalog; `referrerpolicy="no-referrer"`; height 100% of the express frame |
+| Element | `allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox` | `payment` (+ `publickey-credentials-get` for Paze if required ❓) | localized `title`, `referrerpolicy="origin"`. **Built differs:** `sandbox="allow-scripts allow-same-origin"` (no forms, no popups; wallets need the wider set later), `allow="payment"`, `referrerpolicy="strict-origin"`, and an English `title` per element type (not localized yet) |
+| Express (built, ADR-049) | `allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox` (one constant, `shared/wallet-sandbox.ts`, shared with the wallet iframe the express frame creates) | `payment` | `name="op-el-<id>"`, localized `title`, `referrerpolicy="strict-origin"`, height 0 until the wallet page reports one. A nested frame gets the intersection of the flags above it, so this frame carries what the wallet page needs; it holds no card data and no vendor code (`check-chunks` enforces it) |
+| Wallet page (built, ADR-049) | the same set, set by the express frame | `payment` | its `title` from the loader's own catalog; `referrerpolicy="strict-origin"`; height 100% of the express frame |
 | Overlay (built differs, see below) | `allow-scripts allow-same-origin allow-forms` | `allow=""`, `referrerpolicy="origin"` | A loader-created `<dialog>` wraps the frame; `showModal()` when available, else `position: fixed; inset: 0` (ADR-031). Frame id `ov_` + hex, `title` and the dialog's `aria-label` "Payment verification" (English constant: the loader may not import the i18n catalog) |
 | Nested ACS (3DS challenge) and frame-redirect page | `allow-scripts allow-same-origin allow-forms`, nested in the **overlay** | `allow=""` | `referrerpolicy="no-referrer"`. Not yet implemented for PSP pages |
 | Nested 3DS method, hidden authorize, hidden iframe | `allow-scripts allow-same-origin allow-forms`, nested in the **controller** (`hidden-frame.ts`) | – | `referrerpolicy="no-referrer"`, hidden; a URL on the SDK origin is refused (`security.url_rejected`, `frame_error`) |

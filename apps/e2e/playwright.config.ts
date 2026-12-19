@@ -1,4 +1,4 @@
-// Playwright config: Chromium (all specs) and WebKit (the express specs), one worker, and the four dev servers the specs run against (the SDK dev server serves two origins).
+// Playwright config: Chromium (all specs), WebKit and Firefox (the express specs; Firefox also the card and payment element smoke specs), one worker, and the four dev servers the specs run against (the SDK dev server serves two origins).
 import { readFileSync } from "node:fs";
 
 import { defineConfig, devices } from "@playwright/test";
@@ -26,8 +26,13 @@ export default defineConfig({
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
     // The wallet pages are the browser-sensitive part (port transfer to a nested cross-site frame, popups): only their specs run in WebKit.
-    // Firefox is not here: its express frame never creates the wallet frame, an open finding (doc 22).
     { name: "webkit", testMatch: /express-.*\.spec\.ts/, use: { ...devices["Desktop Safari"] } },
+    // Frames that run the host-origin check are `strict-origin` because Firefox reports `ancestorOrigins` "null" under `no-referrer` (doc 05 §3).
+    {
+      name: "firefox",
+      testMatch: /(express-.*|payment-element-methods|playground)\.spec\.ts/,
+      use: { ...devices["Desktop Firefox"] },
+    },
   ],
   webServer: [
     {

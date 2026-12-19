@@ -5,7 +5,7 @@ manual browser checks: every mock scenario, split fields, saved cards, locale, a
 
 ```sh
 pnpm e2e                                    # repo root: starts the servers, runs the suite
-pnpm --filter @repo/e2e exec playwright install chromium   # once
+pnpm --filter @repo/e2e exec playwright install chromium webkit firefox   # once
 pnpm --filter @repo/e2e exec playwright test playground -g "challenge"
 ```
 

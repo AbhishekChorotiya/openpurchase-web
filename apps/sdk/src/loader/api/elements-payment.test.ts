@@ -1,14 +1,16 @@
 // Tests for elements.create('payment'): the options gate, coexistence with the other elements, boot versus wire options, relayed events and collapse.
+import { IntegrationError } from "@openpurchase/core/public";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createControllerLink, createHostLink } from "../../shared/host-link/links.js";
 import { createPaymentHostLink } from "../../shared/protocol/payment-links.js";
 import type * as ElementFrameModule from "../frames/create-element-frame.js";
 import type { CreateElementFrame } from "../frames/create-element-frame.js";
+import { createField } from "./create-field.fixtures.js";
 import { createPresentationStore } from "../presentation/presentation-store.js";
 import { createElements } from "./elements.js";
 import { noWallets } from "./no-wallets.fixtures.js";
-import { errorMatching, wrongly } from "../../shared/matchers.fixtures.js";
+import { callUntyped, expectIntegrationError, thrownBy } from "../../shared/matchers.fixtures.js";
 
 vi.mock("../frames/create-element-frame.js", async (importOriginal) => ({
   ...(await importOriginal<typeof ElementFrameModule>()),
@@ -97,7 +99,7 @@ function setup() {
 // Mounted, and the configure and options messages have arrived.
 async function mounted(options?: object) {
   const context = setup();
-  const element = context.elements.create("payment", wrongly(options));
+  const element = context.elements.create("payment", options);
   element.mount("#payment");
   await vi.waitFor(() => {
     expect(context.frames[0]?.sent.map(({ type }) => type)).toEqual([
@@ -107,9 +109,6 @@ async function mounted(options?: object) {
   });
   return { ...context, element };
 }
-
-const conflict = errorMatching({ code: "element_conflict" });
-const invalid = errorMatching({ code: "invalid_option" });
 
 describe("payment element conflicts", () => {
   it("lives beside the address element and a saved security code, in both orders", () => {
@@ -127,19 +126,19 @@ describe("payment element conflicts", () => {
   it("cannot be combined with the card element or any split field, in both orders", () => {
     for (const type of ["card", "cardNumber", "cardExpiry", "cardCvc", "cardholderName"] as const) {
       const cardFirst = setup();
-      cardFirst.elements.create(wrongly(type));
-      expect(() => cardFirst.elements.create("payment")).toThrow(conflict);
+      createField(cardFirst.elements, type);
+      expectIntegrationError(() => cardFirst.elements.create("payment"), "element_conflict");
 
       const paymentFirst = setup();
       paymentFirst.elements.create("payment");
-      expect(() => paymentFirst.elements.create(wrongly(type))).toThrow(conflict);
+      expectIntegrationError(() => createField(paymentFirst.elements, type), "element_conflict");
     }
   });
 
   it("allows one payment element, and destroying it frees the slot for it and for the card elements", () => {
     const { elements } = setup();
     const first = elements.create("payment");
-    expect(() => elements.create("payment")).toThrow(conflict);
+    expectIntegrationError(() => elements.create("payment"), "element_conflict");
     first.destroy();
     const second = elements.create("payment");
     second.destroy();
@@ -192,13 +191,9 @@ describe("elements.create('payment', options)", () => {
       { defaultValues: { "billing.email": SENTINEL.repeat(100) } },
     ]) {
       const { elements } = setup();
-      let thrown: unknown;
-      try {
-        elements.create("payment", wrongly(options));
-      } catch (error) {
-        thrown = error;
-      }
-      expect(thrown).toEqual(invalid);
+      const thrown = thrownBy(() => callUntyped(elements, "create", "payment", options));
+      expect(thrown).toBeInstanceOf(IntegrationError);
+      expect(thrown).toMatchObject({ code: "invalid_option" });
       expect(String(thrown)).not.toContain(SENTINEL);
     }
   });
@@ -271,16 +266,15 @@ describe("payment element frame", () => {
     const changes: unknown[] = [];
     element.on("change", (event) => changes.push(event));
     const frameEnd = frames[0]?.frameEnd;
-    frameEnd?.emit(
-      "payment.changed",
-      wrongly({
+    if (frameEnd) {
+      callUntyped(frameEnd, "emit", "payment.changed", {
         complete: true,
         empty: false,
         selected: { type: "card" },
         saveRequested: false,
         value: SENTINEL,
-      }),
-    );
+      });
+    }
     // A valid change after it proves the link was alive and the first one was dropped, not late.
     frameEnd?.emit("payment.changed", {
       complete: true,
@@ -355,9 +349,9 @@ describe("payment element frame", () => {
       null,
       [],
     ]) {
-      expect(() => {
-        element.update(wrongly(patch));
-      }).toThrow(invalid);
+      expectIntegrationError(() => {
+        callUntyped(element, "update", patch);
+      }, "invalid_option");
     }
     // `{}` is a no-op that still sends nothing new to read: the options are unchanged.
     expect(() => {
@@ -370,8 +364,8 @@ describe("payment element frame", () => {
     element.destroy();
     expect(frames[0]?.removed).toBe(true);
     expect(() => elements.create("card")).not.toThrow();
-    expect(() => {
+    expectIntegrationError(() => {
       element.update({});
-    }).toThrow(errorMatching({ code: "element_destroyed" }));
+    }, "element_destroyed");
   });
 });

@@ -4,6 +4,7 @@ import type { PaymentSessionSnapshot } from "@openpurchase/core/public";
 import { safe } from "@openpurchase/core/telemetry";
 import { describe, expect, it, vi } from "vitest";
 
+import type { FrameBootParams } from "../shared/protocol/boot-params.js";
 import { createControllerFormLink } from "../shared/protocol/form-links.js";
 import { createControllerPaymentLink } from "../shared/protocol/payment-links.js";
 import { createWalletSiblingLink } from "../shared/protocol/controller-wallet-links.js";
@@ -13,7 +14,7 @@ import { createCvcContext } from "./state/cvc-context.js";
 import { createFrameRegistry } from "./registry/frame-registry.js";
 import { createOverlayRegistry } from "./registry/overlay-registry.js";
 import { startSiblingLinks } from "./sibling-links.js";
-import { double } from "../shared/matchers.fixtures.js";
+import { PROTOCOL_VERSION } from "../shared/protocol/envelope.js";
 
 interface Captured {
   isExpected: (frameId: string, wallet?: string) => boolean;
@@ -29,6 +30,15 @@ vi.mock("../shared/protocol/handshake.js", async (importOriginal) => ({
   },
 }));
 
+const BOOT: FrameBootParams = {
+  protocol: PROTOCOL_VERSION,
+  runtime: "controller",
+  frameId: `ctl_${"a".repeat(16)}`,
+  controllerId: `ctl_${"a".repeat(16)}`,
+  hostOrigin: "https://merchant.example",
+  bootNonce: "b".repeat(32),
+};
+
 const SNAPSHOT: PaymentSessionSnapshot = {
   id: "s1",
   state: "ready",
@@ -38,13 +48,13 @@ const SNAPSHOT: PaymentSessionSnapshot = {
 };
 
 function setup(engineHolder = createEngineHolder()) {
-  const logger = { log: vi.fn() };
+  const logger = { log: vi.fn(), flush: vi.fn(), destroy: vi.fn() };
   const overlayRegistry = createOverlayRegistry();
   const registry = createFrameRegistry();
   const linkWallet = vi.fn();
-  startSiblingLinks(double({ runtime: "controller" }), {
+  startSiblingLinks(BOOT, {
     sdkOrigin: "https://sdk.example",
-    logger: double(logger),
+    logger,
     registry,
     overlayRegistry,
     cvcContext: createCvcContext(registry),
@@ -216,7 +226,7 @@ describe("startSiblingLinks", () => {
       .mockResolvedValue({ schema: emptySchema, defaults: markSensitive({}) });
     const engine = () =>
       fakeEngine({
-        snapshot: double({
+        snapshot: {
           getState: () => ({
             id: "s1",
             state: "ready",
@@ -227,7 +237,7 @@ describe("startSiblingLinks", () => {
             savedPaymentMethods: [],
           }),
           subscribe: vi.fn(),
-        }),
+        },
         consentIntent: () => ({ hasMandate: false, isGuest: false }),
         formProjection,
       });

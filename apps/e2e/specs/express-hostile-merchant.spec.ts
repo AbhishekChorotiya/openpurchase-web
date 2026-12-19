@@ -108,7 +108,7 @@ test.describe("a hostile merchant page", () => {
       everything,
       ...seen.received,
       ...seen.sent,
-      ...seen.logs,
+      ...seen.realmLogs,
       ...seen.urlTexts,
       seen.pageText,
       (await page.locator("#session-events").textContent()) ?? "",
@@ -123,7 +123,7 @@ test.describe("a hostile merchant page", () => {
       SENTINEL.street,
       SENTINEL.phone,
     ]) {
-      expect(merchantRealm).not.toContain(value);
+      expect(`${merchantRealm}\n${seen.logs.join("\n")}`).not.toContain(value);
     }
     // The wallet origin is not in anything the merchant realm saw.
     expect(merchantRealm).not.toContain(WALLET_ORIGIN);
@@ -213,7 +213,7 @@ test.describe("a hostile merchant page", () => {
       log.map((entry) => `${entry.kind} ${entry.text}`).join("\n"),
       ...seen.received,
       ...seen.sent,
-      ...seen.logs,
+      ...seen.realmLogs,
       ...seen.urlTexts,
       seen.pageText,
       (await page.locator("#session-events").textContent()) ?? "",
@@ -222,7 +222,7 @@ test.describe("a hostile merchant page", () => {
       await page.content(),
     ].join("\n");
     for (const value of [MOCK_ORDER_ID, ...Object.values(PAYPAL_SENTINEL)]) {
-      expect(merchantRealm, value).not.toContain(value);
+      expect(`${merchantRealm}\n${seen.logs.join("\n")}`, value).not.toContain(value);
     }
     expect(merchantRealm).not.toContain(WALLET_ORIGIN);
 
@@ -289,7 +289,7 @@ test.describe("a hostile merchant page", () => {
       log.map((entry) => `${entry.kind} ${entry.text}`).join("\n"),
       ...seen.received,
       ...seen.sent,
-      ...seen.logs,
+      ...seen.realmLogs,
       ...seen.urlTexts,
       seen.pageText,
       (await page.locator("#session-events").textContent()) ?? "",
@@ -306,7 +306,7 @@ test.describe("a hostile merchant page", () => {
       "mock_merchantSessionIdentifier",
       "mock_signature",
     ]) {
-      expect(merchantRealm, value).not.toContain(value);
+      expect(`${merchantRealm}\n${seen.logs.join("\n")}`, value).not.toContain(value);
     }
     expect(merchantRealm).not.toContain(WALLET_ORIGIN);
 

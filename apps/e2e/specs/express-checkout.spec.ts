@@ -2,7 +2,12 @@
 // and reports `ready` with the wallets that can pay. Google's script is the fake one: no spec loads the real pay.js.
 import { expect, test } from "../support/csp-guard.js";
 
-import { expressFrame, routeFakeGooglePay, walletFrame } from "../support/fake-google-pay.js";
+import {
+  expressFrame,
+  routeFakeGooglePay,
+  WALLET_ORIGIN,
+  walletFrame,
+} from "../support/fake-google-pay.js";
 import { cardFrame, startSession } from "../support/playground.js";
 
 test.describe("express checkout element", () => {
@@ -34,6 +39,26 @@ test.describe("express checkout element", () => {
     expect(await page.content()).not.toContain("127.0.0.1:9051");
     // It combines with the card element.
     await expect(cardFrame(page).locator('input[name="cardnumber"]')).toBeVisible();
+  });
+
+  test("each wallet page loads inside the express frame, so the host-origin check passed in every browser", async ({
+    page,
+  }) => {
+    await routeFakeGooglePay(page);
+    const loaded = (name: string) =>
+      page.waitForResponse(
+        (response) =>
+          response.url().startsWith(`${WALLET_ORIGIN}/`) &&
+          response.url().endsWith(`/${name}.html`) &&
+          response.ok(),
+      );
+    const pages = Promise.all(["google-pay", "apple-pay", "paypal"].map(loaded));
+    await startSession(page, { scenario: "cards", express: true });
+    await pages;
+    // SECURITY: Firefox reports `ancestorOrigins` "null" for a frame with `no-referrer`; the frames are `strict-origin`, so the check passes and the page runs.
+    await expect(page.locator("#express-events")).not.toContainText("host_origin_mismatch");
+    await expect(page.locator("#express-events")).toContainText('"google_pay"');
+    expect(walletFrame(page)?.url()).toContain(WALLET_ORIGIN);
   });
 
   test("the express frame and the wallet page carry their own headers", async ({ page }) => {

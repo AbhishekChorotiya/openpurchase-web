@@ -1,7 +1,7 @@
 // Test helpers that keep vitest's `any`-typed asymmetric matchers and thrown values out of typed code.
 import { isRecord } from "@openpurchase/core/lib";
+import { IntegrationError } from "@openpurchase/core/public";
 import { expect } from "vitest";
-import * as z from "zod/mini";
 
 export function anyNumber(): unknown {
   return expect.any(Number);
@@ -26,24 +26,41 @@ export function thrownBy(run: () => unknown): unknown {
 }
 
 /**
- * A value the types forbid, for a test of the runtime check behind them (an option of the wrong type, a malformed
- * message). It takes any type, so use it only for input a caller outside TypeScript could send.
+ * Calls `fn` the way a JavaScript caller can: with arguments the types forbid (an option of the wrong type, a
+ * malformed message). The result is `unknown`, so the test states what it expects.
  */
-export function wrongly(value: unknown): never {
-  return z.parse(z.custom<never>(), value);
+export function applyUntyped(fn: (...args: never[]) => unknown, ...args: unknown[]): unknown {
+  return Reflect.apply(fn, undefined, args);
 }
 
-/**
- * A test double: the parts a test reads, typed as the whole. Members the test does not read stay missing, so a read
- * of one fails loudly instead of returning something plausible. Prefer a complete fake when the type is small.
- */
-export function double<T>(parts: Partial<NoInfer<T>>): T {
-  return z.parse(z.custom<T>(), parts);
+/** `applyUntyped` for the method `target[method]`. */
+export function callUntyped<T extends object>(
+  target: T,
+  method: keyof T & string,
+  ...args: unknown[]
+): unknown {
+  const member: unknown = Reflect.get(target, method);
+  if (typeof member !== "function") throw new Error(`${method} is not a function`);
+  return Reflect.apply(member, target, args);
 }
 
-/** An error that has these properties (`toThrow` takes an `Error`; vitest types the asymmetric matcher `any`). */
-export function errorMatching(expected: object): Error {
-  return z.parse(z.custom<Error>(), expect.objectContaining(expected));
+/** Expects `run` to throw an `IntegrationError` with this code. */
+export function expectIntegrationError(run: () => unknown, code: string): void {
+  const error = thrownBy(run);
+  expect(error).toBeInstanceOf(IntegrationError);
+  expect(error).toMatchObject({ code });
+}
+
+/** Expects `settled` (a promise) to reject with an `IntegrationError` with this code. */
+export async function expectIntegrationRejection(settled: unknown, code: string): Promise<void> {
+  const error = await Promise.resolve(settled).then(
+    () => {
+      throw new Error("expected a rejection");
+    },
+    (reason: unknown) => reason,
+  );
+  expect(error).toBeInstanceOf(IntegrationError);
+  expect(error).toMatchObject({ code });
 }
 
 export function stringMatching(pattern: RegExp): unknown {

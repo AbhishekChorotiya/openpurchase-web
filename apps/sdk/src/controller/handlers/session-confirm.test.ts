@@ -7,13 +7,14 @@ import { describe, expect, it, vi } from "vitest";
 
 import { fakeWallets } from "../fake-engine.fixtures.js";
 import { RpcError } from "../../shared/protocol/rpc-channel.js";
+import { fakeElementLink } from "../fake-element-link.fixtures.js";
 import { fakeFormLink } from "../fake-form-link.fixtures.js";
 import { createFormCollect, type FormCollect } from "../providers/form-collect.js";
 import { createPaymentCollect } from "../providers/payment-collect.js";
 import { createFrameRegistry, type FrameRegistry } from "../registry/frame-registry.js";
 import { createSelectionContext } from "../state/selection-context.js";
 import { createSessionConfirmHandler } from "./session-confirm.js";
-import { double, parseStringRecord } from "../../shared/matchers.fixtures.js";
+import { parseStringRecord } from "../../shared/matchers.fixtures.js";
 
 const registry = createFrameRegistry();
 const payment = { id: "pay_1", status: "succeeded", amount: 100, kind: "payment" } as const;
@@ -432,7 +433,7 @@ describe("createSessionConfirmHandler", () => {
     const linked = (type: "cardCvc" | "cardNumber", isSavedCvc: boolean, isLinked = true) => {
       const frames = createFrameRegistry();
       frames.expect("el_cvc", { type, isSavedCvc });
-      if (isLinked) frames.link("el_cvc", double({ close: vi.fn() }));
+      if (isLinked) frames.link("el_cvc", fakeElementLink());
       return frames;
     };
     const run = (frames: FrameRegistry, cvcFrameId?: string) => {

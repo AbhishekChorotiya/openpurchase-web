@@ -26,7 +26,7 @@ export async function createControllerFrame(signal: AbortSignal | undefined): Pr
   // SECURITY: no top navigation and no popups for the controller; it never renders UI.
   // `allow-forms` is inherited by the nested device-data-collection frame, whose page submits a form.
   iframe.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms");
-  iframe.referrerPolicy = "origin";
+  iframe.referrerPolicy = "strict-origin";
   iframe.tabIndex = -1;
   iframe.setAttribute("aria-hidden", "true");
   iframe.style.cssText = "position:absolute;width:0;height:0;border:0;visibility:hidden";

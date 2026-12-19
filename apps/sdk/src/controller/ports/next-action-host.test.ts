@@ -2,10 +2,10 @@
 // @vitest-environment jsdom
 import { isRecord } from "@openpurchase/core/lib";
 import type { ClockPort } from "@openpurchase/core/ports";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createNextActionHost } from "./next-action-host.js";
-import { wrongly } from "../../shared/matchers.fixtures.js";
+import { keepIframeWindows } from "../../shared/iframe-window.fixtures.js";
 
 const SDK_ORIGIN = "https://sdk.example";
 const DDC_URL = "https://ddc.example/collect?x=1";
@@ -48,20 +48,7 @@ function post(data: unknown, from: unknown, origin = DDC_ORIGIN): void {
   window.dispatchEvent(event);
 }
 
-// jsdom swaps an iframe's window when `src` is set; browsers keep one WindowProxy, so fake that.
-const windows = new WeakMap<HTMLIFrameElement, object>();
-beforeEach(() => {
-  vi.spyOn(HTMLIFrameElement.prototype, "contentWindow", "get").mockImplementation(function (
-    this: HTMLIFrameElement,
-  ) {
-    let win = windows.get(this);
-    if (!win) {
-      win = {};
-      windows.set(this, win);
-    }
-    return wrongly(win);
-  });
-});
+keepIframeWindows();
 
 const redirect = (mode: string, url = "https://m.example/done?payment_id=p") => ({
   next_action: { type: "redirect_to_url", url, redirect_mode: mode },

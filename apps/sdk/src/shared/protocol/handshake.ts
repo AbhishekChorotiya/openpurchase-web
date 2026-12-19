@@ -122,7 +122,7 @@ export function connectFrame(
 // SECURITY: frame.init accepted only from the parent window on the host origin.
 export function acceptHostLink(boot: FrameBootParams): Promise<MessagePort> {
   return new Promise((resolve, reject) => {
-    // No `ancestorOrigins` in Firefox; the origin check on frame.init still guards it there.
+    // Every frame that runs this check is created with referrerpolicy="strict-origin": under "no-referrer" Firefox reports "null" here.
     const embedderOrigin = "ancestorOrigins" in location ? location.ancestorOrigins[0] : undefined;
     if (
       window.parent === window ||

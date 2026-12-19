@@ -68,7 +68,7 @@ describe("controller frame", () => {
     const iframe = queryIframe();
     expect(iframe.getAttribute("sandbox")).toBe("allow-scripts allow-same-origin allow-forms");
     expect(iframe.hasAttribute("allow")).toBe(false);
-    expect(iframe.referrerPolicy).toBe("origin");
+    expect(iframe.referrerPolicy).toBe("strict-origin");
     expect(iframe.name).toBe(`op-ctl-${frame.controllerId}`);
     frame.remove();
     expect(document.querySelector("iframe")).toBeNull();
@@ -96,7 +96,7 @@ describe("element frame", () => {
     const iframe = queryIframe();
     expect(iframe.getAttribute("sandbox")).toBe("allow-scripts allow-same-origin");
     expect(iframe.getAttribute("allow")).toBe("payment");
-    expect(iframe.referrerPolicy).toBe("no-referrer");
+    expect(iframe.referrerPolicy).toBe("strict-origin");
     expect(iframe.name).toBe("op-el-el_1");
   });
 
@@ -158,7 +158,7 @@ describe("overlay frame", () => {
     const iframe = queryIframe();
     expect(iframe.getAttribute("sandbox")).toBe("allow-scripts allow-same-origin allow-forms");
     expect(iframe.getAttribute("allow")).toBe("");
-    expect(iframe.referrerPolicy).toBe("origin");
+    expect(iframe.referrerPolicy).toBe("strict-origin");
     expect(iframe.name).toBe(`op-ov-${frame.frameId}`);
     expect(link.emit).toHaveBeenCalledWith("overlay.configure", {});
 

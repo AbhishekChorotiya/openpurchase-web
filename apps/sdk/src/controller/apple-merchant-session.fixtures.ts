@@ -1,5 +1,6 @@
 // An Apple merchant session as the core's reader makes it: the only way to get the branded type, as in production.
-import { type AppleMerchantSession, readSessionTokens } from "@openpurchase/core/api";
+import type { AppleMerchantSession } from "@openpurchase/core/lib";
+import { readSessionTokens } from "@openpurchase/core/api";
 
 export function appleMerchantSession(session: Record<string, unknown>): AppleMerchantSession {
   const tokens = readSessionTokens(

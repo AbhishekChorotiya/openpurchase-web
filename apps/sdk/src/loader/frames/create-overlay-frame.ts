@@ -46,7 +46,7 @@ export async function createOverlayFrame(options: {
   // SECURITY: no top navigation and no popups; `allow-forms` is inherited by the nested 3DS challenge frame.
   iframe.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms");
   iframe.setAttribute("allow", "");
-  iframe.referrerPolicy = "origin";
+  iframe.referrerPolicy = "strict-origin";
   iframe.src = toFrameUrl(__OP_SDK_ORIGIN__, __OP_VERSION__, boot);
 
   let link: ReturnType<typeof createHostOverlayLink> | undefined;

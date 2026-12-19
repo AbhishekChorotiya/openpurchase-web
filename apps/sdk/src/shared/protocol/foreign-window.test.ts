@@ -4,12 +4,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import * as z from "zod/mini";
 
 import { listenToForeignWindow } from "./foreign-window.js";
-import { double } from "../matchers.fixtures.js";
+import { createFrameWindow } from "../iframe-window.fixtures.js";
 
 const schema = z.strictObject({ ok: z.literal(true) });
 const origin = "https://ddc.example";
-const source = double<Window>({ name: "frame" });
-const other = double<Window>({ name: "other" });
+const source = createFrameWindow();
+const other = createFrameWindow();
 const controllers: AbortController[] = [];
 
 function listen(extra: Partial<Parameters<typeof listenToForeignWindow>[0]> = {}) {
