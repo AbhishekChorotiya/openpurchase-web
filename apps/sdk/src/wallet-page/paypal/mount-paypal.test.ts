@@ -8,6 +8,7 @@ import {
 } from "../../shared/protocol/host-wallet-links.js";
 import { createWalletSiblingLink } from "../../shared/protocol/controller-wallet-links.js";
 import { createPaypalWalletLink } from "../../shared/protocol/messages/paypal-wallet.js";
+import { WALLET_ANSWER_LIMIT_MS } from "../../shared/wallet-pages.js";
 import { mountPaypal } from "./mount-paypal.js";
 import type { PaypalCallbacks } from "./paypal-api.js";
 
@@ -20,7 +21,8 @@ const sheet = {
   failed: "Failed text",
   unknown: "Unknown text",
 } as const;
-const SHOWN = { wallets: { paypal: "show" } } as const;
+// No option: PayPal is shown by default.
+const SHOWN = {} as const;
 
 const cleanups: (() => void)[] = [];
 afterEach(() => {
@@ -28,6 +30,7 @@ afterEach(() => {
   Reflect.deleteProperty(window, "paypal");
   document.head.replaceChildren();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 interface Fake {
@@ -162,18 +165,57 @@ describe("the PayPal runtime", () => {
   let fake: Fake;
   beforeEach(() => {
     fake = installFakePaypal();
+    // jsdom has no matchMedia; a regular browser tab is not a standalone web app.
+    Reflect.set(window, "matchMedia", () => ({ matches: false }));
   });
 
-  it("hides PayPal unless the merchant shows it: nothing is asked of the controller or PayPal", async () => {
+  it("hides PayPal when the merchant hides it: nothing is asked of the controller or PayPal", async () => {
     const { loader, controller, events, ready, heights } = mount();
-    loader.emit("element.options", {});
+    loader.emit("element.options", { wallets: { paypal: "hide" } });
     await vi.waitFor(() => {
       expect(ready).toEqual([[]]);
     });
     expect(events).toEqual(["enabled "]);
     expect(heights).toEqual([0]);
     controller.emit("wallet.sheet", sheet);
-    loader.emit("element.options", { wallets: { paypal: "hide" } });
+    expect(fake.instanceCalls).toEqual([]);
+  });
+
+  it("hides PayPal in a browser the gate names: nothing is asked of PayPal", async () => {
+    vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/127.0 Mobile/15E148 Safari/605.1.15",
+    );
+    const { loader, controller, events, ready } = mount();
+    loader.emit("element.options", {});
+    await vi.waitFor(() => {
+      expect(ready).toEqual([[]]);
+    });
+    expect(events).toEqual(["enabled "]);
+    controller.emit("wallet.sheet", sheet);
+    expect(fake.instanceCalls).toEqual([]);
+  });
+
+  it("hides PayPal when the page is a standalone web app", async () => {
+    Reflect.set(window, "matchMedia", (query: string) => ({
+      matches: query === "(display-mode: standalone)",
+    }));
+    const { loader, ready } = mount();
+    loader.emit("element.options", {});
+    await vi.waitFor(() => {
+      expect(ready).toEqual([[]]);
+    });
+  });
+
+  it("shows no button when PayPal was not ready within the answer limit, even if it is ready later", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const { loader, controller, ready, button } = mount();
+    loader.emit("element.options", {});
+    await vi.advanceTimersByTimeAsync(WALLET_ANSWER_LIMIT_MS);
+    expect(ready).toEqual([[]]);
+    controller.emit("wallet.sheet", sheet);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(ready).toEqual([[]]);
+    expect(button()).toBeNull();
     expect(fake.instanceCalls).toEqual([]);
   });
 
@@ -257,7 +299,7 @@ describe("the PayPal runtime", () => {
       // Synchronous: before the click event finished isDispatching, and before the controller could answer.
       expect(fake.starts).toHaveLength(1);
       expect(fake.starts[0]?.inHandler).toBe(true);
-      expect(fake.starts[0]?.options).toEqual({ presentationMode: "popup" });
+      expect(fake.starts[0]?.options).toEqual({ presentationMode: "auto" });
       expect(await fake.starts[0]?.order).toEqual({ orderId: "ORDER_ID_1" });
       expect(asked).toHaveBeenCalledWith("sheet_1");
     });

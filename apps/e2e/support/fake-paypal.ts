@@ -30,6 +30,8 @@ export interface FakePaypalCall {
 export interface FakePaypalOptions {
   /** False makes `findEligibleMethods` answer that PayPal cannot pay. */
   readonly isEligible?: boolean;
+  /** True makes `createInstance` wait until the test calls `finishPaypalInit` (an SDK that never initialises in time). */
+  readonly isHung?: boolean;
 }
 
 declare global {
@@ -40,6 +42,8 @@ declare global {
       createCalls: { clientId: string; components: string[] }[];
       eligibilityCalls: { currencyCode: string }[];
       calls: FakePaypalCall[];
+      /** Lets a hung `createInstance` go on. */
+      finishInit(): void;
       /** The customer approves in the popup; `orderId` defaults to the one the open call got. */
       approve(orderId?: string): void;
       /** The customer closes the popup (or cancels in it). */
@@ -59,7 +63,7 @@ const sdk = (options: FakePaypalOptions): string => `(() => {
   const fake = {
     url: document.currentScript ? document.currentScript.src : "",
     createCalls: [], eligibilityCalls: [], calls: [],
-    approve() {}, cancel() {}, fail() {},
+    finishInit() {}, approve() {}, cancel() {}, fail() {},
   };
   window.__fakePaypal = fake;
   // The click event is being dispatched while a listener of the page runs: capture sets it, the bubble phase at the window ends it.
@@ -84,6 +88,7 @@ const sdk = (options: FakePaypalOptions): string => `(() => {
     isBrowserSupportedByPayPal: () => true,
     async createInstance({ clientId, components }) {
       fake.createCalls.push({ clientId, components: [...components] });
+      if (options.isHung) await new Promise((resolve) => { fake.finishInit = resolve; });
       return {
         async findEligibleMethods(request) {
           fake.eligibilityCalls.push({ currencyCode: request.currencyCode });
@@ -174,6 +179,13 @@ export async function paypalSetup(page: Page) {
         eligibilityCalls: fake.eligibilityCalls,
       }
     );
+  });
+}
+
+/** A hung SDK finishes initialising (see `isHung`). */
+export async function finishPaypalInit(page: Page): Promise<void> {
+  await paypalFrame(page)?.evaluate(() => {
+    window.__fakePaypal?.finishInit();
   });
 }
 

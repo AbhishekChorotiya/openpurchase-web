@@ -3,6 +3,8 @@
 // bug in the frame (an injected <style>, a style attribute), never something to allow. Specs import `test` from here.
 import { expect, test as base } from "@playwright/test";
 
+import { routeFakePaypal } from "./fake-paypal.js";
+
 /** Name of the page binding the init script reports through (exposed to every frame of the page). */
 const REPORT = "__opCspViolation";
 
@@ -10,6 +12,9 @@ const FRAME_PAGE = /\/(element|form|payment|overlay|express|google-pay|apple-pay
 
 export const test = base.extend({
   page: async ({ page }, use) => {
+    // PayPal shows by default, so every express element loads its script: the fake serves it and no spec reaches PayPal. A spec that
+    // needs another behaviour routes its own (the newest route wins).
+    await routeFakePaypal(page);
     const violations: string[] = [];
     await page.exposeFunction(REPORT, (text: string) => {
       violations.push(text);

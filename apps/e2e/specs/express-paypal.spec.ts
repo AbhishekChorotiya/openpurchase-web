@@ -10,6 +10,7 @@ import {
   approvePaypal,
   cancelPaypal,
   clickPaypalButton,
+  finishPaypalInit,
   failPaypal,
   isPaypalInert,
   MOCK_ORDER_ID,
@@ -26,8 +27,19 @@ import { confirmBodies, orderRequests, watchHostSight } from "../support/watch.j
 const expressEvents = (page: Page) => page.locator("#express-events");
 const sessionEvents = (page: Page) => page.locator("#session-events");
 
-// The other wallets are hidden: their pages would load Google's real script, and Apple's needs Safari.
-const ONLY_PAYPAL = { wallets: { google_pay: "hide", apple_pay: "hide", paypal: "show" } } as const;
+// The other wallets are hidden: their pages would load Google's real script, and Apple's needs Safari. PayPal has no option: it is shown by default.
+const ONLY_PAYPAL = { wallets: { google_pay: "hide", apple_pay: "hide" } } as const;
+// The wallet answer limit of the SDK (5 s): the clock passes it, nobody waits.
+const ANSWER_LIMIT_MS = 5000;
+
+/** The PayPal URLs the page asks for from now on. */
+const watchPaypalRequests = (page: Page): string[] => {
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("paypal.com")) requests.push(request.url());
+  });
+  return requests;
+};
 
 /** Every text the merchant page can read. */
 async function merchantTexts(page: Page): Promise<string> {
@@ -77,7 +89,7 @@ test.describe("express checkout with PayPal (fake v6 SDK, mock confirm checks th
     const [call] = await paypalCalls(page);
     expect(call?.inHandler).toBe(true);
     expect(call?.userActivation).toBe(true);
-    expect(call?.presentationMode).toBe("popup");
+    expect(call?.presentationMode).toBe("auto");
     expect(call?.orderId).toBeUndefined();
     // The click is the merchant's `click` event, and while the order is pending the button is off: no second click, no second order.
     await expect(expressEvents(page)).toContainText("click {");
@@ -270,23 +282,63 @@ test.describe("express checkout with PayPal (fake v6 SDK, mock confirm checks th
     expect(await paypalSetup(page)).toMatchObject({ eligibilityCalls: [{ currencyCode: "USD" }] });
   });
 
-  test("PayPal is hidden by default: its page answers and its script is never asked for", async ({
+  test("PayPal is shown by default, with no option for it: the express element lists it", async ({
     page,
   }) => {
     await routeFakePaypal(page);
-    const sdkRequests: string[] = [];
-    page.on("request", (request) => {
-      if (request.url().includes("paypal.com")) sdkRequests.push(request.url());
-    });
+    await startSession(page, { scenario: "cards", express: ONLY_PAYPAL });
+    await expect(expressEvents(page)).toContainText('"wallets": [\n    "paypal"');
+    await expect(
+      expressFrame(page).frameLocator('iframe[src*="/paypal.html"]').getByRole("button"),
+    ).toHaveCount(1);
+  });
+
+  test("wallets.paypal hide opts out: its page answers and its script is never asked for", async ({
+    page,
+  }) => {
+    await routeFakePaypal(page);
+    const sdkRequests = watchPaypalRequests(page);
     await startSession(page, {
       scenario: "cards",
-      express: { wallets: { google_pay: "hide", apple_pay: "hide" } },
+      express: { wallets: { google_pay: "hide", apple_pay: "hide", paypal: "hide" } },
     });
     await expect(expressEvents(page)).toContainText('"wallets": []');
     // The page is there (it answered), and PayPal's script was never asked for.
     expect(paypalFrame(page)).toBeDefined();
     expect(sdkRequests).toEqual([]);
     expect(await paypalSetup(page)).toBeUndefined();
+  });
+
+  test("an SDK that is not initialised within the answer limit is unavailable, and shows no button when it finishes later", async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await routeFakePaypal(page, { isHung: true });
+    await startSession(page, { scenario: "cards", express: ONLY_PAYPAL });
+    // The page asked PayPal and waits for it; the clock then passes the limit (no real waiting).
+    await expect.poll(async () => (await paypalSetup(page))?.createCalls.length).toBe(1);
+    await page.clock.fastForward(ANSWER_LIMIT_MS);
+    await expect(expressEvents(page)).toContainText('"wallets": []');
+    await finishPaypalInit(page);
+    await expect(
+      expressFrame(page).frameLocator('iframe[src*="/paypal.html"]').getByRole("button"),
+    ).toHaveCount(0);
+    expect(await paypalCalls(page)).toEqual([]);
+  });
+
+  test.describe("a browser PayPal cannot open a popup in", () => {
+    const firefoxIos =
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/127.0 Mobile/15E148 Safari/605.1.15";
+    test.use({ userAgent: firefoxIos });
+
+    test("hides PayPal and never asks for its script", async ({ page }) => {
+      await routeFakePaypal(page);
+      const sdkRequests = watchPaypalRequests(page);
+      await startSession(page, { scenario: "cards", express: ONLY_PAYPAL });
+      await expect(expressEvents(page)).toContainText('"wallets": []');
+      expect(sdkRequests).toEqual([]);
+      expect(await paypalSetup(page)).toBeUndefined();
+    });
   });
 
   test("the PayPal page carries its own header: PayPal's path only, two policy names, no inline", async ({

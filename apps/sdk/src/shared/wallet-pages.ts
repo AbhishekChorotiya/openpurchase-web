@@ -19,3 +19,10 @@ export function inOrder<T>(
   };
   return [...items].sort((a, b) => rank(a) - rank(b));
 }
+
+/**
+ * How long a wallet page has to answer (ready or failed) before the element's `ready` stops waiting for it: room for a cold wallet
+ * page load plus the backend's session-token call on a slow network. The controller enforces it; the PayPal page keeps to it too, so
+ * a page that is late never shows its button after the element went on without it.
+ */
+export const WALLET_ANSWER_LIMIT_MS = 5000;

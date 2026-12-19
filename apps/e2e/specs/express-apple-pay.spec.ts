@@ -211,7 +211,7 @@ test.describe("express checkout with Apple Pay (fake ApplePaySession, mock confi
     await startSession(page, { scenario: "cards", express: true });
     await expect(expressEvents(page)).toContainText('"google_pay"');
     await expect(expressEvents(page)).toContainText('"apple_pay"');
-    // Three wallet pages in the express frame (PayPal's is hidden by default), Apple's first.
+    // Three wallet pages in the express frame (PayPal's too: shown by default), Apple's first.
     await expect(page.frameLocator("#express iframe").locator("iframe")).toHaveCount(3);
 
     await clickAppleButton(page);

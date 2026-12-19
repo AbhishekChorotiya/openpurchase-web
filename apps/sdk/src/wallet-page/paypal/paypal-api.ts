@@ -21,9 +21,9 @@ export interface PaypalCallbacks {
 }
 
 export interface PaypalSession {
-  /** Opens the popup at once and shows PayPal's loading page until `order` settles; called inside the click handler. */
+  /** Opens the popup at once (mode `auto`) and shows PayPal's loading page until `order` settles; called inside the click handler. */
   start(
-    options: { readonly presentationMode: "popup" },
+    options: { readonly presentationMode: "auto" },
     order: Promise<{ readonly orderId: string }>,
   ): Promise<unknown>;
 }

@@ -9,7 +9,9 @@ import {
   paypalApprovalSchema,
 } from "../../shared/protocol/messages/paypal-wallet.js";
 import type { createWalletPageHostLink } from "../../shared/protocol/host-wallet-links.js";
+import { WALLET_ANSWER_LIMIT_MS } from "../../shared/wallet-pages.js";
 import { loadPaypal } from "./load-script.js";
+import { isPaypalBrowserAllowed, readPaypalBrowser } from "./paypal-browser-gate.js";
 import {
   BUTTON_TYPES,
   isPolicyViolation,
@@ -53,6 +55,7 @@ export function mountPaypal({
   locale: string;
 }): { destroy(): void } {
   const abort = new AbortController();
+  const isBrowserAllowed = isPaypalBrowserAllowed(readPaypalBrowser(win));
   const slot = win.document.createElement("div");
   wrapper.append(slot);
   let options: Options = {};
@@ -73,12 +76,15 @@ export function mountPaypal({
   let isDecided = false;
   let announced: { wallets: boolean; height: number } | undefined;
 
+  // The page was not ready within the wallet answer limit: the element has gone on without PayPal, so no button shows later (a button
+  // the element did not announce in time would jump the layout). A page that decided in time is not affected.
+  let isLate = false;
   const render = (): void => {
     if (!isDecided || isWanted === undefined) return;
     button?.remove();
     button = undefined;
     const height = options.buttons?.height ?? DEFAULT_HEIGHT;
-    if (isWanted && isReady) {
+    if (isWanted && isReady && !isLate) {
       const created = win.document.createElement("paypal-button");
       const type = BUTTON_TYPES[options.buttons?.type ?? "plain"];
       if (type !== undefined) created.setAttribute("type", type);
@@ -95,6 +101,14 @@ export function mountPaypal({
     if (announced?.height !== visibleHeight) host.emit("element.resize", { height: visibleHeight });
     announced = { wallets: isShown, height: visibleHeight };
   };
+
+  const lateTimer = win.setTimeout(() => {
+    if (isDecided) return;
+    isLate = true;
+    generation += 1;
+    isDecided = true;
+    render();
+  }, WALLET_ANSWER_LIMIT_MS);
 
   // The button is usable again. Every exit of a click ends here: a cancel, an error, a refused approval, the payment's answer.
   const release = (): void => {
@@ -172,7 +186,7 @@ export function mountPaypal({
       end(run, "error");
     });
     try {
-      session.start({ presentationMode: "popup" }, order).catch((error: unknown) => {
+      session.start({ presentationMode: "auto" }, order).catch((error: unknown) => {
         end(run, isWindowClosed(error) ? "user" : "error");
       });
     } catch {
@@ -205,7 +219,7 @@ export function mountPaypal({
   async function offer(next: Sheet): Promise<void> {
     sheet = next;
     // Only the cached sheet changed.
-    if (isReady || isFailed) return;
+    if (isReady || isFailed || isLate) return;
     const mine = ++generation;
     scriptLoad ??= loadPaypal(win, { signal: abort.signal });
     const api = await scriptLoad;
@@ -251,8 +265,8 @@ export function mountPaypal({
   });
   host.on("element.options", (next) => {
     options = next;
-    // Hidden unless the merchant shows it: the default flips once the device runs are done (doc 22).
-    const isWantedNext = next.wallets?.paypal === "show";
+    // Shown unless the merchant hides it or the browser is one where PayPal cannot open its popup (the gate's list).
+    const isWantedNext = isBrowserAllowed && next.wallets?.paypal !== "hide";
     if (isWantedNext !== isWanted) {
       isWanted = isWantedNext;
       controller.emit("wallet.enabled", { wallets: isWantedNext ? [WALLET] : [] });
@@ -264,6 +278,7 @@ export function mountPaypal({
   return {
     destroy() {
       abort.abort();
+      win.clearTimeout(lateTimer);
       generation += 1;
       button?.remove();
       slot.remove();

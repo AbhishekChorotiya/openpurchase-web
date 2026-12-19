@@ -14,6 +14,7 @@ import {
 import type { RejectedMessage } from "../shared/protocol/rpc-channel.js";
 import { createWalletSiblingLink } from "../shared/protocol/controller-wallet-links.js";
 import type { createHostLink } from "../shared/host-link/links.js";
+import { WALLET_ANSWER_LIMIT_MS } from "../shared/wallet-pages.js";
 import type { EngineHolder } from "./engine-holder.js";
 import type { SheetTexts } from "./messages/payment-labels.js";
 import type { FrameRegistry } from "./registry/frame-registry.js";
@@ -25,9 +26,6 @@ interface PageLife {
   readonly stop: () => void;
   readonly resend: () => void;
 }
-// How long a wallet page has to answer (ready or failed) before the element's `ready` stops waiting for it: room for a cold
-// wallet page load plus the backend's session-token call on a slow network.
-const ANSWER_LIMIT_MS = 5000;
 const DEFAULT_INTENT = { collect: {}, confirmation: "auto" } as const;
 const NOTHING_REQUESTED = {
   email: false,
@@ -119,7 +117,7 @@ export function startWalletLinks({
       wallet,
       setTimeout(() => {
         answer(frameId, wallet);
-      }, ANSWER_LIMIT_MS),
+      }, WALLET_ANSWER_LIMIT_MS),
     );
   };
   const attach = (frameId: string, walletName: string, port: MessagePort): void => {
