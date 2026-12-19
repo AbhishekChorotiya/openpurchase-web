@@ -14,6 +14,10 @@ describe("WALLET_FAILURE_AUDIENCE", () => {
       script: "telemetry",
       styles: "telemetry",
       policy: "telemetry",
+      browser: "telemetry",
+      not_eligible: "telemetry",
+      init: "telemetry",
+      timeout: "telemetry",
       not_ready: "public",
     });
   });

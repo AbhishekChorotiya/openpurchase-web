@@ -12,6 +12,11 @@ export const WALLET_FAILURE_AUDIENCE = {
   script: "telemetry",
   styles: "telemetry",
   policy: "telemetry",
+  // PayPal's own outcomes: the browser cannot open its popup, PayPal says not eligible, its init failed, or it missed the 5 s limit.
+  browser: "telemetry",
+  not_eligible: "telemetry",
+  init: "telemetry",
+  timeout: "telemetry",
   // A click found no sheet to open: the customer pressed a button and nothing happened.
   not_ready: "public",
 } as const satisfies Record<WalletFailureReason, "public" | "telemetry">;

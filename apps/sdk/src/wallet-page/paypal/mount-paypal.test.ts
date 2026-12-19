@@ -37,6 +37,7 @@ interface Fake {
   isSupported: boolean;
   isEligible: boolean;
   isEligibilityRejected: boolean;
+  supportChecks: number;
   instanceCalls: object[];
   eligibilityCalls: object[];
   sessions: PaypalCallbacks[];
@@ -51,6 +52,7 @@ function installFakePaypal(): Fake {
     isSupported: true,
     isEligible: true,
     isEligibilityRejected: false,
+    supportChecks: 0,
     instanceCalls: [],
     eligibilityCalls: [],
     sessions: [],
@@ -58,7 +60,10 @@ function installFakePaypal(): Fake {
     start: () => new Promise(() => undefined),
   };
   Reflect.set(window, "paypal", {
-    isBrowserSupportedByPayPal: () => fake.isSupported,
+    isBrowserSupportedByPayPal: () => {
+      fake.supportChecks += 1;
+      return fake.isSupported;
+    },
     createInstance(options: object) {
       fake.instanceCalls.push(options);
       return Promise.resolve({
@@ -190,7 +195,9 @@ describe("the PayPal runtime", () => {
     await vi.waitFor(() => {
       expect(ready).toEqual([[]]);
     });
-    expect(events).toEqual(["enabled "]);
+    await vi.waitFor(() => {
+      expect(events).toEqual(["enabled ", "failed browser"]);
+    });
     controller.emit("wallet.sheet", sheet);
     expect(fake.instanceCalls).toEqual([]);
   });
@@ -199,22 +206,26 @@ describe("the PayPal runtime", () => {
     Reflect.set(window, "matchMedia", (query: string) => ({
       matches: query === "(display-mode: standalone)",
     }));
-    const { loader, ready } = mount();
+    const { loader, ready, events } = mount();
     loader.emit("element.options", {});
     await vi.waitFor(() => {
       expect(ready).toEqual([[]]);
+    });
+    await vi.waitFor(() => {
+      expect(events).toEqual(["enabled ", "failed browser"]);
     });
   });
 
   it("shows no button when PayPal was not ready within the answer limit, even if it is ready later", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    const { loader, controller, ready, button } = mount();
+    const { loader, controller, ready, button, events } = mount();
     loader.emit("element.options", {});
     await vi.advanceTimersByTimeAsync(WALLET_ANSWER_LIMIT_MS);
     expect(ready).toEqual([[]]);
     controller.emit("wallet.sheet", sheet);
     await vi.advanceTimersByTimeAsync(1000);
     expect(ready).toEqual([[]]);
+    expect(events.filter((event) => event.startsWith("failed"))).toEqual(["failed timeout"]);
     expect(button()).toBeNull();
     expect(fake.instanceCalls).toEqual([]);
   });
@@ -250,27 +261,34 @@ describe("the PayPal runtime", () => {
   });
 
   it.each([
-    ["the browser is unsupported", { isSupported: false }],
-    ["PayPal says the customer is not eligible", { isEligible: false }],
-    ["the eligibility check is rejected", { isEligibilityRejected: true }],
-  ])("reports no wallet when %s", async (...[, arrangement]) => {
+    ["the browser is unsupported", { isSupported: false }, "browser"],
+    ["PayPal says the customer is not eligible", { isEligible: false }, "not_eligible"],
+    ["the eligibility check is rejected", { isEligibilityRejected: true }, "init"],
+  ])("reports no wallet when %s, counted once", async (...[, arrangement, reason]) => {
     Object.assign(fake, arrangement);
-    const { controller, loader, ready, button } = mount();
+    const { controller, loader, ready, button, events } = mount();
     loader.emit("element.options", SHOWN);
     controller.emit("wallet.sheet", sheet);
     await vi.waitFor(() => {
       expect(ready).toEqual([[]]);
     });
     expect(button()).toBeNull();
+    // A later sheet fails again and adds no second count.
+    controller.emit("wallet.sheet", { ...sheet, id: "sheet_2" });
+    await vi.waitFor(() => {
+      expect(fake.supportChecks).toBe(2);
+    });
+    expect(events.filter((event) => event.startsWith("failed"))).toEqual([`failed ${reason}`]);
   });
 
   it("is unavailable when the controller's build environment is not this page's", async () => {
-    const { controller, loader, ready } = mount();
+    const { controller, loader, ready, events } = mount();
     loader.emit("element.options", SHOWN);
     controller.emit("wallet.sheet", { ...sheet, environment: "PRODUCTION" });
     await vi.waitFor(() => {
       expect(ready).toEqual([[]]);
     });
+    expect(events).toContain("failed init");
     expect(fake.instanceCalls).toEqual([]);
   });
 

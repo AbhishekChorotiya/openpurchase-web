@@ -27,6 +27,7 @@ const DEFAULT_HEIGHT = 40;
 const ORDER_BACKSTOP_MS = 25_000;
 const AUTHORIZATION_BACKSTOP_MS = 28_000;
 
+type Reason = "script" | "policy" | "browser" | "not_eligible" | "init" | "timeout";
 type Options = z.output<typeof walletPageOptionsSchema>;
 interface Sheet {
   readonly id: string;
@@ -102,8 +103,17 @@ export function mountPaypal({
     announced = { wallets: isShown, height: visibleHeight };
   };
 
+  // Counted once per page, whatever the reason: the controller logs the enum only, and a later sheet that fails again adds nothing.
+  let isReported = false;
+  const report = (reason: Reason): void => {
+    if (isReported || abort.signal.aborted) return;
+    isReported = true;
+    controller.emit("wallet.failed", { wallet: WALLET, reason });
+  };
+
   const lateTimer = win.setTimeout(() => {
     if (isDecided) return;
+    report("timeout");
     isLate = true;
     generation += 1;
     isDecided = true;
@@ -127,7 +137,7 @@ export function mountPaypal({
   const fail = (reason: "script" | "policy"): void => {
     if (isFailed) return;
     isFailed = true;
-    if (!abort.signal.aborted) controller.emit("wallet.failed", { wallet: WALLET, reason });
+    report(reason);
   };
 
   // SECURITY: the approval is read, sent and forgotten; it is held by no variable of the host. Only the order id leaves PayPal's
@@ -195,23 +205,23 @@ export function mountPaypal({
   }
 
   // The SDK up, PayPal's answer about this customer and browser: whether the button can be shown.
-  async function connect(api: PaypalApi, next: Sheet): Promise<boolean> {
+  async function connect(api: PaypalApi, next: Sheet): Promise<"ready" | Reason> {
     // The controller's build and this page's must agree: the script's host is this page's, and a live client id on a test host fails.
-    if (next.environment !== PAYPAL_ENVIRONMENT) return false;
+    if (next.environment !== PAYPAL_ENVIRONMENT) return "init";
     try {
-      if (!api.isBrowserSupportedByPayPal()) return false;
+      if (!api.isBrowserSupportedByPayPal()) return "browser";
       const instance = await api.createInstance({
         clientId: next.clientId,
         components: ["paypal-payments"],
       });
       const eligible = await instance.findEligibleMethods({ currencyCode: next.currency });
-      if (!eligible.isEligible("paypal")) return false;
+      if (!eligible.isEligible("paypal")) return "not_eligible";
       session = instance.createPayPalOneTimePaymentSession({ onApprove, onCancel, onError });
-      return true;
+      return "ready";
     } catch {
       // A rejection of PayPal's own (a client id it does not know, no network) is "not available", like Google's `isReadyToPay`;
       // a header that blocks its script's policy has reported itself.
-      return false;
+      return "init";
     }
   }
 
@@ -226,8 +236,10 @@ export function mountPaypal({
     if (api === undefined) fail("script");
     if (mine !== generation) return;
     if (api !== undefined) {
-      isReady = await connect(api, next);
+      const outcome = await connect(api, next);
       if (mine !== generation) return;
+      isReady = outcome === "ready";
+      if (outcome !== "ready") report(outcome);
     }
     isDecided = true;
     render();
@@ -272,6 +284,7 @@ export function mountPaypal({
       controller.emit("wallet.enabled", { wallets: isWantedNext ? [WALLET] : [] });
     }
     if (!isWantedNext) isDecided = true;
+    if (!isBrowserAllowed && next.wallets?.paypal !== "hide") report("browser");
     render();
   });
 

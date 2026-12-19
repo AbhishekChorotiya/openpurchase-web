@@ -26,10 +26,19 @@ export const fromWalletEvents = {
   "wallet.ready": z.strictObject({ wallets: z.array(walletTypeSchema).check(z.maxLength(3)) }),
   // The vendor button was clicked and its sheet is opening.
   "wallet.click": z.strictObject({ wallet: walletTypeSchema }),
-  // The wallet cannot run: the vendor script did not load, the page's CSP blocked its button styles or a Trusted Types policy it needs, or a click found no sheet to open. Enums only, never vendor text.
+  // The wallet cannot run: the vendor script did not load, the page's CSP blocked its button styles or a Trusted Types policy it needs, a click found no sheet to open, or PayPal is out for this customer (browser, not eligible, init error, 5 s limit). Enums only, never vendor text.
   "wallet.failed": z.strictObject({
     wallet: walletTypeSchema,
-    reason: z.enum(["script", "not_ready", "styles", "policy"]),
+    reason: z.enum([
+      "script",
+      "not_ready",
+      "styles",
+      "policy",
+      "browser",
+      "not_eligible",
+      "init",
+      "timeout",
+    ]),
   }),
   // The sheet closed without paying: the customer cancelled, or the wallet failed.
   "wallet.cancel": z.strictObject({

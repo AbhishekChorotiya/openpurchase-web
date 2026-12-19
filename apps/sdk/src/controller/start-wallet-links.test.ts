@@ -382,6 +382,26 @@ describe("startWalletLinks", () => {
       );
     });
 
+    it.each(["browser", "not_eligible", "init", "timeout"] as const)(
+      "counts PayPal's %s outcome once in telemetry, with no session error",
+      async (reason) => {
+        const { page, host, logger } = paypalPage();
+        page.emit("wallet.failed", { wallet: "paypal", reason });
+        await vi.waitFor(() => {
+          expect(host.emit).toHaveBeenCalledWith("wallet.ready", { frameId, wallets: [] });
+        });
+        expect(logger.log).toHaveBeenCalledExactlyOnceWith(
+          "wallet.availability",
+          { "openpurchase.wallet.type": "paypal", available: false, reason },
+          "WARN",
+        );
+        expect(
+          vi.mocked(host.emit).mock.calls.filter(([name]) => name === "session.error"),
+        ).toEqual([]);
+        page.close();
+      },
+    );
+
     it("is the click: the merchant sees it, the core is asked for the order and the page gets the id", async () => {
       const createOrder = vi.fn(() =>
         Promise.resolve({ kind: "order" as const, orderId: markSensitive("ORDER_SENTINEL") }),
