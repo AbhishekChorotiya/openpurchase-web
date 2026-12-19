@@ -4,6 +4,7 @@ import * as z from "zod/mini";
 import { cardBrandSchema } from "./messages/card-brand.js";
 import { PROTOCOL_VERSION } from "./envelope.js";
 import { cardFieldTypeSchema } from "./messages/field-types.js";
+import { WALLET_PAGES } from "../wallet-pages.js";
 
 // The card element options the URL fragment may carry; the loader validates the merchant's options with it and the element validates them again.
 // SECURITY: the fragment is page-readable, so address options (`mode`, `defaultValues`) are not here: they travel on `element.options` only (address-options.ts).
@@ -26,9 +27,7 @@ const bootParamsSchema = z.strictObject({
     "form",
     "payment",
     "express",
-    "google-pay",
-    "apple-pay",
-    "paypal",
+    ...WALLET_PAGES.map(({ runtime }) => runtime),
   ]),
   frameId: z.string().check(z.regex(/^(ctl|el|ov)_[0-9a-f]{16,32}$/)),
   controllerId: z.string().check(z.regex(/^ctl_[0-9a-f]{16,32}$/)),

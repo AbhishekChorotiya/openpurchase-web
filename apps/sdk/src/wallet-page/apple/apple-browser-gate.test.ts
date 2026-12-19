@@ -1,7 +1,7 @@
 // The Safari gate against real user agent strings.
 import { describe, expect, it } from "vitest";
 
-import { isSupportedSafari, safariMajor } from "./safari-version.js";
+import { isSupportedSafari, safariMajor } from "./apple-browser-gate.js";
 
 const AGENTS = {
   "Safari 16 on a Mac":

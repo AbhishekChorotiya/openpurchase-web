@@ -19,21 +19,28 @@ import {
 } from "../frames/create-element-frame.js";
 import { createHostWalletLink } from "../../shared/protocol/host-wallet-links.js";
 import { inOrder, WALLET_PAGES } from "../../shared/wallet-pages.js";
-import { createEmitter, type Emitter } from "../api/emitter.js";
+import { addListener, createEmitter, type Emitters } from "../api/emitter.js";
 import type { ExpressDeps } from "../api/wallets-extension.js";
 
 const UPDATABLE = ["wallets", "order", "buttons", "collect"];
+
+interface ExpressEvents {
+  ready: ExpressCheckoutReadyEvent;
+  click: ExpressCheckoutClickEvent;
+  cancel: ExpressCheckoutCancelEvent;
+  approve: ExpressCheckoutApproveEvent;
+}
 
 export function createExpressElement(
   deps: ExpressDeps,
   initialOptions: ExpressOptions,
 ): ExpressCheckoutElement {
   const { controller, presentation, controllerId, createFrame } = deps;
-  const emitters = {
-    ready: createEmitter<ExpressCheckoutReadyEvent>(),
-    click: createEmitter<ExpressCheckoutClickEvent>(),
-    cancel: createEmitter<ExpressCheckoutCancelEvent>(),
-    approve: createEmitter<ExpressCheckoutApproveEvent>(),
+  const emitters: Emitters<ExpressEvents> = {
+    ready: createEmitter(),
+    click: createEmitter(),
+    cancel: createEmitter(),
+    approve: createEmitter(),
   };
   // The announced frame's id: where the controller hears of a later `collect`.
   let currentFrameId: string | undefined;
@@ -48,6 +55,16 @@ export function createExpressElement(
     teardown = undefined;
   };
 
+  const onEvent = <K extends keyof ExpressEvents>(
+    type: K,
+    listener: (event: ExpressEvents[K]) => void,
+  ): (() => void) => {
+    // A JS caller may pass anything.
+    if (!Object.hasOwn(emitters, type) || typeof listener !== "function") {
+      throw new IntegrationError("invalid_option", "on(): unknown event type or listener.");
+    }
+    return addListener(emitters, type, listener);
+  };
   const element: ExpressCheckoutElement = {
     mount(target: string | MountTarget) {
       if (isDestroyed) {
@@ -104,16 +121,7 @@ export function createExpressElement(
       for (const emitter of Object.values(emitters)) emitter.clear();
       deps.onDestroyed();
     },
-    on(type, listener) {
-      // A JS caller may pass anything.
-      if (!Object.hasOwn(emitters, type) || typeof listener !== "function") {
-        throw new IntegrationError("invalid_option", "on(): unknown event type or listener.");
-      }
-      // Wrapped per registration: a function added twice is two listeners with their own unsubscribe.
-      return (emitters[type] as Emitter<unknown>).add((event) => {
-        (listener as (event: unknown) => void)(event);
-      });
-    },
+    on: onEvent,
   };
   return element;
 

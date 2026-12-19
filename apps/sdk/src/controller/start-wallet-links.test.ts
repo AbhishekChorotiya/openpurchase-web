@@ -9,6 +9,7 @@ import { PROTOCOL_VERSION } from "../shared/protocol/envelope.js";
 import { createAppleWalletLink } from "../shared/protocol/messages/apple-wallet.js";
 import { createGoogleWalletLink } from "../shared/protocol/messages/google-wallet.js";
 import { createPaypalWalletLink } from "../shared/protocol/messages/paypal-wallet.js";
+import { appleMerchantSession } from "./apple-merchant-session.fixtures.js";
 import { createEngineHolder } from "./engine-holder.js";
 import { createFrameRegistry } from "./registry/frame-registry.js";
 import { fakeEngine, fakeWallets } from "./fake-engine.fixtures.js";
@@ -68,6 +69,7 @@ function setup(wallets: Partial<SessionEngine["wallets"]> = {}) {
   const logger = { log: vi.fn() };
   const engineHolder = createEngineHolder();
   engineHolder.set(fakeEngine({ wallets: fakeWallets(wallets) }));
+  const reportRejection = vi.fn();
   const links = startWalletLinks({
     registry,
     host,
@@ -75,12 +77,12 @@ function setup(wallets: Partial<SessionEngine["wallets"]> = {}) {
     labels: () => labels,
     messages: (code) => `text for ${code}`,
     logger,
-    reportRejection: vi.fn(),
+    reportRejection,
   });
   const send = (id: string, port: MessagePort, wallet = "google_pay") => {
     links.link(id, wallet, port);
   };
-  return { registry, host, logger, send, links };
+  return { registry, host, logger, send, links, reportRejection };
 }
 
 describe("startWalletLinks", () => {
@@ -313,7 +315,7 @@ describe("startWalletLinks", () => {
       const merchantSession = vi.fn(() =>
         Promise.resolve({
           kind: "session" as const,
-          merchantSession: { merchantSessionIdentifier: "m1" },
+          merchantSession: appleMerchantSession({ merchantSessionIdentifier: "m1" }),
         }),
       );
       const { page, host } = applePage({ merchantSession });
@@ -644,6 +646,34 @@ describe("startWalletLinks", () => {
     expect(completion).toEqual({ transactionState: "SUCCESS" });
     expect(host.emit).toHaveBeenCalledWith("wallet.flow", { state: "started" });
     expect(port?.signal.aborted).toBe(false);
+    walletEnd.close();
+  });
+
+  it("refuses an authorization that names another wallet than the link's, before the engine sees it", async () => {
+    const authorize = vi.fn();
+    const { registry, send, reportRejection } = setup({ authorize });
+    registry.expectWallet(frameId, ["google_pay"]);
+    const channel = new MessageChannel();
+    // Apple's page speaking on the link of Google's.
+    const walletEnd = createAppleWalletLink(channel.port2);
+    send(frameId, channel.port1, "google_pay");
+    await expect(
+      walletEnd.request("wallet.authorize", {
+        wallet: "apple_pay",
+        sheetId: "sheet_1",
+        authorization: markSensitive({
+          paymentData: '{"data":"x"}',
+          paymentMethod: { displayName: "Visa 1111", network: "Visa", type: "debit" },
+          transactionIdentifier: "tx_1",
+        }),
+      }),
+    ).rejects.toThrow();
+    expect(authorize).not.toHaveBeenCalled();
+    expect(reportRejection).toHaveBeenCalledWith({
+      channel: "controller-wallet",
+      type: "wallet.authorize",
+      reason: "schema",
+    });
     walletEnd.close();
   });
 

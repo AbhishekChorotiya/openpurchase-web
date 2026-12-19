@@ -1,13 +1,15 @@
 import { IntegrationError, isOpError, loadOpenPurchase } from "@openpurchase/js";
+import * as z from "zod/mini";
 
 import { elements, value } from "./dom.js";
 
 const CONNECTION_STORAGE_KEY = "playground.connection";
 
-interface StoredConnection {
-  publishableKey?: string;
-  apiBaseUrl?: string;
-}
+const storedConnectionSchema = z.object({
+  publishableKey: z.optional(z.string()),
+  apiBaseUrl: z.optional(z.string()),
+});
+type StoredConnection = z.output<typeof storedConnectionSchema>;
 
 // The locale also localizes the labels of getFormSchema(), which are fixed when the session starts.
 export const loadSdk = (publishableKey: string, apiBaseUrl?: string, locale?: string) =>
@@ -41,7 +43,9 @@ export const rememberConnection = (): void => {
 
 export const readStoredConnection = (): StoredConnection => {
   try {
-    return JSON.parse(sessionStorage.getItem(CONNECTION_STORAGE_KEY) ?? "{}") as StoredConnection;
+    return storedConnectionSchema.parse(
+      JSON.parse(sessionStorage.getItem(CONNECTION_STORAGE_KEY) ?? "{}"),
+    );
   } catch {
     // No stored connection: use the mock backend.
     return {};

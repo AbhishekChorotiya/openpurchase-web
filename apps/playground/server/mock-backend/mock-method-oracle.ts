@@ -58,9 +58,9 @@ export function checkMethodConfirm(
     missingParam(res, `payment_method_data.${String(method)}`);
     return undefined;
   }
-  const extra = Object.keys(data as Record<string, unknown>).find(
-    (key) => key !== method && key !== "billing",
-  );
+  const extra = isRecord(data)
+    ? Object.keys(data).find((key) => key !== method && key !== "billing")
+    : undefined;
   if (extra !== undefined) {
     unprocessable(res, `unknown field \`${extra}\` in payment_method_data`);
     return undefined;

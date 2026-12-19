@@ -71,7 +71,11 @@ export const BUTTON_TYPES = {
   checkout: "checkout",
 } as const;
 
+// What PayPal's SDK says when the customer closes the popup. It is text, not a code, so the manual canary (`apps/e2e/scripts/paypal-canary.js`)
+// reads this constant and fails when the real script no longer contains it.
+const WINDOW_CLOSED_MESSAGE = "Window is closed";
+
 /** Whether PayPal reports the customer closed its window: the old SDK counted that as a cancel, not an error. The text is read, never kept. */
 export function isWindowClosed(error: unknown): boolean {
-  return error instanceof Error && error.message.includes("Window is closed");
+  return error instanceof Error && error.message.includes(WINDOW_CLOSED_MESSAGE);
 }

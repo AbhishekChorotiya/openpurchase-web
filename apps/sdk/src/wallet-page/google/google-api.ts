@@ -1,4 +1,5 @@
 // The part of Google's `google.payments.api` the host calls. Google ships no types, so this is the surface read here and nothing more.
+import { isRecord } from "../is-record.js";
 import type { SheetRequest } from "../../shared/protocol/messages/google-wallet.js";
 
 export interface ButtonOptions {
@@ -30,9 +31,6 @@ export interface PaymentsClientOptions {
 export interface GooglePaymentsApi {
   readonly PaymentsClient: new (options: PaymentsClientOptions) => PaymentsClient;
 }
-
-export const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
 
 function isGooglePaymentsApi(value: unknown): value is GooglePaymentsApi {
   return isRecord(value) && typeof value["PaymentsClient"] === "function";

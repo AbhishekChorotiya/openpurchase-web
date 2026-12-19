@@ -161,8 +161,14 @@ function partToText(value: unknown, type: string): string | undefined {
 }
 
 function srgbText(value: Record<string, unknown>): string | undefined {
-  const components = field(value, "components") as unknown[];
-  if (field(value, "colorSpace") !== "srgb" || components.length !== 3) return undefined;
+  const components = field(value, "components");
+  if (
+    field(value, "colorSpace") !== "srgb" ||
+    !Array.isArray(components) ||
+    components.length !== 3
+  ) {
+    return undefined;
+  }
   const channels = components.map((channel) =>
     typeof channel === "number" && Number.isFinite(channel)
       ? Math.min(1, Math.max(0, channel)).toFixed(4)

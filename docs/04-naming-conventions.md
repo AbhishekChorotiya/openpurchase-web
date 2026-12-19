@@ -148,6 +148,14 @@ export function withSafari16ApplePayBridge(runtime: WalletRuntime): WalletRuntim
 4. Each one emits `workaround.applied` (sampled), so we can measure when it is safe to remove.
 5. The main code never has inline `if (isSafari16)` branches.
 
+### Capability gates are not workarounds
+
+A **capability gate** is a product rule: the browsers or devices where a wallet is offered at all (Apple Pay from Safari 17, whose cross-origin frame can create a session; PayPal outside web views, in-app browsers and standalone web apps, where its popup cannot log a customer in). It does not repair a browser bug and has no removal date, so it is not a `with<Workaround>` wrapper and needs no `workarounds/` folder. A gate is one module next to its wallet page, named `<wallet>-browser-gate.ts` (`apple/apple-browser-gate.ts`, `paypal/paypal-browser-gate.ts`), and:
+
+1. It is the only code that reads the user agent or a display mode; only its verdict (a boolean) leaves the file, never the user agent string. A user agent is spoofable and a gate is not a security control: it only hides a button.
+2. It is declared to the page shell as `isAllowed` (and `blockedReason` when a blocked wallet that the merchant shows is counted in telemetry); the page has no inline `if (isSafari)` branch.
+3. A wallet with no gate (Google Pay) has no such file. A new gate adds the module, its test and one line in the wallet's page folder, nothing else.
+
 ## 11. Comments and docs
 
 - **TSDoc** (`@param`, `@returns`, `@throws`, `@example`, `@remarks`, `@deprecated`, `@see`) on every exported symbol. API Extractor builds the public docs from it.

@@ -3,6 +3,8 @@
 // frame it can reach, forges handshake and wallet-link messages, and then a payment is completed with Google Pay (a fake pay.js).
 import { readFileSync } from "node:fs";
 
+import * as z from "zod/mini";
+
 import { expect, test } from "../support/csp-guard.js";
 
 import {
@@ -36,6 +38,14 @@ import {
 } from "../support/hostile-merchant.js";
 import { confirmResult, PLAYGROUND, startSession } from "../support/playground.js";
 import { confirmBodies, watchHostSight } from "../support/watch.js";
+
+const packageJson = z.object({ version: z.string() });
+// What the hostile merchant's wrappers log: the message type, at the top or inside a window message's `data`.
+const loggedMessageSchema = z.object({
+  type: z.optional(z.string()),
+  data: z.optional(z.object({ type: z.optional(z.string()) })),
+});
+const loggedMessage = (text: string) => loggedMessageSchema.parse(JSON.parse(text));
 
 const WALLET_ORIGIN = "127.0.0.1:9051";
 const SDK_ORIGIN = "http://localhost:9050";
@@ -121,7 +131,7 @@ test.describe("a hostile merchant page", () => {
     // Negative controls: the hostile wrappers do see what the merchant realm really handles, so an empty log is not a broken hook.
     const sentTypes = log
       .filter((entry) => entry.kind === "port.send")
-      .map((entry) => (JSON.parse(entry.text) as { type?: string }).type);
+      .map((entry) => loggedMessage(entry.text).type);
     expect(sentTypes).toContain("element.options");
     expect(log.some((entry) => entry.kind === "window.message")).toBe(true);
 
@@ -129,14 +139,14 @@ test.describe("a hostile merchant page", () => {
     // a cross-origin window handle, which no merchant wrapper sees). No wallet link, link hello or wallet message is among them.
     const windowTypes = log
       .filter((entry) => entry.kind === "window.message")
-      .map((entry) => (JSON.parse(entry.text) as { data?: { type?: string } }).data?.type);
+      .map((entry) => loggedMessage(entry.text).data?.type);
     expect(windowTypes.length).toBeGreaterThan(0);
     expect(new Set(windowTypes)).toEqual(new Set(["frame.hello"]));
     // Over ports the merchant realm sees the loader's own links. The only wallet messages on them are the public ones: which wallets can
     // pay (`wallet.ready`), that a wallet payment started or ended (`wallet.flow`, no data) and the element's own events (`wallet.click`, `wallet.cancel`, `wallet.approve`: a frame id and booleans). No sheet, authorization or enabled message.
     const portTypes = log
       .filter((entry) => entry.kind === "port.send" || entry.kind === "port.receive")
-      .map((entry) => (JSON.parse(entry.text) as { type?: string }).type ?? "");
+      .map((entry) => loggedMessage(entry.text).type ?? "");
     const publicWalletTypes = new Set([
       "wallet.ready",
       "wallet.flow",
@@ -219,7 +229,7 @@ test.describe("a hostile merchant page", () => {
     // Link C's messages (sheet, order, authorization) never cross a port the merchant realm holds.
     const portTypes = log
       .filter((entry) => entry.kind === "port.send" || entry.kind === "port.receive")
-      .map((entry) => (JSON.parse(entry.text) as { type?: string }).type ?? "");
+      .map((entry) => loggedMessage(entry.text).type ?? "");
     const publicWalletTypes = new Set([
       "wallet.ready",
       "wallet.flow",
@@ -303,7 +313,7 @@ test.describe("a hostile merchant page", () => {
     // Link C's messages (sheet, authorization, validation) never cross a port the merchant realm holds.
     const portTypes = log
       .filter((entry) => entry.kind === "port.send" || entry.kind === "port.receive")
-      .map((entry) => (JSON.parse(entry.text) as { type?: string }).type ?? "");
+      .map((entry) => loggedMessage(entry.text).type ?? "");
     const publicWalletTypes = new Set([
       "wallet.ready",
       "wallet.flow",
@@ -416,8 +426,8 @@ test.describe("a hostile merchant page", () => {
 
 /** The wallet page's URL as the dev server serves it. */
 function walletPageUrl(runtime: "google-pay" | "apple-pay" | "paypal" = "google-pay"): string {
-  const { version } = JSON.parse(
-    readFileSync(new URL("../../../packages/js/package.json", import.meta.url), "utf8"),
-  ) as { version: string };
+  const { version } = packageJson.parse(
+    JSON.parse(readFileSync(new URL("../../../packages/js/package.json", import.meta.url), "utf8")),
+  );
   return `http://${WALLET_ORIGIN}/v${version}/${runtime}.html`;
 }

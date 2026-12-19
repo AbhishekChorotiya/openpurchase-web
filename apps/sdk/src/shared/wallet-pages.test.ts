@@ -1,5 +1,5 @@
 // The table of wallet pages the loader announces and the express frame nests: each wallet has its own runtime, and the page of a
-// runtime exists as a boot param.
+// runtime exists as a boot param. (What the other lists of wallets must agree with is `wallet-page/wallet-roster.test.ts`.)
 import { describe, expect, it } from "vitest";
 
 import { parseBootParams, toFrameUrl } from "./protocol/boot-params.js";

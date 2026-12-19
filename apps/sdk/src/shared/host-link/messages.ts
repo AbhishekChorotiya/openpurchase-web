@@ -11,11 +11,8 @@ import * as z from "zod/mini";
 import { checked } from "../protocol/messages/checked-schema.js";
 import { type RpcMessages } from "../protocol/messages/rpc-specs.js";
 import { opErrorSchema } from "../protocol/envelope.js";
-import {
-  collectSchema,
-  walletIntentSchema,
-  walletTypeSchema,
-} from "../protocol/messages/express-options.js";
+import { collectSchema, walletIntentSchema } from "../protocol/messages/express-intent.js";
+import { walletListSchema, walletTypeSchema } from "../protocol/messages/express-options.js";
 import { elementTypeSchema } from "../protocol/messages/field-types.js";
 import { fieldValuesSchema } from "../protocol/messages/field-values.js";
 import {
@@ -115,7 +112,7 @@ export const hostToController = {
         // A security code field that belongs to a saved card: the only one `session.confirm` may name.
         isSavedCvc: z.boolean(),
         // An express checkout element's wallet pages, in display order: the controller accepts one link for each, and no other.
-        wallets: z.exactOptional(z.array(walletTypeSchema).check(z.maxLength(3))),
+        wallets: z.exactOptional(walletListSchema),
         // An express checkout element's options for the sheet; they arrive before its frame, so no sheet precedes them.
         ...walletIntentSchema.shape,
       }),
@@ -188,7 +185,7 @@ export const controllerToHost = {
     // The wallets an express checkout element's host reported as able to pay; the loader emits the element's `ready` with them.
     "wallet.ready": z.strictObject({
       frameId: frameRefSchema.shape.frameId,
-      wallets: z.array(walletTypeSchema).check(z.maxLength(3)),
+      wallets: walletListSchema,
     }),
     // The merchant-visible moments of an express element, routed by frame id. The wallet is the controller's own, and no
     // customer value is carried.

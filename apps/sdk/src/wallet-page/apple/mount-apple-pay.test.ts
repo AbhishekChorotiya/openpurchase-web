@@ -184,7 +184,7 @@ function mount() {
   const closeLinks = () => {
     controllerEnd.close();
   };
-  return { controller, loader, events, heights, ready, button, closeLinks };
+  return { controller, loader, events, heights, ready, button, closeLinks, destroy: apple.destroy };
 }
 
 // A page with a sheet from the controller and its button shown.
@@ -589,6 +589,42 @@ describe("the Apple Pay runtime", () => {
         expect(fake.sessions[0]?.completed).toHaveLength(1);
       });
       expect(JSON.stringify(events)).not.toMatch(/SENTINEL|Lovelace/);
+    });
+    describe("the page ends", () => {
+      it("closes an open sheet and tells nobody, and answers a merchant session that comes later with nothing", async () => {
+        const { button, controller, destroy, events } = await shown();
+        let reply: (answer: { merchantSession?: Record<string, unknown> }) => void = () =>
+          undefined;
+        controller.handle(
+          "wallet.validate",
+          () =>
+            new Promise((resolve) => {
+              reply = resolve;
+            }),
+        );
+        button()?.click();
+        fake.sessions[0]?.onvalidatemerchant?.();
+        destroy();
+        expect(fake.sessions[0]?.aborted).toBe(true);
+        expect(button()).toBeNull();
+        reply({ merchantSession: { merchantSessionIdentifier: "m1" } });
+        await Promise.resolve();
+        expect(fake.sessions[0]?.validated).toEqual([]);
+        expect(events).not.toContain("cancel error");
+        expect(events).not.toContain("cancel user");
+      });
+
+      it("ignores its own session's cancel after the page ended", async () => {
+        const { button, destroy, events } = await shown();
+        button()?.click();
+        await vi.waitFor(() => {
+          expect(events).toContain("click");
+        });
+        destroy();
+        fake.sessions[0]?.oncancel?.();
+        await new Promise<void>((resolve) => setImmediate(resolve));
+        expect(events).toEqual(["enabled apple_pay", "click"]);
+      });
     });
   });
 });

@@ -1,7 +1,7 @@
 // Manual canary (not in CI, needs the network): loads PayPal's REAL v6 core script, at the version this build pins, under the PayPal wallet
 // page's real response headers, in Chromium, Firefox and WebKit, and reports what the fake in `support/fake-paypal.ts` cannot know:
 // every `securitypolicyviolation` (a new Trusted Types policy name, a host or path the header does not allow) and every method name of
-// the real API that the fake and the page rely on but the real SDK no longer has.
+// the real API that the fake and the page rely on but the real SDK no longer has, and the closed-popup error text the page reads as a cancel.
 // It uses `clientId: "test"`, which PayPal's SDK accepts for `createInstance` but not for `findEligibleMethods`: so it covers the script
 // load, the policy names and the API's shape, NOT eligibility, the button's attributes, the popup or an order (the owner's sandbox run, doc 22).
 // Usage: pnpm --filter @repo/e2e canary:paypal [chromium firefox webkit]. Exit 1 on any violation or missing name.
@@ -30,6 +30,9 @@ const source = readFileSync(
 );
 const version = /const SDK_VERSION = "([\d.]+)"/.exec(source)?.[1];
 if (version === undefined) throw new Error("the pinned PayPal SDK version was not found");
+// The text the page reads a closed popup by (a cancel, not an error): the real script must still say it.
+const windowClosed = /const WINDOW_CLOSED_MESSAGE = "([^"]+)"/.exec(source)?.[1];
+if (windowClosed === undefined) throw new Error("the PayPal window-closed message was not found");
 
 const defines = sdkDefines("development");
 const { headers } = pageHeaders(defines)["paypal.html"];
@@ -98,7 +101,11 @@ const server = createServer((request, response) => {
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const { port } = server.address();
 
-let isFailed = false;
+// The script's own text, read once outside the page (no CORS, no header): it must still contain what the page reads a closed popup by.
+const isWindowClosedPinned = (await (await fetch(url)).text()).includes(windowClosed);
+if (!isWindowClosedPinned) console.log(`message.window_closed: "${windowClosed}" is not in ${url}`);
+
+let isFailed = !isWindowClosedPinned;
 for (const name of wanted) {
   const launcher = browsers[name];
   if (launcher === undefined) throw new Error(`unknown browser ${name}`);

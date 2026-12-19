@@ -1,5 +1,6 @@
 // Error bodies and the recorded-response sender shared by the API and page routes.
 import type { Request, Response } from "express";
+import * as z from "zod/mini";
 
 import { MOCK_PUBLISHABLE_KEY } from "../playground-constants.ts";
 import { paymentElementListing } from "./mock-payment-element.ts";
@@ -24,6 +25,18 @@ const expired: Recorded = {
 
 export function fail(res: Response, status: number, code: string, message = ""): void {
   res.status(status).json(errorBody(code, message));
+}
+
+// Parses a JSON request body, or answers 400 and returns undefined.
+export function readBody<S extends z.ZodMiniType>(
+  res: Response,
+  schema: S,
+  body: unknown,
+): z.output<S> | undefined {
+  const parsed = z.safeParse(schema, body ?? {});
+  if (parsed.success) return parsed.data;
+  fail(res, 400, "IR_06", "The request body has the wrong shape");
+  return undefined;
 }
 
 export function invalidApiKey(res: Response): void {

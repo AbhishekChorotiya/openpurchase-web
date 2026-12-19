@@ -5,7 +5,7 @@ export const browserClock: ClockPort = {
   now: () => Date.now(),
   setTimeout: (callback, ms) => setTimeout(callback, ms),
   clearTimeout: (handle) => {
-    clearTimeout(handle as ReturnType<typeof setTimeout>);
+    if (typeof handle === "number") clearTimeout(handle);
   },
 };
 

@@ -41,7 +41,6 @@ const { compileCac, evaluateCac } = await import(coreForms);
 globalThis.self = globalThis;
 const require = createRequire(import.meta.url);
 const oldModule = require(join(oldSdkPath, "shared-code/sdk-utils/superposition/superposition.js"));
-const { CacReader } = oldModule;
 
 const recorded = JSON.parse(readFileSync(fixturePath, "utf8"));
 const body = recorded.body ?? recorded;
@@ -50,12 +49,13 @@ const ids = body.context_used;
 const connectors = ids.connector;
 const countryEnum = raw.dimensions.country.schema.enum;
 // 50 countries spread over the enum (sorted, every 5th).
-const countries = [...countryEnum]
-  .sort()
-  .filter((_, index) => index % 5 === 0)
-  .slice(0, 50);
+const sortedCountries = [...countryEnum].sort();
+const countries = [];
+for (let index = 0; index < sortedCountries.length && countries.length < 50; index += 5) {
+  countries.push(sortedCountries[index]);
+}
 
-const oldReader = new CacReader({
+const oldReader = new oldModule.CacReader({
   contexts: raw.contexts,
   overrides: raw.overrides,
   default_configs: raw.default_configs,

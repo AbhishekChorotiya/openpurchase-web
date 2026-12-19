@@ -2,6 +2,8 @@
 // SECURITY: fixtures are committed; real keys, ids and secrets are scrubbed to mock placeholders.
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 
+import * as z from "zod/mini";
+
 import type { Recorded } from "./mock-backend/mock-store.ts";
 import {
   MOCK_MERCHANT_ID,
@@ -96,9 +98,11 @@ const placeholderKeys = new Set([
   "client_token",
 ]);
 
+const bodySchema = z.record(z.string(), z.unknown());
+
 async function call(path: string, init?: RequestInit): Promise<Recorded> {
   const response = await fetch(`${serverUrl}${path}`, init);
-  return { status: response.status, body: (await response.json()) as Recorded["body"] };
+  return { status: response.status, body: bodySchema.parse(await response.json()) };
 }
 
 // No billing or shipping address: the SDK collects them as required fields (M2 form builder).

@@ -1,5 +1,5 @@
 // Single checked entry point for `message` events from a window we do not control (source, origin, size, schema).
-import type * as z from "zod/mini";
+import * as z from "zod/mini";
 
 import { serializedLength } from "./message-size.js";
 
@@ -8,9 +8,9 @@ export type ForeignRejection = "source" | "origin" | "size" | "schema";
 interface Entry {
   readonly source: unknown;
   readonly origins: readonly string[];
-  readonly schema: z.ZodMiniType;
   readonly maxBytes: number;
-  readonly onMessage: (data: never) => void;
+  // Closure over the caller's schema and handler, so the data keeps its type: parses, and on success stops the entry and delivers.
+  readonly accept: (data: unknown) => boolean;
   readonly onReject: ((reason: ForeignRejection) => void) | undefined;
   readonly stop: () => void;
 }
@@ -42,14 +42,8 @@ function dispatch(event: MessageEvent): void {
       reject("size");
       continue;
     }
-    const parsed = entry.schema.safeParse(event.data);
-    if (!parsed.success) {
-      reject("schema");
-      continue;
-    }
     // First valid message wins.
-    entry.stop();
-    entry.onMessage(parsed.data as never);
+    if (!entry.accept(event.data)) reject("schema");
   }
 }
 
@@ -76,7 +70,14 @@ export function listenToForeignWindow<S extends z.ZodMiniType>(options: {
     if (!entries.delete(entry)) return;
     if (entries.size === 0) window.removeEventListener("message", dispatch);
   };
-  const entry: Entry = { source, origins, schema, maxBytes, onMessage, onReject, stop };
+  const accept = (data: unknown): boolean => {
+    const parsed = z.safeParse(schema, data);
+    if (!parsed.success) return false;
+    stop();
+    onMessage(parsed.data);
+    return true;
+  };
+  const entry: Entry = { source, origins, maxBytes, accept, onReject, stop };
   if (entries.size === 0) window.addEventListener("message", dispatch);
   entries.add(entry);
   signal.addEventListener("abort", stop);

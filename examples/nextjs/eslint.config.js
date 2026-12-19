@@ -1,5 +1,5 @@
 // ESLint config for the Next.js example.
-import { createConfig, reactConfig } from "@repo/eslint-config";
+import { allowDefaultExport, createConfig, reactConfig } from "@repo/eslint-config";
 import reactHooks from "eslint-plugin-react-hooks";
 
 export default [
@@ -13,6 +13,6 @@ export default [
   {
     // Next.js requires default exports from these files.
     files: ["app/**/page.tsx", "app/**/layout.tsx"],
-    rules: { "no-restricted-syntax": "off" },
+    rules: allowDefaultExport,
   },
 ];

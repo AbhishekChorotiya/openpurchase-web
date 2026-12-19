@@ -1,14 +1,13 @@
 // Client for the playground's merchant server (`server/server.ts`).
+import * as z from "zod/mini";
 
 export type BackendName = "mock" | "sandbox";
 
-interface Backend {
-  readonly publishableKey: string;
-  readonly apiBaseUrl: string;
-}
+const backendSchema = z.object({ publishableKey: z.string(), apiBaseUrl: z.string() });
 
 // `sandbox` is missing without `.env`.
-export type Backends = Partial<Record<BackendName, Backend>>;
+const backendsSchema = z.partialRecord(z.enum(["mock", "sandbox"]), backendSchema);
+export type Backends = z.output<typeof backendsSchema>;
 
 export interface CreatePaymentInput {
   readonly backend: BackendName;
@@ -20,17 +19,21 @@ export interface CreatePaymentInput {
   readonly scenario: string;
 }
 
-export interface CreatedPayment extends Backend {
-  readonly paymentId: string;
-  readonly clientSecret: string;
-  readonly status: string;
-  readonly amount: number;
-  readonly currency: string;
-}
+const createdPaymentSchema = z.object({
+  ...backendSchema.shape,
+  paymentId: z.string(),
+  clientSecret: z.string(),
+  status: z.string(),
+  amount: z.number(),
+  currency: z.string(),
+});
+export type CreatedPayment = z.output<typeof createdPaymentSchema>;
+
+const errorSchema = z.object({ error: z.unknown() });
 
 export async function getBackends(): Promise<Backends> {
   const response = await fetch("/api/backends");
-  return (await response.json()) as Backends;
+  return backendsSchema.parse(await response.json());
 }
 
 export async function createPayment(input: CreatePaymentInput): Promise<CreatedPayment> {
@@ -39,19 +42,22 @@ export async function createPayment(input: CreatePaymentInput): Promise<CreatedP
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
   });
-  const body = (await response.json()) as CreatedPayment | { error: unknown };
-  if ("error" in body) throw new Error(JSON.stringify(body.error));
-  return body;
+  const body: unknown = await response.json();
+  const failure = errorSchema.safeParse(body);
+  if (failure.success) throw new Error(JSON.stringify(failure.data.error));
+  return createdPaymentSchema.parse(body);
 }
 
-export interface SeedResult {
-  readonly seeded: boolean;
-}
+const seedResultSchema = z.object({ seeded: z.boolean() });
+export type SeedResult = z.output<typeof seedResultSchema>;
 
 // Sandbox only: saves one card for the playground customer on the merchant server.
 export async function seedSavedCard(): Promise<SeedResult> {
   const response = await fetch("/api/saved-card/seed", { method: "POST" });
-  const body = (await response.json()) as SeedResult | { error: { message?: string } };
-  if ("error" in body) throw new Error(body.error.message ?? "seed failed");
-  return body;
+  const body: unknown = await response.json();
+  const failure = z
+    .object({ error: z.object({ message: z.optional(z.string()) }) })
+    .safeParse(body);
+  if (failure.success) throw new Error(failure.data.error.message ?? "seed failed");
+  return seedResultSchema.parse(body);
 }

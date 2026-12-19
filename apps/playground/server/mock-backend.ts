@@ -7,7 +7,6 @@ import { fail } from "./mock-backend/mock-responses.ts";
 import { loadScenarios } from "./mock-backend/mock-store.ts";
 
 export { MOCK_PROFILE_ID, MOCK_PUBLISHABLE_KEY, MOCK_SECRET_KEY } from "./playground-constants.ts";
-export type { Body } from "./mock-backend/mock-store.ts";
 
 const router = express.Router();
 registerApiRoutes(router);

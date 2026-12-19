@@ -4,6 +4,7 @@
 import * as z from "zod/mini";
 
 import {
+  APPLE_MAX_BYTES,
   appleAuthorizeRequest,
   appleCompletionSchema,
   appleSheetMessage,
@@ -21,7 +22,10 @@ import {
   paypalSheetMessage,
 } from "./paypal-wallet.js";
 import type { RpcMessages } from "./rpc-specs.js";
-import { fromWalletEvents, toWalletEvents } from "./wallet-common.js";
+import { fromWalletEvents, toWalletEvents, WALLET_MAX_BYTES } from "./wallet-common.js";
+
+// Every wallet's caps: the controller takes any wallet's page.
+export const CONTROLLER_WALLET_MAX_BYTES = { ...WALLET_MAX_BYTES, ...APPLE_MAX_BYTES };
 
 export const controllerToWallet = {
   requests: {},

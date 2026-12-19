@@ -51,7 +51,7 @@ export interface OverlayViewProps {
 const realClock: OverlayClock = {
   setTimeout: (callback, ms) => window.setTimeout(callback, ms),
   clearTimeout: (handle) => {
-    window.clearTimeout(handle as number);
+    if (typeof handle === "number") window.clearTimeout(handle);
   },
 };
 

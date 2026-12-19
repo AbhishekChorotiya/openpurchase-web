@@ -6,12 +6,6 @@ import type { Recorded } from "./mock-store.ts";
 interface CriteriaRule {
   readonly eligible_connectors?: unknown;
 }
-interface MethodType {
-  readonly criteria_rules?: unknown;
-}
-interface Method {
-  readonly payment_method_types?: unknown;
-}
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -34,12 +28,12 @@ export function deriveConnectorOnly(recorded: Recorded, connectors: readonly str
   const methods = recorded.body["payment_methods"];
   if (recorded.status !== 200 || !Array.isArray(methods)) return recorded;
   const derived = methods.map((method: unknown) => {
-    const entry = method as Method;
-    if (!isRecord(method) || !Array.isArray(entry.payment_method_types)) return method;
-    const types = entry.payment_method_types.map((type: unknown) => {
-      const typed = type as MethodType;
-      if (!isRecord(type) || !Array.isArray(typed.criteria_rules)) return type;
-      const rules = typed.criteria_rules.map((rule: unknown) =>
+    const methodTypes = isRecord(method) ? method["payment_method_types"] : undefined;
+    if (!isRecord(method) || !Array.isArray(methodTypes)) return method;
+    const types = methodTypes.map((type: unknown) => {
+      const criteriaRules = isRecord(type) ? type["criteria_rules"] : undefined;
+      if (!isRecord(type) || !Array.isArray(criteriaRules)) return type;
+      const rules = criteriaRules.map((rule: unknown) =>
         isRecord(rule) ? onlyConnectors(rule, keep) : rule,
       );
       return { ...type, criteria_rules: rules };

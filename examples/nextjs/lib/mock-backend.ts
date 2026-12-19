@@ -1,5 +1,6 @@
 // Server-only merchant backend for the mock API: the secret key never reaches the browser bundle.
 import "server-only";
+import * as z from "zod/mini";
 
 import { APP_ORIGIN, LOCAL_MOCK_API, MOCK_PUBLISHABLE_KEY } from "../dev-config";
 
@@ -14,13 +15,12 @@ const CUSTOMER_ID = "playground_customer";
 /** The elements checkout's scenario unless the URL picks one (`/?scenario=three-ds`); the mock refuses an unknown name. */
 const DEFAULT_SCENARIO = "payment-element";
 
-interface MockPayment {
-  readonly payment_id?: unknown;
-  readonly client_secret?: unknown;
-  readonly status?: unknown;
-  readonly amount?: unknown;
-  readonly currency?: unknown;
-}
+const mockPayment = z.object({
+  client_secret: z.optional(z.unknown()),
+  status: z.optional(z.unknown()),
+  amount: z.optional(z.unknown()),
+  currency: z.optional(z.unknown()),
+});
 
 /** Creates a payment with the secret key and returns only what the browser needs. */
 export async function createPayment(scenario: string | undefined): Promise<string> {
@@ -39,7 +39,7 @@ export async function createPayment(scenario: string | undefined): Promise<strin
       return_url: `${APP_ORIGIN}/return`,
     }),
   });
-  const payment = (await response.json()) as MockPayment;
+  const payment = mockPayment.parse(await response.json());
   if (!response.ok || typeof payment.client_secret !== "string") {
     throw new Error(`The mock backend refused to create a payment (HTTP ${response.status}).`);
   }
@@ -71,7 +71,7 @@ export async function retrievePayment(
     headers: { "api-key": MOCK_PUBLISHABLE_KEY },
   });
   if (!response.ok) return undefined;
-  const payment = (await response.json()) as MockPayment;
+  const payment = mockPayment.parse(await response.json());
   return {
     status: typeof payment.status === "string" ? payment.status : "unknown",
     amount: typeof payment.amount === "number" ? payment.amount : undefined,

@@ -32,7 +32,7 @@ import { createOverlayManager } from "../overlay/overlay-manager.js";
 import { createPresentationStore } from "../presentation/presentation-store.js";
 import { isNoAnswerError, toErrorResult, toPublicError } from "./controller-errors.js";
 import { pickCredential } from "./pick-credential.js";
-import { createEmitter, type Emitter } from "./emitter.js";
+import { addListener, createEmitter, type Emitters } from "./emitter.js";
 import { createElements } from "./elements.js";
 import { frameIdOf } from "./field-element.js";
 import type { WalletsExtension } from "./wallets-extension.js";
@@ -57,6 +57,14 @@ const OUTCOME_UNKNOWN_MESSAGE =
   "We could not confirm the result of this payment. Do not pay again until it has been checked.";
 
 // Snapshots are mirrored locally so property reads on the proxy stay synchronous.
+interface SessionEvents {
+  statuschange: PaymentStatusChange;
+  expire: undefined;
+  paymentmethodschange: PaymentMethodsChange;
+  confirmresult: ConfirmResult;
+  error: PaymentSessionErrorEvent;
+}
+
 export async function initPaymentSession(
   // `locale` goes to the backend; `requestedLocale` is the merchant's own choice, which the UI resolves itself.
   page: {
@@ -142,12 +150,12 @@ export async function initPaymentSession(
 
   // Listeners are registered after the init reply, in the same turn: the next message cannot arrive before them.
   const subscribers = createEmitter<undefined>();
-  const emitters = {
-    statuschange: createEmitter<PaymentStatusChange>(),
-    expire: createEmitter<undefined>(),
-    paymentmethodschange: createEmitter<PaymentMethodsChange>(),
-    confirmresult: createEmitter<ConfirmResult>(),
-    error: createEmitter<PaymentSessionErrorEvent>(),
+  const emitters: Emitters<SessionEvents> = {
+    statuschange: createEmitter(),
+    expire: createEmitter(),
+    paymentmethodschange: createEmitter(),
+    confirmresult: createEmitter(),
+    error: createEmitter(),
   };
   let isDestroyed = false;
   // Dev only: the ids the merchant has rendered, to warn about `fields` ids that match none.
@@ -231,6 +239,19 @@ export async function initPaymentSession(
       `OpenPurchase: confirm() ignores fields that are not in getFormSchema(): ${shown}.`,
     );
   };
+  const onEvent = <K extends keyof SessionEvents>(
+    type: K,
+    listener: (data: SessionEvents[K]) => void,
+  ): (() => void) => {
+    if (!Object.hasOwn(emitters, type)) {
+      throw new IntegrationError("invalid_option", "on(): unknown event type.");
+    }
+    if (typeof listener !== "function") {
+      throw new IntegrationError("invalid_option", "on(): the listener must be a function.");
+    }
+    return addListener(emitters, type, listener);
+  };
+
   const session: PaymentSession = {
     get id(): string {
       return snapshot.id;
@@ -273,18 +294,7 @@ export async function initPaymentSession(
         listener();
       }),
     getSnapshot: () => snapshot,
-    on(type, listener) {
-      if (!Object.hasOwn(emitters, type)) {
-        throw new IntegrationError("invalid_option", "on(): unknown event type.");
-      }
-      if (typeof listener !== "function") {
-        throw new IntegrationError("invalid_option", "on(): the listener must be a function.");
-      }
-      // Wrapped per registration, like `subscribe`: a function added twice is two listeners with their own unsubscribe.
-      return (emitters[type] as Emitter<unknown>).add((data) => {
-        (listener as (data: unknown) => void)(data);
-      });
-    },
+    on: onEvent,
     getFormSchema: async (paymentMethodType, options) => {
       const schema: FormSchema = await formCall("getFormSchema", "form.schema", {
         paymentMethodType,

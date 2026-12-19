@@ -1,10 +1,8 @@
 // The merchant's express checkout options, checked with the schema the wallet page's part of them is checked against again.
 import type * as z from "zod/mini";
 
-import {
-  expressOptionsSchema,
-  type walletPageOptionsSchema,
-} from "../../shared/protocol/messages/express-options.js";
+import { expressOptionsSchema } from "../../shared/protocol/messages/express-intent.js";
+import type { walletPageOptionsSchema } from "../../shared/protocol/messages/express-options.js";
 
 export type ExpressOptions = z.output<typeof expressOptionsSchema>;
 

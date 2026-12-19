@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 
 import express from "express";
 import type { Response, Router } from "express";
+import * as z from "zod/mini";
 
 import {
   ACS_ORIGIN,
@@ -15,6 +16,7 @@ import {
   findPayment,
   invalidApiKey,
   missingParam,
+  readBody,
   send,
   sendExpired,
 } from "./mock-responses.ts";
@@ -50,42 +52,49 @@ import type { Payment, Recorded } from "./mock-store.ts";
 // Only these paths get CORS and the catch-all 404; everything else is the page or `/api`.
 export const backendPaths = ["/payments", "/v1", "/poll"];
 
-interface CreatePaymentBody {
-  amount?: number;
-  currency?: string;
-  customer_id?: string;
-  session_expiry?: number;
-  return_url?: string;
-  metadata?: { mock_scenario?: string };
+const createPaymentBody = z.looseObject({
+  amount: z.optional(z.number()),
+  currency: z.optional(z.string()),
+  customer_id: z.optional(z.string()),
+  session_expiry: z.optional(z.number()),
+  return_url: z.optional(z.string()),
+  metadata: z.optional(z.looseObject({ mock_scenario: z.optional(z.string()) })),
   // Never accepted by the mock: the SDK collects them (doc 24 §10).
-  billing?: unknown;
-  shipping?: unknown;
-}
+  billing: z.optional(z.unknown()),
+  shipping: z.optional(z.unknown()),
+});
 
-interface SessionTokensBody {
-  payment_id?: string;
-  client_secret?: string;
-  wallets?: unknown;
-}
+const sessionTokensBody = z.looseObject({
+  payment_id: z.optional(z.string()),
+  client_secret: z.optional(z.string()),
+  wallets: z.optional(z.unknown()),
+});
 
-interface PostSessionTokensBody {
-  client_secret?: string;
-  payment_method?: unknown;
-  payment_method_type?: unknown;
-}
+const postSessionTokensBody = z.looseObject({
+  client_secret: z.optional(z.string()),
+  payment_method: z.optional(z.unknown()),
+  payment_method_type: z.optional(z.unknown()),
+});
 
 const postSessionWallets = ["paypal"];
 
-interface ConfirmBody {
-  client_secret?: string;
-  payment_method?: string;
-  payment_method_type?: unknown;
-  payment_experience?: unknown;
-  connector?: unknown;
-  payment_method_data?: { card?: unknown; card_token?: { card_cvc?: unknown }; billing?: unknown };
-  payment_token?: unknown;
-  return_url?: unknown;
-}
+const confirmBody = z.looseObject({
+  client_secret: z.optional(z.string()),
+  payment_method: z.optional(z.string()),
+  payment_method_type: z.optional(z.unknown()),
+  payment_experience: z.optional(z.unknown()),
+  connector: z.optional(z.unknown()),
+  payment_method_data: z.optional(
+    z.looseObject({
+      card: z.optional(z.unknown()),
+      card_token: z.optional(z.looseObject({ card_cvc: z.optional(z.unknown()) })),
+      billing: z.optional(z.unknown()),
+    }),
+  ),
+  payment_token: z.optional(z.unknown()),
+  return_url: z.optional(z.unknown()),
+});
+type ConfirmBody = z.output<typeof confirmBody>;
 
 interface SavedCard {
   readonly payment_token?: string;
@@ -93,11 +102,12 @@ interface SavedCard {
   readonly payment_method_data?: { card?: { expiry_month?: string; expiry_year?: string } };
 }
 
-interface AuthenticationBody {
-  client_secret?: string;
-  device_channel?: string;
-  threeds_method_comp_ind?: string;
-}
+const authenticationBody = z.looseObject({
+  client_secret: z.optional(z.string()),
+  device_channel: z.optional(z.string()),
+  threeds_method_comp_ind: z.optional(z.string()),
+});
+type AuthenticationBody = z.output<typeof authenticationBody>;
 
 // doc 10 §4: the fields the SDK may send; the real backend rejects any other key with IR_06.
 const confirmKeys = new Set([
@@ -157,8 +167,8 @@ function checkSavedCard(res: Response, payment: Payment, body: ConfirmBody): boo
 
 // A non-card method of a payment element scenario: the oracle checks the body, the customer is sent to the method's page.
 function confirmMethod(res: Response, payment: Payment, body: ConfirmBody): void {
-  const type = checkMethodConfirm(res, payment, body as Record<string, unknown>);
-  if (type === undefined || !checkAddressShapes(res, body as Record<string, unknown>)) return;
+  const type = checkMethodConfirm(res, payment, body);
+  if (type === undefined || !checkAddressShapes(res, body)) return;
   if (typeof body.return_url === "string") payment.returnUrl = body.return_url;
   if (!isPaymentExpired(payment)) payment.confirmed = methodRedirectOutcome(payment, type);
   send(res, payment, "payment");
@@ -256,6 +266,8 @@ export function registerApiRoutes(router: Router): void {
       invalidApiKey(res);
       return;
     }
+    const body = readBody(res, createPaymentBody, req.body);
+    if (body === undefined) return;
     const {
       amount,
       currency,
@@ -265,7 +277,7 @@ export function registerApiRoutes(router: Router): void {
       metadata,
       billing,
       shipping,
-    } = (req.body ?? {}) as CreatePaymentBody;
+    } = body;
     // The owner's rule, enforced for every caller: billing and shipping are collected by the SDK, not set at creation.
     if (billing !== undefined || shipping !== undefined) {
       fail(res, 400, "IR_06", "billing and shipping must not be set when the payment is created");
@@ -302,11 +314,11 @@ export function registerApiRoutes(router: Router): void {
   });
 
   router.post("/payments/session_tokens", (req, res) => {
-    const { payment_id: paymentId = "", client_secret: clientSecret } = (req.body ??
-      {}) as SessionTokensBody;
+    const body = readBody(res, sessionTokensBody, req.body);
+    if (body === undefined) return;
+    const { payment_id: paymentId = "", client_secret: clientSecret, wallets } = body;
     const payment = findPayment(req, res, paymentId, clientSecret);
     if (payment === undefined) return;
-    const { wallets } = (req.body ?? {}) as SessionTokensBody;
     if (!isIdList(wallets)) {
       missingParam(res, "wallets");
       return;
@@ -318,7 +330,8 @@ export function registerApiRoutes(router: Router): void {
 
   // E9: the order a wallet sheet needs before it can open (PayPal), as an `invoke_sdk_client` next action.
   router.post("/payments/:id/post_session_tokens", (req, res) => {
-    const body = (req.body ?? {}) as PostSessionTokensBody;
+    const body = readBody(res, postSessionTokensBody, req.body);
+    if (body === undefined) return;
     const payment = findPayment(req, res, req.params.id, body.client_secret);
     if (payment === undefined) return;
     if (
@@ -362,12 +375,13 @@ export function registerApiRoutes(router: Router): void {
 
   // Card payments only, new or saved. The body is checked for shape; card values are never read or logged.
   router.post("/payments/:id/confirm", (req, res) => {
-    const body = (req.body ?? {}) as ConfirmBody;
+    const body = readBody(res, confirmBody, req.body);
+    if (body === undefined) return;
     const { client_secret: clientSecret, payment_method: method, return_url: returnUrl } = body;
     const payment = findPayment(req, res, req.params.id, clientSecret);
     if (payment === undefined) return;
     // The wallet sheet's confirm; the payment element's wallet methods (redirects) go through `confirmMethod`.
-    const isSheetWallet = isSheetWalletConfirm(body as Record<string, unknown>);
+    const isSheetWallet = isSheetWalletConfirm(body);
     // `connector` is a wallet's: the SDK names the connector of the E3 entry it opened the sheet with.
     const unknownKey = Object.keys(body).find(
       (key) => !confirmKeys.has(key) && !(isSheetWallet && key === "connector"),
@@ -377,10 +391,7 @@ export function registerApiRoutes(router: Router): void {
       return;
     }
     if (isSheetWallet) {
-      if (
-        !checkWalletConfirm(res, payment, body as Record<string, unknown>) ||
-        !checkAddressShapes(res, body as Record<string, unknown>)
-      ) {
+      if (!checkWalletConfirm(res, payment, body) || !checkAddressShapes(res, body)) {
         return;
       }
       if (typeof returnUrl === "string") payment.returnUrl = returnUrl;
@@ -401,8 +412,8 @@ export function registerApiRoutes(router: Router): void {
     }
     if (isSaved && !checkSavedCard(res, payment, body)) return;
     // Collected billing: shape and country enum for every confirm, required paths for the billing-required* scenarios.
-    if (!checkAddressShapes(res, body as Record<string, unknown>)) return;
-    if (!checkRequiredBilling(res, payment, body as Record<string, unknown>)) return;
+    if (!checkAddressShapes(res, body)) return;
+    if (!checkRequiredBilling(res, payment, body)) return;
     if (typeof returnUrl === "string") payment.returnUrl = returnUrl;
     if (!isPaymentExpired(payment)) payment.confirmed = outcomeOf(payment);
     send(res, payment, "payment");
@@ -415,7 +426,9 @@ export function registerApiRoutes(router: Router): void {
       return;
     }
     const payment = payments.get(req.params.id);
-    const { types } = (req.body ?? {}) as { types?: unknown };
+    const unlisted = readBody(res, z.looseObject({ types: z.optional(z.unknown()) }), req.body);
+    if (unlisted === undefined) return;
+    const { types } = unlisted;
     if (payment === undefined || !isPaymentElementPayment(payment)) {
       fail(res, 404, "HE_02", "Payment does not exist in our records");
       return;
@@ -431,7 +444,8 @@ export function registerApiRoutes(router: Router): void {
 
   // E6: a challenged payment gets the ACS page (another origin); the others are frictionless.
   router.post("/payments/:id/3ds/authentication", (req, res) => {
-    const body = (req.body ?? {}) as AuthenticationBody;
+    const body = readBody(res, authenticationBody, req.body);
+    if (body === undefined) return;
     const payment = findPayment(req, res, req.params.id, body.client_secret);
     if (payment === undefined) return;
     if (!threeDsInvokeModes.includes(payment.scenario)) {
@@ -458,7 +472,8 @@ export function registerApiRoutes(router: Router): void {
 
   // E7: the method has run, the payment settles.
   router.post("/payments/:id/complete_authorize", (req, res) => {
-    const body = (req.body ?? {}) as AuthenticationBody;
+    const body = readBody(res, authenticationBody, req.body);
+    if (body === undefined) return;
     const payment = findPayment(req, res, req.params.id, body.client_secret);
     if (payment === undefined) return;
     if (payment.scenario !== "hidden-iframe") {

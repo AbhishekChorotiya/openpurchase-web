@@ -6,7 +6,7 @@ import {
   isOpError,
   type OpError,
 } from "@openpurchase/core/public";
-import type * as z from "zod/mini";
+import * as z from "zod/mini";
 
 import {
   type Envelope,
@@ -25,16 +25,16 @@ export interface RejectedMessage {
   readonly reason: "envelope" | "unknown_type" | "schema" | "too_large" | "unexpected_reply";
 }
 
-interface RpcChannelOptions {
+interface RpcChannelOptions<In extends RpcMessages, Out extends RpcMessages> {
   readonly name: string;
-  readonly incoming: RpcMessages;
-  readonly outgoing: RpcMessages;
+  readonly incoming: In;
+  readonly outgoing: Out;
   readonly maxBytesByType?: Readonly<Record<string, number>>;
   readonly onReject?: ((rejection: RejectedMessage) => void) | undefined;
 }
 
-type Input<S> = S extends z.ZodMiniType ? z.input<S> : never;
-type Output<S> = S extends z.ZodMiniType ? z.output<S> : never;
+type Input<S extends z.ZodMiniType> = z.input<S>;
+type Output<S extends z.ZodMiniType> = z.output<S>;
 
 type Payload<P, AllowsSensitive extends boolean> = AllowsSensitive extends true
   ? P
@@ -75,13 +75,14 @@ export function createRpcChannel<
   In extends RpcMessages,
   Out extends RpcMessages,
   AllowsSensitive extends boolean = false,
->(port: MessagePort, options: RpcChannelOptions): RpcChannel<In, Out, AllowsSensitive> {
+>(port: MessagePort, options: RpcChannelOptions<In, Out>): RpcChannel<In, Out, AllowsSensitive> {
   const { name, incoming, outgoing, maxBytesByType = {}, onReject } = options;
   const handlers = new Map<string, (payload: unknown) => unknown>();
   const listeners = new Map<string, Set<(payload: unknown) => void>>();
   const pending = new Map<
     number,
-    { type: string; resolve: (value: unknown) => void; reject: (error: unknown) => void }
+    // `resolve` takes the raw reply payload: the request that owns the entry parses it with its own typed schema.
+    { type: string; resolve: (payload: unknown) => void; reject: (error: unknown) => void }
   >();
   let nextId = 1;
   let isClosed = false;
@@ -125,13 +126,7 @@ export function createRpcChannel<
       );
       return;
     }
-    const response = lookup(outgoing.requests, call.type)?.response.safeParse(envelope.payload);
-    if (!response?.success) {
-      report(envelope.type, "schema");
-      call.reject(new RpcError("rpc_invalid_response", `Invalid response to ${call.type}`));
-      return;
-    }
-    call.resolve(response.data);
+    call.resolve(envelope.payload);
   };
 
   const handleRequest = async (envelope: Envelope, spec: RequestMap[string]): Promise<void> => {
@@ -177,8 +172,9 @@ export function createRpcChannel<
   // Only declared requests are answered, never replies or events; the payload is not read.
   const replyTooLarge = (data: unknown, type: string): void => {
     if (!lookup(incoming.requests, type)) return;
-    const { id, replyTo } = data as { id?: unknown; replyTo?: unknown };
-    if (typeof id !== "number" || replyTo !== undefined) return;
+    if (typeof data !== "object" || data === null) return;
+    const id: unknown = "id" in data ? data.id : undefined;
+    if (typeof id !== "number" || ("replyTo" in data && data.replyTo !== undefined)) return;
     post(
       replyError(
         { protocol: PROTOCOL_VERSION, type, id, payload: undefined },
@@ -214,54 +210,76 @@ export function createRpcChannel<
   port.addEventListener("message", onMessage);
   port.start();
 
-  return {
-    request(type, payload, { signal, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
-      return new Promise((resolve, rejectRequest) => {
-        if (isClosed) {
-          rejectRequest(new RpcError("rpc_closed", `Channel ${name} is closed`));
-          return;
-        }
-        const id = nextId++;
-        // Reply, timeout and abort race; `settle` makes the first one win and cleans up the others.
-        const timer = setTimeout(() => {
-          settle(() => {
-            rejectRequest(new RpcError("rpc_timeout", `${type} timed out after ${timeoutMs} ms`));
-          });
-        }, timeoutMs);
-        const onAbort = (): void => {
-          settle(() => {
-            // Like fetch: an aborted request rejects with the signal's reason, whatever it is.
-            const reason: unknown = signal?.reason;
-            rejectRequest(reason);
-          });
-        };
-        const settle = (done: () => void): void => {
-          clearTimeout(timer);
-          signal?.removeEventListener("abort", onAbort);
-          pending.delete(id);
-          done();
-        };
-        if (signal?.aborted) {
-          onAbort();
-          return;
-        }
-        signal?.addEventListener("abort", onAbort, { once: true });
-        pending.set(id, {
-          type,
-          resolve: (value) => {
-            settle(() => {
-              resolve(value as Output<Out["requests"][typeof type]["response"]>);
-            });
-          },
-          reject: (error) => {
-            settle(() => {
-              rejectRequest(error);
-            });
-          },
+  // A named generic function, so the request type is in scope to type the schema's output.
+  const request = <T extends keyof Out["requests"] & string>(
+    type: T,
+    payload: Payload<Input<Out["requests"][T]["request"]>, AllowsSensitive>,
+    {
+      signal,
+      timeoutMs = DEFAULT_TIMEOUT_MS,
+    }: { signal?: AbortSignal | undefined; timeoutMs?: number } = {},
+  ): Promise<Output<Out["requests"][T]["response"]>> => {
+    return new Promise((resolve, rejectRequest) => {
+      if (isClosed) {
+        rejectRequest(new RpcError("rpc_closed", `Channel ${name} is closed`));
+        return;
+      }
+      const id = nextId++;
+      // Reply, timeout and abort race; `settle` makes the first one win and cleans up the others.
+      const timer = setTimeout(() => {
+        settle(() => {
+          rejectRequest(new RpcError("rpc_timeout", `${type} timed out after ${timeoutMs} ms`));
         });
-        post({ protocol: PROTOCOL_VERSION, type, id, payload });
+      }, timeoutMs);
+      const onAbort = (): void => {
+        settle(() => {
+          // Like fetch: an aborted request rejects with the signal's reason, whatever it is.
+          const reason: unknown = signal?.reason;
+          rejectRequest(reason);
+        });
+      };
+      const settle = (done: () => void): void => {
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", onAbort);
+        pending.delete(id);
+        done();
+      };
+      if (signal?.aborted) {
+        onAbort();
+        return;
+      }
+      signal?.addEventListener("abort", onAbort, { once: true });
+      pending.set(id, {
+        type,
+        resolve: (replyPayload) => {
+          settle(() => {
+            const spec = outgoing.requests[type];
+            if (spec !== undefined) {
+              const response = z.safeParse<Out["requests"][T]["response"]>(
+                spec.response,
+                replyPayload,
+              );
+              if (response.success) {
+                resolve(response.data);
+                return;
+              }
+            }
+            report(type, "schema");
+            rejectRequest(new RpcError("rpc_invalid_response", `Invalid response to ${type}`));
+          });
+        },
+        reject: (error) => {
+          settle(() => {
+            rejectRequest(error);
+          });
+        },
       });
-    },
+      post({ protocol: PROTOCOL_VERSION, type, id, payload });
+    });
+  };
+
+  return {
+    request,
     emit(type, payload) {
       post({ protocol: PROTOCOL_VERSION, type, id: nextId++, payload });
     },

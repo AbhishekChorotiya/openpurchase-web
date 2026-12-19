@@ -1,6 +1,7 @@
 // Direct calls to the playground's mock backend (no browser): create a payment, confirm it, read E2.
 // The keys are the mock's public test constants (apps/playground/server/playground-constants.ts), not credentials.
 import type { APIRequestContext, APIResponse } from "@playwright/test";
+import * as z from "zod/mini";
 
 import type { MockScenario } from "./playground.js";
 
@@ -13,9 +14,13 @@ export interface MockPayment {
   readonly clientSecret: string;
 }
 
-interface MockErrorBody {
-  readonly error: { readonly code: string; readonly message: string };
-}
+const errorBodySchema = z.object({ error: z.object({ code: z.string(), message: z.string() }) });
+const createdSchema = z.object({ payment_id: z.string(), client_secret: z.string() });
+const sdkConfigSchema = z.object({
+  payment_methods: z.array(z.unknown()),
+  raw_configs: z.unknown(),
+});
+const statusSchema = z.object({ status: z.string() });
 
 /** Creates a payment for the scenario the way the merchant server does (secret key, no billing, no shipping). */
 export async function createMockPayment(
@@ -23,7 +28,7 @@ export async function createMockPayment(
   scenario: MockScenario,
 ): Promise<MockPayment> {
   const response = await createRaw(request, { metadata: { mock_scenario: scenario } });
-  const body = (await response.json()) as { payment_id: string; client_secret: string };
+  const body = createdSchema.parse(await response.json());
   return { id: body.payment_id, clientSecret: body.client_secret };
 }
 
@@ -65,7 +70,7 @@ export async function readMockSdkConfig(
     headers: { "api-key": MOCK_PUBLISHABLE_KEY },
     params: { client_secret: payment.clientSecret },
   });
-  return (await response.json()) as never;
+  return sdkConfigSchema.parse(await response.json());
 }
 
 /** GET /payments/{id}. */
@@ -77,12 +82,14 @@ export async function retrieveMockPayment(
     headers: { "api-key": MOCK_PUBLISHABLE_KEY },
     params: { client_secret: payment.clientSecret },
   });
-  return (await response.json()) as { status: string };
+  return statusSchema.parse(await response.json());
 }
 
 /** The `{error: {code, message}}` of a failed response. */
-export async function errorOf(response: APIResponse): Promise<MockErrorBody["error"]> {
-  return ((await response.json()) as MockErrorBody).error;
+export async function errorOf(
+  response: APIResponse,
+): Promise<z.output<typeof errorBodySchema>["error"]> {
+  return errorBodySchema.parse(await response.json()).error;
 }
 
 /** Removes method types from the payment's E1, as a merchant disabling them while a session is open; the next refresh sees it. */

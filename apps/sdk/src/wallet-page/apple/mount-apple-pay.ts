@@ -2,9 +2,6 @@
 // request, total, merchant validation, completion); this file only makes the vendor calls and relays what happens. There is no
 // vendor script: `ApplePaySession` is native, so the page runs only on Safari 17 or later, the first that lets a cross-origin
 // frame create a session.
-import type * as z from "zod/mini";
-
-import type { walletPageOptionsSchema } from "../../shared/protocol/messages/express-options.js";
 import type {
   AppleSheetRequest,
   AppleWalletCompletion,
@@ -20,10 +17,10 @@ import {
   readAuthorization,
   toApplePayError,
 } from "./apple-api.js";
-import { isSupportedSafari } from "./safari-version.js";
+import { createWalletPageShell } from "../wallet-page-shell.js";
+import { isSupportedSafari } from "./apple-browser-gate.js";
 
 const WALLET = "apple_pay";
-const DEFAULT_HEIGHT = 40;
 // Above the controller's own deadlines (15 s for the merchant session, 25 s from the authorization for everything after it), so
 // the controller decides first and the sheet never shows a failure while a charge can still happen. Apple ends a session that
 // is not completed within about 30 s.
@@ -33,7 +30,6 @@ const AUTHORIZATION_BACKSTOP_MS = 28_000;
 const BUTTON_TYPES = { plain: "plain", buy: "buy", pay: "plain", checkout: "check-out" } as const;
 const BUTTON_STYLES = { auto: "black", dark: "black", light: "white-outline" } as const;
 
-type Options = z.output<typeof walletPageOptionsSchema>;
 interface Sheet {
   readonly id: string;
   readonly request: AppleSheetRequest;
@@ -58,31 +54,20 @@ export function mountApplePay({
   controller: ReturnType<typeof createAppleWalletLink>;
   host: ReturnType<typeof createWalletPageHostLink>;
   locale: string;
-}): { destroy(): void } {
-  const slot = win.document.createElement("div");
-  wrapper.append(slot);
+}): { destroy: () => void } {
   // Safari 17 or later with a device that can pay; anything else shows nothing and never costs the backend an Apple call.
   const api = isSupportedSafari(win.navigator.userAgent) ? readApplePay(win) : undefined;
-  const isAvailable = api !== undefined && canMakePayments(api);
-  let options: Options = {};
-  let isWanted: boolean | undefined;
-  // The newest sheet the controller sent, and the session version this Safari supports for it; what a click opens.
-  let sheet: Sheet | undefined;
+  // The session version this Safari supports for the newest sheet; what a click opens.
   let version: number | undefined;
-  let isReady = false;
-  // A session is open: a second click would start a second one, which Safari refuses.
-  let isOpen = false;
-  let button: HTMLElement | undefined;
-  // Nothing is announced before the host knows: a hidden wallet, an unavailable device or an answer from the controller.
-  let isDecided = false;
-  let announced: { wallets: boolean; height: number } | undefined;
 
-  const render = (): void => {
-    if (!isDecided || isWanted === undefined) return;
-    button?.remove();
-    button = undefined;
-    const height = options.buttons?.height ?? DEFAULT_HEIGHT;
-    if (isWanted && isReady) {
+  const shell = createWalletPageShell<Sheet>({
+    wallet: WALLET,
+    win,
+    wrapper,
+    controller,
+    host,
+    isAllowed: api !== undefined && canMakePayments(api),
+    createButton({ options }) {
       const created = win.document.createElement("button");
       created.type = "button";
       created.className = "apple-pay-button";
@@ -90,17 +75,9 @@ export function mountApplePay({
       created.dataset["type"] = BUTTON_TYPES[options.buttons?.type ?? "plain"];
       created.dataset["style"] = BUTTON_STYLES[options.buttons?.theme ?? "auto"];
       created.addEventListener("click", onClick);
-      slot.append(created);
-      button = created;
-    }
-    const isShown = button !== undefined;
-    const visibleHeight = isShown ? height : 0;
-    slot.style.height = `${visibleHeight}px`;
-    if (announced?.wallets !== isShown)
-      controller.emit("wallet.ready", { wallets: isShown ? [WALLET] : [] });
-    if (announced?.height !== visibleHeight) host.emit("element.resize", { height: visibleHeight });
-    announced = { wallets: isShown, height: visibleHeight };
-  };
+      return created;
+    },
+  });
 
   // SECURITY: the authorization is read, sent and forgotten; it is held by no variable of the host.
   const authorize = async (current: Sheet, payment: unknown): Promise<AppleWalletCompletion> => {
@@ -120,31 +97,38 @@ export function mountApplePay({
     }
   };
 
-  // The button is usable again. Every exit of a session ends here: a failed start, a cancel, a failed validation, the payment's answer.
-  const release = (): void => {
-    isOpen = false;
-    slot.toggleAttribute("inert", false);
-  };
-
   // Throws when Safari refuses the request or the start; the caller releases.
   const open = (vendor: ApplePayApi, current: Sheet, sessionVersion: number): void => {
     let isEnded = false;
     const finish = (): void => {
       isEnded = true;
-      release();
+      shell.release();
     };
     const session = new vendor(sessionVersion, current.request);
-    // The merchant validation failed: close the sheet, tell the controller, never leave a spinning sheet.
-    const abort = (): void => {
-      if (isEnded) return;
-      finish();
+    const close = (): void => {
       try {
         session.abort();
       } catch {
         // The session was already over.
       }
+    };
+    // The merchant validation failed: close the sheet, tell the controller, never leave a spinning sheet.
+    const abort = (): void => {
+      if (isEnded) return;
+      finish();
+      close();
       controller.emit("wallet.cancel", { wallet: WALLET, reason: "error" });
     };
+    // The page ends with a sheet open: the sheet closes and nothing is told to a link that is going away.
+    shell.signal.addEventListener(
+      "abort",
+      () => {
+        if (isEnded) return;
+        finish();
+        close();
+      },
+      { once: true },
+    );
     // `validationURL` is ignored: the backend calls Apple, so no merchant credential and no Apple host is ever reached from here.
     session.onvalidatemerchant = () => {
       controller
@@ -192,18 +176,18 @@ export function mountApplePay({
   // SECURITY: runs in the click's own handler, so `begin()` is called before anything else: no await, no timer, no link round
   // trip. The request is cached beforehand from `wallet.sheet`. A click with no cached request opens nothing.
   function onClick(): void {
-    if (isOpen) return;
-    const current = sheet;
+    if (shell.isBusy) return;
+    const current = shell.sheet;
     if (api === undefined || current === undefined || version === undefined) {
       controller.emit("wallet.failed", { wallet: WALLET, reason: "not_ready" });
       return;
     }
-    isOpen = true;
-    slot.toggleAttribute("inert", true);
+    shell.open();
+    shell.freeze();
     try {
       open(api, current, version);
     } catch {
-      release();
+      shell.release();
       controller.emit("wallet.cancel", { wallet: WALLET, reason: "error" });
       return;
     }
@@ -212,39 +196,13 @@ export function mountApplePay({
 
   controller.on("wallet.sheet", ({ id, request, failed, unknown }) => {
     if (api === undefined) return;
-    sheet = { id, request, failed, unknown };
+    shell.sheet = { id, request, failed, unknown };
     version = pickVersion(api);
     // Only the cached request changed.
-    if (isDecided && isReady === (version !== undefined)) return;
-    isReady = version !== undefined;
-    isDecided = true;
-    render();
-  });
-  // The button stays, so the page does not jump; a click finds no sheet and opens nothing.
-  controller.on("wallet.stale", () => {
-    sheet = undefined;
-  });
-  controller.on("wallet.unavailable", () => {
-    sheet = undefined;
-    isReady = false;
-    isDecided = true;
-    render();
-  });
-  host.on("element.options", (next) => {
-    options = next;
-    const isWantedNext = isAvailable && next.wallets?.apple_pay !== "hide";
-    if (isWantedNext !== isWanted) {
-      isWanted = isWantedNext;
-      controller.emit("wallet.enabled", { wallets: isWantedNext ? [WALLET] : [] });
-    }
-    if (!isWantedNext) isDecided = true;
-    render();
+    if (shell.isDecided && shell.isReady === (version !== undefined)) return;
+    shell.isReady = version !== undefined;
+    shell.decide();
   });
 
-  return {
-    destroy() {
-      button?.remove();
-      slot.remove();
-    },
-  };
+  return { destroy: shell.destroy };
 }

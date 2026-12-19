@@ -141,6 +141,11 @@ export async function fillMethod(frame: FrameLocator): Promise<void> {
 }
 
 /** A recorded confirm body's value at a dotted path. */
+/** The own keys of an object value, or none. */
+export function keysOf(value: unknown): string[] {
+  return typeof value === "object" && value !== null ? Object.keys(value) : [];
+}
+
 export function at(body: unknown, path: string): unknown {
   let node: unknown = body;
   for (const key of path.split(".")) {

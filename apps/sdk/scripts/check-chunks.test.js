@@ -306,6 +306,35 @@ describe("check-chunks", () => {
       const validate = express({ "express-a.js": 'x("wallet.validate")' });
       expect(validate.status).toBe(1);
     });
+
+    it("keeps the link C requests of one wallet off the other wallets' pages", () => {
+      const both = (google, apple, paypal = "x()") =>
+        runBoth(
+          { "other-a.js": "x()" },
+          ["other-a.js"],
+          {},
+          {},
+          wallet(
+            { "gp-a.js": google, "ap-a.js": apple, "pp-a.js": paypal },
+            {
+              "google-pay.html": ["gp-a.js"],
+              "apple-pay.html": ["ap-a.js"],
+              "paypal.html": ["pp-a.js"],
+            },
+          ),
+        ).result;
+      expect(both("x()", 'x("wallet.validate")', 'x("wallet.order")').status).toBe(0);
+      const onGoogle = both('x("wallet.validate","wallet.order")', "x()");
+      expect(onGoogle.status).toBe(1);
+      expect(onGoogle.stderr).toContain("google-pay.html gp-a.js: wallet.validate");
+      expect(onGoogle.stderr).toContain("google-pay.html gp-a.js: wallet.order");
+      const onApple = both("x()", 'x("wallet.order")');
+      expect(onApple.status).toBe(1);
+      expect(onApple.stderr).toContain("apple-pay.html ap-a.js: wallet.order");
+      const onPaypal = both("x()", "x()", 'x("wallet.validate")');
+      expect(onPaypal.status).toBe(1);
+      expect(onPaypal.stderr).toContain("paypal.html pp-a.js: wallet.validate");
+    });
   });
 
   it("fails when there is nothing to scan", () => {

@@ -1,6 +1,8 @@
 // The mock backend's state: recorded scenarios, the payments created from them, and the polls started by backend pages.
 import { readdirSync, readFileSync } from "node:fs";
 
+import * as z from "zod/mini";
+
 import { billingScenarios } from "./billing-scenarios.ts";
 import { paymentElementScenarios } from "./payment-element-scenarios.ts";
 import { walletScenarios } from "./wallet-scenarios.ts";
@@ -128,7 +130,9 @@ const DEFAULT_SESSION_EXPIRY_SECS = 15 * 60;
 
 const readJson = (path: string): unknown =>
   JSON.parse(readFileSync(new URL(path, fixtures), "utf8"));
-const readRecorded = (path: string): Recorded => readJson(path) as Recorded;
+const sdkConfigFile = z.object({ file: z.string() });
+const recordedSchema = z.object({ status: z.number(), body: z.record(z.string(), z.unknown()) });
+const readRecorded = (path: string): Recorded => recordedSchema.parse(readJson(path));
 
 const scenarios = new Map<string, Scenario>();
 const payments = new Map<string, Payment>();
@@ -145,7 +149,7 @@ function loadScenarios(): void {
       paymentMethods: readRecorded(`${name}/payment-methods.json`),
       sessionTokens: readRecorded(`${name}/session-tokens.json`),
       // Large and shared between scenarios: the file names the stored config.
-      sdkConfig: readRecorded((readJson(`${name}/sdk-config.json`) as { file: string }).file),
+      sdkConfig: readRecorded(sdkConfigFile.parse(readJson(`${name}/sdk-config.json`)).file),
     });
   }
   for (const scenario of [...scenarios.keys(), ...extraScenarios]) {

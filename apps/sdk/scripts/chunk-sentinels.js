@@ -26,12 +26,19 @@ const PAYMENT_LINK_ONLY = [
 const PAYMENT_ARIA_ONLY = ["tablist", "tabpanel", "DisclosureGroup"];
 const PAYMENT_ONLY = [...PAYMENT_LINK_ONLY, ...PAYMENT_ARIA_ONLY];
 
-// Vendor strings; only the wallet pages may carry them: not the loader, the controller or any frame of the SDK origin.
-// Each vendor's strings are also kept off the other vendors' pages.
-const GOOGLE_ONLY = ["google.payments.api", "pay.google.com"];
-const APPLE_ONLY = ["ApplePaySession"];
-const PAYPAL_ONLY = ["paypal.com", "paypal-button", "createPayPalOneTimePaymentSession"];
-export const WALLET_VENDOR_ONLY = [...GOOGLE_ONLY, ...APPLE_ONLY, ...PAYPAL_ONLY];
+// Each wallet page's own strings, one table row per page: the vendor's strings (only the wallet pages may carry them: not the loader,
+// the controller or any frame of the SDK origin) and the link C requests only that wallet makes. A page may carry its own row and
+// no other page's. A wallet page is added here once; every list below derives from it.
+const WALLETS = {
+  "google-pay": { vendor: ["google.payments.api", "pay.google.com"], link: [] },
+  "apple-pay": { vendor: ["ApplePaySession"], link: ["wallet.validate"] },
+  paypal: {
+    vendor: ["paypal.com", "paypal-button", "createPayPalOneTimePaymentSession"],
+    link: ["wallet.order"],
+  },
+};
+const ownOf = ({ vendor, link }) => [...vendor, ...link];
+export const WALLET_VENDOR_ONLY = Object.values(WALLETS).flatMap(({ vendor }) => vendor);
 // Link C's messages (authorization, validation, click, enabled, stale, failed): the controller and the wallet page carry them. The express frame hands link C over
 // and never parses it, and no card frame has any use for it.
 const WALLET_LINK_ONLY = [
@@ -65,36 +72,23 @@ export const PAGE_SENTINELS = {
     ...CARD_ONLY,
   ],
 };
-// The wallet pages: vendor code only, on the wallet origin, beside none of the SDK origin's code.
-export const WALLET_PAGE_SENTINELS = {
-  "google-pay.html": [
-    ...APPLE_ONLY,
-    ...PAYPAL_ONLY,
-    ...CONTROLLER_ONLY,
-    ...FORM_ONLY,
-    ...PAYMENT_ONLY,
-    ...SESSION_ONLY,
-    ...CREDENTIALS,
-    ...CARD_ONLY,
-  ],
-  "apple-pay.html": [
-    ...GOOGLE_ONLY,
-    ...PAYPAL_ONLY,
-    ...CONTROLLER_ONLY,
-    ...FORM_ONLY,
-    ...PAYMENT_ONLY,
-    ...SESSION_ONLY,
-    ...CREDENTIALS,
-    ...CARD_ONLY,
-  ],
-  "paypal.html": [
-    ...GOOGLE_ONLY,
-    ...APPLE_ONLY,
-    ...CONTROLLER_ONLY,
-    ...FORM_ONLY,
-    ...PAYMENT_ONLY,
-    ...SESSION_ONLY,
-    ...CREDENTIALS,
-    ...CARD_ONLY,
-  ],
-};
+// The wallet pages: vendor code only, on the wallet origin, beside none of the SDK origin's code, and none of another wallet's.
+const WALLET_PAGE_BASE = [
+  ...CONTROLLER_ONLY,
+  ...FORM_ONLY,
+  ...PAYMENT_ONLY,
+  ...SESSION_ONLY,
+  ...CREDENTIALS,
+  ...CARD_ONLY,
+];
+export const WALLET_PAGE_SENTINELS = Object.fromEntries(
+  Object.keys(WALLETS).map((page) => [
+    `${page}.html`,
+    [
+      ...Object.entries(WALLETS)
+        .filter(([other]) => other !== page)
+        .flatMap(([, own]) => ownOf(own)),
+      ...WALLET_PAGE_BASE,
+    ],
+  ]),
+);

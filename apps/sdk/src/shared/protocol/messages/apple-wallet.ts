@@ -101,6 +101,9 @@ export const appleValidateMessage = {
   }),
 };
 
+// The merchant session carries a long signature.
+export const APPLE_MAX_BYTES = { ...WALLET_MAX_BYTES, "wallet.validate": 24 * 1024 };
+
 const appleToWallet = {
   requests: {},
   events: { "wallet.sheet": appleSheetMessage, ...toWalletEvents },
@@ -122,7 +125,7 @@ export function createAppleWalletLink(port: MessagePort, onReject?: OnReject) {
     name: "controller-wallet",
     incoming: appleToWallet,
     outgoing: appleFromWallet,
-    maxBytesByType: WALLET_MAX_BYTES,
+    maxBytesByType: APPLE_MAX_BYTES,
     onReject,
   });
 }

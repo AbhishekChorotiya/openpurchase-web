@@ -1,4 +1,4 @@
-// The Safari gate of the Apple Pay page, kept in this one file. Before Safari 17 a cross-origin frame cannot create an
+// The browser gate of the Apple Pay page, kept in this one file (a product rule, doc 04 §10). Before Safari 17 a cross-origin frame cannot create an
 // `ApplePaySession`, and nothing short of constructing one (which needs a click) tells, so the page asks the user agent. Only the
 // verdict leaves this page, never the user agent string.
 const MIN_SAFARI = 17;

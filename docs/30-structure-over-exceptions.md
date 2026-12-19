@@ -62,6 +62,7 @@ If you want to change this list, that is an ADR, not a PR comment.
 - `openpurchase/no-eslint-directives` reports every eslint directive comment.
 - `@typescript-eslint/ban-ts-comment` bans `ts-ignore`, `ts-nocheck` and `ts-check` everywhere; `ts-expect-error` only in tests and type tests, with a description.
 - `openpurchase/no-double-assertion` reports `as unknown as T` and the same through `any`, `never`, `object`, `{}` and `satisfies`, and `<T><unknown>x`. No allowlist. It is syntactic: a generic `cast<T>(value: unknown): T` helper is not detected, so review any new function that returns a type parameter it did not receive.
+- `openpurchase/no-unsound-assertion` reports an assertion to `never` or `any` and an assertion on an `unknown` or `any` value (ADR-053). Type the receiving side with a closure or a mapped type, or parse the value with a schema. It is not applied to test files and fixtures (§5).
 - `boundaries()` takes no `policies`; areas and their allowed targets are the only model.
 
 ## 7. Reviewer checklist

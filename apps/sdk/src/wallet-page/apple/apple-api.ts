@@ -1,5 +1,6 @@
 // The part of Safari's `ApplePaySession` the page calls. Safari ships it natively, with no script to load; this is the surface read
 // here and nothing more.
+import { isRecord } from "../is-record.js";
 import {
   appleAuthorizationSchema,
   type AppleSheetRequest,
@@ -25,9 +26,6 @@ export interface ApplePayApi {
 
 // Newest first. Every field of the controller's request exists from version 3 on, so any version the browser supports will do.
 const APPLE_VERSIONS = [14, 12, 10, 6, 3];
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
 
 function isApplePayApi(value: unknown): value is ApplePayApi {
   return (

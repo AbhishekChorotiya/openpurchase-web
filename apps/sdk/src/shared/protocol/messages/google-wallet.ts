@@ -1,7 +1,11 @@
 // Link C as Google Pay's page speaks it: the sheet it opens, the authorization it sends and the answer it gets. Kept in a file of
 // its own so the Google page's bundle holds no other wallet's schemas.
 import type { Sensitive } from "@openpurchase/core/lib";
-import type { GooglePayAuthorization, GooglePayRequest } from "@openpurchase/core/session";
+import type {
+  GooglePayAuthorization,
+  GooglePayCompletion,
+  GooglePayRequest,
+} from "@openpurchase/core/session";
 import * as z from "zod/mini";
 
 import { createRpcChannel, type RejectedMessage } from "../rpc-channel.js";
@@ -90,17 +94,19 @@ export type SheetRequest = z.output<typeof sheetRequestSchema>;
 const environmentSchema = z.enum(["TEST", "PRODUCTION"]);
 
 // What the sheet's Google reply is (`PaymentAuthorizationResult`); the host hands it to Google as it is.
-export const googleCompletionSchema = z.union([
-  z.strictObject({ transactionState: z.literal("SUCCESS") }),
-  z.strictObject({
-    transactionState: z.literal("ERROR"),
-    error: z.strictObject({
-      intent: z.literal("PAYMENT_AUTHORIZATION"),
-      reason: z.enum(["PAYMENT_DATA_INVALID", "OTHER_ERROR"]),
-      message: text,
+export const googleCompletionSchema = checked<GooglePayCompletion>()(
+  z.union([
+    z.strictObject({ transactionState: z.literal("SUCCESS") }),
+    z.strictObject({
+      transactionState: z.literal("ERROR"),
+      error: z.strictObject({
+        intent: z.literal("PAYMENT_AUTHORIZATION"),
+        reason: z.enum(["PAYMENT_DATA_INVALID", "OTHER_ERROR"]),
+        message: text,
+      }),
     }),
-  }),
-]);
+  ]),
+);
 
 export type WalletCompletion = z.output<typeof googleCompletionSchema>;
 

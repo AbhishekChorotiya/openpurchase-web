@@ -15,12 +15,22 @@ const APPLE_KEYS = ["payment_data", "payment_method", "transaction_identifier"];
 // The SDK sends only these; the rest of the backend's `ApplepayPaymentMethod` is filled by the backend.
 const APPLE_METHOD_KEYS = ["display_name", "network", "type"];
 
-// The key under `payment_method_data.wallet` that holds the token of each wallet whose confirm carries one: PayPal's is the
-// backend's `paypal_sdk` (its order id), not its type, so it never collides with the payment element's `paypal_redirect`.
-const SHEET_VARIANTS: Readonly<Record<string, string>> = {
-  google_pay: "google_pay",
-  apple_pay: "apple_pay",
-  paypal: "paypal_sdk",
+interface SheetWallet {
+  // The key under `payment_method_data.wallet` that holds the wallet's token.
+  readonly variant: string;
+  readonly check: (
+    res: Response,
+    wallet: Record<string, unknown>,
+    body: Record<string, unknown>,
+  ) => boolean;
+}
+
+// Each wallet whose confirm carries a token: PayPal's variant is the backend's `paypal_sdk` (its order id), not its type, so
+// it never collides with the payment element's `paypal_redirect`.
+const SHEET_WALLETS: Readonly<Record<string, SheetWallet>> = {
+  google_pay: { variant: "google_pay", check: checkGooglePay },
+  apple_pay: { variant: "apple_pay", check: checkApplePay },
+  paypal: { variant: "paypal_sdk", check: checkPaypalSdk },
 };
 
 /** The order id E9 returns for PayPal; the mock never talks to PayPal. A PayPal confirm must carry exactly this one. */
@@ -30,7 +40,7 @@ export const MOCK_PAYPAL_ORDER_ID = "MOCKPAYPALORDER0001";
 export function isSheetWalletConfirm(body: Record<string, unknown>): boolean {
   const type = body["payment_method_type"];
   if (body["payment_method"] !== "wallet" || typeof type !== "string") return false;
-  const variant = SHEET_VARIANTS[type];
+  const variant = SHEET_WALLETS[type]?.variant;
   if (variant === undefined) return false;
   const data = body["payment_method_data"];
   const wallet = isRecord(data) ? data["wallet"] : undefined;
@@ -150,24 +160,19 @@ export function checkWalletConfirm(
   body: Record<string, unknown>,
 ): boolean {
   const type = body["payment_method_type"];
-  const variant = typeof type === "string" ? SHEET_VARIANTS[type] : undefined;
-  if (typeof type !== "string" || variant === undefined) {
+  const sheet = typeof type === "string" ? SHEET_WALLETS[type] : undefined;
+  if (typeof type !== "string" || sheet === undefined) {
     fail(res, 400, "IR_07", "The payment method type is not enabled for this payment");
     return false;
   }
   const data = body["payment_method_data"];
   const wallet = isRecord(data) ? data["wallet"] : undefined;
-  if (!isRecord(wallet) || !isRecord(wallet[variant])) {
-    missingParam(res, `payment_method_data.wallet.${variant}`);
+  if (!isRecord(wallet) || !isRecord(wallet[sheet.variant])) {
+    missingParam(res, `payment_method_data.wallet.${sheet.variant}`);
     return false;
   }
   if (Object.keys(wallet).length !== 1) return unprocessable(res, "wallet holds one variant");
-  const isValid = (): boolean => {
-    if (type === "google_pay") return checkGooglePay(res, wallet);
-    if (type === "apple_pay") return checkApplePay(res, wallet);
-    return checkPaypalSdk(res, wallet, body);
-  };
-  if (!isValid()) return false;
+  if (!sheet.check(res, wallet, body)) return false;
   const connector = body["connector"];
   if (!Array.isArray(connector) || connector.length === 0) {
     missingParam(res, "connector");

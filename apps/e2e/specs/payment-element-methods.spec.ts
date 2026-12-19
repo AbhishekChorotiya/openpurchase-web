@@ -9,6 +9,7 @@ import {
   payAndReturn,
   startPayment,
   at,
+  keysOf,
   type MethodType,
 } from "../support/payment-element.js";
 import { paymentFrame } from "../support/playground.js";
@@ -115,10 +116,8 @@ for (const [family, rows] of Object.entries(FAMILIES)) {
         expect(at(body, "payment_experience")).toBe(row.experience);
         // One family key holds the one variant; nothing of a card, and no other family.
         const data = at(body, "payment_method_data");
-        expect(Object.keys(data as object).filter((key) => key !== "billing")).toEqual([
-          row.family,
-        ]);
-        expect(Object.keys(at(data, row.family) as object)).toEqual([row.variant]);
+        expect(keysOf(data).filter((key) => key !== "billing")).toEqual([row.family]);
+        expect(keysOf(at(data, row.family))).toEqual([row.variant]);
         for (const path of row.collected) expect(at(body, path), path).toBeDefined();
       });
     }

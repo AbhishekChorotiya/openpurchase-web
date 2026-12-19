@@ -8,6 +8,8 @@
 // not the SDK core's, so the oracle does not share a bug with the code it checks.
 import { readFileSync, writeFileSync } from "node:fs";
 
+import * as z from "zod/mini";
+
 const [enumsPath, commit = "unknown"] = process.argv.slice(2);
 if (enumsPath === undefined) throw new Error("usage: generate-mock-lists.ts <enums.rs> [commit]");
 
@@ -16,23 +18,28 @@ const output = new URL("./mock-backend/mock-lists.generated.ts", import.meta.url
 // The connectors the billing-required* scenarios derive (mock-billing.ts).
 const connectors = ["cybersource", "bankofamerica", "bambora", "stripe"] as const;
 
-interface Context {
-  readonly condition: Record<string, unknown>;
-  readonly priority: number;
-  readonly override_with_keys: readonly string[];
-}
-interface SdkConfig {
-  readonly raw_configs: {
-    readonly contexts: readonly Context[];
-    readonly overrides: Record<string, Record<string, unknown>>;
-    readonly default_configs: Record<string, unknown>;
-    readonly dimensions: { readonly country: { readonly schema: { readonly enum: string[] } } };
-  };
-  readonly context_used: Record<string, unknown>;
-}
+const sdkConfigSchema = z.object({
+  body: z.object({
+    raw_configs: z.object({
+      contexts: z.array(
+        z.object({
+          condition: z.record(z.string(), z.unknown()),
+          priority: z.number(),
+          override_with_keys: z.array(z.string()),
+        }),
+      ),
+      overrides: z.record(z.string(), z.record(z.string(), z.unknown())),
+      default_configs: z.record(z.string(), z.unknown()),
+      dimensions: z.object({
+        country: z.object({ schema: z.object({ enum: z.array(z.string()) }) }),
+      }),
+    }),
+    context_used: z.record(z.string(), z.unknown()),
+  }),
+});
 
-const config = (
-  JSON.parse(readFileSync(new URL("sdk-config-1.json", fixtures), "utf8")) as { body: SdkConfig }
+const config = sdkConfigSchema.parse(
+  JSON.parse(readFileSync(new URL("sdk-config-1.json", fixtures), "utf8")),
 ).body;
 const { contexts, overrides, default_configs: defaults, dimensions } = config.raw_configs;
 

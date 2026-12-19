@@ -1,5 +1,5 @@
 // ESLint config for apps/sdk: shared rules plus the module-boundary checks between runtimes.
-import { boundaries, createConfig, reactConfig } from "@repo/eslint-config";
+import { allowDefaultExport, boundaries, createConfig, reactConfig } from "@repo/eslint-config";
 import reactHooks from "eslint-plugin-react-hooks";
 
 export default [
@@ -40,8 +40,8 @@ export default [
     },
   },
   {
-    // Each vendor runtime (Google Pay, Apple Pay) gets its window and its links from the page runtime and touches nothing else of the page.
-    files: ["src/wallet-page/{google,apple}/**/*.ts"],
+    // Each vendor runtime (one folder per wallet page) gets its window and its links from the page runtime and touches nothing else of the page.
+    files: ["src/wallet-page/*/**/*.ts"],
     rules: {
       "no-restricted-globals": [
         "error",
@@ -71,7 +71,7 @@ export default [
   {
     // Storybook's story format and config use default exports.
     files: ["src/**/*.stories.tsx", ".storybook/**"],
-    rules: { "no-restricted-syntax": "off" },
+    rules: allowDefaultExport,
   },
   // `@openpurchase/core/*` and `zod` are package imports, allowed from every runtime.
   // The UI folders come before `shared` so they match first; only the visible frames may use them.

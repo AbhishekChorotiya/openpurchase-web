@@ -24,8 +24,11 @@ export const test = base.extend({
         if (window === window.top || !new RegExp(framePage).test(location.pathname)) return;
         document.addEventListener("securitypolicyviolation", (event) => {
           const place = `${event.sourceFile}:${event.lineNumber}:${event.columnNumber}`;
-          const send = Reflect.get(window, report) as (text: string) => void;
-          send(`${location.pathname} ${event.violatedDirective} ${event.blockedURI} at ${place}`);
+          const send: unknown = Reflect.get(window, report);
+          if (typeof send !== "function") return;
+          Reflect.apply(send, window, [
+            `${location.pathname} ${event.violatedDirective} ${event.blockedURI} at ${place}`,
+          ]);
         });
       },
       [REPORT, FRAME_PAGE.source] as const,

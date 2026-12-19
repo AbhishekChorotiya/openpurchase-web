@@ -1,11 +1,16 @@
-// The express checkout element's options and the wallets it can show; the loader checks the merchant's options with `expressOptionsSchema`; the wallet page gets only `walletPageOptionsSchema`'s part.
+// The wallets and what a wallet page gets of the express checkout element's options: how the buttons look. The merchant's whole options are `expressOptionsSchema` (express-intent.ts); the page holds none of the rest.
 import * as z from "zod/mini";
 
-export const walletTypeSchema = z.enum(["google_pay", "apple_pay", "paypal"]);
+import { WALLET_PAGES } from "../../wallet-pages.js";
+
+// The wallets are the page table's: a wallet added there is a wallet type here.
+export const walletTypeSchema = z.enum(WALLET_PAGES.map(({ wallet }) => wallet));
+/** One element's wallets, each at most once: no longer than the table. */
+export const walletListSchema = z.array(walletTypeSchema).check(z.maxLength(WALLET_PAGES.length));
 
 const walletVisibility = z.exactOptional(z.enum(["show", "hide"]));
 
-const pageShape = {
+export const walletPageShape = {
   wallets: z.exactOptional(
     z.strictObject({
       google_pay: walletVisibility,
@@ -13,7 +18,7 @@ const pageShape = {
       paypal: walletVisibility,
     }),
   ),
-  order: z.exactOptional(z.array(walletTypeSchema).check(z.maxLength(3))),
+  order: z.exactOptional(walletListSchema),
   buttons: z.exactOptional(
     z.strictObject({
       height: z.exactOptional(z.int().check(z.gte(40), z.lte(55))),
@@ -25,21 +30,4 @@ const pageShape = {
 
 // What the wallet page gets: how the buttons look. What the sheet asks for and how it pays are the controller's, so a
 // compromised wallet origin cannot widen what is collected.
-export const walletPageOptionsSchema = z.strictObject(pageShape);
-
-// What the sheet collects and how the payment is confirmed; they reach the controller with the frame's `frame.expect` (a sheet
-// is never built before them) and `collect` again when the merchant updates it.
-export const collectSchema = z.strictObject({
-  email: z.exactOptional(z.boolean()),
-  billingAddress: z.exactOptional(z.boolean()),
-  shippingAddress: z.exactOptional(z.boolean()),
-});
-export const walletIntentSchema = z.strictObject({
-  collect: z.exactOptional(collectSchema),
-  confirmation: z.exactOptional(z.enum(["auto", "manual"])),
-});
-
-export const expressOptionsSchema = z.strictObject({
-  ...pageShape,
-  ...walletIntentSchema.shape,
-});
+export const walletPageOptionsSchema = z.strictObject(walletPageShape);

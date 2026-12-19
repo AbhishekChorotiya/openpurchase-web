@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 
 import { type Page } from "@playwright/test";
+import * as z from "zod/mini";
 
 import { expect, test } from "../support/csp-guard.js";
 
@@ -175,9 +176,9 @@ test.describe("confirm({ fields })", () => {
     expect(confirms()).toBe(0);
     await page.locator("#billing-validate").click();
     await expect(page.locator("#billing-errors")).toContainText("field_invalid");
-    const errors = JSON.parse(
-      (await page.locator("#billing-errors").textContent()) ?? "{}",
-    ) as Record<string, { code: string; message: string }>;
+    const errors = z
+      .record(z.string(), z.object({ code: z.string(), message: z.string() }))
+      .parse(JSON.parse((await page.locator("#billing-errors").textContent()) ?? "{}"));
     expect(Object.keys(errors)).toEqual(["email"]);
     expect(errors["email"]?.code).toBe("field_invalid");
     expect(errors["email"]?.message).toMatch(/\S/);

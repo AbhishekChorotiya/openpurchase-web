@@ -7,8 +7,8 @@ import { fileURLToPath } from "node:url";
 
 import express from "express";
 import { createServer } from "vite";
+import * as z from "zod/mini";
 
-import type { Body } from "./mock-backend.ts";
 import { PLAYGROUND_ORIGIN } from "./playground-constants.ts";
 import {
   MOCK_PROFILE_ID,
@@ -24,15 +24,26 @@ interface Backend {
   readonly profileId: string;
 }
 
-interface CreatePaymentRequest {
-  backend?: string;
-  scenario?: string;
-  amount?: number;
-  currency?: string;
-  authenticationType?: string;
-  customerId?: string;
-  sessionExpiry?: number;
-}
+const createPaymentRequest = z.looseObject({
+  backend: z.optional(z.string()),
+  scenario: z.optional(z.string()),
+  amount: z.optional(z.number()),
+  currency: z.optional(z.string()),
+  authenticationType: z.optional(z.string()),
+  customerId: z.optional(z.string()),
+  sessionExpiry: z.optional(z.number()),
+});
+type CreatePaymentRequest = z.output<typeof createPaymentRequest>;
+
+const createdPayment = z.looseObject({
+  payment_id: z.optional(z.unknown()),
+  client_secret: z.optional(z.unknown()),
+  status: z.optional(z.unknown()),
+  amount: z.optional(z.unknown()),
+  currency: z.optional(z.unknown()),
+});
+
+const savedCards = z.looseObject({ customer_payment_methods: z.optional(z.array(z.unknown())) });
 
 const seedCustomerId = "playground_customer";
 const SEED_AMOUNT = 100;
@@ -138,9 +149,7 @@ async function countSavedCards(backend: Backend): Promise<number> {
   if (!listed.ok) {
     return 0;
   }
-  const { customer_payment_methods: saved = [] } = (await listed.json()) as {
-    customer_payment_methods?: unknown[];
-  };
+  const { customer_payment_methods: saved = [] } = savedCards.parse(await listed.json());
   return saved.length;
 }
 
@@ -156,7 +165,12 @@ app.get("/api/backends", (req, res) => {
 });
 
 app.post("/api/payments", express.json(), async (req, res) => {
-  const input = (req.body ?? {}) as CreatePaymentRequest;
+  const parsedInput = createPaymentRequest.safeParse(req.body ?? {});
+  if (!parsedInput.success) {
+    jsonError(res, 400, "the request body has the wrong shape");
+    return;
+  }
+  const input = parsedInput.data;
   const name = input.backend ?? "mock";
   const backend = backends.get(name);
   if (backend === undefined) {
@@ -168,7 +182,7 @@ app.post("/api/payments", express.json(), async (req, res) => {
     headers: backendHeaders(backend),
     body: createPaymentBody(input, backend, name),
   });
-  const payment = (await response.json()) as Body;
+  const payment = createdPayment.parse(await response.json());
   if (!response.ok) {
     res.status(response.status).json(payment);
     return;

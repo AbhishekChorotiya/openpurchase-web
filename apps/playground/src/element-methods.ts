@@ -1,8 +1,8 @@
 import { elements, showIn } from "./dom.js";
 
-// The methods every card field has; `update()` takes a per-type patch.
+// The methods every card field has; `update()` takes a per-type patch, here whatever JSON the page holds (the SDK validates it).
 interface MethodTarget {
-  update(options: never): void;
+  update(options: unknown): void;
   focus(): void;
   blur(): void;
   clear(): void;
@@ -31,7 +31,8 @@ const run = (name: string, action: (target: MethodTarget) => void): void => {
     action(target);
     showIn(elements.elementStatus, { ok: name });
   } catch (error) {
-    const code = (error as { code?: unknown }).code;
+    const code =
+      typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
     showIn(elements.elementStatus, { error: name, code: typeof code === "string" ? code : "" });
   }
 };
@@ -48,7 +49,7 @@ const parsePatch = (text: string): unknown => {
 export const wireElementMethods = (): void => {
   elements.elementUpdate?.addEventListener("click", () => {
     run("update", (target) => {
-      target.update(parsePatch(elements.elementPatch?.value ?? "{}") as never);
+      target.update(parsePatch(elements.elementPatch?.value ?? "{}"));
     });
   });
   elements.elementFocus?.addEventListener("click", () => {

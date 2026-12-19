@@ -24,6 +24,23 @@ export interface Emitter<T> {
   clear(): void;
 }
 
+/** One emitter per event type of `Events`. */
+export type Emitters<Events> = { readonly [Type in keyof Events]: Emitter<Events[Type]> };
+
+/**
+ * Adds `listener` to the emitter for `type`, wrapped per registration: a function added twice is two listeners with their own unsubscribe.
+ * `emitters` is a mapped type of the events, so the listener's data type follows `type` without an assertion.
+ */
+export function addListener<Events, K extends keyof Events>(
+  emitters: Emitters<Events>,
+  type: K,
+  listener: (data: Events[K]) => void,
+): () => void {
+  return emitters[type].add((data) => {
+    listener(data);
+  });
+}
+
 export function createEmitter<T>(): Emitter<T> {
   const listeners = new Set<(data: T) => void>();
   return {

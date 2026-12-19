@@ -1,5 +1,6 @@
 // Drives the playground page (http://localhost:5252): create a mock payment, start the session, pay.
 import { expect, type FrameLocator, type Page } from "@playwright/test";
+import * as z from "zod/mini";
 
 export const PLAYGROUND = "http://localhost:5252";
 
@@ -126,12 +127,18 @@ export const confirmResult = (page: Page) => page.locator("#confirm-result");
 /** The playground's billing input for a field id. */
 export const billingField = (page: Page, id: string) => page.locator(`[data-field="${id}"]`);
 
+const renderedSchemaOf = z.object({
+  complete: z.boolean(),
+  dependsOnCountry: z.optional(z.string()),
+  fields: z.array(
+    z.object({ id: z.string(), kind: z.string(), label: z.string(), required: z.boolean() }),
+  ),
+});
+
 /** The rendered `getFormSchema` JSON, as the page shows it. */
-export async function renderedSchema(page: Page): Promise<{
-  complete: boolean;
-  dependsOnCountry?: string;
-  fields: { id: string; kind: string; label: string; required: boolean }[];
-}> {
+export async function renderedSchema(page: Page): Promise<z.output<typeof renderedSchemaOf>> {
   await expect(page.locator("#billing-schema")).not.toBeEmpty();
-  return JSON.parse((await page.locator("#billing-schema").textContent()) ?? "{}") as never;
+  return renderedSchemaOf.parse(
+    JSON.parse((await page.locator("#billing-schema").textContent()) ?? "{}"),
+  );
 }

@@ -3,6 +3,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import type { Plugin } from "vite";
+import * as z from "zod/mini";
 
 import { APP_ORIGIN, LOCAL_MOCK_API } from "../src/dev-config.ts";
 
@@ -21,6 +22,8 @@ function send(res: ServerResponse, status: number, body: unknown): void {
   res.end(JSON.stringify(body));
 }
 
+const scenarioBody = z.object({ scenario: z.optional(z.unknown()) });
+
 async function readScenario(req: IncomingMessage): Promise<string | undefined> {
   const chunks: Buffer[] = [];
   let size = 0;
@@ -31,7 +34,7 @@ async function readScenario(req: IncomingMessage): Promise<string | undefined> {
   }
   if (size === 0) return "cards";
   try {
-    const body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as { scenario?: unknown };
+    const body = scenarioBody.parse(JSON.parse(Buffer.concat(chunks).toString("utf8")));
     if (body.scenario === undefined) return "cards";
     // The mock refuses a name it does not know.
     return typeof body.scenario === "string" ? body.scenario : undefined;
@@ -39,6 +42,8 @@ async function readScenario(req: IncomingMessage): Promise<string | undefined> {
     return undefined;
   }
 }
+
+const createdPayment = z.object({ client_secret: z.optional(z.string()) });
 
 async function createPayment(req: IncomingMessage, res: ServerResponse): Promise<void> {
   if (req.method !== "POST") {
@@ -73,7 +78,7 @@ async function createPayment(req: IncomingMessage, res: ServerResponse): Promise
     send(res, 502, { error: "the mock backend refused the payment" });
     return;
   }
-  const payment = (await upstream.json()) as { client_secret?: string };
+  const payment = createdPayment.parse(await upstream.json());
   if (payment.client_secret === undefined) {
     send(res, 502, { error: "no client secret" });
     return;

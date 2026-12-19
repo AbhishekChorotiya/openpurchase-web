@@ -1,7 +1,8 @@
 // Tests for the express checkout options schema: the merchant's keys and values are checked, nothing else gets through.
 import { describe, expect, it } from "vitest";
 
-import { expressOptionsSchema, walletPageOptionsSchema } from "./express-options.js";
+import { expressOptionsSchema } from "./express-intent.js";
+import { walletPageOptionsSchema } from "./express-options.js";
 
 const accepts = (options: unknown): boolean => expressOptionsSchema.safeParse(options).success;
 
