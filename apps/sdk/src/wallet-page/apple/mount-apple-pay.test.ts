@@ -150,11 +150,15 @@ function mount() {
   controller.on("wallet.ready", ({ wallets }) => {
     ready.push(wallets);
   });
-  controller.on("wallet.click", () => {
+  // The sheet each click and cancel names: the controller binds them to it.
+  const sheetIds: string[] = [];
+  controller.on("wallet.click", ({ sheetId }) => {
     events.push("click");
+    sheetIds.push(`click ${sheetId}`);
   });
-  controller.on("wallet.cancel", ({ reason }) => {
+  controller.on("wallet.cancel", ({ reason, sheetId }) => {
     events.push(`cancel ${reason}`);
+    sheetIds.push(`cancel ${sheetId}`);
   });
   controller.on("wallet.failed", ({ reason }) => {
     events.push(`failed ${reason}`);
@@ -184,7 +188,17 @@ function mount() {
   const closeLinks = () => {
     controllerEnd.close();
   };
-  return { controller, loader, events, heights, ready, button, closeLinks, destroy: apple.destroy };
+  return {
+    controller,
+    loader,
+    events,
+    sheetIds,
+    heights,
+    ready,
+    button,
+    closeLinks,
+    destroy: apple.destroy,
+  };
 }
 
 // A page with a sheet from the controller and its button shown.
@@ -393,12 +407,13 @@ describe("the Apple Pay runtime", () => {
     });
 
     it("reports a cancel by the customer and releases the button", async () => {
-      const { button, events } = await shown();
+      const { button, events, sheetIds } = await shown();
       button()?.click();
       fake.sessions[0]?.oncancel?.();
       await vi.waitFor(() => {
         expect(events).toContain("cancel user");
       });
+      expect(sheetIds).toEqual(["click sheet_1", "cancel sheet_1"]);
       expect(button()?.parentElement?.hasAttribute("inert")).toBe(false);
       button()?.click();
       expect(fake.sessions).toHaveLength(2);

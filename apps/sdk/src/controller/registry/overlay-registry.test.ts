@@ -6,7 +6,7 @@ import { createOverlayRegistry } from "./overlay-registry.js";
 
 const fakeLink = (): { link: OverlaySiblingLink; close: ReturnType<typeof vi.fn> } => {
   const close = vi.fn();
-  return { link: { close, request: vi.fn(), emit: vi.fn(), handle: vi.fn(), on: vi.fn() }, close };
+  return { link: { close, request: vi.fn(), emit: vi.fn(), on: vi.fn() }, close };
 };
 
 describe("createOverlayRegistry", () => {

@@ -7,6 +7,8 @@ import * as z from "zod/mini";
 import { PROTOCOL_VERSION } from "./envelope.js";
 import type { RpcMessages } from "./messages/rpc-specs.js";
 import { createRpcChannel, type RejectedMessage, RpcError } from "./rpc-channel.js";
+import { reviveError } from "./rpc-errors.js";
+import { createServingChannel } from "./rpc-handler.js";
 import { errorMatching, wrongly } from "../matchers.fixtures.js";
 
 // What a raw peer reads from a request it receives.
@@ -39,9 +41,10 @@ function createPair(responderMaxBytes?: Readonly<Record<string, number>>) {
     name: "caller",
     incoming: responderSends,
     outgoing: callerSends,
+    reviveError,
     onReject: (rejection) => callerRejections.push(rejection),
   });
-  const responder = createRpcChannel<typeof callerSends, typeof responderSends>(port2, {
+  const responder = createServingChannel<typeof callerSends, typeof responderSends>(port2, {
     name: "responder",
     incoming: callerSends,
     outgoing: responderSends,
@@ -58,7 +61,7 @@ function createPair(responderMaxBytes?: Readonly<Record<string, number>>) {
 function createRawPair(maxBytesByType?: Readonly<Record<string, number>>) {
   const { port1, port2 } = new MessageChannel();
   const rejections: RejectedMessage[] = [];
-  const channel = createRpcChannel<typeof callerSends, typeof callerSends>(port1, {
+  const channel = createServingChannel<typeof callerSends, typeof callerSends>(port1, {
     name: "raw-peer",
     incoming: callerSends,
     outgoing: callerSends,
@@ -155,6 +158,54 @@ describe("createRpcChannel", () => {
     const rejection = await caller.request("math.add", { a: 1, b: 2 }).catch((e: unknown) => e);
     expect(rejection).not.toBeInstanceOf(Error);
     expect(rejection).toEqual(opError);
+  });
+
+  it("rejects with an RpcError of the same code when the caller revives no errors", async () => {
+    const { port1, port2 } = new MessageChannel();
+    const caller = createRpcChannel<typeof responderSends, typeof callerSends>(port1, {
+      name: "plain-caller",
+      incoming: responderSends,
+      outgoing: callerSends,
+    });
+    const responder = createServingChannel<typeof callerSends, typeof responderSends>(port2, {
+      name: "responder",
+      incoming: callerSends,
+      outgoing: responderSends,
+    });
+    cleanups.push(() => {
+      caller.close();
+      responder.close();
+    });
+    responder.handle("math.add", () => {
+      throw new IntegrationError("invalid_option", "bad call");
+    });
+    const rejection = await caller.request("math.add", { a: 1, b: 2 }).catch((e: unknown) => e);
+    expect(rejection).toBeInstanceOf(RpcError);
+    expect(rejection).toMatchObject({ code: "invalid_option", message: "bad call" });
+  });
+
+  it("reports a request to a channel without a serving half as an unknown type", async () => {
+    const { port1, port2 } = new MessageChannel();
+    const rejections: RejectedMessage[] = [];
+    const channel = createRpcChannel<typeof callerSends, typeof responderSends>(port1, {
+      name: "plain",
+      incoming: callerSends,
+      outgoing: responderSends,
+      onReject: (rejection) => rejections.push(rejection),
+    });
+    cleanups.push(() => {
+      channel.close();
+      port2.close();
+    });
+    port2.postMessage({
+      protocol: PROTOCOL_VERSION,
+      type: "math.add",
+      id: 1,
+      payload: { a: 1, b: 2 },
+    });
+    await vi.waitFor(() => {
+      expect(rejections).toEqual([{ channel: "plain", type: "math.add", reason: "unknown_type" }]);
+    });
   });
 
   it("replaces an unexpected handler error with a fixed message", async () => {

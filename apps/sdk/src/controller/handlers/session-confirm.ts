@@ -45,6 +45,11 @@ interface SessionConfirmDeps {
   /** Asks the loader to focus the frame. */
   focusFrame: (frameId: string) => void;
   onSettled?: () => void;
+  /**
+   * Told when the confirm starts and ends collecting the customer's entries: the engine is not busy until its own start, so the wallet
+   * buttons are kept off by the controller meanwhile (they ride the `wallet.busy` message).
+   */
+  onCollecting?: (isCollecting: boolean) => void;
 }
 
 // What the confirm pays with and where its entries come from.
@@ -77,7 +82,7 @@ export function createSessionConfirmHandler(
   deps: SessionConfirmDeps,
 ): (request: ConfirmRequest) => Promise<ConfirmResult> {
   const { getEngine, registry, forms, payments, selections, logger } = deps;
-  const { messages, formMessages, focusFrame, onSettled } = deps;
+  const { messages, formMessages, focusFrame, onSettled, onCollecting } = deps;
   let isRunning = false;
   return async (request) => {
     const engine = requireEngine(getEngine, "session.confirm");
@@ -89,7 +94,11 @@ export function createSessionConfirmHandler(
       );
     }
     const explicit = planExplicit(request, engine.snapshot.getState(), registry);
+    // An early check before anything is collected: a start the session would refuse (a wallet sheet is open, a refresh runs) costs the
+    // customer no collect and no frame freeze. The engine answers it with its own refusal value; nothing is sent.
+    if (engine.wallets.startRefusal("confirm") !== undefined) return engine.confirm({});
     isRunning = true;
+    onCollecting?.(true);
     // The overlay (if one was shown) goes away with the confirm, whatever its result.
     try {
       let selected: Selected = explicit ?? { kind: "newCard" };
@@ -172,6 +181,7 @@ export function createSessionConfirmHandler(
       return result;
     } finally {
       isRunning = false;
+      onCollecting?.(false);
       selections.end();
       payments.settled();
       onSettled?.();

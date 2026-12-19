@@ -15,6 +15,7 @@ import type { createWalletTelemetry } from "./wallet-telemetry.js";
 export function serveWalletPage({
   frameId,
   wallet,
+  owner,
   link,
   wallets,
   host,
@@ -27,6 +28,8 @@ export function serveWalletPage({
 }: {
   frameId: string;
   wallet: WalletType;
+  /** This link instance: every sheet call names it, and a sheet of another owner is unknown to the core. */
+  owner: string;
   link: WalletSiblingLink;
   wallets: SessionEngine["wallets"];
   host: Pick<ReturnType<typeof createHostLink>, "emit">;
@@ -61,20 +64,20 @@ export function serveWalletPage({
   });
   // The merchant validation of this sheet failed and the merchant has its error; the page's cancel that follows adds none.
   let isSetupReported = false;
-  link.on("wallet.click", () => {
+  link.on("wallet.click", ({ sheetId }) => {
     isSetupReported = false;
-    wallets.openSheet(wallet);
+    wallets.openSheet(sheetId, owner);
     host.emit("wallet.click", { frameId, wallet });
   });
-  link.on("wallet.cancel", ({ reason }) => {
-    wallets.closeSheet(wallet, reason === "user" ? "cancelled" : "failed");
+  link.on("wallet.cancel", ({ sheetId, reason }) => {
+    wallets.closeSheet(sheetId, owner, reason === "user" ? "cancelled" : "failed");
     host.emit("wallet.cancel", { frameId, wallet });
     if (reason === "error" && !isSetupReported) fail();
     isSetupReported = false;
   });
   // A wallet that validates the merchant at its click (Apple) asks for a fresh session; the page aborts its sheet without one.
   link.handle("wallet.validate", async ({ sheetId }) => {
-    const result = await wallets.merchantSession(sheetId, signal);
+    const result = await wallets.merchantSession(sheetId, owner, signal);
     if (result.kind === "refused") {
       isSetupReported = true;
       host.emit("session.error", { error: result.error });
@@ -88,7 +91,7 @@ export function serveWalletPage({
   link.handle("wallet.order", async ({ sheetId }) => {
     isSetupReported = false;
     host.emit("wallet.click", { frameId, wallet });
-    const order = await wallets.createOrder(sheetId, signal);
+    const order = await wallets.createOrder(sheetId, owner, signal);
     if (order.kind === "refused") {
       isSetupReported = true;
       if (order.error.code !== "wallet_cancelled") {
@@ -116,7 +119,7 @@ export function serveWalletPage({
         }
         wallets
           .authorize(
-            { ...request },
+            { ...request, owner },
             {
               // The flow answers in the wallet of the authorization it was given.
               reply: resolve,
@@ -138,7 +141,10 @@ export function serveWalletPage({
           .then((outcome) => {
             if (signal.aborted) return;
             if (outcome.kind === "refused") {
-              host.emit("session.error", { error: outcome.error });
+              // A hold ended by the customer (Apple's own sheet) is a cancel, which the page's `wallet.cancel` already reports.
+              if (outcome.error.code !== "wallet_cancelled") {
+                host.emit("session.error", { error: outcome.error });
+              }
             } else if (outcome.kind === "expired") {
               host.emit("wallet.cancel", { frameId, wallet, reason: "expired" });
             } else if (!outcome.isResumed) {

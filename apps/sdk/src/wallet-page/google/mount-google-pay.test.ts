@@ -110,11 +110,15 @@ function mount() {
   controller.on("wallet.ready", ({ wallets }) => {
     ready.push(wallets);
   });
-  controller.on("wallet.click", () => {
+  // The sheet each click and cancel names: the controller binds them to it.
+  const sheetIds: string[] = [];
+  controller.on("wallet.click", ({ sheetId }) => {
     events.push("click");
+    sheetIds.push(`click ${sheetId}`);
   });
-  controller.on("wallet.cancel", ({ reason }) => {
+  controller.on("wallet.cancel", ({ reason, sheetId }) => {
     events.push(`cancel ${reason}`);
+    sheetIds.push(`cancel ${sheetId}`);
   });
   controller.on("wallet.failed", ({ reason }) => {
     events.push(`failed ${reason}`);
@@ -146,7 +150,7 @@ function mount() {
     loader.close();
   });
   const button = () => document.querySelector("button");
-  return { controller, loader, events, heights, ready, mounted, button };
+  return { controller, loader, events, sheetIds, heights, ready, mounted, button };
 }
 
 describe("the Google Pay runtime", () => {
@@ -301,7 +305,7 @@ describe("the Google Pay runtime", () => {
 
   it("maps a closed sheet to cancel user and any other rejection to cancel error, never its text", async () => {
     const fake = installFakeGoogle();
-    const { controller, loader, events, button } = mount();
+    const { controller, loader, events, sheetIds, button } = mount();
     loader.emit("element.options", {});
     controller.emit("wallet.sheet", sheet);
     await vi.waitFor(() => {
@@ -320,6 +324,39 @@ describe("the Google Pay runtime", () => {
       expect(events).toContain("cancel error");
     });
     expect(JSON.stringify(events)).not.toContain("sentinel");
+    // The click and the cancel name the sheet that was opened.
+    expect(sheetIds).toEqual([
+      "click sheet_1",
+      "cancel sheet_1",
+      "click sheet_1",
+      "cancel sheet_1",
+    ]);
+  });
+
+  it("stays inert while the controller says the session is busy, with no click of its own, and is usable again when it says not", async () => {
+    const fake = installFakeGoogle();
+    const { controller, loader, button } = mount();
+    loader.emit("element.options", {});
+    controller.emit("wallet.sheet", sheet);
+    await vi.waitFor(() => {
+      expect(button()).not.toBeNull();
+    });
+    const slot = button()?.parentElement;
+    expect(slot?.hasAttribute("inert")).toBe(false);
+    controller.emit("wallet.busy", { isBusy: true });
+    await vi.waitFor(() => {
+      expect(slot?.hasAttribute("inert")).toBe(true);
+    });
+    // The page's own flow ending does not lift the controller's busy.
+    controller.emit("wallet.released", {});
+    await vi.waitFor(() => {
+      expect(slot?.hasAttribute("inert")).toBe(true);
+    });
+    controller.emit("wallet.busy", { isBusy: false });
+    await vi.waitFor(() => {
+      expect(slot?.hasAttribute("inert")).toBe(false);
+    });
+    expect(fake.loadCalls).toEqual([]);
   });
 
   it("relays the authorization with the sheet the click opened and returns the controller's completion", async () => {

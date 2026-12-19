@@ -39,7 +39,7 @@ class IntegrationError extends Error {   // thrown / rejected
 **`IntegrationError` (thrown):**
 - `invalid_publishable_key`, `insecure_context`, `invalid_option`, `invalid_credential`, `credential_key_mismatch`
 - `mount_target_not_found`, `element_conflict`, `element_destroyed`, `session_destroyed`
-- `flow_in_progress`, `return_url_required` (a redirect method has no return URL from the call, the payment or the SDK default; thrown before any collect, M2 step 4), `return_url_invalid`
+- `flow_in_progress` (a `confirm()` or `refresh()` while a confirm, a refresh or an express wallet sheet or hold is running), `return_url_required` (a redirect method has no return URL from the call, the payment or the SDK default; thrown before any collect, M2 step 4), `return_url_invalid`
 - `unknown_payment_method`, `required_field_missing` (merchant hid a field but did not supply it), `server_field_missing` (a required field only the merchant server can set is missing on the payment)
 - `wallet_activation_lost`, `profile_id_required`
 - `browser_unsupported` (reported through `loaderror`, see [02 §12](./02-architecture.md#12-non-functional-targets))

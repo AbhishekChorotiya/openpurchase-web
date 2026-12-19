@@ -196,8 +196,8 @@ describe("startWalletLinks", () => {
       const { host, google, apple } = twoPages({ prepare });
       google.emit("wallet.enabled", { wallets: ["google_pay", "apple_pay"] });
       apple.emit("wallet.enabled", { wallets: ["apple_pay"] });
-      apple.emit("wallet.click", { wallet: "apple_pay" });
-      google.emit("wallet.cancel", { wallet: "apple_pay", reason: "user" });
+      apple.emit("wallet.click", { wallet: "apple_pay", sheetId: "sheet_a" });
+      google.emit("wallet.cancel", { wallet: "apple_pay", sheetId: "sheet_a", reason: "user" });
       await vi.waitFor(() => {
         expect(host.emit).toHaveBeenCalledTimes(2);
       });
@@ -305,6 +305,7 @@ describe("startWalletLinks", () => {
           wallet: "apple_pay",
           sheetId: "sheet_a",
           authorization: markSensitive(appleAuthorization),
+          owner: `${frameId}/apple_pay/1`,
         },
         expect.anything(),
       );
@@ -321,7 +322,11 @@ describe("startWalletLinks", () => {
       const { page, host } = applePage({ merchantSession });
       const answer = await page.request("wallet.validate", { sheetId: "sheet_a" });
       expect(answer).toEqual({ merchantSession: { merchantSessionIdentifier: "m1" } });
-      expect(merchantSession).toHaveBeenCalledWith("sheet_a", expect.any(AbortSignal));
+      expect(merchantSession).toHaveBeenCalledWith(
+        "sheet_a",
+        expect.any(String),
+        expect.any(AbortSignal),
+      );
       expect(host.emit).not.toHaveBeenCalled();
       page.close();
     });
@@ -332,13 +337,13 @@ describe("startWalletLinks", () => {
       const { page, host } = applePage({ merchantSession });
       expect(await page.request("wallet.validate", { sheetId: "sheet_a" })).toEqual({});
       expect(host.emit).toHaveBeenCalledWith("session.error", { error });
-      page.emit("wallet.cancel", { wallet: "apple_pay", reason: "error" });
+      page.emit("wallet.cancel", { wallet: "apple_pay", sheetId: "sheet_a", reason: "error" });
       await vi.waitFor(() => {
         expect(host.emit).toHaveBeenCalledWith("wallet.cancel", { frameId, wallet: "apple_pay" });
       });
       expect(host.emit.mock.calls.filter(([type]) => type === "session.error")).toHaveLength(1);
       // The next failure of a sheet is a new one.
-      page.emit("wallet.cancel", { wallet: "apple_pay", reason: "error" });
+      page.emit("wallet.cancel", { wallet: "apple_pay", sheetId: "sheet_a", reason: "error" });
       await vi.waitFor(() => {
         expect(host.emit.mock.calls.filter(([type]) => type === "session.error")).toHaveLength(2);
       });
@@ -347,7 +352,7 @@ describe("startWalletLinks", () => {
 
     it("aborts the validation call when the link closes", async () => {
       let seen: AbortSignal | undefined;
-      const merchantSession = vi.fn((...[, signal]: [string, AbortSignal]) => {
+      const merchantSession = vi.fn((...[, , signal]: [string, string, AbortSignal]) => {
         seen = signal;
         return new Promise<never>(() => undefined);
       });
@@ -411,7 +416,11 @@ describe("startWalletLinks", () => {
       const { page, host } = paypalPage({ createOrder });
       const answer = await page.request("wallet.order", { sheetId });
       expect(answer).toEqual({ orderId: "ORDER_SENTINEL" });
-      expect(createOrder).toHaveBeenCalledWith(sheetId, expect.any(AbortSignal));
+      expect(createOrder).toHaveBeenCalledWith(
+        sheetId,
+        expect.any(String),
+        expect.any(AbortSignal),
+      );
       expect(host.emit).toHaveBeenCalledWith("wallet.click", { frameId, wallet: "paypal" });
       // The merchant's events carry no order id.
       expect(JSON.stringify(host.emit.mock.calls)).not.toContain("ORDER_SENTINEL");
@@ -424,7 +433,7 @@ describe("startWalletLinks", () => {
       const { page, host } = paypalPage({ createOrder });
       expect(await page.request("wallet.order", { sheetId })).toEqual({});
       expect(host.emit).toHaveBeenCalledWith("session.error", { error });
-      page.emit("wallet.cancel", { wallet: "paypal", reason: "error" });
+      page.emit("wallet.cancel", { wallet: "paypal", sheetId, reason: "error" });
       await vi.waitFor(() => {
         expect(host.emit).toHaveBeenCalledWith("wallet.cancel", { frameId, wallet: "paypal" });
       });
@@ -444,7 +453,7 @@ describe("startWalletLinks", () => {
 
     it("aborts the order call when the link closes", async () => {
       let seen: AbortSignal | undefined;
-      const createOrder = vi.fn((...[, signal]: [string, AbortSignal]) => {
+      const createOrder = vi.fn((...[, , signal]: [string, string, AbortSignal]) => {
         seen = signal;
         return new Promise<never>(() => undefined);
       });
@@ -524,11 +533,11 @@ describe("startWalletLinks", () => {
       });
     });
     expect(prepare).toHaveBeenCalledWith(["google_pay"]);
-    expect(sheet).toHaveBeenCalledWith("google_pay", {
-      labels,
-      collect: {},
-      confirmation: "auto",
-    });
+    expect(sheet).toHaveBeenCalledWith(
+      "google_pay",
+      { labels, collect: {}, confirmation: "auto" },
+      `${frameId}/google_pay/1`,
+    );
     walletEnd.close();
   });
 
@@ -615,12 +624,12 @@ describe("startWalletLinks", () => {
     const channel = new MessageChannel();
     const walletEnd = createGoogleWalletLink(channel.port2);
     send(frameId, channel.port1);
-    walletEnd.emit("wallet.click", { wallet: "google_pay" });
-    walletEnd.emit("wallet.cancel", { wallet: "google_pay", reason: "user" });
+    walletEnd.emit("wallet.click", { wallet: "google_pay", sheetId: "sheet_1" });
+    walletEnd.emit("wallet.cancel", { wallet: "google_pay", sheetId: "sheet_1", reason: "user" });
     await vi.waitFor(() => {
-      expect(closeSheet).toHaveBeenCalledWith("google_pay", "cancelled");
+      expect(closeSheet).toHaveBeenCalledWith("sheet_1", `${frameId}/google_pay/1`, "cancelled");
     });
-    expect(openSheet).toHaveBeenCalledWith("google_pay");
+    expect(openSheet).toHaveBeenCalledWith("sheet_1", `${frameId}/google_pay/1`);
     walletEnd.close();
   });
 
@@ -677,15 +686,15 @@ describe("startWalletLinks", () => {
     walletEnd.close();
   });
 
-  it("aborts the flow and closes the sheet when the host goes away", async () => {
+  it("aborts the flow and releases the link's sheets when the host goes away", async () => {
     let signal: AbortSignal | undefined;
     const authorize = vi.fn((...[, flowPort]: [unknown, WalletFlowPort]) => {
       signal = flowPort.signal;
       flowPort.reply({ transactionState: "SUCCESS" });
       return new Promise<never>(() => undefined);
     });
-    const closeSheet = vi.fn();
-    const { registry, send, links } = setup({ authorize, closeSheet });
+    const release = vi.fn();
+    const { registry, send, links } = setup({ authorize, release });
     registry.expectWallet(frameId, ["google_pay"]);
     const channel = new MessageChannel();
     const walletEnd = createGoogleWalletLink(channel.port2);
@@ -697,7 +706,7 @@ describe("startWalletLinks", () => {
     });
     links.forget(frameId);
     expect(signal?.aborted).toBe(true);
-    expect(closeSheet).toHaveBeenCalledWith("google_pay", "failed");
+    expect(release).toHaveBeenCalledWith(`${frameId}/google_pay/1`);
     walletEnd.close();
   });
 
@@ -707,9 +716,9 @@ describe("startWalletLinks", () => {
     const channel = new MessageChannel();
     const walletEnd = createGoogleWalletLink(channel.port2);
     send(frameId, channel.port1);
-    walletEnd.emit("wallet.click", { wallet: "google_pay" });
-    walletEnd.emit("wallet.cancel", { wallet: "google_pay", reason: "user" });
-    walletEnd.emit("wallet.cancel", { wallet: "google_pay", reason: "error" });
+    walletEnd.emit("wallet.click", { wallet: "google_pay", sheetId: "sheet_1" });
+    walletEnd.emit("wallet.cancel", { wallet: "google_pay", sheetId: "sheet_1", reason: "user" });
+    walletEnd.emit("wallet.cancel", { wallet: "google_pay", sheetId: "sheet_1", reason: "error" });
     walletEnd.emit("wallet.failed", { wallet: "google_pay", reason: "script" });
     walletEnd.emit("wallet.failed", { wallet: "google_pay", reason: "not_ready" });
     const error = {
@@ -774,19 +783,19 @@ describe("startWalletLinks", () => {
     send(frameId, channel.port1);
     walletEnd.emit("wallet.enabled", { wallets: ["google_pay"] });
     await vi.waitFor(() => {
-      expect(sheet).toHaveBeenCalledWith("google_pay", {
-        labels,
-        collect: { email: true },
-        confirmation: "manual",
-      });
+      expect(sheet).toHaveBeenCalledWith(
+        "google_pay",
+        { labels, collect: { email: true }, confirmation: "manual" },
+        `${frameId}/google_pay/1`,
+      );
     });
     links.collect(frameId, { shippingAddress: true });
     await vi.waitFor(() => {
-      expect(sheet).toHaveBeenLastCalledWith("google_pay", {
-        labels,
-        collect: { shippingAddress: true },
-        confirmation: "manual",
-      });
+      expect(sheet).toHaveBeenLastCalledWith(
+        "google_pay",
+        { labels, collect: { shippingAddress: true }, confirmation: "manual" },
+        `${frameId}/google_pay/1`,
+      );
     });
     walletEnd.close();
   });
@@ -867,6 +876,19 @@ describe("startWalletLinks", () => {
       expired.walletEnd.close();
     });
 
+    it("does not report a hold the customer ended as an error: the page's cancel already tells the merchant", async () => {
+      const error = {
+        type: "api_error",
+        code: "wallet_cancelled",
+        message: "m",
+        isRetryable: true,
+      } as const;
+      const cancelled = await authorizeWith({ kind: "refused", error });
+      // The outcome is handled before the reply reaches the page's end.
+      expect(cancelled.host.emit).not.toHaveBeenCalledWith("session.error", expect.anything());
+      cancelled.walletEnd.close();
+    });
+
     it("announces the approval with what the sheet asked for, once the hold is registered, and frees the page's button at the end", async () => {
       const open = await authorizeWith({ kind: "expired" }, (port) => {
         port.held("hold_1");
@@ -881,6 +903,125 @@ describe("startWalletLinks", () => {
         requested: { email: true, phone: false, billingAddress: true, shippingAddress: false },
       });
       open.walletEnd.close();
+    });
+  });
+
+  describe("the busy push", () => {
+    // The engine's gate as a store the test drives.
+    function busyEngine() {
+      let isBusy = false;
+      const listeners = new Set<(state: boolean, previous: boolean) => void>();
+      const busy = {
+        getState: () => isBusy,
+        subscribe: (listener: (state: boolean, previous: boolean) => void) => {
+          listeners.add(listener);
+          return () => {
+            listeners.delete(listener);
+          };
+        },
+      };
+      const set = (next: boolean): void => {
+        const isBefore = isBusy;
+        isBusy = next;
+        for (const listener of [...listeners]) listener(next, isBefore);
+      };
+      return { busy, set, listeners };
+    }
+    function busyPage() {
+      const engine = busyEngine();
+      const harness = setup({ busy: engine.busy });
+      harness.registry.expectWallet(frameId, ["google_pay"]);
+      const channel = new MessageChannel();
+      const walletEnd = createGoogleWalletLink(channel.port2);
+      const received = vi.fn();
+      walletEnd.on("wallet.busy", received);
+      harness.send(frameId, channel.port1);
+      return { ...harness, engine, walletEnd, received };
+    }
+
+    it("tells a page that is up the state it missed, then every change once", async () => {
+      const { engine, walletEnd, received } = busyPage();
+      engine.set(true);
+      walletEnd.emit("wallet.enabled", { wallets: ["google_pay"] });
+      await vi.waitFor(() => {
+        expect(received).toHaveBeenCalledWith({ isBusy: true });
+      });
+      engine.set(true);
+      engine.set(false);
+      await vi.waitFor(() => {
+        expect(received).toHaveBeenLastCalledWith({ isBusy: false });
+      });
+      expect(received).toHaveBeenCalledTimes(2);
+      walletEnd.close();
+    });
+
+    it("keeps the page off while the merchant's confirm collects, though the engine is not busy yet", async () => {
+      const { links, walletEnd, received } = busyPage();
+      walletEnd.emit("wallet.enabled", { wallets: ["google_pay"] });
+      await vi.waitFor(() => {
+        expect(received).toHaveBeenCalledWith({ isBusy: false });
+      });
+      links.setCollecting(true);
+      await vi.waitFor(() => {
+        expect(received).toHaveBeenCalledWith({ isBusy: true });
+      });
+      links.setCollecting(false);
+      await vi.waitFor(() => {
+        expect(received).toHaveBeenLastCalledWith({ isBusy: false });
+      });
+      walletEnd.close();
+    });
+
+    it("stays busy while either the engine or the collect says so", async () => {
+      const { links, engine, walletEnd, received } = busyPage();
+      walletEnd.emit("wallet.enabled", { wallets: ["google_pay"] });
+      await vi.waitFor(() => {
+        expect(received).toHaveBeenCalledWith({ isBusy: false });
+      });
+      links.setCollecting(true);
+      engine.set(true);
+      links.setCollecting(false);
+      await vi.waitFor(() => {
+        expect(received).toHaveBeenCalledTimes(2);
+      });
+      await flush();
+      expect(received).toHaveBeenCalledTimes(2);
+      expect(received).toHaveBeenLastCalledWith({ isBusy: true });
+      engine.set(false);
+      await vi.waitFor(() => {
+        expect(received).toHaveBeenLastCalledWith({ isBusy: false });
+      });
+      walletEnd.close();
+    });
+
+    it("stops listening to the engine when the host goes away", () => {
+      const { links, engine, walletEnd } = busyPage();
+      expect(engine.listeners.size).toBe(1);
+      links.forget(frameId);
+      expect(engine.listeners.size).toBe(0);
+      walletEnd.close();
+    });
+  });
+
+  describe("a second link for a page that has one", () => {
+    it("is closed and serves nothing; the first keeps its owner and its release", async () => {
+      const release = vi.fn();
+      const openSheet = vi.fn();
+      const { registry, send, links } = setup({ release, openSheet });
+      registry.expectWallet(frameId, ["google_pay"]);
+      const first = new MessageChannel();
+      send(frameId, first.port1);
+      const second = new MessageChannel();
+      send(frameId, second.port1);
+      const firstEnd = createGoogleWalletLink(first.port2);
+      firstEnd.emit("wallet.click", { wallet: "google_pay", sheetId: "sheet_1" });
+      await vi.waitFor(() => {
+        expect(openSheet).toHaveBeenCalledWith("sheet_1", `${frameId}/google_pay/1`);
+      });
+      links.forget(frameId);
+      expect(release).toHaveBeenCalledExactlyOnceWith(`${frameId}/google_pay/1`);
+      firstEnd.close();
+      createGoogleWalletLink(second.port2).close();
     });
   });
 });

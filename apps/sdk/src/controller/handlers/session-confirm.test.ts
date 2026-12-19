@@ -72,7 +72,12 @@ const noForms: FormCollect = {
 function handlerOf(
   getEngine: () => SessionEngine | undefined,
   frames: FrameRegistry,
-  extra: { onSettled?: () => void; forms?: FormCollect; focusFrame?: (id: string) => void } = {},
+  extra: {
+    onSettled?: () => void;
+    onCollecting?: (isCollecting: boolean) => void;
+    forms?: FormCollect;
+    focusFrame?: (id: string) => void;
+  } = {},
 ) {
   return createSessionConfirmHandler({
     getEngine,
@@ -85,6 +90,7 @@ function handlerOf(
     formMessages: (code) => `f:${code}`,
     focusFrame: extra.focusFrame ?? vi.fn(),
     ...(extra.onSettled && { onSettled: extra.onSettled }),
+    ...(extra.onCollecting && { onCollecting: extra.onCollecting }),
   });
 }
 
@@ -115,6 +121,41 @@ describe("createSessionConfirmHandler", () => {
     });
     await expect(failing({})).rejects.toThrow("boom");
     expect(onSettled).toHaveBeenCalledTimes(2);
+  });
+
+  it("tells the controller the confirm collects from its start until it settled, also when it failed", async () => {
+    const onCollecting = vi.fn();
+    const ok = handlerOf(
+      () => fakeEngine(() => Promise.resolve({ status: "succeeded", payment })),
+      registry,
+      { onCollecting },
+    );
+    await ok({});
+    expect(onCollecting.mock.calls).toEqual([[true], [false]]);
+    const failing = handlerOf(() => fakeEngine(() => Promise.reject(new Error("boom"))), registry, {
+      onCollecting,
+    });
+    await expect(failing({})).rejects.toThrow("boom");
+    expect(onCollecting.mock.calls).toEqual([[true], [false], [true], [false]]);
+  });
+
+  it("asks the engine whether a confirm may start before collecting anything, and returns the engine's own refusal", async () => {
+    const refusal = new IntegrationError("flow_in_progress", "a wallet sheet is open");
+    // The engine's confirm answers the refusal; the handler collects nothing and never marks a collect.
+    const confirm = vi.fn(() => Promise.reject(refusal));
+    const startRefusal = vi.fn(() => "sheet" as const);
+    const engine = { ...fakeEngine(confirm), wallets: fakeWallets({ startRefusal }) };
+    const collect = vi.fn(() => Promise.resolve(undefined));
+    const onCollecting = vi.fn();
+    const handler = handlerOf(() => engine, registry, {
+      onCollecting,
+      forms: { collect, showErrors: () => Promise.resolve(undefined) },
+    });
+    await expect(handler({})).rejects.toBe(refusal);
+    expect(startRefusal).toHaveBeenCalledWith("confirm");
+    expect(confirm).toHaveBeenCalledExactlyOnceWith({});
+    expect(collect).not.toHaveBeenCalled();
+    expect(onCollecting).not.toHaveBeenCalled();
   });
 
   it("passes no returnUrl key when the request has none", async () => {

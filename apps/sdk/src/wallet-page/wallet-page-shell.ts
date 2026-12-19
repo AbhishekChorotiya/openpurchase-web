@@ -47,7 +47,7 @@ export interface WalletPageShell<Sheet> {
    * decides. A page that is ready, late or failed only caches.
    */
   offer: (sheet: Sheet) => Promise<void>;
-  /** The click's flow starts: the button is busy; `freeze` also makes it inert. */
+  /** The click's flow starts: the button is busy; `freeze` also makes it inert. The controller's `wallet.busy` keeps it inert as well. */
   open: () => void;
   freeze: () => void;
   /** The button is usable again. Every exit of a click ends here. */
@@ -122,6 +122,9 @@ export function createWalletPageShell<Sheet, Vendor, Api = never>({
   let loading: Promise<Api | undefined> | undefined;
   // A click's flow is going on: a second click would start a second one.
   let isBusy = false;
+  // The page's own freeze (a flow it started) and the controller's `wallet.busy` (the session cannot start one) each keep the slot inert.
+  let isFrozen = false;
+  let isSessionBusy = false;
   let generation = 0;
   let announced: { wallets: boolean; height: number } | undefined;
 
@@ -162,6 +165,10 @@ export function createWalletPageShell<Sheet, Vendor, Api = never>({
     }
     start(ready, current);
   }
+
+  const syncInert = (): void => {
+    slot.toggleAttribute("inert", isFrozen || isSessionBusy);
+  };
 
   // Mutable here, read-only for the page where the interface says so.
   const shell: {
@@ -205,11 +212,13 @@ export function createWalletPageShell<Sheet, Vendor, Api = never>({
       isBusy = true;
     },
     freeze() {
-      slot.toggleAttribute("inert", true);
+      isFrozen = true;
+      syncInert();
     },
     release() {
       isBusy = false;
-      slot.toggleAttribute("inert", false);
+      isFrozen = false;
+      syncInert();
     },
     destroy() {
       abort.abort();
@@ -241,6 +250,12 @@ export function createWalletPageShell<Sheet, Vendor, Api = never>({
     shell.decide();
   });
   controller.on("wallet.released", shell.release);
+  // The controller's gate: the button is off while the session cannot start a flow, and back when it can. Not at the click: the
+  // click's own flow is what turns the session busy.
+  controller.on("wallet.busy", ({ isBusy: isNowBusy }) => {
+    isSessionBusy = isNowBusy;
+    syncInert();
+  });
   // The violation is reported after the vendor acts (from an element it made, in the document); it bubbles to the document.
   if (onViolation !== undefined)
     win.document.addEventListener(

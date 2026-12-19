@@ -178,3 +178,7 @@ A **capability gate** is a product rule: the browsers or devices where a wallet 
 ```
 
 Also `no-restricted-syntax` (bans `enum` and `export default`), `unicorn/filename-case: kebabCase`, and `@typescript-eslint/no-namespace` (in `strict-type-checked`).
+
+## 13. State machines
+
+A lifecycle with more than two states and timers is a **transition table**, not flags: a pure `transition(state, event)` in its own file (a `switch` over `state.type`, an inner `switch` over `event.type`; the discriminant is `type`, §3), returning `Moved<State, Refusal>` (`{ to }` or `{ refused }`; a refused event names why, an ignored one the state's own `type`), and an optional pure `timers(state)`. The runtime is `@openpurchase/core/lib` `machine.ts`: `createHolder` (state, `dispatch`, `subscribe`; notifications queue in order, a listener that throws goes to `onError` and never stops the others or escapes `dispatch`), `armTimers` (elapsed time on the injected clock, never `now()`; a timer with the same key and `after` keeps running, so one cap spans several states) and `until`. Effects (aborts, logs, promises) are done by the caller from what it observes, never by the table. Tests are hand-written: one grid of every state against every event, plus properties; there is no second implementation to compare against. Sensitive values (an order id, a merchant's resume input) are `Sensitive` fields of the state or the event and are never logged. The first table is the wallet sheet (ADR-055); the session machine stays XState until its own step.

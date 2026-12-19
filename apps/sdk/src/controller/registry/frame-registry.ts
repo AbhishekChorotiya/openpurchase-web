@@ -57,7 +57,8 @@ export interface FrameRegistry {
   /** Whether the announced frame is a wallet page. */
   isWallet(frameId: string): boolean;
   /** Sets the link of one wallet's page; a wallet that was not announced or is linked already gets its link closed. */
-  linkWallet(frameId: string, wallet: string, link: WalletSiblingLink): void;
+  /** Takes the wallet page's link; false (and the link closed) for an unknown frame or wallet, or one that has a link already. */
+  linkWallet(frameId: string, wallet: string, link: WalletSiblingLink): boolean;
   /** Whether the announced frame is an address frame; false for a card frame and for an unknown id. */
   isForm(frameId: string): boolean;
   /** Whether the announced frame is a payment frame; false for any other and for an unknown id. */
@@ -116,9 +117,10 @@ export function createFrameRegistry(): FrameRegistry {
       const entry = entries.get(frameId);
       if (entry?.kind !== "wallet" || !entry.wallets.includes(wallet) || entry.links.has(wallet)) {
         link.close();
-        return;
+        return false;
       }
       entry.links.set(wallet, link);
+      return true;
     },
     isExpected: (frameId) => entries.has(frameId),
     get: (frameId) => {

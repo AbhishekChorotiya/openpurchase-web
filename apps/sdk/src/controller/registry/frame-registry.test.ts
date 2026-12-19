@@ -8,7 +8,7 @@ import { fakeFormLink } from "../fake-form-link.fixtures.js";
 
 const fakeLink = (): { link: ElementSiblingLink; close: ReturnType<typeof vi.fn> } => {
   const close = vi.fn();
-  return { link: { close, request: vi.fn(), emit: vi.fn(), handle: vi.fn(), on: vi.fn() }, close };
+  return { link: { close, request: vi.fn(), emit: vi.fn(), on: vi.fn() }, close };
 };
 
 describe("createFrameRegistry", () => {

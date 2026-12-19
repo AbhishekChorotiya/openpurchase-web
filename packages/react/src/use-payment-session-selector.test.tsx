@@ -136,8 +136,11 @@ describe("usePaymentSessionSelector", () => {
     const { unmount } = render(tree(fake, <Gate />));
     await ready();
     const session = fake.sessions[0];
-    // The gate's `usePaymentSession` adds two; the selector adds one.
-    expect(session?.listenerCount()).toBe(3);
+    // The gate's `usePaymentSession` adds two; the selector adds one. The rendered probe does not mean the subscriptions are in yet:
+    // they are added by effects, which a loaded machine may run later, so the count is awaited, not read once.
+    await waitFor(() => {
+      expect(session?.listenerCount()).toBe(3);
+    });
     unmount();
     expect(session?.listenerCount()).toBe(0);
     expect(session?.unsubscribeSnapshot).toHaveBeenCalledTimes(3);

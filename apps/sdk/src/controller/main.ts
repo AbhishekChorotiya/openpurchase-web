@@ -179,6 +179,9 @@ function startController(boot: FrameBootParams): void {
         onSettled: () => {
           presenter.release();
         },
+        onCollecting: (isCollecting) => {
+          walletLinks?.setCollecting(isCollecting);
+        },
       }),
     );
 

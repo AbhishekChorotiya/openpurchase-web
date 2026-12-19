@@ -163,3 +163,15 @@ export async function cancelSheet(page: Page): Promise<void> {
     window.__fakeGoogle?.cancel();
   });
 }
+
+/** Whether the wallet page keeps its button off (`inert`): the page's own flow, or the controller's busy push. */
+export async function isButtonInert(page: Page): Promise<boolean> {
+  try {
+    return (
+      (await walletFrame(page)?.evaluate(() => document.querySelector("[inert]") !== null)) ?? false
+    );
+  } catch {
+    // The page navigated while the poll ran.
+    return false;
+  }
+}

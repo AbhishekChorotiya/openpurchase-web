@@ -28,6 +28,8 @@ type WalletIntent = z.output<typeof walletIntentSchema>;
 interface PageLife {
   readonly stop: () => void;
   readonly resend: () => void;
+  /** Tells the page again whether the session can start a flow (the controller's own collect flag changed). */
+  readonly syncBusy: () => void;
 }
 
 export function startWalletLinks({
@@ -55,6 +57,8 @@ export function startWalletLinks({
   expect: (frameId: string, intent: WalletIntent & { wallets: readonly WalletType[] }) => void;
   /** The merchant's `update({ collect })`: the next sheet asks for it. */
   collect: (frameId: string, collect: WalletCollect) => void;
+  /** The merchant's confirm collects the card fields now: no wallet button may start a flow meanwhile (the engine is not busy yet). */
+  setCollecting: (isCollecting: boolean) => void;
 } {
   // By element, then wallet: what ends a page's part in the session (its subscription, its flow and its open sheet) and what
   // builds its next sheet again.
@@ -64,6 +68,9 @@ export function startWalletLinks({
   const intents = new Map<string, ElementIntent & { wallets: readonly WalletType[] }>();
   const ready = createReadyTracker({ host, wanted: (frameId) => intents.get(frameId)?.wallets });
   const telemetry = createWalletTelemetry(logger);
+  // One owner per link instance: a page that links again is a new owner, so nothing of the old one can reach its sheets.
+  let linkCount = 0;
+  let isCollecting = false;
   const attach = (frameId: string, walletName: string, port: MessagePort): void => {
     const parsed = walletTypeSchema.safeParse(walletName);
     if (!parsed.success) {
@@ -71,8 +78,10 @@ export function startWalletLinks({
       return;
     }
     const wallet = parsed.data;
+    const owner = `${frameId}/${wallet}/${String((linkCount += 1))}`;
     const link = createWalletSiblingLink(port, reportRejection);
-    registry.linkWallet(frameId, wallet, link);
+    // A second link for a page that has one is closed by the registry: nothing of it is served, and the first keeps its life.
+    if (!registry.linkWallet(frameId, wallet, link)) return;
     // The merchant sees the wallets as the element's `ready`, in the element's order; the loader routes this event by frame id.
     // A page speaks for its own wallet only.
     link.on("wallet.ready", ({ wallets: shown }) => {
@@ -89,17 +98,34 @@ export function startWalletLinks({
       link,
       wallets,
       wallet,
+      owner,
       intent: () => intents.get(frameId) ?? DEFAULT_INTENT,
       labels,
       telemetry,
       signal: gone.signal,
     });
+    // The page's button is off while the session cannot start a flow: the engine's gate, or the controller's own collect.
+    // Nothing is sent before the page is up (its first `wallet.enabled`), which brings it the state it missed.
+    let isUp = false;
+    let isLastBusy = false;
+    const syncBusy = (isForced = false): void => {
+      const isBusy = wallets.busy.getState() || isCollecting;
+      if (!isUp || (!isForced && isBusy === isLastBusy)) return;
+      isLastBusy = isBusy;
+      link.emit("wallet.busy", { isBusy });
+    };
+    const unsubscribeBusy = wallets.busy.subscribe(() => {
+      syncBusy();
+    });
     link.on("wallet.enabled", ({ wallets: enabled }) => {
       feed.enable(enabled);
+      isUp = true;
+      syncBusy(true);
     });
     serveWalletPage({
       frameId,
       wallet,
+      owner,
       link,
       wallets,
       host,
@@ -114,12 +140,20 @@ export function startWalletLinks({
     });
     const stop = (): void => {
       feed.stop();
+      unsubscribeBusy();
       gone.abort();
-      wallets.closeSheet(wallet, "failed");
+      // Closes this link's sheets and ends a hold of it.
+      wallets.release(owner);
     };
     const live = lives.get(frameId) ?? new Map<string, PageLife>();
     lives.set(frameId, live);
-    live.set(wallet, { stop, resend: feed.send });
+    live.set(wallet, {
+      stop,
+      resend: feed.send,
+      syncBusy: () => {
+        syncBusy();
+      },
+    });
   };
   return {
     link: attach,
@@ -139,6 +173,12 @@ export function startWalletLinks({
       if (intent === undefined) return;
       intents.set(frameId, { ...intent, collect });
       for (const { resend } of lives.get(frameId)?.values() ?? []) resend();
+    },
+    setCollecting(next) {
+      isCollecting = next;
+      for (const live of lives.values()) {
+        for (const { syncBusy } of live.values()) syncBusy();
+      }
     },
   };
 }

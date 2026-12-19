@@ -373,6 +373,25 @@ describe("navigate.request", () => {
     await expect(ask("https://bank.example/3ds")).resolves.toEqual({ accepted: false });
   });
 
+  it("counts a confirm and the wallet flow apart: an ended with no started takes nothing below zero, and a confirm outlives the wallet flow", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { assign });
+    const session = await open();
+    end().emit("wallet.flow", { state: "ended" });
+    end().handle("session.confirm", () => new Promise(() => undefined));
+    const controller = new AbortController();
+    void session.confirm({ signal: controller.signal }).catch(() => undefined);
+    await expect(ask("https://bank.example/3ds")).resolves.toEqual({ accepted: true });
+    end().emit("wallet.flow", { state: "started" });
+    end().emit("wallet.flow", { state: "ended" });
+    await expect(ask("https://bank.example/3ds")).resolves.toEqual({ accepted: true });
+    // The navigations run a turn after their replies; none may leak into the next test.
+    await vi.waitFor(() => {
+      expect(assign).toHaveBeenCalledTimes(2);
+    });
+    controller.abort();
+  });
+
   it("refuses a bad url during confirm without navigating", async () => {
     const assign = vi.fn();
     vi.stubGlobal("location", { assign });

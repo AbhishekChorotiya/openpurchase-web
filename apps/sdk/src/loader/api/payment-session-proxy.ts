@@ -89,14 +89,16 @@ export async function initPaymentSession(
     throw toPublicError(error);
   }
   const link = createControllerLink(frame.port);
-  // The flows that may move the page or show an overlay: the merchant's confirm() calls, and the controller's own flows (wallet sheets).
-  let activeFlows = 0;
+  // The flows that may move the page or show an overlay: the merchant's confirm() calls, counted, and the controller's own wallet flow,
+  // a flag (the core runs one at a time, and an `ended` that no `started` preceded cannot take the count below zero).
+  let confirms = 0;
+  let isWalletFlow = false;
+  const hasFlow = (): boolean => confirms > 0 || isWalletFlow;
   // SECURITY: the controller may only move the page while a flow is active; the loader re-checks the URL.
   link.handle("navigate.request", ({ url }) => {
-    const target =
-      activeFlows > 0
-        ? isNavigableUrl(url, { isLocalHttpAllowed: __OP_ALLOW_LOCAL_API__ })
-        : undefined;
+    const target = hasFlow()
+      ? isNavigableUrl(url, { isLocalHttpAllowed: __OP_ALLOW_LOCAL_API__ })
+      : undefined;
     if (!target) return { accepted: false };
     // Later than the reply, so the controller hears `accepted` before the page unloads.
     setTimeout(() => {
@@ -107,7 +109,7 @@ export async function initPaymentSession(
   // SECURITY: like navigation, an overlay is honoured only while a flow is active.
   const presentation = createPresentationStore({ requestedLocale });
   const overlay = createOverlayManager({
-    isConfirmInFlight: () => activeFlows > 0,
+    isConfirmInFlight: hasFlow,
     createFrame: () =>
       createOverlayFrame({
         controllerId: frame.controllerId,
@@ -128,10 +130,10 @@ export async function initPaymentSession(
   link.on("overlay.release", () => {
     overlay.release();
   });
-  // The controller's own flows (a wallet sheet's payment) count like a confirm(); `ended` always follows `started`.
+  // The controller's own flow (a wallet sheet's payment) counts like a confirm().
   link.on("wallet.flow", ({ state }) => {
-    activeFlows += state === "started" ? 1 : -1;
-    if (activeFlows === 0) overlay.release();
+    isWalletFlow = state === "started";
+    if (!hasFlow()) overlay.release();
   });
   let snapshot: PaymentSessionSnapshot;
   try {
@@ -316,7 +318,7 @@ export async function initPaymentSession(
       }
       const request = toConfirmRequest(params);
       if (__OP_ALLOW_LOCAL_API__ && request.fields) warnIgnoredFields(request.fields);
-      activeFlows += 1;
+      confirms += 1;
       try {
         // The signal only stops this wait; it is never sent to the controller.
         return await link.request("session.confirm", request, {
@@ -328,9 +330,9 @@ export async function initPaymentSession(
         if (isNoAnswerError(error)) return outcomeUnknownResult(snapshot.payment);
         throw toCallError("confirm", error);
       } finally {
-        activeFlows -= 1;
+        confirms -= 1;
         // Also on an RPC timeout: the overlay must not outlive the flow, and scroll and focus come back.
-        if (activeFlows === 0) overlay.release();
+        if (!hasFlow()) overlay.release();
       }
     },
     destroy() {

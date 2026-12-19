@@ -1,7 +1,7 @@
 // Tests for the wallet link's schemas: the authorization keeps what the controller reads, and the size cap holds.
 import { describe, expect, it } from "vitest";
 
-import { walletToController } from "./controller-wallet.js";
+import { controllerToWallet, walletToController } from "./controller-wallet.js";
 
 const authorization = {
   paymentMethodData: {
@@ -129,5 +129,30 @@ describe("wallet.validate", () => {
     ).toBe(true);
     expect(response.safeParse({}).success).toBe(true);
     expect(response.safeParse({ merchantSession: "text" }).success).toBe(false);
+  });
+});
+
+describe("the sheet's life events", () => {
+  const { events } = walletToController;
+  it("names the sheet in a click and a cancel, and refuses one without it", () => {
+    expect(events["wallet.click"].safeParse({ wallet: "google_pay", sheetId: "s" }).success).toBe(
+      true,
+    );
+    expect(events["wallet.click"].safeParse({ wallet: "google_pay" }).success).toBe(false);
+    const cancel = { wallet: "paypal", sheetId: "s", reason: "user" };
+    expect(events["wallet.cancel"].safeParse(cancel).success).toBe(true);
+    expect(events["wallet.cancel"].safeParse({ wallet: "paypal", reason: "user" }).success).toBe(
+      false,
+    );
+    expect(
+      events["wallet.click"].safeParse({ wallet: "paypal", sheetId: "s".repeat(65) }).success,
+    ).toBe(false);
+  });
+
+  it("takes the busy push as one boolean and nothing else", () => {
+    const busy = controllerToWallet.events["wallet.busy"];
+    expect(busy.safeParse({ isBusy: true }).success).toBe(true);
+    expect(busy.safeParse({ isBusy: "yes" }).success).toBe(false);
+    expect(busy.safeParse({ isBusy: true, extra: 1 }).success).toBe(false);
   });
 });

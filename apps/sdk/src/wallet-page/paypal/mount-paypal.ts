@@ -83,7 +83,7 @@ export function mountPaypal({
     if (run.isEnded) return;
     run.isEnded = true;
     shell.release();
-    controller.emit("wallet.cancel", { wallet: WALLET, reason });
+    controller.emit("wallet.cancel", { wallet: WALLET, sheetId: run.sheet.id, reason });
   };
 
   // SECURITY: the approval is read, sent and forgotten; it is held by no variable of the host. Only the order id leaves PayPal's

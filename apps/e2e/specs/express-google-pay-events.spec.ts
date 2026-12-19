@@ -8,6 +8,7 @@ import {
   cancelSheet,
   clickGoogleButton,
   fakeCalls,
+  isButtonInert,
   routeFakeGooglePay,
   SENTINEL,
 } from "../support/fake-google-pay.js";
@@ -144,5 +145,49 @@ test.describe("express checkout events (fake Google, mock confirm checks shape o
     await page.locator("#express-confirm").dispatchEvent("click");
     await expect(approveResult(page)).toContainText("requires_payment_method");
     expect(confirms.count()).toBe(0);
+  });
+
+  test("single flight: an open sheet turns the button off through the busy push and refuses refresh(), and both clear when the sheet closes", async ({
+    page,
+  }) => {
+    await routeFakeGooglePay(page);
+    await startSession(page, { scenario: "cards", express: true });
+    await expect(expressEvents(page)).toContainText('"google_pay"');
+    expect(await isButtonInert(page)).toBe(false);
+
+    await clickGoogleButton(page);
+    await expect.poll(async () => (await fakeCalls(page)).length).toBe(1);
+    // Google's page does not freeze itself at the click: the controller's push is what turns the button off.
+    await expect.poll(() => isButtonInert(page)).toBe(true);
+    await page.locator("#refresh").click();
+    await expect(page.locator("#output")).toContainText("a wallet sheet has not ended");
+
+    await cancelSheet(page);
+    await expect.poll(() => isButtonInert(page)).toBe(false);
+    await page.locator("#refresh").click();
+    await expect(page.locator("#output")).toContainText('"refreshed"');
+  });
+
+  test("single flight: a held approval keeps refresh() refused and the button off, and a completed payment keeps it off", async ({
+    page,
+  }) => {
+    await routeFakeGooglePay(page);
+    await startSession(page, { scenario: "cards", express: { confirmation: "manual" } });
+    await expect(expressEvents(page)).toContainText('"google_pay"');
+    await clickGoogleButton(page);
+    await expect.poll(async () => (await fakeCalls(page)).length).toBe(1);
+    await authorizeSheet(page);
+    await expect(expressEvents(page)).toContainText("approve");
+    await expect.poll(() => isButtonInert(page)).toBe(true);
+
+    await page.locator("#refresh").click();
+    await expect(page.locator("#output")).toContainText("a wallet sheet has not ended");
+
+    await page.locator("#express-confirm").click();
+    await expect(approveResult(page)).toContainText('"status": "succeeded"');
+    // The payment is complete, so the session cannot start another flow: the button stays off, and refresh() answers with a value.
+    await expect.poll(() => isButtonInert(page)).toBe(true);
+    await page.locator("#refresh").click();
+    await expect(page.locator("#output")).toContainText("session_completed");
   });
 });

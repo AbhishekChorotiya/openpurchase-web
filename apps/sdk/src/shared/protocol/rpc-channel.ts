@@ -1,11 +1,8 @@
-// Wraps a MessagePort into a typed, schema-validated request/response + event channel.
-import { isOneOf, type NoSensitive } from "@openpurchase/core/lib";
-import {
-  IntegrationError,
-  type IntegrationErrorCode,
-  isOpError,
-  type OpError,
-} from "@openpurchase/core/public";
+// Wraps a MessagePort into a typed, schema-validated request + event channel.
+// It only sends requests and events and takes events; the half that answers requests is rpc-handler.ts and the revival of
+// remote errors is rpc-errors.ts, so a peer that needs neither (a wallet page) holds neither.
+import type { NoSensitive } from "@openpurchase/core/lib";
+import type { IntegrationError, OpError } from "@openpurchase/core/public";
 import * as z from "zod/mini";
 
 import {
@@ -25,12 +22,30 @@ export interface RejectedMessage {
   readonly reason: "envelope" | "unknown_type" | "schema" | "too_large" | "unexpected_reply";
 }
 
-interface RpcChannelOptions<In extends RpcMessages, Out extends RpcMessages> {
+/** How a request is answered: the reply to `request`, with a payload or with an error. */
+export interface Reply {
+  readonly ok: (request: Envelope, payload: unknown) => void;
+  readonly fail: (request: Envelope, payload: ErrorPayload) => void;
+}
+
+/** The half of a peer that declares incoming requests (rpc-handler.ts); a channel without one never sees a request. */
+interface RequestServer {
+  /** A request of a declared type arrived. */
+  readonly serve: (request: Envelope, spec: RequestMap[string], reply: Reply) => Promise<void>;
+  /** A request of a declared type is over its size limit: `data` is not read beyond its id. */
+  readonly refuse: (data: unknown, type: string, reply: Reply) => void;
+}
+
+export interface RpcChannelOptions<In extends RpcMessages, Out extends RpcMessages> {
   readonly name: string;
   readonly incoming: In;
   readonly outgoing: Out;
   readonly maxBytesByType?: Readonly<Record<string, number>>;
   readonly onReject?: ((rejection: RejectedMessage) => void) | undefined;
+  /** Turns a remote error into the value a request rejects with (rpc-errors.ts), or undefined to reject with an `RpcError`. */
+  readonly reviveError?:
+    ((error: ErrorPayload["error"]) => IntegrationError | OpError | undefined) | undefined;
+  readonly server?: RequestServer | undefined;
 }
 
 type Input<S extends z.ZodMiniType> = z.input<S>;
@@ -39,10 +54,6 @@ type Output<S extends z.ZodMiniType> = z.output<S>;
 type Payload<P, AllowsSensitive extends boolean> = AllowsSensitive extends true
   ? P
   : NoSensitive<P>;
-
-type RequestHandler<Spec extends RequestMap[string]> = (
-  payload: Output<Spec["request"]>,
-) => Promise<Input<Spec["response"]>> | Input<Spec["response"]>;
 
 export interface RpcChannel<
   In extends RpcMessages,
@@ -58,10 +69,6 @@ export interface RpcChannel<
     type: T,
     payload: Payload<Input<Out["events"][T]>, AllowsSensitive>,
   ): void;
-  handle<T extends keyof In["requests"] & string>(
-    type: T,
-    handler: RequestHandler<In["requests"][T]>,
-  ): void;
   on<T extends keyof In["events"] & string>(
     type: T,
     listener: (payload: Output<In["events"][T]>) => void,
@@ -76,12 +83,7 @@ export function createRpcChannel<
   Out extends RpcMessages,
   AllowsSensitive extends boolean = false,
 >(port: MessagePort, options: RpcChannelOptions<In, Out>): RpcChannel<In, Out, AllowsSensitive> {
-  const { name, incoming, outgoing, maxBytesByType = {}, onReject } = options;
-  // Each closure owns its typed handler: it parses the payload with the type's schema before calling it.
-  const handlers = new Map<
-    string,
-    (envelope: Envelope, spec: RequestMap[string]) => Promise<void>
-  >();
+  const { name, incoming, outgoing, maxBytesByType = {}, onReject, reviveError, server } = options;
   const listeners = new Map<string, Set<(payload: never) => void>>();
   const pending = new Map<
     number,
@@ -107,10 +109,14 @@ export function createRpcChannel<
     payload,
   });
 
-  const replyError = (request: Envelope, payload: ErrorPayload): Envelope => ({
-    ...reply(request, payload),
-    isError: true,
-  });
+  const answer: Reply = {
+    ok: (request, payload) => {
+      post(reply(request, payload));
+    },
+    fail: (request, payload) => {
+      post({ ...reply(request, payload), isError: true });
+    },
+  };
 
   const handleReply = (envelope: Envelope, replyTo: number): void => {
     const call = pending.get(replyTo);
@@ -125,25 +131,13 @@ export function createRpcChannel<
       if (!failure.success) report(envelope.type, "schema");
       call.reject(
         failure.success
-          ? toError(failure.data)
+          ? (reviveError?.(failure.data.error) ??
+              new RpcError(failure.data.error.code, failure.data.error.message))
           : new RpcError("rpc_invalid_response", `Invalid error for ${call.type}`),
       );
       return;
     }
     call.resolve(envelope.payload);
-  };
-
-  const handleRequest = async (envelope: Envelope, spec: RequestMap[string]): Promise<void> => {
-    const run = handlers.get(envelope.type);
-    if (!run) {
-      post(
-        replyError(envelope, {
-          error: { code: "unsupported", message: `No handler for ${envelope.type}` },
-        }),
-      );
-      return;
-    }
-    await run(envelope, spec);
   };
 
   const handleEvent = (envelope: Envelope, schema: z.ZodMiniType): void => {
@@ -157,26 +151,11 @@ export function createRpcChannel<
     }
   };
 
-  // An oversized request with an id gets an error reply, so the caller fails now, not on its timer.
-  // Only declared requests are answered, never replies or events; the payload is not read.
-  const replyTooLarge = (data: unknown, type: string): void => {
-    if (!lookup(incoming.requests, type)) return;
-    if (typeof data !== "object" || data === null) return;
-    const id: unknown = "id" in data ? data.id : undefined;
-    if (typeof id !== "number" || ("replyTo" in data && data.replyTo !== undefined)) return;
-    post(
-      replyError(
-        { protocol: PROTOCOL_VERSION, type, id, payload: undefined },
-        { error: { code: "too_large", message: `${type} is too large` } },
-      ),
-    );
-  };
-
   const onMessage = (event: MessageEvent): void => {
     const type = typeOf(event.data);
     if (isTooLarge(event.data, lookup(maxBytesByType, type) ?? MAX_MESSAGE_BYTES)) {
       report(type, "too_large");
-      replyTooLarge(event.data, type);
+      if (lookup(incoming.requests, type)) server?.refuse(event.data, type, answer);
       return;
     }
     const envelope = envelopeSchema.safeParse(event.data);
@@ -191,7 +170,7 @@ export function createRpcChannel<
     }
     const spec = lookup(incoming.requests, message.type);
     const schema = lookup(incoming.events, message.type);
-    if (spec) void handleRequest(message, spec);
+    if (spec && server) void server.serve(message, spec, answer);
     else if (schema) handleEvent(message, schema);
     else report(message.type, "unknown_type");
   };
@@ -284,31 +263,6 @@ export function createRpcChannel<
     emit(type, payload) {
       post({ protocol: PROTOCOL_VERSION, type, id: nextId++, payload });
     },
-    handle(type, handler) {
-      handlers.set(type, async (envelope, spec) => {
-        const parsed = z.safeParse<In["requests"][typeof type]["request"]>(
-          spec.request,
-          envelope.payload,
-        );
-        if (!parsed.success) {
-          report(envelope.type, "schema");
-          post(
-            replyError(envelope, {
-              error: { code: "invalid_request", message: `Invalid ${envelope.type}` },
-            }),
-          );
-          return;
-        }
-        let result: unknown;
-        try {
-          result = await handler(parsed.data);
-        } catch (error) {
-          post(replyError(envelope, toErrorPayload(error)));
-          return;
-        }
-        post(reply(envelope, result));
-      });
-    },
     on,
     close() {
       if (isClosed) return;
@@ -318,7 +272,6 @@ export function createRpcChannel<
       for (const call of pending.values())
         call.reject(new RpcError("rpc_closed", `Channel ${name} closed`));
       pending.clear();
-      handlers.clear();
       listeners.clear();
     },
   };
@@ -338,63 +291,4 @@ export class RpcError extends Error {
   ) {
     super(message);
   }
-}
-
-/** An expected failure thrown by a handler: it crosses the link as the `OpError` value and rejects the caller with it. */
-export class OpFailure extends Error {
-  constructor(readonly opError: OpError) {
-    super(opError.message);
-  }
-}
-
-function toErrorPayload(thrown: unknown): ErrorPayload {
-  const error = thrown instanceof OpFailure ? thrown.opError : thrown;
-  if (error instanceof IntegrationError) {
-    return { error: { code: error.code, message: error.message, name: error.name } };
-  }
-  if (isOpError(error)) {
-    return {
-      error: {
-        code: error.code,
-        message: error.message,
-        name: "OpError",
-        opError: error,
-      },
-    };
-  }
-  // SECURITY: unexpected errors may contain anything; only a fixed message crosses the boundary.
-  return { error: { code: "internal_error", message: "Internal error" } };
-}
-
-// Every code; `rpc-channel.test.ts` fails when an `IntegrationErrorCode` is missing from this list.
-const INTEGRATION_ERROR_CODES = [
-  "invalid_publishable_key",
-  "insecure_context",
-  "invalid_option",
-  "invalid_credential",
-  "credential_key_mismatch",
-  "mount_target_not_found",
-  "element_conflict",
-  "element_destroyed",
-  "session_destroyed",
-  "flow_in_progress",
-  "return_url_required",
-  "return_url_invalid",
-  "unknown_payment_method",
-  "required_field_missing",
-  "server_field_missing",
-  "wallet_activation_lost",
-  "profile_id_required",
-  "browser_unsupported",
-] as const satisfies readonly IntegrationErrorCode[];
-
-const isIntegrationErrorCode = (code: string): code is IntegrationErrorCode =>
-  isOneOf(INTEGRATION_ERROR_CODES, code);
-
-function toError({ error }: ErrorPayload): unknown {
-  if (error.name === "IntegrationError" && isIntegrationErrorCode(error.code)) {
-    return new IntegrationError(error.code, error.message);
-  }
-  if (error.name === "OpError" && isOpError(error.opError)) return error.opError;
-  return new RpcError(error.code, error.message);
 }

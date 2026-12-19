@@ -6,19 +6,20 @@ import {
   controllerToWallet,
   walletToController,
 } from "./messages/controller-wallet.js";
-import { createRpcChannel, type RejectedMessage, type RpcChannel } from "./rpc-channel.js";
+import type { RejectedMessage } from "./rpc-channel.js";
+import { createServingChannel, type ServingChannel } from "./rpc-handler.js";
 
 type OnReject = (rejection: RejectedMessage) => void;
 
 // The controller's end of link C. Unlike the host links it may carry Sensitive, although its other end sits in the merchant page realm (ADR-048).
-export type WalletSiblingLink = RpcChannel<
+export type WalletSiblingLink = ServingChannel<
   typeof walletToController,
   typeof controllerToWallet,
   true
 >;
 
 export function createWalletSiblingLink(port: MessagePort, onReject?: OnReject): WalletSiblingLink {
-  return createRpcChannel(port, {
+  return createServingChannel(port, {
     name: "controller-wallet",
     incoming: walletToController,
     outgoing: controllerToWallet,

@@ -13,6 +13,8 @@ import { elementToHost, hostToElement } from "./messages/host-element.js";
 import { hostToOverlay, overlayToHost } from "./messages/host-overlay.js";
 import { PRESENTATION_MAX_BYTES } from "./messages/presentation.js";
 import { createRpcChannel, type RejectedMessage, type RpcChannel } from "./rpc-channel.js";
+import { reviveError } from "./rpc-errors.js";
+import { createServingChannel } from "./rpc-handler.js";
 
 const ELEMENT_MAX_BYTES = {
   "element.configure": PRESENTATION_MAX_BYTES,
@@ -66,11 +68,12 @@ export function createElementSiblingLink(
     incoming: elementToController,
     outgoing: controllerToElement,
     onReject,
+    reviveError,
   });
 }
 
 export function createControllerSiblingLink(port: MessagePort, onReject?: OnReject) {
-  return createRpcChannel<typeof controllerToElement, typeof elementToController, true>(port, {
+  return createServingChannel<typeof controllerToElement, typeof elementToController, true>(port, {
     name: "controller-element",
     incoming: controllerToElement,
     outgoing: elementToController,

@@ -18,6 +18,9 @@ export const toWalletEvents = {
   "wallet.unavailable": z.strictObject({ wallet: walletTypeSchema }),
   // The approval a manual sheet left behind is over (confirmed, expired, destroyed): the button may be used again.
   "wallet.released": z.strictObject({}),
+  // The session cannot start a flow now (busy, refreshing, ended, another sheet open): the vendor button is off until it can. Pushed on
+  // every change and once when the page's link is made; the button stays in place, so the page does not jump.
+  "wallet.busy": z.strictObject({ isBusy: z.boolean() }),
 };
 
 export const fromWalletEvents = {
@@ -25,8 +28,8 @@ export const fromWalletEvents = {
   "wallet.enabled": z.strictObject({ wallets: walletListSchema }),
   // The wallets that can pay here and now, in display order.
   "wallet.ready": z.strictObject({ wallets: walletListSchema }),
-  // The vendor button was clicked and its sheet is opening.
-  "wallet.click": z.strictObject({ wallet: walletTypeSchema }),
+  // The vendor button was clicked and its sheet is opening. The sheet is the one the page opened: the controller binds the click to it.
+  "wallet.click": z.strictObject({ wallet: walletTypeSchema, sheetId }),
   // The wallet cannot run: the vendor script did not load, the page's CSP blocked its button styles or a Trusted Types policy it needs, a click found no sheet to open, or PayPal is out for this customer (browser, not eligible, init error, 5 s limit). Enums only, never vendor text.
   "wallet.failed": z.strictObject({
     wallet: walletTypeSchema,
@@ -44,6 +47,7 @@ export const fromWalletEvents = {
   // The sheet closed without paying: the customer cancelled, or the wallet failed.
   "wallet.cancel": z.strictObject({
     wallet: walletTypeSchema,
+    sheetId,
     reason: z.enum(["user", "error"]),
   }),
 };

@@ -88,11 +88,11 @@ export function mountGooglePay({
     try {
       payment = vendor.loadPaymentData(current.request);
     } catch {
-      controller.emit("wallet.cancel", { wallet: WALLET, reason: "error" });
+      controller.emit("wallet.cancel", { wallet: WALLET, sheetId: current.id, reason: "error" });
       return;
     }
     shell.open();
-    controller.emit("wallet.click", { wallet: WALLET });
+    controller.emit("wallet.click", { wallet: WALLET, sheetId: current.id });
     payment.then(
       (data) => {
         if (current.request.callbackIntents.length > 0) {
@@ -110,6 +110,7 @@ export function mountGooglePay({
         shell.release();
         controller.emit("wallet.cancel", {
           wallet: WALLET,
+          sheetId: current.id,
           reason: statusCodeOf(error) === "CANCELED" ? "user" : "error",
         });
       },

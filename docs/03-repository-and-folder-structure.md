@@ -21,7 +21,7 @@ packages/
 │  └─ src/
 │     ├─ public/                          public API types (PaymentSession, ConfirmParams, OpError, NextActionView, …), re-exported by js; entry `index.ts`
 │     ├─ errors/                          op-error.ts, integration-error.ts, is-op-error.ts, codes.ts, messages-en.ts; imports nothing
-│     ├─ lib/                             result.ts, async.ts (timeout, retry with AbortSignal), ids.ts (uuid v7 via RandomPort), sensitive.ts, url-policy.ts, base64.ts; entry `index.ts`
+│     ├─ lib/                             result.ts, async.ts (timeout, retry with AbortSignal), ids.ts (uuid v7 via RandomPort), sensitive.ts, url-policy.ts, base64.ts, machine.ts (transition-table runtime: holder, timers, until); entry `index.ts`
 │     ├─ ports/                           platform interfaces: http.ts, clock.ts, random.ts, device.ts, telemetry-transport.ts, next-action-host.ts, next-action-presenter.ts, secure-input.ts; entry `index.ts`
 │     ├─ domain/                          pure rules; imports only errors and lib; entry `index.ts`
 │     │  ├─ payment.ts                    PaymentSummary, AvailablePaymentMethod, NextActionType (domain only; wire mapping lives in api/readers)
@@ -50,7 +50,7 @@ packages/
 │        ├─ confirm.ts, collect-method.ts, retrieve-payment.ts, to-confirm-result.ts, api-failure.ts (API failure → OpError, open outcome)
 │        ├─ forms-engine.ts, form-api.ts, localize-form.ts, sdk-config-slot.ts (E1/E2 into the form builder)
 │        ├─ next-action/                  run-next-actions.ts, resolve.ts, poll.ts, reconcile.ts, redirect.ts, three-ds.ts, outcome.ts, present-view.ts, abort.ts
-│        └─ wallets/                      create-wallets.ts (wiring), wallet-sheet.ts, wallet-merchant-session.ts, wallet-create-order.ts, run-wallet-flow.ts, wallet-adapters.ts, sheet-options.ts, apple-*.ts and google-*.ts (request, authorization, completion), charge-total.ts, wallet-contacts.ts, wallet-hold.ts, wallet-tokens-slot.ts, collected-contacts.ts, select-entry.ts, sheet-lock.ts
+│        └─ wallets/                      create-wallets.ts (wiring), wallet-sheet.ts, wallet-merchant-session.ts, wallet-create-order.ts, run-wallet-flow.ts, wallet-adapters.ts, sheet-options.ts, apple-*.ts and google-*.ts (request, authorization, completion), charge-total.ts, wallet-contacts.ts, wallet-sheets.ts (registry), sheet-machine.ts (transition table), wallet-start-refusal.ts, wallet-tokens-slot.ts, collected-contacts.ts, select-entry.ts
 ├─ assets/                                @openpurchase/assets (private)
 │  ├─ locales/                            ICU messages, flat dotted keys: `<locale>.json`, `.forms.json`, `.address.json`, `.payment.json` (`en` source and `ar`) with the tests of their catalogs; the build also writes dist/locales/<l>.errors.json (plain per-locale error maps for the controller)
 │  ├─ tokens/                             DTCG: primitives.tokens.json (tier 1, `ref.*`, not emitted), themes/<name>.<scheme>.tokens.json (today: default.light); the build also writes dist/tokens.json, the public token allowlist

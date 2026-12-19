@@ -87,10 +87,10 @@ export function mountApplePay({
       open(vendor, current);
     } catch {
       shell.release();
-      controller.emit("wallet.cancel", { wallet: WALLET, reason: "error" });
+      controller.emit("wallet.cancel", { wallet: WALLET, sheetId: current.id, reason: "error" });
       return;
     }
-    controller.emit("wallet.click", { wallet: WALLET });
+    controller.emit("wallet.click", { wallet: WALLET, sheetId: current.id });
   }
 
   // SECURITY: the authorization is read, sent and forgotten; it is held by no variable of the host.
@@ -128,7 +128,7 @@ export function mountApplePay({
       if (isEnded) return;
       finish();
       close();
-      controller.emit("wallet.cancel", { wallet: WALLET, reason: "error" });
+      controller.emit("wallet.cancel", { wallet: WALLET, sheetId: current.id, reason: "error" });
     };
     // The page ends with a sheet open: the sheet closes and nothing is told to a link that is going away.
     shell.signal.addEventListener(
@@ -179,7 +179,7 @@ export function mountApplePay({
     session.oncancel = () => {
       if (isEnded) return;
       finish();
-      controller.emit("wallet.cancel", { wallet: WALLET, reason: "user" });
+      controller.emit("wallet.cancel", { wallet: WALLET, sheetId: current.id, reason: "user" });
     };
     session.begin();
   };

@@ -117,11 +117,15 @@ function mount() {
   controller.on("wallet.ready", ({ wallets }) => {
     ready.push(wallets);
   });
-  controller.on("wallet.click", () => {
+  // The sheet each click and cancel names: the controller binds them to it.
+  const sheetIds: string[] = [];
+  controller.on("wallet.click", ({ sheetId }) => {
     events.push("click");
+    sheetIds.push(`click ${sheetId}`);
   });
-  controller.on("wallet.cancel", ({ reason }) => {
+  controller.on("wallet.cancel", ({ reason, sheetId }) => {
     events.push(`cancel ${reason}`);
+    sheetIds.push(`cancel ${sheetId}`);
   });
   controller.on("wallet.failed", ({ reason }) => {
     events.push(`failed ${reason}`);
@@ -152,7 +156,7 @@ function mount() {
     loader.close();
   });
   const button = () => document.querySelector<HTMLElement>("paypal-button");
-  return { controller, loader, events, heights, ready, mounted, button };
+  return { controller, loader, events, sheetIds, heights, ready, mounted, button };
 }
 
 // The page is shown PayPal and has the sheet: the button is up.
@@ -386,7 +390,7 @@ describe("the PayPal runtime", () => {
     });
 
     it("asks for an order again after a cancelled popup", async () => {
-      const { controller, events, button } = await shown();
+      const { controller, events, sheetIds, button } = await shown();
       const asked = vi.fn();
       controller.handle("wallet.order", () => {
         asked();
@@ -397,6 +401,8 @@ describe("the PayPal runtime", () => {
       await vi.waitFor(() => {
         expect(events).toContain("cancel user");
       });
+      // The order request is the click; the cancel names the sheet the order was asked for.
+      expect(sheetIds).toEqual(["cancel sheet_1"]);
       button()?.click();
       expect(fake.starts).toHaveLength(2);
       await vi.waitFor(() => {

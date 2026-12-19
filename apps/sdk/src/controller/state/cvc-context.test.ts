@@ -19,7 +19,6 @@ function setup() {
         (emits[id] ??= []).push([event, payload]);
       },
       request: vi.fn(),
-      handle: vi.fn(),
       on: vi.fn(),
     });
   };

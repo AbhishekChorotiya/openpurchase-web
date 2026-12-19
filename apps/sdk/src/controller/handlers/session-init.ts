@@ -7,7 +7,7 @@ import {
 import { type PaymentSessionSnapshot } from "@openpurchase/core/public";
 import type { Logger } from "@openpurchase/core/telemetry";
 
-import { OpFailure } from "../../shared/protocol/rpc-channel.js";
+import { OpFailure } from "../../shared/protocol/rpc-handler.js";
 import type { createHostLink } from "../../shared/host-link/links.js";
 import { createBasePorts } from "../base-ports.js";
 import { createClientInfo } from "../client-info.js";

@@ -2,7 +2,9 @@
 // land in the loader and controller chunks only, not in the chunk the element frames share.
 import { FORM_REQUEST_MAX_BYTES } from "../protocol/messages/field-values.js";
 import { FORM_SCHEMA_MAX_BYTES } from "../protocol/messages/form-field.js";
-import { createRpcChannel, type RejectedMessage } from "../protocol/rpc-channel.js";
+import { reviveError } from "../protocol/rpc-errors.js";
+import { createServingChannel } from "../protocol/rpc-handler.js";
+import type { RejectedMessage } from "../protocol/rpc-channel.js";
 import { controllerToHost, hostToController } from "./messages.js";
 
 // Replies carry the request type, so each cap bounds both the request and its reply.
@@ -16,21 +18,23 @@ type OnReject = (rejection: RejectedMessage) => void;
 
 // Named from the loader's side: the loader holds the "controller link", the controller the "host link". Host links are NoSensitive: nothing sealed crosses them.
 export function createControllerLink(port: MessagePort, onReject?: OnReject) {
-  return createRpcChannel<typeof controllerToHost, typeof hostToController>(port, {
+  return createServingChannel<typeof controllerToHost, typeof hostToController>(port, {
     name: "host-controller",
     incoming: controllerToHost,
     outgoing: hostToController,
     maxBytesByType: HOST_MAX_BYTES,
     onReject,
+    reviveError,
   });
 }
 
 export function createHostLink(port: MessagePort, onReject?: OnReject) {
-  return createRpcChannel<typeof hostToController, typeof controllerToHost>(port, {
+  return createServingChannel<typeof hostToController, typeof controllerToHost>(port, {
     name: "host-controller",
     incoming: hostToController,
     outgoing: controllerToHost,
     maxBytesByType: HOST_MAX_BYTES,
     onReject,
+    reviveError,
   });
 }

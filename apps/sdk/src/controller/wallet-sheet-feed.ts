@@ -27,6 +27,7 @@ export function createSheetFeed({
   link,
   wallets,
   wallet,
+  owner,
   intent,
   labels,
   telemetry,
@@ -35,6 +36,8 @@ export function createSheetFeed({
   link: WalletSiblingLink;
   wallets: SessionEngine["wallets"];
   wallet: WalletType;
+  /** This link instance: the sheets it is sent are bound to it. */
+  owner: string;
   /** What the element's sheets collect and how they pay, now. */
   intent: () => ElementIntent;
   labels: () => SheetTexts;
@@ -54,7 +57,7 @@ export function createSheetFeed({
     const mine = ++latest;
     const texts = labels();
     const { collect, confirmation } = intent();
-    const result = await wallets.sheet(wallet, { labels: texts, collect, confirmation });
+    const result = await wallets.sheet(wallet, { labels: texts, collect, confirmation }, owner);
     if (mine !== latest || signal.aborted || !isEnabled) return;
     // Not answered yet: `subscribe` calls back when E3 and E5 settle, and a host told "unavailable" now would hide for good.
     if (result.status === "pending") {
