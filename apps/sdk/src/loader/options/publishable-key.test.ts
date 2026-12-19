@@ -3,6 +3,7 @@ import { IntegrationError } from "@openpurchase/core/public";
 import { describe, expect, it } from "vitest";
 
 import { parsePublishableKey } from "./publishable-key.js";
+import { errorMessage } from "../../shared/matchers.fixtures.js";
 
 const hex32 = "0123456789abcdef0123456789abcdef";
 
@@ -27,8 +28,8 @@ describe("parsePublishableKey", () => {
       thrown = error;
     }
     expect(thrown).toBeInstanceOf(IntegrationError);
-    expect((thrown as IntegrationError).code).toBe("invalid_publishable_key");
+    expect(thrown).toMatchObject({ code: "invalid_publishable_key" });
     // SECURITY: the message must not echo the value (it may be a secret key).
-    expect((thrown as IntegrationError).message).not.toContain(hex32);
+    expect(errorMessage(thrown)).not.toContain(hex32);
   });
 });

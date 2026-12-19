@@ -2,7 +2,7 @@
 import { lockScroll } from "./scroll-lock.js";
 
 export interface OverlayDialog {
-  readonly element: HTMLElement;
+  readonly element: HTMLDialogElement;
   open(): void;
   close(): void;
   /** Closes and removes the dialog with its iframe. */
@@ -37,7 +37,7 @@ export function createOverlayDialog(
   dialog.append(iframe);
 
   // A browser without modal dialogs gets a fixed layer instead (no focus trap there).
-  const canModal = typeof (dialog as { showModal?: unknown }).showModal === "function";
+  const canModal = typeof Reflect.get(dialog, "showModal") === "function";
   if (!canModal) {
     for (const [property, value] of [
       ["position", "fixed"],

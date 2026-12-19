@@ -7,6 +7,7 @@ import type { PresentationStore } from "../presentation/presentation-store.js";
 import { initPaymentSession } from "./payment-session-proxy.js";
 import { noWallets } from "./no-wallets.fixtures.js";
 import type { WalletsExtension } from "./wallets-extension.js";
+import { errorMatching, errorMessage, wrongly } from "../../shared/matchers.fixtures.js";
 
 const payment = { id: "pay_1", status: "succeeded", amount: 100, kind: "payment" } as const;
 const savedMethod = {
@@ -249,8 +250,8 @@ describe("session.elements(options)", () => {
 
   it("throws invalid_option for malformed options and leaves the earlier ones", async () => {
     const session = await open();
-    expect(() => session.elements({ fonts: "x" } as never)).toThrow(
-      expect.objectContaining({ code: "invalid_option" }) as Error,
+    expect(() => session.elements(wrongly({ fonts: "x" }))).toThrow(
+      errorMatching({ code: "invalid_option" }),
     );
   });
 });
@@ -421,8 +422,8 @@ describe("session.on('paymentmethodschange')", () => {
     const second = vi.fn();
     session.on("paymentmethodschange", first)();
     session.on("paymentmethodschange", second);
-    expect(() => session.on("approve" as never, vi.fn())).toThrow(
-      expect.objectContaining({ code: "invalid_option" }) as Error,
+    expect(() => session.on(wrongly("approve"), vi.fn())).toThrow(
+      errorMatching({ code: "invalid_option" }),
     );
     session.destroy();
     end().emit("session.event", { type: "paymentmethodschange" });
@@ -491,7 +492,7 @@ describe("session.confirm({ paymentMethod })", () => {
     end().handle("session.confirm", handler);
     await expect(
       session.confirm({
-        paymentMethod: { savedPaymentMethodId: "tok_1", cvc: { mount: vi.fn() } as never },
+        paymentMethod: { savedPaymentMethodId: "tok_1", cvc: wrongly({ mount: vi.fn() }) },
       }),
     ).rejects.toMatchObject({ code: "invalid_option" });
     expect(handler).not.toHaveBeenCalled();
@@ -613,7 +614,7 @@ describe("session.subscribe() and getSnapshot()", () => {
       expect(afterTyped).toHaveBeenCalledOnce();
     });
     expect(after).toHaveBeenCalledOnce();
-    expect(reported.map((error) => (error as Error).message)).toEqual(["boom", "boom2"]);
+    expect(reported.map(errorMessage)).toEqual(["boom", "boom2"]);
     vi.unstubAllGlobals();
   });
 
@@ -696,8 +697,8 @@ describe("session.subscribe() and getSnapshot()", () => {
     await vi.waitFor(() => {
       expect(listener).toHaveBeenCalledTimes(1);
     });
-    expect(() => session.on("expire", "x" as never)).toThrow(
-      expect.objectContaining({ code: "invalid_option" }) as Error,
+    expect(() => session.on("expire", wrongly("x"))).toThrow(
+      errorMatching({ code: "invalid_option" }),
     );
   });
 
@@ -728,8 +729,8 @@ describe("session.subscribe() and getSnapshot()", () => {
   it("rejects unknown event names, including inherited keys", async () => {
     const session = await open();
     for (const type of ["approve", "toString", "constructor"]) {
-      expect(() => session.on(type as never, vi.fn())).toThrow(
-        expect.objectContaining({ code: "invalid_option" }) as Error,
+      expect(() => session.on(wrongly(type), vi.fn())).toThrow(
+        errorMatching({ code: "invalid_option" }),
       );
     }
   });
@@ -742,7 +743,7 @@ const schema: FormSchema = {
   complete: true,
   fields: [],
 };
-const invalidOption = expect.objectContaining({ code: "invalid_option" }) as Error;
+const invalidOption = errorMatching({ code: "invalid_option" });
 const SENTINEL = "sentinel-value-7731";
 
 describe("session.getFormSchema()", () => {
@@ -754,14 +755,14 @@ describe("session.getFormSchema()", () => {
       return schema;
     });
     await session.getFormSchema("card");
-    await session.getFormSchema("card", { billingCountry: undefined } as never);
+    await session.getFormSchema("card", wrongly({ billingCountry: undefined }));
     await session.getFormSchema("card", { billingCountry: "DE", savedPaymentMethodId: "tok_1" });
     expect(seen).toEqual([
       { paymentMethodType: "card" },
       { paymentMethodType: "card" },
       { paymentMethodType: "card", billingCountry: "DE", savedPaymentMethodId: "tok_1" },
     ]);
-    expect(Object.hasOwn(seen[1] as object, "billingCountry")).toBe(false);
+    expect(Object.hasOwn(seen[1] ?? {}, "billingCountry")).toBe(false);
   });
 
   it("refuses an unknown, empty or non-string option, naming the option and never the value", async () => {
@@ -776,10 +777,10 @@ describe("session.getFormSchema()", () => {
     ];
     for (const options of calls) {
       const error: unknown = await session
-        .getFormSchema("card", options as never)
-        .catch((e: unknown) => e as Error);
+        .getFormSchema("card", wrongly(options))
+        .catch((e: unknown) => e);
       expect(error).toMatchObject({ code: "invalid_option" });
-      expect((error as Error).message).not.toContain(SENTINEL);
+      expect(errorMessage(error)).not.toContain(SENTINEL);
     }
     await expect(session.getFormSchema("card", { billingCountry: "" })).rejects.toThrow(
       "billingCountry",
@@ -806,7 +807,7 @@ describe("session.getFormSchema()", () => {
   it("maps a too_large reply to invalid_option", async () => {
     const session = await open();
     // Over the 64 KiB cap of form.schema, so the controller link answers `too_large`.
-    await expect(session.getFormSchema("x".repeat(70_000) as never)).rejects.toMatchObject({
+    await expect(session.getFormSchema(wrongly("x".repeat(70_000)))).rejects.toMatchObject({
       code: "invalid_option",
     });
   });
@@ -863,12 +864,12 @@ describe("session.validateForm()", () => {
     ];
     for (const values of bad) {
       const error: unknown = await session
-        .validateForm("card", values as never)
-        .catch((e: unknown) => e as Error);
+        .validateForm("card", wrongly(values))
+        .catch((e: unknown) => e);
       expect(error).toEqual(invalidOption);
-      expect((error as Error).message).not.toContain(SENTINEL);
+      expect(errorMessage(error)).not.toContain(SENTINEL);
     }
-    await expect(session.validateForm("card", {}, { bogus: "x" } as never)).rejects.toMatchObject({
+    await expect(session.validateForm("card", {}, wrongly({ bogus: "x" }))).rejects.toMatchObject({
       code: "invalid_option",
     });
     expect(handler).not.toHaveBeenCalled();
@@ -881,13 +882,14 @@ describe("session.validateForm()", () => {
       seen.push(values);
       return {};
     });
-    await session.validateForm("card", JSON.parse('{"__proto__":"x"}') as never);
+    await session.validateForm("card", wrongly(JSON.parse('{"__proto__":"x"}')));
     expect(seen).toHaveLength(1);
-    expect(({} as { x?: unknown }).x).toBeUndefined();
+    const probe: Record<string, unknown> = {};
+    expect(probe["x"]).toBeUndefined();
     class Custom {
       readonly x = 1;
     }
-    await expect(session.validateForm("card", new Custom() as never)).rejects.toEqual(
+    await expect(session.validateForm("card", wrongly(new Custom()))).rejects.toEqual(
       invalidOption,
     );
   });
@@ -909,8 +911,8 @@ describe("session.confirm({ fields })", () => {
     const session = await open();
     const handler = vi.fn(() => ({ status: "succeeded" as const, payment }));
     end().handle("session.confirm", handler);
-    await expect(session.confirm({ fields: { email: 5 } as never })).rejects.toEqual(invalidOption);
-    await expect(session.confirm({ fields: "x" as never })).rejects.toEqual(invalidOption);
+    await expect(session.confirm({ fields: wrongly({ email: 5 }) })).rejects.toEqual(invalidOption);
+    await expect(session.confirm({ fields: wrongly("x") })).rejects.toEqual(invalidOption);
     expect(handler).not.toHaveBeenCalled();
   });
 

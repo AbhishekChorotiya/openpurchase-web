@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // Pins the attributes each card input renders (name, autofill, keypad, direction, length) and the security code cut on a brand change.
+import { typedKeys } from "@openpurchase/core/lib";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { CardPart } from "@openpurchase/core/ports";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -44,7 +45,7 @@ const SPLIT_EXPECTED: Record<
 };
 
 describe("split field input attributes", () => {
-  for (const part of Object.keys(SPLIT_EXPECTED) as CardPart[]) {
+  for (const part of typedKeys(SPLIT_EXPECTED)) {
     it(`renders the ${part} input attributes`, () => {
       render(<SplitFieldElement part={part} options={{}} onChange={vi.fn()} onAdvance={vi.fn()} />);
       const input = screen.getByRole<HTMLInputElement>("textbox");

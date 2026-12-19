@@ -22,6 +22,7 @@ import {
   type SessionState,
 } from "@openpurchase/core/public";
 
+import { isOneOf } from "@openpurchase/core/lib";
 import { RpcError } from "../../shared/protocol/rpc-channel.js";
 import { createControllerLink } from "../../shared/host-link/links.js";
 import { createControllerFrame } from "../frames/create-controller-frame.js";
@@ -440,10 +441,10 @@ function pickOptions(
   }
   const picked: Record<string, string> = {};
   for (const key of Object.keys(options)) {
-    if (!(allowed as readonly string[]).includes(key)) {
+    if (!isOneOf(allowed, key)) {
       throw new IntegrationError("invalid_option", `${name}(): unknown option.`);
     }
-    const value: unknown = options[key as keyof GetFormSchemaOptions];
+    const value: unknown = options[key];
     if (value === undefined) continue;
     if (typeof value !== "string" || value === "") {
       throw new IntegrationError("invalid_option", `${name}(): ${key} must be a non-empty string.`);

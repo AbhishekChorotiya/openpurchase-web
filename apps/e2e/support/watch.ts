@@ -202,8 +202,12 @@ export async function watchHostSight(page: Page): Promise<() => Promise<HostSigh
   });
   return async () => {
     const seen = await page.evaluate((others) => {
-      const fields = [...document.querySelectorAll("input, select, textarea")].map(
-        (field) => (field as HTMLInputElement).value,
+      const fields = [...document.querySelectorAll("input, select, textarea")].map((field) =>
+        field instanceof HTMLInputElement ||
+        field instanceof HTMLSelectElement ||
+        field instanceof HTMLTextAreaElement
+          ? field.value
+          : "",
       );
       return {
         sent: window.__hostSent,

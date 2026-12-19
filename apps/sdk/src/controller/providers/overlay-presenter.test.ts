@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createOverlayRegistry } from "../registry/overlay-registry.js";
 import { createOverlayPresenter } from "./overlay-presenter.js";
+import { anyNumber, objectMatching } from "../../shared/matchers.fixtures.js";
 
 const challenge: NextActionView = {
   type: "three_ds_challenge",
@@ -48,7 +49,7 @@ describe("createOverlayPresenter", () => {
     expect(request).toHaveBeenCalledWith(
       "overlay.request",
       { view: "three_ds_challenge" },
-      expect.objectContaining({ timeoutMs: expect.any(Number) as number }),
+      objectMatching({ timeoutMs: anyNumber() }),
     );
     // SECURITY: the creq never rides the host link.
     expect(JSON.stringify(request.mock.calls)).not.toContain("secret-creq");

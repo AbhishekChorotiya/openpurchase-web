@@ -101,7 +101,7 @@ describe("loadFonts", () => {
       },
     );
     const fonts = validateFonts([GOOD, { ...GOOD, family: "Broken" }], ORIGINS).fonts;
-    const previous = [{}] as FontFace[];
+    const previous = [new FontFace("Old", "url(old.woff2)")];
     const result = await loadFonts(doc, fonts, previous);
     vi.unstubAllGlobals();
     expect(deleted).toEqual(previous);

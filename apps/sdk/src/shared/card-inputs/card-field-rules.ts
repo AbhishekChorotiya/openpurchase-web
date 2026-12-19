@@ -6,6 +6,7 @@ import {
   validateCvc,
   validateExpiry,
 } from "@openpurchase/core/domain";
+import { isOneOf } from "@openpurchase/core/lib";
 import type { CardBrand, OpErrorCode } from "@openpurchase/core/public";
 
 import { message } from "../i18n/intl.js";
@@ -110,9 +111,7 @@ function maxPanLength(brand: CardBrand | undefined): number {
 }
 
 function narrow(field: CardField, code: OpErrorCode): FieldErrorCode {
-  return (VALIDATOR_ERROR_CODES as readonly OpErrorCode[]).includes(code)
-    ? (code as FieldErrorCode)
-    : FALLBACK_CODE[field];
+  return isOneOf(VALIDATOR_ERROR_CODES, code) ? code : FALLBACK_CODE[field];
 }
 
 /** The field's error code, or undefined when it is valid. `now` is epoch milliseconds. */

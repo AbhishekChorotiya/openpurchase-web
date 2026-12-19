@@ -46,13 +46,15 @@ export type CreateElementFrame = (options: {
   signal: AbortSignal;
 }) => Promise<ElementFrame>;
 
+const isElement = (node: { readonly nodeType: number }): node is Element => node.nodeType === 1;
+
 /** Resolves a selector or element to the node to mount into; undefined when there is none. */
 export function findMountTarget(
   target: string | { readonly nodeType: number },
 ): Element | undefined {
   try {
     const node = typeof target === "string" ? document.querySelector(target) : target;
-    return node !== null && node.nodeType === 1 ? (node as Element) : undefined;
+    return node !== null && isElement(node) ? node : undefined;
   } catch {
     // A malformed selector throws a SyntaxError.
     return undefined;

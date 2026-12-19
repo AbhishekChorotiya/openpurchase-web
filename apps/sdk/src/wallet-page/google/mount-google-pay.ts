@@ -6,11 +6,10 @@ import {
   type SheetRequest,
   type WalletCompletion,
 } from "../../shared/protocol/messages/google-wallet.js";
-import { RpcError } from "../../shared/protocol/rpc-channel.js";
 import type { createWalletPageHostLink } from "../../shared/protocol/host-wallet-links.js";
 import { isRecord } from "../is-record.js";
 import { createWalletPageShell } from "../wallet-page-shell.js";
-import { isStyleViolation, type PaymentsClient } from "./google-api.js";
+import { type GooglePaymentsApi, isStyleViolation, type PaymentsClient } from "./google-api.js";
 import { loadGooglePay } from "./load-script.js";
 
 const WALLET = "google_pay";
@@ -54,18 +53,21 @@ export function mountGooglePay({
   let client: PaymentsClient | undefined;
   // The payment methods Google's `isReadyToPay` answered for; the button must show the same ones.
   let allowedMethods: readonly unknown[] = [];
-  // The vendor script did not load; it is not tried again for the life of the host.
-  let isScriptFailed = false;
-  // The page's CSP blocked the button's styles: Google's button would be 18 px tall and dead, so none is shown.
-  let isStyleBlocked = false;
 
-  const shell = createWalletPageShell<Sheet>({
+  const shell = createWalletPageShell<Sheet, PaymentsClient, GooglePaymentsApi>({
     wallet: WALLET,
     win,
     wrapper,
     controller,
     host,
-    createButton({ options }) {
+    vendor: () => client,
+    start,
+    script: { load: (signal) => loadGooglePay(win, { signal }), connect },
+    // The page's CSP blocked the button's styles: Google's button would be 18 px tall and dead, so none is shown. The page's header
+    // allows inline styles, so this only guards against a header regression (doc 12).
+    onViolation: (event, button) =>
+      button !== undefined && isStyleViolation(event) ? "styles" : undefined,
+    createButton({ options, onClick }) {
       if (client === undefined) return undefined;
       const { type, theme = "auto" } = options.buttons ?? {};
       return client.createButton({
@@ -80,18 +82,11 @@ export function mountGooglePay({
     },
   });
 
-  // SECURITY: runs inside Google's click handler, so `loadPaymentData` is called before anything else: no await, no timer, no link round trip.
-  function onClick(): void {
-    const current = shell.sheet;
-    if (shell.isBusy) return;
-    if (client === undefined || current === undefined) {
-      controller.emit("wallet.failed", { wallet: WALLET, reason: "not_ready" });
-      return;
-    }
+  function start(vendor: PaymentsClient, current: Sheet): void {
     opened = current;
     let payment: Promise<unknown>;
     try {
-      payment = client.loadPaymentData(current.request);
+      payment = vendor.loadPaymentData(current.request);
     } catch {
       controller.emit("wallet.cancel", { wallet: WALLET, reason: "error" });
       return;
@@ -125,75 +120,42 @@ export function mountGooglePay({
   const onPaymentAuthorized = async (data: unknown): Promise<WalletCompletion> => {
     const authorization = authorizationSchema.safeParse(data);
     if (opened === undefined) return hostError("");
-    const { failed, unknown } = opened;
+    const { id, failed, unknown } = opened;
     if (!authorization.success) return hostError(failed);
-    try {
-      return await controller.request(
-        "wallet.authorize",
-        { wallet: WALLET, sheetId: opened.id, authorization: authorization.data },
-        { timeoutMs: AUTHORIZATION_BACKSTOP_MS },
-      );
-    } catch (error) {
-      // A closed link ends the flow's reply, but a payment may already have been sent: the customer must not pay again unchecked.
-      return hostError(error instanceof RpcError && error.code === "rpc_closed" ? unknown : failed);
-    }
+    return shell.authorize(
+      () =>
+        controller.request(
+          "wallet.authorize",
+          { wallet: WALLET, sheetId: id, authorization: authorization.data },
+          { timeoutMs: AUTHORIZATION_BACKSTOP_MS },
+        ),
+      (isPaymentUnknown) => hostError(isPaymentUnknown ? unknown : failed),
+    );
   };
 
-  let scriptLoad: ReturnType<typeof loadGooglePay> | undefined;
-  async function offer(next: Sheet): Promise<void> {
-    shell.sheet = next;
-    // Only the cached request changed.
-    if (shell.isReady || shell.isLate || isStyleBlocked || isScriptFailed) return;
-    const mine = shell.next();
-    scriptLoad ??= loadGooglePay(win, { signal: shell.signal });
-    const api = await scriptLoad;
-    if (api === undefined) {
-      isScriptFailed = true;
-      shell.report("script");
-    }
-    if (!shell.isCurrent(mine)) return;
-    if (api !== undefined) {
-      client = new api.PaymentsClient({
-        environment: next.environment,
-        // The mode is fixed at creation, so the first sheet decides it: no callback intent means manual confirmation.
-        ...(next.request.callbackIntents.length > 0 && {
-          paymentDataCallbacks: { onPaymentAuthorized },
-        }),
+  // The client for the first sheet's mode, and Google's answer for its payment methods.
+  async function connect(api: GooglePaymentsApi, next: Sheet): Promise<boolean> {
+    client = new api.PaymentsClient({
+      environment: next.environment,
+      // The mode is fixed at creation, so the first sheet decides it: no callback intent means manual confirmation.
+      ...(next.request.callbackIntents.length > 0 && {
+        paymentDataCallbacks: { onPaymentAuthorized },
+      }),
+    });
+    allowedMethods = next.request.allowedPaymentMethods;
+    try {
+      const answer = await client.isReadyToPay({
+        apiVersion: 2,
+        apiVersionMinor: 0,
+        allowedPaymentMethods: allowedMethods,
       });
-      allowedMethods = next.request.allowedPaymentMethods;
-      try {
-        const answer = await client.isReadyToPay({
-          apiVersion: 2,
-          apiVersionMinor: 0,
-          allowedPaymentMethods: allowedMethods,
-        });
-        shell.isReady = answer.result;
-      } catch {
-        shell.isReady = false;
-      }
-      if (!shell.isCurrent(mine)) return;
+      return answer.result;
+    } catch {
+      return false;
     }
-    shell.decide();
   }
 
-  // The violation is reported after `createButton` returns, from the style element in the document; it bubbles to it.
-  // The page's header allows inline styles, so this only guards against a header regression (doc 12).
-  win.document.addEventListener(
-    "securitypolicyviolation",
-    (event) => {
-      if (!isStyleViolation(event) || shell.button === undefined) return;
-      isStyleBlocked = true;
-      shell.isReady = false;
-      shell.next();
-      shell.report("styles");
-      shell.decide();
-    },
-    { signal: shell.signal },
-  );
-
-  controller.on("wallet.sheet", ({ id, environment, request, failed, unknown }) => {
-    void offer({ id, environment, request, failed, unknown });
-  });
+  controller.on("wallet.sheet", (sheet) => void shell.offer(sheet));
 
   return { destroy: shell.destroy };
 }

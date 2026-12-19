@@ -1,6 +1,7 @@
 // Tests for the host-link and sibling-link handshakes (jsdom, for a real iframe).
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
+import * as z from "zod/mini";
 
 import type { FrameBootParams } from "./boot-params.js";
 import { PROTOCOL_VERSION } from "./envelope.js";
@@ -13,6 +14,7 @@ import {
   postWalletLink,
   watchFrameReload,
 } from "./handshake.js";
+import { stringMatching, wrongly } from "../matchers.fixtures.js";
 
 const sdkOrigin = "https://sdk.example";
 const elementId = `el_${"a".repeat(16)}`;
@@ -27,16 +29,22 @@ const boot: FrameBootParams = {
 
 type MessageListener = (event: MessageEvent) => void;
 
+interface FakeWindow {
+  addEventListener(type: string, listener: MessageListener): void;
+  removeEventListener(type: string, listener: MessageListener): void;
+  parent: unknown;
+}
+
 function createFakeWindow() {
   const listeners = new Set<MessageListener>();
-  const win = {
+  const win: FakeWindow = {
     addEventListener(type: string, listener: MessageListener) {
       listeners.add(listener);
     },
     removeEventListener(type: string, listener: MessageListener) {
       listeners.delete(listener);
     },
-    parent: undefined as unknown,
+    parent: undefined,
   };
   return {
     win,
@@ -58,7 +66,7 @@ function asEvent(event: {
   data?: unknown;
   ports?: readonly MessagePort[];
 }): MessageEvent {
-  return { source: null, ports: [], ...event } as MessageEvent;
+  return wrongly({ source: null, ports: [], ...event });
 }
 
 function createFakeFrame() {
@@ -352,7 +360,7 @@ describe("acceptSiblingLinks", () => {
 
 describe("connectToController", () => {
   const linkNonceOf = (call: unknown[] | undefined) =>
-    (call?.[0] as { linkNonce: string }).linkNonce;
+    z.parse(z.object({ linkNonce: z.string() }), call?.[0]).linkNonce;
 
   function setup() {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -375,7 +383,7 @@ describe("connectToController", () => {
       type: "link.hello",
       frameId: boot.frameId,
       controllerId: boot.controllerId,
-      linkNonce: expect.stringMatching(/^[0-9a-f]{32}$/) as string,
+      linkNonce: stringMatching(/^[0-9a-f]{32}$/),
     });
     expect(first?.[1]).toBe(sdkOrigin);
     expect(first?.[2]).toHaveLength(1);

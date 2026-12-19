@@ -1,7 +1,14 @@
 // SecureInputProvider backed by the element iframes: asks each frame for the parts it renders over its sibling link.
 // A payment frame answers for the selection it is frozen with, and for that one only.
 import { toOpError } from "@openpurchase/core/api";
-import { err, markSensitive, ok, revealSensitive, type Sensitive } from "@openpurchase/core/lib";
+import {
+  err,
+  isOneOf,
+  markSensitive,
+  ok,
+  revealSensitive,
+  type Sensitive,
+} from "@openpurchase/core/lib";
 import { IntegrationError, type OpError, type OpErrorCode } from "@openpurchase/core/public";
 import type { CardDetails } from "@openpurchase/core/domain";
 import type {
@@ -227,10 +234,7 @@ function planNewCardAsks(frames: readonly AskFrame[], request: CollectRequest): 
 }
 
 const canAnswer = (frame: AskFrame, part: CardPart): boolean =>
-  (frame.type === "payment"
-    ? PAYMENT_FRAME_PARTS
-    : (PARTS_BY_TYPE[frame.type] as readonly CardPart[])
-  ).includes(part);
+  isOneOf(frame.type === "payment" ? PAYMENT_FRAME_PARTS : PARTS_BY_TYPE[frame.type], part);
 
 type CollectResponse =
   | { readonly card: Sensitive<CardDetails> }

@@ -4,11 +4,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import * as z from "zod/mini";
 
 import { listenToForeignWindow } from "./foreign-window.js";
+import { double } from "../matchers.fixtures.js";
 
 const schema = z.strictObject({ ok: z.literal(true) });
 const origin = "https://ddc.example";
-const source = { name: "frame" } as Window;
-const other = { name: "other" } as Window;
+const source = double<Window>({ name: "frame" });
+const other = double<Window>({ name: "other" });
 const controllers: AbortController[] = [];
 
 function listen(extra: Partial<Parameters<typeof listenToForeignWindow>[0]> = {}) {
@@ -29,8 +30,8 @@ function listen(extra: Partial<Parameters<typeof listenToForeignWindow>[0]> = {}
   return { controller, onMessage, onReject };
 }
 
-function post(data: unknown, from: unknown = source, at = origin): void {
-  window.dispatchEvent(new MessageEvent("message", { data, origin: at, source: from as Window }));
+function post(data: unknown, from: MessageEventSource | null = source, at = origin): void {
+  window.dispatchEvent(new MessageEvent("message", { data, origin: at, source: from }));
 }
 
 afterEach(() => {

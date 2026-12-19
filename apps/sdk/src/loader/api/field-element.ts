@@ -15,7 +15,7 @@ import type { PresentationStore } from "../presentation/presentation-store.js";
 import type { FocusRing, RingEntry } from "./focus-ring.js";
 import type { ControllerLink } from "./controller-link.js";
 import type { ElementKind, ElementWire } from "./element-kinds.js";
-import { createEmitter, type Emitter } from "./emitter.js";
+import { addListener, createEmitter, type Emitters } from "./emitter.js";
 
 export interface FieldElementDeps {
   readonly controller: ControllerLink;
@@ -63,8 +63,14 @@ export function createFieldElement<
 ): FrameElement<TChange, TUpdate> & { collapse(): void } {
   const { controller, controllerId, createFrame, ring, presentation, isSavedCvc, onDestroyed } =
     deps;
-  const readyListeners = createEmitter<undefined>();
-  const changeListeners = createEmitter<TChange>();
+  interface Events {
+    readonly ready: undefined;
+    readonly change: TChange;
+  }
+  const emitters: Emitters<Events> = {
+    ready: createEmitter<undefined>(),
+    change: createEmitter<TChange>(),
+  };
   // Replaced, never mutated: `start()` and the link compare it by reference to find an `update()` that came in between.
   let options = initialOptions;
   // What reaches the frame once linked; undefined before that and after the frame ended.
@@ -79,19 +85,13 @@ export function createFieldElement<
     teardown?.();
     teardown = undefined;
   };
-  function on(type: "ready", listener: () => void): () => void;
-  function on(type: "change", listener: (event: TChange) => void): () => void;
-  function on(type: "ready" | "change", listener: (event: TChange) => void) {
+  // A "ready" listener takes no argument: a function with fewer parameters fits `(event: undefined) => void`.
+  function on<K extends keyof Events>(type: K, listener: (event: Events[K]) => void): () => void {
     if (typeof listener !== "function") {
       throw new IntegrationError("invalid_option", "on(): the listener must be a function.");
     }
     // Wrapped per registration: the same function added twice is two listeners, each with its own unsubscribe.
-    // A "ready" listener ignores its argument, so the shared signature is safe.
-    return ((type === "ready" ? readyListeners : changeListeners) as Emitter<TChange>).add(
-      (event) => {
-        listener(event);
-      },
-    );
+    return addListener(emitters, type, listener);
   }
   const element = {
     mount(target: string | MountTarget) {
@@ -148,8 +148,8 @@ export function createFieldElement<
       if (isDestroyed) return;
       isDestroyed = true;
       unmount();
-      readyListeners.clear();
-      changeListeners.clear();
+      emitters.ready.clear();
+      emitters.change.clear();
       onDestroyed();
     },
     on,
@@ -228,7 +228,7 @@ export function createFieldElement<
       frame = created;
       const wire = kind.connect(created.port, {
         change: (change) => {
-          changeListeners.emit(change);
+          emitters.change.emit(change);
         },
         advance: () => {
           ring.advanceFrom(frameId);
@@ -270,7 +270,7 @@ export function createFieldElement<
         warnAll(warnings);
       }),
       link.on("element.ready", () => {
-        readyListeners.emit(undefined);
+        emitters.ready.emit(undefined);
       }),
       link.on("element.resize", ({ height }) => {
         frame.resize(height);

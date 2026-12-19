@@ -45,7 +45,7 @@ describe("createOverlayDialog with modal dialogs", () => {
 
   it("wraps the iframe in a labelled dialog styled through the CSSOM", () => {
     const { dialog, iframe } = setup();
-    const element = dialog.element as HTMLDialogElement;
+    const element = dialog.element;
     expect(element.tagName).toBe("DIALOG");
     expect(element.getAttribute("aria-label")).toBe("Payment verification");
     expect(element.title).toBe("Payment verification");
@@ -62,7 +62,7 @@ describe("createOverlayDialog with modal dialogs", () => {
     const { dialog, iframe } = setup();
     const focus = vi.spyOn(iframe, "focus");
     dialog.open();
-    expect((dialog.element as HTMLDialogElement).open).toBe(true);
+    expect(dialog.element.open).toBe(true);
     expect(root.style.getPropertyValue("overflow")).toBe("hidden");
     expect(focus).toHaveBeenCalledOnce();
   });
@@ -73,9 +73,9 @@ describe("createOverlayDialog with modal dialogs", () => {
     button.focus();
     const { dialog } = setup();
     dialog.open();
-    (document.activeElement as HTMLElement | null)?.blur();
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     dialog.close();
-    expect((dialog.element as HTMLDialogElement).open).toBe(false);
+    expect(dialog.element.open).toBe(false);
     expect(root.style.getPropertyValue("overflow")).toBe("");
     expect(document.activeElement).toBe(button);
   });

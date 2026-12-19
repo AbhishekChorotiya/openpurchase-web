@@ -11,8 +11,8 @@ export const browserClock: ClockPort = {
 
 export const browserRandom: RandomPort = {
   getRandomValues: (array) => {
-    // Core's port type is buffer-agnostic; Web Crypto fills the same array in place.
-    crypto.getRandomValues(array as Uint8Array<ArrayBuffer>);
+    // Web Crypto fills the same array in place.
+    crypto.getRandomValues(array);
     return array;
   },
 };

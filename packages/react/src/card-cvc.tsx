@@ -31,6 +31,11 @@ export interface CardCvcProps {
  */
 export function CardCvc(props: CardCvcProps): ReactElement {
   return (
-    <SecureElement<CardFieldElement> type="cardCvc" recreateKey={props.options?.brand} {...props} />
+    <SecureElement<CardFieldElement>
+      type="cardCvc"
+      create={(elements) => elements.create("cardCvc", props.options)}
+      recreateKey={props.options?.brand}
+      {...props}
+    />
   );
 }

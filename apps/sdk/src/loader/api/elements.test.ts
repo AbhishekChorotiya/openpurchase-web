@@ -10,6 +10,7 @@ import { createPresentationStore } from "../presentation/presentation-store.js";
 import { createElements } from "./elements.js";
 import { noWallets } from "./no-wallets.fixtures.js";
 import type { WalletsExtension } from "./wallets-extension.js";
+import { errorMatching, wrongly } from "../../shared/matchers.fixtures.js";
 
 vi.mock("../frames/create-element-frame.js", async (importOriginal) => ({
   ...(await importOriginal<typeof ElementFrameModule>()),
@@ -58,18 +59,21 @@ function setup(onCreateFrame?: () => void, wallets: WalletsExtension = noWallets
     log.push(`iframe:${frameId}`);
     onCreateFrame?.();
     const channel = new MessageChannel();
+    const heights: number[] = [];
+    const messages: { type: string; payload: unknown }[] = [];
+    const presented: { type: string; payload: unknown }[] = [];
     const frame = {
       frameId,
       elementEnd: createElementHostLink(channel.port2),
-      heights: [] as number[],
+      heights,
       removed: false,
       elementType,
       options: boot.options ?? {},
       focused: 0,
       focusMessages: 0,
       blurred: 0,
-      messages: [] as { type: string; payload: unknown }[],
-      presented: [] as { type: string; payload: unknown }[],
+      messages,
+      presented,
     };
     frames.push(frame);
     for (const type of ["element.configure", "element.update"] as const) {
@@ -133,9 +137,7 @@ describe("createElements", () => {
   it("throws element_conflict for a second card element, until the first is destroyed", () => {
     const { elements } = setup();
     const first = elements.create("card");
-    expect(() => elements.create("card")).toThrow(
-      expect.objectContaining({ code: "element_conflict" }) as Error,
-    );
+    expect(() => elements.create("card")).toThrow(errorMatching({ code: "element_conflict" }));
     first.destroy();
     expect(() => elements.create("card")).not.toThrow();
   });
@@ -145,11 +147,11 @@ describe("createElements", () => {
     const card = elements.create("card");
     expect(() => {
       card.mount("#missing");
-    }).toThrow(expect.objectContaining({ code: "mount_target_not_found" }) as Error);
+    }).toThrow(errorMatching({ code: "mount_target_not_found" }));
     card.destroy();
     expect(() => {
       card.mount("#card");
-    }).toThrow(expect.objectContaining({ code: "element_destroyed" }) as Error);
+    }).toThrow(errorMatching({ code: "element_destroyed" }));
   });
 
   it("relays ready, change and resize from the element frame", async () => {
@@ -239,15 +241,15 @@ describe("elements.create(type, options)", () => {
   it("rejects an unknown type and options that are not valid", () => {
     const { elements } = setup();
     for (const call of [
-      () => elements.create("iban" as never),
-      () => elements.create("cardExpiry", { showBrandIcon: true } as never),
-      () => elements.create("cardCvc", { showBrandIcon: true } as never),
-      () => elements.create("cardNumber", { placeholder: 5 } as never),
-      () => elements.create("cardCvc", { brand: "bitcoin" } as never),
-      () => elements.create("cardNumber", { brand: "visa" } as never),
-      () => elements.create("card", { brand: "visa" } as never),
+      () => elements.create(wrongly("iban")),
+      () => elements.create("cardExpiry", wrongly({ showBrandIcon: true })),
+      () => elements.create("cardCvc", wrongly({ showBrandIcon: true })),
+      () => elements.create("cardNumber", wrongly({ placeholder: 5 })),
+      () => elements.create("cardCvc", wrongly({ brand: "bitcoin" })),
+      () => elements.create("cardNumber", wrongly({ brand: "visa" })),
+      () => elements.create("card", wrongly({ brand: "visa" })),
     ]) {
-      expect(call).toThrow(expect.objectContaining({ code: "invalid_option" }) as Error);
+      expect(call).toThrow(errorMatching({ code: "invalid_option" }));
     }
   });
 
@@ -273,13 +275,13 @@ describe("elements.create(type, options)", () => {
 });
 
 describe("element conflicts", () => {
-  const conflict = expect.objectContaining({ code: "element_conflict" }) as Error;
+  const conflict = errorMatching({ code: "element_conflict" });
 
   it("allows one of each split field and then rejects a second of the same type", () => {
     const { elements } = setup();
     for (const type of ["cardNumber", "cardExpiry", "cardCvc", "cardholderName"] as const) {
-      expect(() => elements.create(type as never)).not.toThrow();
-      expect(() => elements.create(type as never)).toThrow(conflict);
+      expect(() => elements.create(wrongly(type))).not.toThrow();
+      expect(() => elements.create(wrongly(type))).toThrow(conflict);
     }
   });
 
@@ -287,7 +289,7 @@ describe("element conflicts", () => {
     const first = setup();
     first.elements.create("card");
     for (const type of ["cardNumber", "cardExpiry", "cardCvc", "cardholderName"] as const) {
-      expect(() => first.elements.create(type as never)).toThrow(conflict);
+      expect(() => first.elements.create(wrongly(type))).toThrow(conflict);
     }
     const second = setup();
     second.elements.create("cardExpiry");
@@ -331,7 +333,7 @@ describe("auto-advance and focus requests", () => {
   ) {
     const setUp = setup();
     types.forEach((type, index) => {
-      setUp.elements.create(type as never, options[type]).mount(`#f${index}`);
+      setUp.elements.create(wrongly(type), options[type]).mount(`#f${index}`);
     });
     await vi.waitFor(() => {
       expect(setUp.frames).toHaveLength(types.length);
@@ -482,8 +484,8 @@ describe("auto-advance and focus requests", () => {
     it("rejects malformed options with invalid_option", () => {
       const { elements } = setup();
       expect(() => {
-        elements.update({ nope: 1 } as never);
-      }).toThrow(expect.objectContaining({ code: "invalid_option" }) as Error);
+        elements.update(wrongly({ nope: 1 }));
+      }).toThrow(errorMatching({ code: "invalid_option" }));
     });
   });
 });
@@ -496,7 +498,7 @@ describe("element update, focus, blur and clear", () => {
       focus(): void;
       blur(): void;
       clear(): void;
-    } = setUp.elements.create(type as never, options);
+    } = setUp.elements.create(wrongly(type), options);
     element.mount("#f");
     await vi.waitFor(() => {
       expect(setUp.frames[0]?.presented).toHaveLength(1);
@@ -538,15 +540,13 @@ describe("element update, focus, blur and clear", () => {
       "text",
     ]) {
       expect(() => {
-        element.update(bad as never);
-      }).toThrow(expect.objectContaining({ code: "invalid_option" }) as Error);
+        element.update(wrongly(bad));
+      }).toThrow(errorMatching({ code: "invalid_option" }));
     }
-    const expiry = setup().elements.create("cardExpiry") as {
-      update(o: object): void;
-    };
+    const expiry = setup().elements.create("cardExpiry");
     expect(() => {
-      expiry.update({ showBrandIcon: true });
-    }).toThrow(expect.objectContaining({ code: "invalid_option" }) as Error);
+      expiry.update(wrongly({ showBrandIcon: true }));
+    }).toThrow(errorMatching({ code: "invalid_option" }));
     await settle();
     expect(frames[0]?.messages).toEqual([]);
   });
@@ -556,7 +556,7 @@ describe("element update, focus, blur and clear", () => {
     element.destroy();
     expect(() => {
       element.update({ disabled: true });
-    }).toThrow(expect.objectContaining({ code: "element_destroyed" }) as Error);
+    }).toThrow(errorMatching({ code: "element_destroyed" }));
     element.focus();
     element.blur();
     element.clear();
@@ -585,11 +585,7 @@ describe("element update, focus, blur and clear", () => {
 
   it("focus reaches the iframe and the element, and does nothing while disabled", async () => {
     const setUp = setup();
-    const element = setUp.elements.create("cardNumber") as {
-      update(o: object): void;
-      mount(t: string): void;
-      focus(): void;
-    };
+    const element = setUp.elements.create("cardNumber");
     element.mount("#f");
     await vi.waitFor(() => {
       expect(setUp.frames[0]?.presented).toHaveLength(1);
@@ -608,11 +604,7 @@ describe("element update, focus, blur and clear", () => {
 
   it("keeps a focus() made before linking and applies it once, after configure and options", async () => {
     const setUp = setup();
-    const element = setUp.elements.create("cardNumber") as {
-      update(o: object): void;
-      mount(t: string): void;
-      focus(): void;
-    };
+    const element = setUp.elements.create("cardNumber");
     element.focus();
     element.focus();
     element.mount("#f");
@@ -633,12 +625,7 @@ describe("element update, focus, blur and clear", () => {
       },
     ]) {
       const setUp = setup();
-      const element = setUp.elements.create("cardNumber") as {
-        update(o: object): void;
-        destroy(): void;
-        mount(t: string): void;
-        focus(): void;
-      };
+      const element = setUp.elements.create("cardNumber");
       element.mount("#f");
       element.focus();
       cancel(element);
@@ -651,8 +638,8 @@ describe("element update, focus, blur and clear", () => {
   it("update({ disabled: true }) blurs the iframe element, and update rejects an array", async () => {
     const { element, frames } = await mounted();
     expect(() => {
-      element.update([["disabled", true]] as never);
-    }).toThrow(expect.objectContaining({ code: "invalid_option" }) as Error);
+      element.update(wrongly([["disabled", true]]));
+    }).toThrow(errorMatching({ code: "invalid_option" }));
     element.update({ disabled: true });
     expect(frames[0]?.blurred).toBe(1);
   });
@@ -671,11 +658,11 @@ describe("element update, focus, blur and clear", () => {
     await vi.waitFor(() => {
       expect(listener).toHaveBeenCalledTimes(3);
     });
-    expect(() => element.on("ready", "x" as never)).toThrow(
-      expect.objectContaining({ code: "invalid_option" }) as Error,
+    expect(() => element.on("ready", wrongly("x"))).toThrow(
+      errorMatching({ code: "invalid_option" }),
     );
-    expect(() => element.on("change", undefined as never)).toThrow(
-      expect.objectContaining({ code: "invalid_option" }) as Error,
+    expect(() => element.on("change", wrongly(undefined))).toThrow(
+      errorMatching({ code: "invalid_option" }),
     );
   });
 
@@ -695,14 +682,14 @@ describe("element update, focus, blur and clear", () => {
   it("skips an element that update disabled when auto-advancing", async () => {
     const setUp = setup();
     const a = setUp.elements.create("cardNumber");
-    const b = setUp.elements.create("cardExpiry") as { update(o: object): void };
+    const b = setUp.elements.create("cardExpiry");
     const c = setUp.elements.create("cardCvc");
     for (const [element, target] of [
       [a, "#a"],
       [b, "#b"],
       [c, "#c"],
     ] as const) {
-      (element as { mount(t: string): void }).mount(target);
+      element.mount(target);
     }
     await vi.waitFor(() => {
       expect(setUp.frames.map((frame) => frame.presented.length)).toEqual([1, 1, 1]);
@@ -729,12 +716,12 @@ describe("the express checkout element's slot", () => {
           }),
         };
         created.push(element);
-        return element as never;
+        return wrongly(element);
       },
     };
     return { ...setup(undefined, wallets), created };
   }
-  const conflict = expect.objectContaining({ code: "element_conflict" }) as Error;
+  const conflict = errorMatching({ code: "element_conflict" });
 
   it("is created through the wallet extension with the merchant's options", () => {
     const { elements, created } = withStub();

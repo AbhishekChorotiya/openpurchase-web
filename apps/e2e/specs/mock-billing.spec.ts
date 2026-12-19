@@ -40,15 +40,8 @@ test.describe("create", () => {
 });
 
 test.describe("derived E2", () => {
-  interface Rule {
-    readonly eligible_connectors: readonly string[];
-  }
-  interface Method {
-    readonly payment_method: string;
-    readonly payment_method_types: readonly { readonly criteria_rules: readonly Rule[] }[];
-  }
   const cardRuleConnectors = (config: Awaited<ReturnType<typeof readMockSdkConfig>>): string[] => {
-    const connectors = (config.payment_methods as readonly Method[])
+    const connectors = config.payment_methods
       .filter((method) => method.payment_method === "card")
       .flatMap((method) => method.payment_method_types)
       .flatMap((type) => type.criteria_rules)

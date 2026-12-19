@@ -120,7 +120,8 @@ describe("compileAppearance", () => {
     expect(sheet).toBe(LAYER_ORDER);
     expect(issues.length).toBeGreaterThan(0);
     expect(issues.join("").length).toBeLessThan(2000);
-    expect(({} as Record<string, unknown>)["x"]).toBeUndefined();
+    const probe: Record<string, unknown> = {};
+    expect(probe["x"]).toBeUndefined();
   });
 
   it("names items in warnings without their values", () => {

@@ -96,11 +96,21 @@ const confirmBody = z.looseObject({
 });
 type ConfirmBody = z.output<typeof confirmBody>;
 
-interface SavedCard {
-  readonly payment_token?: string;
-  readonly requires_cvv?: boolean;
-  readonly payment_method_data?: { card?: { expiry_month?: string; expiry_year?: string } };
-}
+const savedCardSchema = z.looseObject({
+  payment_token: z.optional(z.string()),
+  requires_cvv: z.optional(z.boolean()),
+  payment_method_data: z.optional(
+    z.looseObject({
+      card: z.optional(
+        z.looseObject({
+          expiry_month: z.optional(z.string()),
+          expiry_year: z.optional(z.string()),
+        }),
+      ),
+    }),
+  ),
+});
+type SavedCard = z.output<typeof savedCardSchema>;
 
 const authenticationBody = z.looseObject({
   client_secret: z.optional(z.string()),
@@ -133,7 +143,7 @@ const methodIndicators = ["Y", "N", "U"];
 
 function savedCardOf(payment: Payment, token: string): SavedCard | undefined {
   const recorded = scenarioOf(fixtureOfScenario(payment.scenario)).paymentMethods.body;
-  const cards = (recorded["customer_payment_methods"] ?? []) as SavedCard[];
+  const cards = z.parse(z.array(savedCardSchema), recorded["customer_payment_methods"] ?? []);
   return cards.find((card) => card.payment_token === token);
 }
 

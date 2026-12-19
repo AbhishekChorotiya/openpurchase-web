@@ -225,8 +225,9 @@ describe("useFormValidation", () => {
       .validate({})
       .catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(Error);
-    expect((error as Error).message).toBe("validate() was called before the session was ready");
-    expect((error as Error).message).not.toContain("secret_a");
+    if (!(error instanceof Error)) throw new Error("expected an Error");
+    expect(error.message).toBe("validate() was called before the session was ready");
+    expect(error.message).not.toContain("secret_a");
     await flush();
   });
 

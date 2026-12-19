@@ -11,6 +11,7 @@ import type {
   commonToWallet,
   fromWalletEvents,
 } from "../shared/protocol/messages/wallet-common.js";
+import { RpcError } from "../shared/protocol/rpc-channel.js";
 import { WALLET_ANSWER_LIMIT_MS } from "../shared/wallet-pages.js";
 
 type Options = z.output<typeof walletPageOptionsSchema>;
@@ -23,7 +24,6 @@ type ShellLink = RpcChannel<typeof commonToWallet, typeof commonFromWallet, true
 const DEFAULT_HEIGHT = 40;
 
 export interface WalletPageShell<Sheet> {
-  readonly slot: HTMLElement;
   /** Aborts when the page ends; vendor loads and listeners take it. */
   readonly signal: AbortSignal;
   /** The newest sheet the controller sent: what a click opens. `wallet.stale` and `wallet.unavailable` clear it. */
@@ -32,19 +32,21 @@ export interface WalletPageShell<Sheet> {
   isReady: boolean;
   /** The host can know now: a hidden wallet, an answer from the vendor, an `unavailable`. */
   readonly isDecided: boolean;
-  /** The page did not answer within the limit: no button shows later. */
-  readonly isLate: boolean;
-  /** A click's flow is going on: a second click would start a second one. */
-  readonly isBusy: boolean;
-  /** The button on the page, if any. */
-  readonly button: HTMLElement | undefined;
   /** Shows or hides the button as the state now says, and announces it. */
   decide: () => void;
-  /** A ticket for one vendor round trip: a newer ticket (a page that must void the open ones takes one), an `unavailable` or the page's end makes it stale. */
-  next: () => number;
-  isCurrent: (ticket: number) => boolean;
-  /** Counted once per page whatever the reason: the controller logs the enum only, and a later failure adds nothing. */
-  report: (reason: Reason) => void;
+  /**
+   * Sends the approval and answers with the controller's reply, or with `fail` when none came: it is told whether the payment may
+   * already have gone through (a closed link ends the reply, not the payment), so the customer must not pay again unchecked.
+   */
+  authorize: <Reply>(
+    send: () => Promise<Reply>,
+    fail: (isPaymentUnknown: boolean) => Reply,
+  ) => Promise<Reply>;
+  /**
+   * A sheet from the controller: it is cached, and the first one that finds the page undecided asks the vendor (see `script`) and
+   * decides. A page that is ready, late or failed only caches.
+   */
+  offer: (sheet: Sheet) => Promise<void>;
   /** The click's flow starts: the button is busy; `freeze` also makes it inert. */
   open: () => void;
   freeze: () => void;
@@ -53,7 +55,7 @@ export interface WalletPageShell<Sheet> {
   destroy: () => void;
 }
 
-export function createWalletPageShell<Sheet>({
+export function createWalletPageShell<Sheet, Vendor, Api = never>({
   wallet,
   win,
   wrapper,
@@ -61,6 +63,10 @@ export function createWalletPageShell<Sheet>({
   host,
   isAllowed = true,
   blockedReason,
+  vendor,
+  start,
+  script,
+  onViolation,
   createButton,
 }: {
   wallet: WalletType;
@@ -73,29 +79,70 @@ export function createWalletPageShell<Sheet>({
   isAllowed?: boolean;
   /** Counted when the gate keeps out a wallet the merchant shows; a gate that only means "this device has none" leaves it out. */
   blockedReason?: Reason;
-  /** The vendor's button for the merchant's options, or undefined where there is none to show. */
-  createButton: (input: { options: Options; height: number }) => HTMLElement | undefined;
+  /** What a click needs besides the sheet (the vendor's client, session or API), or undefined while there is none. */
+  vendor: () => Vendor | undefined;
+  /**
+   * The click's own vendor call, reached only when nothing is going on and both the sheet and the vendor are there. SECURITY: it runs
+   * inside the vendor's click handler, so it calls the vendor before anything else: no await, no timer, no link round trip.
+   */
+  start: (vendor: Vendor, sheet: Sheet) => void;
+  /**
+   * The vendor's script and what the page asks it once loaded. `load` runs once for the life of the page; a script that does not
+   * load is reported and not tried again. `connect` answers whether the wallet can pay here: true, false (nothing to report) or
+   * the reason to report.
+   */
+  script?: {
+    load: (signal: AbortSignal) => Promise<Api | undefined>;
+    connect: (api: Api, sheet: Sheet) => Promise<boolean | Reason>;
+  };
+  /**
+   * A policy violation that takes the wallet out (the vendor is not asked again): the reason to report for this event, or undefined
+   * for one that leaves the wallet as it is. It gets the button the page shows now.
+   */
+  onViolation?: (event: Event, button: HTMLElement | undefined) => Reason | undefined;
+  /** The vendor's button for the merchant's options, or undefined where there is none to show. `onClick` is the click it must call. */
+  createButton: (input: {
+    options: Options;
+    height: number;
+    onClick: () => void;
+  }) => HTMLElement | undefined;
 }): WalletPageShell<Sheet> {
   const abort = new AbortController();
   const slot = win.document.createElement("div");
   wrapper.append(slot);
   let options: Options = {};
   let isWanted: boolean | undefined;
+  // The button on the page, if any.
+  let button: HTMLElement | undefined;
   let isReported = false;
+  // The page did not answer within the limit: no button shows later.
+  let isLate = false;
+  // The vendor's script did not load, or a violation took the wallet out: the vendor is not asked again.
+  let isFailed = false;
+  let loading: Promise<Api | undefined> | undefined;
+  // A click's flow is going on: a second click would start a second one.
+  let isBusy = false;
   let generation = 0;
   let announced: { wallets: boolean; height: number } | undefined;
+
+  // Counted once per page whatever the reason: the controller logs the enum only, and a later failure adds nothing.
+  function report(reason: Reason): void {
+    if (isReported || abort.signal.aborted) return;
+    isReported = true;
+    controller.emit("wallet.failed", { wallet, reason });
+  }
 
   // Shows or hides the button as the state says, and announces what changed. Nothing is announced before the host knows.
   function render() {
     if (!shell.isDecided || isWanted === undefined) return;
-    shell.button?.remove();
-    shell.button = undefined;
+    button?.remove();
+    button = undefined;
     const height = options.buttons?.height ?? DEFAULT_HEIGHT;
-    if (isWanted && shell.isReady && !shell.isLate) {
-      shell.button = createButton({ options, height });
-      if (shell.button !== undefined) slot.append(shell.button);
+    if (isWanted && shell.isReady && !isLate) {
+      button = createButton({ options, height, onClick });
+      if (button !== undefined) slot.append(button);
     }
-    const isShown = shell.button !== undefined;
+    const isShown = button !== undefined;
     const visibleHeight = isShown ? height : 0;
     slot.style.height = `${visibleHeight}px`;
     if (announced?.wallets !== isShown)
@@ -104,44 +151,71 @@ export function createWalletPageShell<Sheet>({
     announced = { wallets: isShown, height: visibleHeight };
   }
 
+  // One sheet at a time; a click with no sheet or no vendor opens nothing and says so.
+  function onClick(): void {
+    if (isBusy) return;
+    const current = shell.sheet;
+    const ready = vendor();
+    if (current === undefined || ready === undefined) {
+      controller.emit("wallet.failed", { wallet, reason: "not_ready" });
+      return;
+    }
+    start(ready, current);
+  }
+
   // Mutable here, read-only for the page where the interface says so.
   const shell: {
     -readonly [Key in keyof WalletPageShell<Sheet>]: WalletPageShell<Sheet>[Key];
   } = {
-    slot,
     signal: abort.signal,
     sheet: undefined,
     isReady: false,
     isDecided: false,
-    isLate: false,
-    isBusy: false,
-    button: undefined,
     decide() {
       shell.isDecided = true;
       render();
     },
-    next: () => ++generation,
-    isCurrent: (ticket) => ticket === generation,
-    report(reason) {
-      if (isReported || abort.signal.aborted) return;
-      isReported = true;
-      controller.emit("wallet.failed", { wallet, reason });
+    async offer(next) {
+      shell.sheet = next;
+      if (script === undefined || shell.isReady || isLate || isFailed) return;
+      const mine = ++generation;
+      loading ??= script.load(abort.signal);
+      const api = await loading;
+      if (api === undefined) {
+        isFailed = true;
+        report("script");
+      }
+      if (mine !== generation) return;
+      if (api !== undefined) {
+        const outcome = await script.connect(api, next);
+        if (mine !== generation) return;
+        shell.isReady = outcome === true;
+        if (typeof outcome === "string") report(outcome);
+      }
+      shell.decide();
+    },
+    async authorize(send, fail) {
+      try {
+        return await send();
+      } catch (error) {
+        return fail(error instanceof RpcError && error.code === "rpc_closed");
+      }
     },
     open() {
-      shell.isBusy = true;
+      isBusy = true;
     },
     freeze() {
       slot.toggleAttribute("inert", true);
     },
     release() {
-      shell.isBusy = false;
+      isBusy = false;
       slot.toggleAttribute("inert", false);
     },
     destroy() {
       abort.abort();
       win.clearTimeout(lateTimer);
       generation += 1;
-      shell.button?.remove();
+      button?.remove();
       slot.remove();
     },
   };
@@ -150,8 +224,8 @@ export function createWalletPageShell<Sheet>({
   // (a button the element did not announce in time would jump the layout). A page that decided in time is not affected.
   const lateTimer = win.setTimeout(() => {
     if (shell.isDecided) return;
-    shell.report("timeout");
-    shell.isLate = true;
+    report("timeout");
+    isLate = true;
     generation += 1;
     shell.decide();
   }, WALLET_ANSWER_LIMIT_MS);
@@ -167,6 +241,21 @@ export function createWalletPageShell<Sheet>({
     shell.decide();
   });
   controller.on("wallet.released", shell.release);
+  // The violation is reported after the vendor acts (from an element it made, in the document); it bubbles to the document.
+  if (onViolation !== undefined)
+    win.document.addEventListener(
+      "securitypolicyviolation",
+      (event) => {
+        const reason = onViolation(event, button);
+        if (reason === undefined) return;
+        isFailed = true;
+        generation += 1;
+        shell.isReady = false;
+        report(reason);
+        shell.decide();
+      },
+      { signal: abort.signal },
+    );
   host.on("element.options", (next) => {
     options = next;
     const isHidden = next.wallets?.[wallet] === "hide";
@@ -176,7 +265,7 @@ export function createWalletPageShell<Sheet>({
       controller.emit("wallet.enabled", { wallets: isWantedNext ? [wallet] : [] });
     }
     if (!isWantedNext) shell.isDecided = true;
-    if (!isAllowed && !isHidden && blockedReason !== undefined) shell.report(blockedReason);
+    if (!isAllowed && !isHidden && blockedReason !== undefined) report(blockedReason);
     render();
   });
 

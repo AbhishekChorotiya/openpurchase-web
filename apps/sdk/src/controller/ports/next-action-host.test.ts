@@ -1,9 +1,11 @@
 // Tests for the controller's NextActionHost in jsdom: navigate over the link and the hidden DDC frame lifecycle.
 // @vitest-environment jsdom
+import { isRecord } from "@openpurchase/core/lib";
 import type { ClockPort } from "@openpurchase/core/ports";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createNextActionHost } from "./next-action-host.js";
+import { wrongly } from "../../shared/matchers.fixtures.js";
 
 const SDK_ORIGIN = "https://sdk.example";
 const DDC_URL = "https://ddc.example/collect?x=1";
@@ -20,7 +22,7 @@ function fakeClock() {
       return next;
     },
     clearTimeout: (handle) => {
-      timers.delete(handle as number);
+      if (typeof handle === "number") timers.delete(handle);
     },
   };
   const fireAll = (): void => {
@@ -57,7 +59,7 @@ beforeEach(() => {
       win = {};
       windows.set(this, win);
     }
-    return win as Window;
+    return wrongly(win);
   });
 });
 
@@ -116,18 +118,19 @@ describe("runDdc", () => {
       if (args[0] === "message") order.push("listener");
       add(...args);
     });
-    const original = Object.getOwnPropertyDescriptor(Element.prototype, "setAttribute")?.value as (
-      this: Element,
-      name: string,
-      value: string,
-    ) => void;
+    const original: unknown = Object.getOwnPropertyDescriptor(
+      Element.prototype,
+      "setAttribute",
+    )?.value;
+    if (typeof original !== "function")
+      throw new Error("Element.prototype.setAttribute is missing");
     vi.spyOn(Element.prototype, "setAttribute").mockImplementation(function (
       this: Element,
       name: string,
       value: string,
     ) {
       if (name === "src") order.push("src");
-      original.call(this, name, value);
+      Reflect.apply(original, this, [name, value]);
     });
     const { host } = setup();
     const outcome = host.runDdc(DDC_URL, { timeoutMs: 1000, signal: signal() });
@@ -159,10 +162,11 @@ describe("runDdc", () => {
     post({ nope: 1 }, win);
     post({ nope: 2 }, win);
     expect(
-      (log.mock.calls as [string, { reason: string }][]).map(([name, attrs]) => [
-        name,
-        attrs.reason,
-      ]),
+      log.mock.calls.map((call): unknown[] => {
+        const name: unknown = call[0];
+        const attrs: unknown = call[1];
+        return [name, isRecord(attrs) ? attrs["reason"] : undefined];
+      }),
     ).toEqual([
       ["security.message_rejected", "origin"],
       ["security.message_rejected", "schema"],

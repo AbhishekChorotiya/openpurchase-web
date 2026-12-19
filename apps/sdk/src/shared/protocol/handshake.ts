@@ -123,8 +123,7 @@ export function connectFrame(
 export function acceptHostLink(boot: FrameBootParams): Promise<MessagePort> {
   return new Promise((resolve, reject) => {
     // No `ancestorOrigins` in Firefox; the origin check on frame.init still guards it there.
-    const { ancestorOrigins } = location as { ancestorOrigins?: DOMStringList };
-    const embedderOrigin = ancestorOrigins?.[0];
+    const embedderOrigin = "ancestorOrigins" in location ? location.ancestorOrigins[0] : undefined;
     if (
       window.parent === window ||
       (embedderOrigin !== undefined && embedderOrigin !== boot.hostOrigin)

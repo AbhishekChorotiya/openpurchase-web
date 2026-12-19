@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { HandshakeError } from "../../shared/protocol/handshake.js";
 import { createHostLink } from "../../shared/host-link/links.js";
 import { retrievePayment } from "./retrieve-payment.js";
+import { wrongly } from "../../shared/matchers.fixtures.js";
 
 const payment = { id: "pay_1", status: "succeeded", amount: 100, kind: "payment" } as const;
 
@@ -18,7 +19,10 @@ vi.mock("../frames/create-controller-frame.js", () => ({
     const { port1, port2 } = new MessageChannel();
     const remove = vi.fn();
     const end = createHostLink(port2);
-    end.handle("payment.retrieve", ((request: unknown) => frameFailure.answer?.(request)) as never);
+    end.handle(
+      "payment.retrieve",
+      wrongly((request: unknown) => frameFailure.answer?.(request)),
+    );
     created.push({ end, remove });
     return Promise.resolve({ port: port1, controllerId: "ctl_1", remove });
   },
@@ -117,7 +121,7 @@ describe("retrievePayment()", () => {
 
   it("needs exactly one credential and creates no frame otherwise", async () => {
     for (const options of [{}, { clientSecret: "a", sdkAuthorization: "b" }]) {
-      await expect(retrievePayment(page, options as never)).rejects.toMatchObject({
+      await expect(retrievePayment(page, wrongly(options))).rejects.toMatchObject({
         code: "invalid_credential",
       });
     }

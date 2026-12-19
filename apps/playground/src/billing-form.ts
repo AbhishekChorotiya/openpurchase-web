@@ -69,7 +69,7 @@ const buildControl = (field: FormField): HTMLInputElement | HTMLSelectElement =>
   control.dataset["field"] = field.id;
   control.name = field.id;
   control.required = field.required;
-  if (field.autocomplete !== undefined) control.autocomplete = field.autocomplete as AutoFill;
+  if (field.autocomplete !== undefined) control.setAttribute("autocomplete", field.autocomplete);
   control.addEventListener("change", () => {
     kept[field.id] = control.value;
     if (field.id === COUNTRY_ID) load();

@@ -2,19 +2,13 @@
 
 import type {
   AddressElement,
-  AddressElementOptions,
-  CardCvcOptions,
   CardElement,
-  CardElementOptions,
   CardFieldChangeEvent,
   CardFieldElement,
-  CardFieldOptions,
   CardNumberElement,
-  CardNumberOptions,
   Elements,
   ElementType,
   PaymentElement as PaymentElementHandle,
-  PaymentElementOptions,
   FrameElement,
 } from "@openpurchase/js";
 import {
@@ -37,16 +31,8 @@ type SecureElementType = Exclude<ElementType, "expressCheckout">;
 export type AnyElement =
   CardElement | CardNumberElement | CardFieldElement | AddressElement | PaymentElementHandle;
 
-/** An element handle whose `change` event is `TEvent`; `update` options differ per type and are not used by name here. */
-type ElementOf<TEvent> = FrameElement<TEvent, never>;
-
-/** Creation options of any element type; what each type accepts is checked by core. */
-type SecureOptions =
-  | CardElementOptions
-  | CardNumberOptions
-  | CardCvcOptions
-  | AddressElementOptions
-  | PaymentElementOptions;
+/** An element handle whose `change` event is `TEvent`; core checks the live options `update` receives. */
+type ElementOf<TEvent> = FrameElement<TEvent, LiveOptions>;
 
 /** The options `element.update()` applies live; `brand` and `layout` are not (they recreate the element). */
 const LIVE_KEYS = [
@@ -71,10 +57,10 @@ function liveKey(value: unknown): unknown {
   return typeof value === "object" && value !== null ? JSON.stringify(value) : value;
 }
 
-function pickLive(options: SecureOptions | undefined): LiveOptions {
+function pickLive(options: object | undefined): LiveOptions {
   const picked: LiveOptions = {};
   for (const key of LIVE_KEYS) {
-    const value = (options as LiveOptions | undefined)?.[key];
+    const value: unknown = options === undefined ? undefined : Reflect.get(options, key);
     if (value !== undefined) picked[key] = value;
   }
   return picked;
@@ -82,7 +68,10 @@ function pickLive(options: SecureOptions | undefined): LiveOptions {
 
 export interface SecureElementProps<TElement extends AnyElement, TEvent> {
   readonly type: SecureElementType;
-  readonly options?: SecureOptions | undefined;
+  /** The creation options; here only the live ones are read, to diff them. */
+  readonly options?: object | undefined;
+  /** Creates the element of this type: the caller names the type and passes its own typed options. */
+  readonly create: (elements: Elements) => TElement;
   /** What recreates the element when it changes (a saved card's `brand`, the payment element's `layout`); every other option is live. */
   readonly recreateKey?: string | undefined;
   readonly onReady?: (() => void) | undefined;
@@ -91,27 +80,6 @@ export interface SecureElementProps<TElement extends AnyElement, TEvent> {
   readonly className?: string | undefined;
   readonly style?: CSSProperties | undefined;
   readonly fallbackHeight?: number | undefined;
-}
-
-function createElement(
-  elements: Elements,
-  type: SecureElementType,
-  options: SecureOptions | undefined,
-): AnyElement {
-  switch (type) {
-    case "address":
-      return elements.create(type, options as AddressElementOptions);
-    case "payment":
-      return elements.create(type, options as PaymentElementOptions);
-    case "card":
-      return elements.create("card", options as CardElementOptions | undefined);
-    case "cardNumber":
-      return elements.create("cardNumber", options as CardNumberOptions | undefined);
-    case "cardCvc":
-      return elements.create("cardCvc", options as CardCvcOptions | undefined);
-    default:
-      return elements.create(type, options as CardFieldOptions | undefined);
-  }
 }
 
 function assignRef<TElement>(ref: Ref<TElement> | undefined, value: TElement | null): void {
@@ -129,6 +97,7 @@ export function SecureElement<
 >({
   type,
   options,
+  create,
   recreateKey,
   onReady,
   onChange,
@@ -157,16 +126,16 @@ export function SecureElement<
   // The live options the element has now; recorded when it is created, so a later diff is against what it got.
   const applied = useRef<LiveOptions | null>(null);
   // Listeners and creation options are read through refs: neither resubscribes nor recreates.
-  const latest = useRef({ onReady, onChange, options });
+  const latest = useRef({ onReady, onChange, options, create });
   useLayoutEffect(() => {
-    latest.current = { onReady, onChange, options };
+    latest.current = { onReady, onChange, options, create };
   });
 
   useEffect(() => {
     const container = containerRef.current;
     if (!elements || !container) return;
     // An `IntegrationError` here is a programmer mistake: it goes to the nearest error boundary (doc 07 §3).
-    const element = createElement(elements, type, latest.current.options) as TElement;
+    const element = latest.current.create(elements);
     applied.current = pickLive(latest.current.options);
     const unsubscribers = [
       element.on("ready", () => {
@@ -213,7 +182,7 @@ export function SecureElement<
     }
     if (!hasChanged) return;
     applied.current = next;
-    (element.update as (options: LiveOptions) => void)(diff);
+    element.update(diff);
   }, [elements, type, recreateKey, liveSignature]);
 
   // After the effect above, so the element exists; a changed `ref` prop re-assigns it.

@@ -1,6 +1,7 @@
 // Tests for the one-credential-per-frame guard shared by session.init and payment.retrieve.
 import { describe, expect, it } from "vitest";
 
+import { thrownBy } from "../../shared/matchers.fixtures.js";
 import { createCredentialClaim } from "./credential-claim.js";
 
 describe("createCredentialClaim", () => {
@@ -10,9 +11,11 @@ describe("createCredentialClaim", () => {
       claim("first");
     }).not.toThrow();
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      expect(() => {
-        claim("taken");
-      }).toThrow(expect.objectContaining({ code: "invalid_option", message: "taken" }) as Error);
+      expect(
+        thrownBy(() => {
+          claim("taken");
+        }),
+      ).toMatchObject({ code: "invalid_option", message: "taken" });
     }
   });
 });

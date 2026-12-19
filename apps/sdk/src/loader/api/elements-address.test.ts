@@ -8,6 +8,7 @@ import type { CreateElementFrame } from "../frames/create-element-frame.js";
 import { createPresentationStore } from "../presentation/presentation-store.js";
 import { createElements } from "./elements.js";
 import { noWallets } from "./no-wallets.fixtures.js";
+import { errorMatching, wrongly } from "../../shared/matchers.fixtures.js";
 
 vi.mock("../frames/create-element-frame.js", async (importOriginal) => ({
   ...(await importOriginal<typeof ElementFrameModule>()),
@@ -40,13 +41,15 @@ function setup() {
   }[] = [];
   const createFrame: CreateElementFrame = ({ boot }) => {
     const channel = new MessageChannel();
+    const sent: { type: string; payload: unknown }[] = [];
+    const heights: number[] = [];
     const frame = {
       boot,
       frameEnd: createFormHostLink(channel.port2),
-      sent: [] as { type: string; payload: unknown }[],
+      sent,
       focused: 0,
       removed: false,
-      heights: [] as number[],
+      heights,
     };
     for (const type of [
       "element.configure",
@@ -91,8 +94,8 @@ function setup() {
 }
 
 const billing = { mode: "billing" } as const;
-const conflict = expect.objectContaining({ code: "element_conflict" }) as Error;
-const invalid = expect.objectContaining({ code: "invalid_option" }) as Error;
+const conflict = errorMatching({ code: "element_conflict" });
+const invalid = errorMatching({ code: "invalid_option" });
 
 describe("address element conflicts", () => {
   it("lives beside the combined card, the split fields and a saved security code, in both orders", () => {
@@ -107,7 +110,7 @@ describe("address element conflicts", () => {
     const split = setup();
     split.elements.create("address", billing);
     for (const type of ["cardNumber", "cardExpiry", "cardCvc", "cardholderName"] as const) {
-      expect(() => split.elements.create(type as never)).not.toThrow();
+      expect(() => split.elements.create(wrongly(type))).not.toThrow();
     }
 
     const saved = setup();
@@ -148,7 +151,7 @@ describe("elements.create('address', options)", () => {
     ]) {
       let thrown: unknown;
       try {
-        elements.create("address", options as never);
+        elements.create("address", wrongly(options));
       } catch (error) {
         thrown = error;
       }
@@ -159,7 +162,7 @@ describe("elements.create('address', options)", () => {
 
   it("refuses card options on an address element", () => {
     const { elements } = setup();
-    expect(() => elements.create("address", { ...billing, brand: "visa" } as never)).toThrow(
+    expect(() => elements.create("address", wrongly({ ...billing, brand: "visa" }))).toThrow(
       invalid,
     );
   });
@@ -263,7 +266,7 @@ describe("address element frame", () => {
     });
     for (const patch of [{ mode: "billing" }, { placeholder: "x" }, { defaultValues: { a: 1 } }]) {
       expect(() => {
-        element.update(patch as never);
+        element.update(wrongly(patch));
       }).toThrow(invalid);
     }
   });

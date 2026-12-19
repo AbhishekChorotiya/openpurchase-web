@@ -252,7 +252,11 @@ test.describe("what the page never sees", () => {
     expect(text).not.toContain(prefilled);
     const values = await page
       .locator("input, select")
-      .evaluateAll((all) => all.map((el) => (el as HTMLInputElement).value));
+      .evaluateAll((all) =>
+        all.map((el) =>
+          el instanceof HTMLInputElement || el instanceof HTMLSelectElement ? el.value : "",
+        ),
+      );
     expect(values).not.toContain(prefilled);
   });
 });

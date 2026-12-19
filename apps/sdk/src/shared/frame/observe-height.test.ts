@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { observeHeight } from "./observe-height.js";
+import { double } from "../matchers.fixtures.js";
 
 // An off-screen cross-origin frame never runs the rendering steps, so its ResizeObserver never calls back.
 class SilentResizeObserver {
@@ -10,7 +11,7 @@ class SilentResizeObserver {
 
 function nodeWithHeight(heights: { current: number }): HTMLElement {
   const node = document.createElement("div");
-  node.getBoundingClientRect = () => ({ height: heights.current }) as DOMRect;
+  node.getBoundingClientRect = () => double<DOMRect>({ height: heights.current });
   return node;
 }
 

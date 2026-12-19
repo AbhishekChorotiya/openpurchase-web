@@ -5,16 +5,6 @@ export const PROTOCOL_VERSION = 1;
 
 export const MAX_MESSAGE_BYTES = 256 * 1024;
 
-export interface Envelope {
-  readonly protocol: typeof PROTOCOL_VERSION;
-  readonly type: string;
-  readonly id: number;
-  readonly replyTo?: number;
-  readonly isError?: true;
-  readonly flowId?: string;
-  readonly payload: unknown;
-}
-
 export const envelopeSchema = z.object({
   protocol: z.literal(PROTOCOL_VERSION),
   type: z.string().check(z.maxLength(64)),
@@ -46,5 +36,7 @@ export const errorPayloadSchema = z.object({
     opError: z.exactOptional(opErrorSchema),
   }),
 });
+
+export type Envelope = z.output<typeof envelopeSchema>;
 
 export type ErrorPayload = z.output<typeof errorPayloadSchema>;

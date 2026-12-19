@@ -6,6 +6,7 @@ import { PROTOCOL_VERSION } from "../../shared/protocol/envelope.js";
 import { randomHex } from "../../shared/random-hex.js";
 import { createOverlayDialog } from "../overlay/overlay-dialog.js";
 import type { PresentationStore } from "../presentation/presentation-store.js";
+import { documentHost } from "./document-host.js";
 import { frameTitle } from "./frame-titles.js";
 
 // Time the overlay has to link to the controller after its own handshake with the loader.
@@ -61,8 +62,7 @@ export async function createOverlayFrame(options: {
     boot,
     signal: undefined,
   });
-  // May run from a `<head>` script before `<body>` exists, though the DOM types say it's never null.
-  ((document.body as HTMLElement | null) ?? document.documentElement).append(dialog.element);
+  documentHost().append(dialog.element);
   try {
     const port = await connection;
     const opened = createHostOverlayLink(port);

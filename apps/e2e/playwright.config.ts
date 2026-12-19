@@ -2,12 +2,14 @@
 import { readFileSync } from "node:fs";
 
 import { defineConfig, devices } from "@playwright/test";
+import * as z from "zod/mini";
 
 const isCi = Boolean(process.env["CI"]);
 // The SDK dev server serves dist/v<version>/ for the version `@openpurchase/js` asks for.
-const { version } = JSON.parse(
-  readFileSync(new URL("../../packages/js/package.json", import.meta.url), "utf8"),
-) as { version: string };
+const { version } = z.parse(
+  z.object({ version: z.string() }),
+  JSON.parse(readFileSync(new URL("../../packages/js/package.json", import.meta.url), "utf8")),
+);
 
 const minutes = (count: number): number => count * 60_000;
 

@@ -1,5 +1,5 @@
 // Tests for the SecureInputProvider that fans collect out to the element frames over their sibling links.
-import { markSensitive, revealSensitive } from "@openpurchase/core/lib";
+import { isRecord, markSensitive, revealSensitive } from "@openpurchase/core/lib";
 import { type OpErrorCode, type CardFieldType } from "@openpurchase/core/public";
 import { ERROR_MESSAGES_EN } from "@openpurchase/core/session";
 import { toSecureFieldRef } from "@openpurchase/core/ports";
@@ -16,6 +16,7 @@ import {
 import { createFrameRegistry } from "../registry/frame-registry.js";
 import { createSelectionContext } from "../state/selection-context.js";
 import { createElementSecureInput } from "./element-secure-input.js";
+import { wrongly } from "../../shared/matchers.fixtures.js";
 
 const cleanups: (() => void)[] = [];
 afterEach(() => {
@@ -267,9 +268,8 @@ describe("collect with split elements", () => {
 
   it("returns internal_error for an answer that breaks the schema, without echoing it", async () => {
     const { provider, answer } = setup([{ id: "el_card", type: "card" }]);
-    answer("el_card").handle(
-      "secure_input.collect",
-      () => ({ card: { ...CARD, number: "9".repeat(40) } }) as never,
+    answer("el_card").handle("secure_input.collect", () =>
+      wrongly({ card: { ...CARD, number: "9".repeat(40) } }),
     );
     const result = await provider.collect(request());
     expect(JSON.stringify(result)).not.toContain("9999");
@@ -278,7 +278,7 @@ describe("collect with split elements", () => {
 });
 
 describe("collect when elements are missing", () => {
-  const code = (error: unknown) => (error as { code: string }).code;
+  const code = (error: unknown) => (isRecord(error) ? error["code"] : undefined);
 
   it("throws unknown_payment_method when nothing is mounted", async () => {
     const { provider } = setup([]);

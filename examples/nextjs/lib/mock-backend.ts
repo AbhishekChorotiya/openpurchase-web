@@ -1,6 +1,5 @@
 // Server-only merchant backend for the mock API: the secret key never reaches the browser bundle.
 import "server-only";
-import * as z from "zod/mini";
 
 import { APP_ORIGIN, LOCAL_MOCK_API, MOCK_PUBLISHABLE_KEY } from "../dev-config";
 
@@ -15,12 +14,10 @@ const CUSTOMER_ID = "playground_customer";
 /** The elements checkout's scenario unless the URL picks one (`/?scenario=three-ds`); the mock refuses an unknown name. */
 const DEFAULT_SCENARIO = "payment-element";
 
-const mockPayment = z.object({
-  client_secret: z.optional(z.unknown()),
-  status: z.optional(z.unknown()),
-  amount: z.optional(z.unknown()),
-  currency: z.optional(z.unknown()),
-});
+/** A property of a parsed JSON body; undefined when the body is not an object. */
+function field(body: unknown, key: string): unknown {
+  return typeof body === "object" && body !== null ? Reflect.get(body, key) : undefined;
+}
 
 /** Creates a payment with the secret key and returns only what the browser needs. */
 export async function createPayment(scenario: string | undefined): Promise<string> {
@@ -39,11 +36,11 @@ export async function createPayment(scenario: string | undefined): Promise<strin
       return_url: `${APP_ORIGIN}/return`,
     }),
   });
-  const payment = mockPayment.parse(await response.json());
-  if (!response.ok || typeof payment.client_secret !== "string") {
+  const clientSecret = field(await response.json(), "client_secret");
+  if (!response.ok || typeof clientSecret !== "string") {
     throw new Error(`The mock backend refused to create a payment (HTTP ${response.status}).`);
   }
-  return payment.client_secret;
+  return clientSecret;
 }
 
 export interface PaymentStatus {
@@ -71,10 +68,13 @@ export async function retrievePayment(
     headers: { "api-key": MOCK_PUBLISHABLE_KEY },
   });
   if (!response.ok) return undefined;
-  const payment = mockPayment.parse(await response.json());
+  const payment: unknown = await response.json();
+  const status = field(payment, "status");
+  const amount = field(payment, "amount");
+  const currency = field(payment, "currency");
   return {
-    status: typeof payment.status === "string" ? payment.status : "unknown",
-    amount: typeof payment.amount === "number" ? payment.amount : undefined,
-    currency: typeof payment.currency === "string" ? payment.currency : undefined,
+    status: typeof status === "string" ? status : "unknown",
+    amount: typeof amount === "number" ? amount : undefined,
+    currency: typeof currency === "string" ? currency : undefined,
   };
 }

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import type * as z from "zod/mini";
 
 import { controllerToHost, hostToController } from "./messages.js";
+import { wrongly } from "../matchers.fixtures.js";
 
 const confirm = hostToController.requests["session.confirm"];
 const expectFrame = hostToController.requests["frame.expect"];
@@ -253,7 +254,7 @@ describe("payment.retrieve", () => {
 describe("host links never carry Sensitive", () => {
   it("keeps every host message payload sendable", () => {
     type ConfirmResponse = NoSensitive<z.input<typeof confirm.response>>;
-    const accepted: ConfirmResponse = { status: "succeeded", payment: payment as never };
+    const accepted: ConfirmResponse = { status: "succeeded", payment: wrongly(payment) };
     expect(accepted).toBeDefined();
   });
 });

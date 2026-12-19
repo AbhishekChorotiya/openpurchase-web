@@ -68,7 +68,8 @@ describe("resolveTokens", () => {
     );
     const result = vars(hostile);
     expect(result.vars.size).toBe(0);
-    expect(({} as Record<string, unknown>)["polluted"]).toBeUndefined();
+    const probe: Record<string, unknown> = {};
+    expect(probe["polluted"]).toBeUndefined();
     expect(result.issues.length).toBeGreaterThan(0);
   });
 

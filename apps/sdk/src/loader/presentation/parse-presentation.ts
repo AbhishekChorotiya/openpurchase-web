@@ -56,10 +56,11 @@ export function parsePresentation(options: unknown, source: string): ParsedPrese
       }
       return items;
     }
-    const prototype: unknown = typeof value === "object" ? Object.getPrototypeOf(value) : 0;
+    if (!isObject(value)) return fail("not plain data");
+    const prototype: unknown = Object.getPrototypeOf(value);
     if (prototype !== Object.prototype && prototype !== null) return fail("not plain data");
     const result: Record<string, unknown> = {};
-    for (const key of Object.keys(value as object)) {
+    for (const key of Object.keys(value)) {
       const descriptor = Object.getOwnPropertyDescriptor(value, key);
       if (!descriptor || !("value" in descriptor) || FORBIDDEN_KEYS.includes(key)) {
         return fail("not plain data");

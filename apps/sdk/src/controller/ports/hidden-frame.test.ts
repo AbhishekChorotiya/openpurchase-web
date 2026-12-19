@@ -4,6 +4,7 @@ import type { ClockPort } from "@openpurchase/core/ports";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createNextActionHost } from "./next-action-host.js";
+import { anything, objectMatching, wrongly } from "../../shared/matchers.fixtures.js";
 
 const SDK_ORIGIN = "https://sdk.example";
 const METHOD_URL = "https://acs.example/method";
@@ -22,7 +23,7 @@ function fakeClock() {
       return next;
     },
     clearTimeout: (handle) => {
-      timers.delete(handle as number);
+      if (typeof handle === "number") timers.delete(handle);
     },
   };
   const fireAll = (): void => {
@@ -63,7 +64,7 @@ beforeEach(() => {
       win = {};
       windows.set(this, win);
     }
-    return win as Window;
+    return wrongly(win);
   });
   vi.spyOn(HTMLFormElement.prototype, "submit").mockImplementation(() => undefined);
 });
@@ -156,7 +157,10 @@ describe("runThreeDsMethod", () => {
     const { host } = setup();
     const outcome = host.runThreeDsMethod(method("load"), { timeoutMs: 10_000, signal: signal() });
     const iframe = frame();
-    const win = iframe?.contentWindow as { location?: { href: string } };
+    // Reading `contentWindow` creates the fake window.
+    const created = iframe?.contentWindow;
+    const win = iframe && created ? windows.get(iframe) : undefined;
+    if (!win) throw new Error("the iframe has no window");
     win.location = { href: "about:blank" };
     iframe?.dispatchEvent(new Event("load"));
     expect(frame()).not.toBeNull();
@@ -212,7 +216,7 @@ describe("runThreeDsMethod", () => {
     ).resolves.toEqual({ kind: "frame_error" });
     expect(log).toHaveBeenCalledWith(
       "security.url_rejected",
-      expect.objectContaining({ reason: expect.anything() as unknown }),
+      objectMatching({ reason: anything() }),
       "WARN",
     );
     expect(JSON.stringify(log.mock.calls)).not.toContain("/x");

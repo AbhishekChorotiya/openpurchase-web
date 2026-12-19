@@ -35,7 +35,7 @@ export const Default: Story = {
   play: async ({ canvasElement }) => {
     const input = within(canvasElement).getByRole("textbox", { name: "Card number" });
     await userEvent.type(input, "4242");
-    await expect((input as HTMLInputElement).value).toBe("4242");
+    await expect(input).toHaveValue("4242");
   },
 };
 

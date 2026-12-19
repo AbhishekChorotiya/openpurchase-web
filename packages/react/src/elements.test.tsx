@@ -10,6 +10,7 @@ import { CardExpiry } from "./card-expiry.js";
 import { CardNumber } from "./card-number.js";
 import { CardholderName } from "./cardholder-name.js";
 import { OpProvider } from "./op-provider.js";
+import { wrongly } from "./matchers.fixtures.js";
 import { PaymentSessionProvider } from "./payment-session-provider.js";
 import { createFakeOp, type FakeOp } from "./fake-op.fixtures.js";
 import { flush } from "./wait.fixtures.js";
@@ -54,7 +55,7 @@ function Tree({ fake, children }: { fake: FakeOp; children: ReactNode }) {
 }
 
 class Boundary extends Component<{ children: ReactNode }, { error: Error | null }> {
-  override state = { error: null as Error | null };
+  override state: { error: Error | null } = { error: null };
   static getDerivedStateFromError(error: Error) {
     return { error };
   }
@@ -75,9 +76,10 @@ describe.each(cases)("$name", ({ renderElement, type }) => {
     );
     const div = container.querySelector(`[data-op-element="${type}"]`);
     expect(div).toBeInstanceOf(HTMLDivElement);
-    expect((div as HTMLElement).style.minHeight).toBe("44px");
-    expect((div as HTMLElement).className).toBe("field");
-    expect(div?.childElementCount).toBe(0);
+    if (!(div instanceof HTMLDivElement)) throw new Error("no placeholder");
+    expect(div.style.minHeight).toBe("44px");
+    expect(div.className).toBe("field");
+    expect(div.childElementCount).toBe(0);
   });
 
   it("creates nothing until the session is ready, then creates with exact options and mounts the div", async () => {
@@ -168,11 +170,12 @@ describe.each(cases)("$name", ({ renderElement, type }) => {
       const create = session.create.getMockImplementation();
       session.create.mockImplementation((...args) => {
         const handle = create?.(...args);
+        if (handle === undefined) throw new Error("the fake session has no create");
         const element = session.created.at(-1);
         element?.update.mockImplementation(() => {
           throw new Error("update refused");
         });
-        return handle as never;
+        return handle;
       });
     });
     const { rerender } = render(
@@ -216,7 +219,7 @@ describe.each(cases)("$name", ({ renderElement, type }) => {
   it("assigns the element to an object ref and clears it on unmount; destroys after unsubscribing", async () => {
     const fake = createFakeOp();
     const ref = createRef<FrameElement<CardFieldChangeEvent>>();
-    const { unmount } = render(<Tree fake={fake}>{renderElement({ ref: ref as never })}</Tree>);
+    const { unmount } = render(<Tree fake={fake}>{renderElement({ ref: wrongly(ref) })}</Tree>);
     await flush();
     const element = fake.sessions[0]?.created[0];
     expect(ref.current).toBe(element?.handle);
@@ -232,9 +235,9 @@ describe.each(cases)("$name", ({ renderElement, type }) => {
     const { unmount } = render(
       <Tree fake={fake}>
         {renderElement({
-          ref: ((value: unknown) => {
+          ref: wrongly((value: unknown) => {
             calls.push(value);
-          }) as never,
+          }),
         })}
       </Tree>,
     );

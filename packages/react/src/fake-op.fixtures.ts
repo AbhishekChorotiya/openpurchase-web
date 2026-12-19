@@ -366,9 +366,9 @@ function createFakeSession(): FakeSession {
       get state() {
         return fake.state;
       },
-      payment: {} as PaymentSession["payment"],
+      payment: { id: "pay_fake", status: "requires_payment_method", amount: 100, kind: "payment" },
       paymentMethods: [CARD_METHOD],
-      savedPaymentMethods: [] as readonly SavedPaymentMethod[],
+      savedPaymentMethods: NO_SAVED_METHODS,
       elements: elementsCall,
       confirm,
       getFormSchema,
@@ -390,15 +390,14 @@ function createFakeSession(): FakeSession {
         return (snapshot ??= makeSnapshot());
       },
       on(type: string, listener: unknown) {
-        if (type !== "paymentmethodschange") {
+        if (type !== "paymentmethodschange" || !isChangeListener(listener)) {
           otherListeners.add(listener);
           return () => otherListeners.delete(listener);
         }
-        const typed = listener as (change: PaymentMethodsChange) => void;
-        changeListeners.add(typed);
+        changeListeners.add(listener);
         return () => {
           unsubscribeMethods();
-          changeListeners.delete(typed);
+          changeListeners.delete(listener);
         };
       },
       destroy,
@@ -440,6 +439,11 @@ export interface FakeOp {
 }
 
 /** An `OpenPurchase` whose `initPaymentSession` resolves with a new fake session once `behavior` settles. */
+const NO_SAVED_METHODS: readonly SavedPaymentMethod[] = [];
+
+const isChangeListener = (value: unknown): value is (change: PaymentMethodsChange) => void =>
+  typeof value === "function";
+
 export function createFakeOp(
   behavior: (session: FakeSession, options: PaymentSessionOptions) => Promise<void> | void = () =>
     undefined,

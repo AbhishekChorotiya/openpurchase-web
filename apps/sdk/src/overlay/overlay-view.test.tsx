@@ -16,11 +16,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const challenge: NextActionView = {
+const challengeAt = (url: string): NextActionView => ({
   type: "three_ds_challenge",
-  request: { url: `${ACS}/mock-acs`, fieldName: "creq", value: markSensitive("creq-value") },
+  request: { url, fieldName: "creq", value: markSensitive("creq-value") },
   messageOrigins: [API, ACS],
-};
+});
+const challenge = challengeAt(`${ACS}/mock-acs`);
 const redirect: NextActionView = {
   type: "redirect",
   url: `${API}/mock-redirect-frame`,
@@ -37,7 +38,7 @@ function fakeClock() {
       return next++;
     },
     clearTimeout: (handle: unknown) => {
-      timers.delete(handle as number);
+      if (typeof handle === "number") timers.delete(handle);
     },
     fire: () => {
       for (const [id, callback] of [...timers]) {
@@ -204,10 +205,7 @@ describe("three_ds_challenge view", () => {
   });
 
   it("dismisses instead of posting when the URL is not http(s)", () => {
-    const { outcomes, submitted } = setup({
-      ...challenge,
-      request: { ...(challenge as { request: object }).request, url: "javascript:alert(1)" },
-    } as NextActionView);
+    const { outcomes, submitted } = setup(challengeAt("javascript:alert(1)"));
     expect(submitted).toHaveLength(0);
     expect(outcomes).toEqual([{ type: "dismissed", reason: "close" }]);
   });

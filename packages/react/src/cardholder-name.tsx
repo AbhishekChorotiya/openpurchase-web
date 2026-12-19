@@ -1,6 +1,6 @@
 "use client";
 
-import type { CardFieldOptions, CardFieldChangeEvent, CardFieldElement } from "@openpurchase/js";
+import type { CardFieldChangeEvent, CardFieldElement, CardFieldOptions } from "@openpurchase/js";
 import type { CSSProperties, ReactElement, Ref } from "react";
 
 import { SecureElement } from "./secure-element.js";
@@ -30,5 +30,11 @@ export interface CardholderNameProps {
  * @since 0.1.0
  */
 export function CardholderName(props: CardholderNameProps): ReactElement {
-  return <SecureElement<CardFieldElement> type="cardholderName" {...props} />;
+  return (
+    <SecureElement<CardFieldElement>
+      type="cardholderName"
+      create={(elements) => elements.create("cardholderName", props.options)}
+      {...props}
+    />
+  );
 }

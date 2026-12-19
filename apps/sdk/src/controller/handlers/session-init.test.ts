@@ -6,10 +6,14 @@ import type {
   SessionState,
 } from "@openpurchase/core/public";
 import { createSessionEngine, type SessionEngine } from "@openpurchase/core/session";
+import { err, isRecord, ok } from "@openpurchase/core/lib";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import ar from "@openpurchase/assets/locales/ar.forms.json";
 import { fakeWallets } from "../fake-engine.fixtures.js";
+import { fakeFormLink } from "../fake-form-link.fixtures.js";
+import { fakePaymentLink } from "../fake-payment-link.fixtures.js";
+import type { ElementSiblingLink } from "../../shared/protocol/element-links.js";
 import { createEngineHolder } from "../engine-holder.js";
 import { createFormLabels } from "../messages/form-labels.js";
 import { createFrameRegistry } from "../registry/frame-registry.js";
@@ -17,6 +21,7 @@ import { createSelectionContext } from "../state/selection-context.js";
 import { sendFormView, sendPaymentView, sendView } from "../sibling-links.js";
 import { createCredentialClaim } from "./credential-claim.js";
 import { createSessionInitHandler } from "./session-init.js";
+import { double } from "../../shared/matchers.fixtures.js";
 
 vi.mock("@openpurchase/core/session", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -35,6 +40,12 @@ const request = {
   apiBaseUrl: "https://sandbox.hyperswitch.io",
   locale: "en",
 };
+
+// The payment status a `session.snapshot` payload carries.
+function statusOf(payload: unknown): unknown {
+  const payment = isRecord(payload) ? payload["payment"] : undefined;
+  return isRecord(payment) ? payment["status"] : undefined;
+}
 
 function fakeEngine() {
   const initial = snapshotOf();
@@ -95,8 +106,8 @@ function setup(
   const registry = createFrameRegistry();
   const claim = createCredentialClaim();
   const handler = createSessionInitHandler({
-    host: host as never,
-    presenter: {} as never,
+    host: double(host),
+    presenter: double({}),
     registry,
     selections: createSelectionContext(),
     engineHolder,
@@ -123,7 +134,7 @@ describe("createSessionInitHandler", () => {
     const { engine } = fakeEngine();
     vi.mocked(createSessionEngine).mockImplementation(() => {
       order.push("engine");
-      return Promise.resolve({ ok: true, value: engine } as never);
+      return Promise.resolve(ok(engine));
     });
     const { handler, engineHolder } = setup(order);
     await expect(handler(request)).resolves.toMatchObject({ id: "s1" });
@@ -133,7 +144,7 @@ describe("createSessionInitHandler", () => {
 
   it("hands the engine the merchant page's origin as client info", async () => {
     const { engine } = fakeEngine();
-    vi.mocked(createSessionEngine).mockResolvedValue({ ok: true, value: engine } as never);
+    vi.mocked(createSessionEngine).mockResolvedValue(ok(engine));
     const { handler } = setup();
     await handler(request);
     const [config] = vi.mocked(createSessionEngine).mock.calls[0] ?? [];
@@ -142,7 +153,7 @@ describe("createSessionInitHandler", () => {
 
   it("hands the engine the forms catalog's error text", async () => {
     const { engine } = fakeEngine();
-    vi.mocked(createSessionEngine).mockResolvedValue({ ok: true, value: engine } as never);
+    vi.mocked(createSessionEngine).mockResolvedValue(ok(engine));
     const labels = createFormLabels("ar");
     const { handler } = setup([], (code) => labels.error(code));
     await handler({ ...request, locale: "ar" });
@@ -154,7 +165,7 @@ describe("createSessionInitHandler", () => {
 
   it("rejects a second init on the same frame with the same message", async () => {
     const { engine } = fakeEngine();
-    vi.mocked(createSessionEngine).mockResolvedValue({ ok: true, value: engine } as never);
+    vi.mocked(createSessionEngine).mockResolvedValue(ok(engine));
     const { handler } = setup();
     await handler(request);
     await expect(handler(request)).rejects.toThrow(
@@ -178,8 +189,13 @@ describe("createSessionInitHandler", () => {
   });
 
   it("throws the engine's error value when creation fails, and holds no engine", async () => {
-    const error = { type: "api_error", code: "internal_error", message: "x", isRetryable: true };
-    vi.mocked(createSessionEngine).mockResolvedValue({ ok: false, error } as never);
+    const error = {
+      type: "api_error",
+      code: "internal_error",
+      message: "x",
+      isRetryable: true,
+    } as const;
+    vi.mocked(createSessionEngine).mockResolvedValue(err(error));
     const { handler, engineHolder } = setup();
     await expect(handler(request)).rejects.toMatchObject({ opError: error });
     expect(engineHolder.get()).toBeUndefined();
@@ -187,7 +203,7 @@ describe("createSessionInitHandler", () => {
 
   it("publishes each snapshot, then the events derived from it (no events for an equal snapshot)", async () => {
     const { engine, publish } = fakeEngine();
-    vi.mocked(createSessionEngine).mockResolvedValue({ ok: true, value: engine } as never);
+    vi.mocked(createSessionEngine).mockResolvedValue(ok(engine));
     const { handler, host } = setup();
     await handler(request);
     const base = snapshotOf();
@@ -207,11 +223,11 @@ describe("createSessionInitHandler", () => {
 
   it("sends the expire event after the snapshot, and the views after the events", async () => {
     const { engine, publish } = fakeEngine();
-    vi.mocked(createSessionEngine).mockResolvedValue({ ok: true, value: engine } as never);
+    vi.mocked(createSessionEngine).mockResolvedValue(ok(engine));
     const { handler, host, registry } = setup();
     const order: string[] = [];
     host.emit.mockImplementation((name: string) => void order.push(name));
-    registry.linked = () => [{ link: {} }] as never;
+    registry.linked = () => [double({ link: double<ElementSiblingLink>({}) })];
     await handler(request);
     vi.mocked(sendView).mockImplementation(() => void order.push("view"));
     const base = snapshotOf();
@@ -221,32 +237,32 @@ describe("createSessionInitHandler", () => {
 
   it("sends the view to address frames, and form.stale only on a payment methods change", async () => {
     const { engine, publish } = fakeEngine();
-    vi.mocked(createSessionEngine).mockResolvedValue({ ok: true, value: engine } as never);
+    vi.mocked(createSessionEngine).mockResolvedValue(ok(engine));
     const { handler, registry } = setup();
     const emit = vi.fn();
-    registry.linkedForms = () => [{ frameId: "el_a", link: { emit } }] as never;
+    registry.linkedForms = () => [double({ frameId: "el_a", link: fakeFormLink({ emit }) })];
     await handler(request);
     const base = snapshotOf();
     publish(snapshotOf({ status: "processing" }), base);
     expect(emit).not.toHaveBeenCalled();
     expect(sendFormView).toHaveBeenCalledTimes(1);
-    publish({ ...base, paymentMethods: [{ type: "card" } as AvailablePaymentMethod] }, base);
+    publish({ ...base, paymentMethods: [double<AvailablePaymentMethod>({ type: "card" })] }, base);
     expect(emit).toHaveBeenCalledExactlyOnceWith("form.stale", {});
     expect(sendFormView).toHaveBeenCalledTimes(2);
   });
 
   it("sends the view to payment frames, and payment.stale only on a payment methods change", async () => {
     const { engine, publish } = fakeEngine();
-    vi.mocked(createSessionEngine).mockResolvedValue({ ok: true, value: engine } as never);
+    vi.mocked(createSessionEngine).mockResolvedValue(ok(engine));
     const { handler, registry } = setup();
     const emit = vi.fn();
-    registry.linkedPayments = () => [{ frameId: "el_p", link: { emit } }] as never;
+    registry.linkedPayments = () => [double({ frameId: "el_p", link: fakePaymentLink({ emit }) })];
     await handler(request);
     const base = snapshotOf();
     publish(snapshotOf({ status: "processing" }), base);
     expect(emit).not.toHaveBeenCalled();
     expect(sendPaymentView).toHaveBeenCalledTimes(1);
-    publish({ ...base, paymentMethods: [{ type: "card" } as AvailablePaymentMethod] }, base);
+    publish({ ...base, paymentMethods: [double<AvailablePaymentMethod>({ type: "card" })] }, base);
     expect(emit).toHaveBeenCalledExactlyOnceWith("payment.stale", {});
     expect(sendPaymentView).toHaveBeenCalledTimes(2);
   });
@@ -303,10 +319,11 @@ describe("session-init with the real engine", () => {
         next = value;
       },
       sent: (): [string, string | undefined][] =>
-        (host.emit.mock.calls as [string, { type?: string }][]).map(([name, payload]) => [
-          name,
-          payload.type,
-        ]),
+        host.emit.mock.calls.map((call): [string, string | undefined] => {
+          const payload: unknown = call[1];
+          const type = isRecord(payload) ? payload["type"] : undefined;
+          return [String(call[0]), typeof type === "string" ? type : undefined];
+        }),
     };
   }
 
@@ -340,7 +357,7 @@ describe("session-init with the real engine", () => {
     const snapshotBefore = run.host.emit.mock.calls
       .slice(0, eventIndex)
       .filter(([name]) => name === "session.snapshot")
-      .map(([, payload]) => (payload as { payment: { status: string } }).payment.status);
+      .map(([, payload]: unknown[]) => statusOf(payload));
     expect(snapshotBefore.at(-1)).toBe("processing");
     run.engine.destroy();
   });

@@ -3,7 +3,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import type { Plugin } from "vite";
-import * as z from "zod/mini";
 
 import { APP_ORIGIN, LOCAL_MOCK_API } from "../src/dev-config.ts";
 
@@ -22,28 +21,33 @@ function send(res: ServerResponse, status: number, body: unknown): void {
   res.end(JSON.stringify(body));
 }
 
-const scenarioBody = z.object({ scenario: z.optional(z.unknown()) });
+/** A property of a parsed JSON body; undefined when the body is not an object. */
+function field(body: unknown, key: string): unknown {
+  return typeof body === "object" && body !== null ? Reflect.get(body, key) : undefined;
+}
 
 async function readScenario(req: IncomingMessage): Promise<string | undefined> {
   const chunks: Buffer[] = [];
   let size = 0;
-  for await (const chunk of req as AsyncIterable<Buffer>) {
-    size += chunk.length;
+  for await (const chunk of req) {
+    const part: unknown = chunk;
+    if (!Buffer.isBuffer(part)) return undefined;
+    size += part.length;
     if (size > MAX_BODY_BYTES) return undefined;
-    chunks.push(chunk);
+    chunks.push(part);
   }
   if (size === 0) return "cards";
   try {
-    const body = scenarioBody.parse(JSON.parse(Buffer.concat(chunks).toString("utf8")));
-    if (body.scenario === undefined) return "cards";
+    const body: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    if (typeof body !== "object" || body === null) return undefined;
+    const scenario = field(body, "scenario");
+    if (scenario === undefined) return "cards";
     // The mock refuses a name it does not know.
-    return typeof body.scenario === "string" ? body.scenario : undefined;
+    return typeof scenario === "string" ? scenario : undefined;
   } catch {
     return undefined;
   }
 }
-
-const createdPayment = z.object({ client_secret: z.optional(z.string()) });
 
 async function createPayment(req: IncomingMessage, res: ServerResponse): Promise<void> {
   if (req.method !== "POST") {
@@ -78,12 +82,12 @@ async function createPayment(req: IncomingMessage, res: ServerResponse): Promise
     send(res, 502, { error: "the mock backend refused the payment" });
     return;
   }
-  const payment = createdPayment.parse(await upstream.json());
-  if (payment.client_secret === undefined) {
+  const clientSecret = field(await upstream.json(), "client_secret");
+  if (typeof clientSecret !== "string") {
     send(res, 502, { error: "no client secret" });
     return;
   }
-  send(res, 200, { clientSecret: payment.client_secret });
+  send(res, 200, { clientSecret });
 }
 
 export function paymentsPlugin(): Plugin {
@@ -96,11 +100,18 @@ export function paymentsPlugin(): Plugin {
           res.setHeader("Referrer-Policy", "no-referrer");
           res.setHeader("Cache-Control", "no-store");
           // Vite's HTML middleware sets its own Cache-Control later; the page must not be cached at all.
-          const writeHead = res.writeHead.bind(res);
-          res.writeHead = ((...args: Parameters<typeof res.writeHead>) => {
-            res.setHeader("Cache-Control", "no-store");
-            return writeHead(...args);
-          }) as typeof res.writeHead;
+          const writeHead: unknown = Reflect.get(res, "writeHead");
+          if (typeof writeHead === "function") {
+            Object.defineProperty(res, "writeHead", {
+              value: (...args: unknown[]): unknown => {
+                res.setHeader("Cache-Control", "no-store");
+                return Reflect.apply(writeHead, res, args);
+              },
+              writable: true,
+              configurable: true,
+              enumerable: true,
+            });
+          }
         }
         next();
       });

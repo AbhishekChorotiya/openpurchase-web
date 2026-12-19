@@ -1,5 +1,6 @@
 // Tests for session.confirm with a payment element: the selection comes from the payment frame, is revalidated, and races end retryably.
 import { markSensitive, revealSensitive } from "@openpurchase/core/lib";
+import type { ConfirmResult } from "@openpurchase/core/public";
 import type { ConfirmOptions, SessionEngine } from "@openpurchase/core/session";
 import type { PaymentSessionSnapshot } from "@openpurchase/core/public";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -23,7 +24,7 @@ const payment = {
   amount: 100,
   kind: "payment",
 } as const;
-const succeeded = { status: "succeeded", payment } as const;
+const succeeded: ConfirmResult = { status: "succeeded", payment };
 
 const method = (category: string, type: string) => ({
   category,
@@ -70,26 +71,28 @@ function setup(
     snapshot?: () => PaymentSessionSnapshot;
     collect?: () => unknown;
     forms?: Partial<FormCollect>;
-    confirm?: (options: ConfirmOptions) => Promise<unknown>;
+    confirm?: (options: ConfirmOptions) => Promise<ConfirmResult>;
   } = {},
 ) {
   const registry = createFrameRegistry();
   registry.expectPayment("el_pay");
-  const request = vi.fn((type: string) =>
-    type === "payment.collect" ? Promise.resolve(options.collect?.()) : Promise.resolve({}),
-  );
+  const request = vi
+    .fn()
+    .mockImplementation((type: string) =>
+      type === "payment.collect" ? Promise.resolve(options.collect?.()) : Promise.resolve({}),
+    );
   const emit = vi.fn();
-  const link = fakePaymentLink({ request: request as never, emit: emit as never });
+  const link = fakePaymentLink({ request: request, emit: emit });
   registry.linkPayment("el_pay", link);
   const selections = createSelectionContext();
   const seenSelections: unknown[] = [];
-  const confirm = vi.fn((confirmOptions: ConfirmOptions) => {
+  const confirm = vi.fn<SessionEngine["confirm"]>((confirmOptions) => {
     seenSelections.push(selections.current());
-    return options.confirm?.(confirmOptions) ?? Promise.resolve(succeeded);
+    return options.confirm?.(confirmOptions ?? {}) ?? Promise.resolve(succeeded);
   });
   const snapshot = options.snapshot ?? fixed();
   const engine: SessionEngine = fakeEngine({
-    confirm: confirm as never,
+    confirm: confirm,
     snapshot: { getState: snapshot, subscribe: vi.fn() },
   });
   const collectForms = vi.fn(() => Promise.resolve(undefined));
@@ -409,7 +412,7 @@ describe("explicit choices", () => {
   });
 
   it("refuses a second confirm while one runs, without thawing the first", async () => {
-    let finish: (value: unknown) => void = () => undefined;
+    let finish: (value: ConfirmResult) => void = () => undefined;
     const { handler, emit } = setup({
       collect: selected(IDEAL),
       confirm: () =>
@@ -461,11 +464,16 @@ describe("explicit choices", () => {
 });
 
 describe("a refusal from the engine", () => {
-  const refuse = (...errors: { field: string; code: "field_required" }[]) =>
-    vi.fn((options: ConfirmOptions) => {
+  const refuse =
+    (...errors: { field: string; code: "field_required" }[]) =>
+    (options: ConfirmOptions): Promise<ConfirmResult> => {
       options.forms?.onRefused?.(errors);
-      return Promise.resolve({ status: "requires_payment_method", payment });
-    });
+      return Promise.resolve({
+        status: "requires_payment_method",
+        payment,
+        error: { type: "card_error", code: "card_declined", message: "x", isRetryable: true },
+      });
+    };
 
   it("goes to the address frame for the ids it renders and to the payment frame for the rest, focusing the first", async () => {
     const showAddress = vi.fn(() => Promise.resolve("el_addr"));
@@ -547,12 +555,15 @@ describe("timing, with the real link and a fake clock", () => {
   }
 
   // The frame's handler runs on a real message turn; the clock moves only once the request has arrived.
-  function arrived(frame: ReturnType<typeof realSetup>["frame"], answer: () => Promise<object>) {
+  function arrived(
+    frame: ReturnType<typeof realSetup>["frame"],
+    answer: () => Promise<{ readonly notReady: true }>,
+  ) {
     let signal: () => void = () => undefined;
     const received = new Promise<void>((resolve) => (signal = resolve));
     frame.handle("payment.collect", async () => {
       signal();
-      return (await answer()) as { notReady: true };
+      return await answer();
     });
     return received;
   }
@@ -576,7 +587,10 @@ describe("timing, with the real link and a fake clock", () => {
   it("is a retryable refusal when the controller's 5 s timeout fires before the frame answers", async () => {
     vi.useFakeTimers();
     const { handler, frame, confirm } = realSetup();
-    const received = arrived(frame, () => new Promise(() => undefined));
+    const received = arrived(
+      frame,
+      () => new Promise<{ readonly notReady: true }>(() => undefined),
+    );
     const pending = handler({});
     await received;
     await vi.advanceTimersByTimeAsync(5000);

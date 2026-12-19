@@ -1,10 +1,11 @@
 // Client for the example's merchant route (server/payments-plugin.ts).
-import * as z from "zod/mini";
 
-const paymentResponse = z.object({
-  clientSecret: z.optional(z.string()),
-  error: z.optional(z.string()),
-});
+/** A string property of a parsed JSON body; anything else is undefined. */
+function stringField(body: unknown, key: string): string | undefined {
+  const value: unknown =
+    typeof body === "object" && body !== null ? Reflect.get(body, key) : undefined;
+  return typeof value === "string" ? value : undefined;
+}
 
 // One payment per page load: StrictMode runs effects twice, a module-level promise keeps it to one request.
 let created: Promise<string> | undefined;
@@ -15,10 +16,12 @@ async function requestPayment(scenario: string | null): Promise<string> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(scenario === null ? {} : { scenario }),
   });
-  const body = paymentResponse.parse(await response.json());
-  if (!response.ok || body.clientSecret === undefined)
-    throw new Error(body.error ?? "could not create the payment");
-  return body.clientSecret;
+  const body: unknown = await response.json();
+  const clientSecret = stringField(body, "clientSecret");
+  if (!response.ok || clientSecret === undefined) {
+    throw new Error(stringField(body, "error") ?? "could not create the payment");
+  }
+  return clientSecret;
 }
 
 /** Creates the payment on the merchant server and returns its client secret. */

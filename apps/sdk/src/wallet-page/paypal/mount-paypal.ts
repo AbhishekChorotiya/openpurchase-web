@@ -52,10 +52,8 @@ export function mountPaypal({
 }): { destroy: () => void } {
   let session: PaypalSession | undefined;
   let click: Click | undefined;
-  // The vendor script did not load or run, or its Trusted Types names changed: not tried again for the life of the host.
-  let isFailed = false;
 
-  const shell = createWalletPageShell<Sheet>({
+  const shell = createWalletPageShell<Sheet, PaypalSession, PaypalApi>({
     wallet: WALLET,
     win,
     wrapper,
@@ -64,7 +62,13 @@ export function mountPaypal({
     // Shown unless the merchant hides it or the browser is one where PayPal cannot open its popup (the gate's list).
     isAllowed: isPaypalBrowserAllowed(readPaypalBrowser(win)),
     blockedReason: "browser",
-    createButton({ options, height }) {
+    vendor: () => session,
+    start,
+    script: { load: (signal) => loadPaypal(win, { signal }), connect },
+    // PayPal's script creates Trusted Types policies by name; one the header does not list stops it, and the wallet is unavailable
+    // (never a wrong charge). Other violations (an image, a font) leave the button as it is.
+    onViolation: (event) => (isPolicyViolation(event) ? "policy" : undefined),
+    createButton({ options, height, onClick }) {
       const created = win.document.createElement("paypal-button");
       const type = BUTTON_TYPES[options.buttons?.type ?? "plain"];
       if (type !== undefined) created.setAttribute("type", type);
@@ -82,12 +86,6 @@ export function mountPaypal({
     controller.emit("wallet.cancel", { wallet: WALLET, reason });
   };
 
-  const fail = (reason: "script" | "policy"): void => {
-    if (isFailed) return;
-    isFailed = true;
-    shell.report(reason);
-  };
-
   // SECURITY: the approval is read, sent and forgotten; it is held by no variable of the host. Only the order id leaves PayPal's
   // object; the controller compares it with the order it made.
   const onApprove = (data: unknown): void => {
@@ -99,18 +97,22 @@ export function mountPaypal({
       return;
     }
     run.isEnded = true;
-    controller
-      .request(
-        "wallet.authorize",
-        { wallet: WALLET, sheetId: run.sheet.id, authorization: authorization.data },
-        { timeoutMs: AUTHORIZATION_BACKSTOP_MS },
+    void shell
+      .authorize(
+        () =>
+          controller.request(
+            "wallet.authorize",
+            { wallet: WALLET, sheetId: run.sheet.id, authorization: authorization.data },
+            { timeoutMs: AUTHORIZATION_BACKSTOP_MS },
+          ),
+        () => ({ isOk: false }),
       )
       // The popup is gone, so there is nothing to complete: a failure is the merchant's to show (`session.error`). An ok answer
       // may come while a manual hold goes on, so the button stays off until `wallet.released` (or the page ends); only a
       // failed payment frees it now.
       .then(({ isOk }) => {
         if (!isOk) shell.release();
-      }, shell.release);
+      });
   };
   const onCancel = (): void => {
     if (click !== undefined) end(click, "user");
@@ -120,15 +122,8 @@ export function mountPaypal({
     if (click !== undefined) end(click, isWindowClosed(error) ? "user" : "error");
   };
 
-  // SECURITY: runs in the click's own handler, so `start()` is called before anything else: no await, no timer. The order is a
-  // promise the controller fills (E9); the popup opens now and waits on it. A click with no cached sheet opens nothing.
-  function onClick(): void {
-    const current = shell.sheet;
-    if (shell.isBusy) return;
-    if (session === undefined || current === undefined) {
-      controller.emit("wallet.failed", { wallet: WALLET, reason: "not_ready" });
-      return;
-    }
+  // The order is a promise the controller fills (E9); the popup opens now and waits on it.
+  function start(vendor: PaypalSession, current: Sheet): void {
     shell.open();
     shell.freeze();
     const run: Click = { sheet: current, isEnded: false };
@@ -144,7 +139,7 @@ export function mountPaypal({
       end(run, "error");
     });
     try {
-      session.start({ presentationMode: "auto" }, order).catch((error: unknown) => {
+      vendor.start({ presentationMode: "auto" }, order).catch((error: unknown) => {
         end(run, isWindowClosed(error) ? "user" : "error");
       });
     } catch {
@@ -153,7 +148,7 @@ export function mountPaypal({
   }
 
   // The SDK up, PayPal's answer about this customer and browser: whether the button can be shown.
-  async function connect(api: PaypalApi, next: Sheet): Promise<"ready" | Reason> {
+  async function connect(api: PaypalApi, next: Sheet): Promise<true | Reason> {
     // The controller's build and this page's must agree: the script's host is this page's, and a live client id on a test host fails.
     if (next.environment !== PAYPAL_ENVIRONMENT) return "init";
     try {
@@ -165,7 +160,7 @@ export function mountPaypal({
       const eligible = await instance.findEligibleMethods({ currencyCode: next.currency });
       if (!eligible.isEligible("paypal")) return "not_eligible";
       session = instance.createPayPalOneTimePaymentSession({ onApprove, onCancel, onError });
-      return "ready";
+      return true;
     } catch {
       // A rejection of PayPal's own (a client id it does not know, no network) is "not available", like Google's `isReadyToPay`;
       // a header that blocks its script's policy has reported itself.
@@ -173,42 +168,7 @@ export function mountPaypal({
     }
   }
 
-  let scriptLoad: ReturnType<typeof loadPaypal> | undefined;
-  async function offer(next: Sheet): Promise<void> {
-    shell.sheet = next;
-    // Only the cached sheet changed.
-    if (shell.isReady || isFailed || shell.isLate) return;
-    const mine = shell.next();
-    scriptLoad ??= loadPaypal(win, { signal: shell.signal });
-    const api = await scriptLoad;
-    if (api === undefined) fail("script");
-    if (!shell.isCurrent(mine)) return;
-    if (api !== undefined) {
-      const outcome = await connect(api, next);
-      if (!shell.isCurrent(mine)) return;
-      shell.isReady = outcome === "ready";
-      if (outcome !== "ready") shell.report(outcome);
-    }
-    shell.decide();
-  }
-
-  // PayPal's script creates Trusted Types policies by name; one the header does not list stops it. Reported once, and the wallet is
-  // unavailable (never a wrong charge). Other violations (an image, a font) leave the button as it is.
-  win.document.addEventListener(
-    "securitypolicyviolation",
-    (event) => {
-      if (!isPolicyViolation(event)) return;
-      shell.next();
-      shell.isReady = false;
-      fail("policy");
-      shell.decide();
-    },
-    { signal: shell.signal },
-  );
-
-  controller.on("wallet.sheet", ({ id, environment, clientId, currency }) => {
-    void offer({ id, environment, clientId, currency });
-  });
+  controller.on("wallet.sheet", (sheet) => void shell.offer(sheet));
 
   return { destroy: shell.destroy };
 }

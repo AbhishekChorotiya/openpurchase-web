@@ -14,8 +14,7 @@
     "@openpurchase/js": "workspace:*",
     "@openpurchase/react": "workspace:*",
     "react": "catalog:",
-    "react-dom": "catalog:",
-    "zod": "catalog:"
+    "react-dom": "catalog:"
   },
   "devDependencies": {
     "@repo/eslint-config": "workspace:*",

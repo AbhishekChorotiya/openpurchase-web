@@ -34,7 +34,9 @@ describe("postFormToFrame", () => {
       target: "op-nf-1",
     });
     expect(isPosted).toBe(true);
-    const [{ form, isAttached }] = seen as [(typeof seen)[number]];
+    const [posted] = seen;
+    if (posted === undefined) throw new Error("no form was posted");
+    const { form, isAttached } = posted;
     expect(isAttached).toBe(true);
     expect(form.method).toBe("post");
     expect(form.getAttribute("action")).toBe("https://acs.example.test/challenge");

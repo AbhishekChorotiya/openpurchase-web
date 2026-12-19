@@ -3,10 +3,12 @@
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { revealSensitive } from "@openpurchase/core/lib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as z from "zod/mini";
 
 import type * as BootParamsModule from "../shared/protocol/boot-params.js";
 import type * as HandshakeModule from "../shared/protocol/handshake.js";
 import type * as PresentationApplyModule from "../shared/frame/presentation-apply.js";
+import { controllerToForm } from "../shared/protocol/messages/controller-form.js";
 import { COUNTRY, FIRST, reply } from "../shared/form-render/projection.fixtures.js";
 
 type Handler = (payload: unknown) => unknown;
@@ -133,13 +135,11 @@ describe("form frame", () => {
       expect(screen.getByLabelText<HTMLSelectElement>("Country").value).toBe("DE");
     });
     fireEvent.change(first, { target: { value: "Ada" } });
-    const result = (await call(controllerRequests, "form.collect", {
-      flowId: "f",
-      validate: true,
-    })) as {
-      values: never;
-      edited: string[];
-    };
+    const result = z.parse(
+      controllerToForm.requests["form.collect"].response,
+      await call(controllerRequests, "form.collect", { flowId: "f", validate: true }),
+    );
+    if (!("values" in result)) throw new Error("expected the collected values");
     expect(revealSensitive(result.values)).toEqual({ first: "Ada", country: "DE" });
     expect(result.edited).toEqual(["first"]);
     await call(controllerRequests, "form.errors", {

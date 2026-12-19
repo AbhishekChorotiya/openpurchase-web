@@ -1,4 +1,5 @@
 // Creates the hidden controller iframe for one session and links to it; removes it on failure.
+import { documentHost } from "./document-host.js";
 import { connectFrame } from "../../shared/protocol/handshake.js";
 import { type FrameBootParams, toFrameUrl } from "../../shared/protocol/boot-params.js";
 import { PROTOCOL_VERSION } from "../../shared/protocol/envelope.js";
@@ -32,8 +33,7 @@ export async function createControllerFrame(signal: AbortSignal | undefined): Pr
   iframe.src = toFrameUrl(__OP_SDK_ORIGIN__, __OP_VERSION__, boot);
 
   const connection = connectFrame(iframe, { frameOrigin: __OP_SDK_ORIGIN__, boot, signal });
-  // May run from a `<head>` script before `<body>` exists, though the DOM types say it's never null.
-  ((document.body as HTMLElement | null) ?? document.documentElement).append(iframe);
+  documentHost().append(iframe);
   try {
     const port = await connection;
     return {

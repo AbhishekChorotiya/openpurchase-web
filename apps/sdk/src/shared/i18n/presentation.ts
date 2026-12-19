@@ -1,5 +1,6 @@
 // The presentation options a frame receives from the loader, read and merged without trusting their shape.
 import { field } from "./field.js";
+import { isRecord } from "./is-record.js";
 
 const KEYS = ["appearance", "fonts", "locale", "localeOverrides"] as const;
 
@@ -9,9 +10,8 @@ export type PresentationPayload = Partial<Record<(typeof KEYS)[number], unknown>
 /** Copies only the known keys out of a received payload. */
 export function readPresentation(payload: unknown): PresentationPayload {
   const result: PresentationPayload = {};
-  if (typeof payload !== "object" || payload === null || Array.isArray(payload)) return result;
-  const record = payload as Record<string, unknown>;
-  for (const key of KEYS) if (Object.hasOwn(record, key)) result[key] = field(record, key);
+  if (!isRecord(payload)) return result;
+  for (const key of KEYS) if (Object.hasOwn(payload, key)) result[key] = field(payload, key);
   return result;
 }
 

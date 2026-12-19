@@ -43,6 +43,7 @@ export function PaymentElement({
   return (
     <SecureElement<PaymentElementHandle, PaymentElementChangeEvent>
       type="payment"
+      create={(elements) => elements.create("payment", props.options)}
       recreateKey={props.options?.layout ?? "tabs"}
       fallbackHeight={fallbackHeight}
       {...props}

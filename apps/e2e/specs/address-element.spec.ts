@@ -275,7 +275,11 @@ test.describe("accessibility", () => {
     const count = await controls.count();
     expect(count).toBeGreaterThan(5);
     const names = await controls.evaluateAll((all) =>
-      all.map((el) => (el as HTMLInputElement).labels?.[0]?.textContent ?? ""),
+      all.map((el) =>
+        el instanceof HTMLInputElement || el instanceof HTMLSelectElement
+          ? (el.labels?.[0]?.textContent ?? "")
+          : "",
+      ),
     );
     expect(names.filter((name) => name.trim() === "")).toEqual([]);
     for (const name of names) await expect(frame.getByLabel(name, { exact: true })).toHaveCount(1);
@@ -318,8 +322,10 @@ test.describe("accessibility", () => {
     await expect(html).toHaveAttribute("lang", "ar");
     await expect(frame.getByRole("group", { name: "العنوان" })).toBeVisible();
     await expect(field(page, "email", title)).toHaveAttribute("dir", "ltr");
-    const label = await field(page, "billing.address.first_name", title).evaluate(
-      (el) => (el as HTMLInputElement).labels?.[0]?.textContent ?? "",
+    const label = await field(page, "billing.address.first_name", title).evaluate((el) =>
+      el instanceof HTMLInputElement || el instanceof HTMLSelectElement
+        ? (el.labels?.[0]?.textContent ?? "")
+        : "",
     );
     expect(label).not.toBe("First name");
     expect(label).toMatch(/\p{Script=Arabic}/u);

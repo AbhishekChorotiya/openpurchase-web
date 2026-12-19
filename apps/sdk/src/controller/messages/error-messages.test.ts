@@ -1,5 +1,5 @@
 // Tests for the controller's per-locale error message selection.
-import type { OpErrorCode } from "@openpurchase/core/public";
+import { typedKeys } from "@openpurchase/core/lib";
 import { ERROR_MESSAGES_EN } from "@openpurchase/core/session";
 import { describe, expect, it } from "vitest";
 
@@ -25,7 +25,7 @@ describe("createErrorMessages", () => {
   it("has a non-empty message for every error code in every locale", () => {
     for (const locale of ["en", "ar"]) {
       const messages = createErrorMessages(locale);
-      for (const code of Object.keys(ERROR_MESSAGES_EN) as OpErrorCode[])
+      for (const code of typedKeys(ERROR_MESSAGES_EN))
         expect(messages(code).length).toBeGreaterThan(0);
     }
   });

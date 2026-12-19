@@ -10,9 +10,10 @@ import { createPaymentCollect } from "./payment-collect.js";
 function setup(request?: (type: string) => unknown) {
   const registry = createFrameRegistry();
   registry.expectPayment("el_p");
-  const send = vi.fn(request);
+  const send = vi.fn();
+  if (request) send.mockImplementation(request);
   const emit = vi.fn();
-  registry.linkPayment("el_p", fakePaymentLink({ request: send as never, emit: emit as never }));
+  registry.linkPayment("el_p", fakePaymentLink({ request: send, emit }));
   return { send, emit, collect: createPaymentCollect({ registry, nextId: () => "flow_1" }) };
 }
 

@@ -19,6 +19,7 @@ vi.mock("../../shared/protocol/element-links.js", async (importOriginal) => ({
 import { createControllerFrame } from "./create-controller-frame.js";
 import { createElementFrame } from "./create-element-frame.js";
 import { createOverlayFrame } from "./create-overlay-frame.js";
+import type { PresentationStore } from "../presentation/presentation-store.js";
 
 function queryIframe(): HTMLIFrameElement {
   const iframe = document.querySelector("iframe");
@@ -26,12 +27,13 @@ function queryIframe(): HTMLIFrameElement {
   return iframe;
 }
 
-function presentation() {
+function presentation(): PresentationStore {
   return {
     bootLocale: () => "en",
     snapshot: () => ({}),
+    update: vi.fn(),
     subscribe: vi.fn(() => vi.fn()),
-  } as never;
+  };
 }
 
 function fakeLink() {
@@ -178,11 +180,12 @@ describe("overlay frame", () => {
     const stop = vi.fn();
     shared.connectFrame.mockResolvedValue(new MessageChannel().port1);
     shared.createHostOverlayLink.mockReturnValue(link);
-    const pres = {
+    const pres: PresentationStore = {
       bootLocale: () => "en",
       snapshot: () => ({}),
+      update: vi.fn(),
       subscribe: () => stop,
-    } as never;
+    };
     const pending = createOverlayFrame({
       controllerId: "ctl_1",
       announce: () => Promise.resolve(),

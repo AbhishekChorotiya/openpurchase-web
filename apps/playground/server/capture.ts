@@ -153,11 +153,10 @@ function sortDeep(value: unknown): unknown {
     return value.map(sortDeep).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
   }
   if (typeof value !== "object" || value === null) return value;
-  const object = value as Record<string, unknown>;
   return Object.fromEntries(
-    Object.keys(object)
+    Object.keys(value)
       .sort()
-      .map((key) => [key, sortDeep(object[key])]),
+      .map((key) => [key, sortDeep(Reflect.get(value, key))]),
   );
 }
 

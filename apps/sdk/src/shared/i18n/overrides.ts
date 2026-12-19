@@ -1,6 +1,7 @@
 // Merchant text overrides: validates the untrusted `localeOverrides` input and fills a message's declared placeholders.
 import { en, type MessageKey } from "./catalogs.js";
 import { isLocaleTag } from "./resolve.js";
+import { isRecord } from "./is-record.js";
 
 const MAX_OVERRIDE_TAGS = 8;
 const MAX_OVERRIDE_KEYS = 64;
@@ -60,14 +61,11 @@ function parseLocaleTexts(
 export function parseOverrides(input: unknown, issues: string[]): Overrides {
   const result = new Map<string, Map<string, string>>();
   if (input === undefined) return result;
-  if (typeof input !== "object" || input === null || Array.isArray(input)) {
+  if (!isRecord(input)) {
     issues.push("localeOverrides: not an object");
     return result;
   }
-  for (const [overrideTag, entries] of Object.entries(input as Record<string, unknown>).slice(
-    0,
-    MAX_OVERRIDE_TAGS,
-  )) {
+  for (const [overrideTag, entries] of Object.entries(input).slice(0, MAX_OVERRIDE_TAGS)) {
     if (!isLocaleTag(overrideTag) || typeof entries !== "object" || entries === null) {
       issues.push("localeOverrides: invalid locale entry");
       continue;

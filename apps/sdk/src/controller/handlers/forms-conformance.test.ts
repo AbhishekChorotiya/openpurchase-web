@@ -8,48 +8,61 @@ import { markSensitive, ok } from "@openpurchase/core/lib";
 import type { HttpRequest, HttpResponse } from "@openpurchase/core/ports";
 import { createSessionEngine, type SessionEngine } from "@openpurchase/core/session";
 import { describe, expect, it, vi } from "vitest";
+import * as z from "zod/mini";
 
 const fixtures = new URL("../../../../playground/server/fixtures/", import.meta.url);
 
-interface Context {
-  readonly condition: Readonly<Record<string, unknown>>;
-  readonly priority: number;
-  readonly override_with_keys: readonly string[];
-}
-interface Rule {
-  readonly criteria_value: string;
-  readonly eligible_connectors: readonly string[];
-}
-interface MethodType {
-  readonly payment_method_type: string;
-  readonly criteria_rules: readonly Rule[];
-}
-interface Method {
-  readonly payment_method: string;
-  readonly payment_method_types: readonly MethodType[];
-}
-interface SdkConfigBody {
-  readonly raw_configs: {
-    readonly contexts: readonly Context[];
-    readonly overrides: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
-    readonly default_configs: Readonly<Record<string, unknown>>;
-  };
-  readonly context_used: Readonly<Record<string, unknown>>;
-  readonly payment_methods: readonly Method[];
-}
-interface E1Body {
-  readonly payment_methods_enabled: readonly {
-    readonly payment_method: string;
-    readonly payment_method_type: string;
-    readonly card_networks?: readonly string[] | null;
-  }[];
-  readonly intent_data: Record<string, unknown>;
-}
+// The recorded bodies are read through schemas: `looseObject` keeps every key the engine will read from them.
+const stringRecord = z.record(z.string(), z.unknown());
+const sdkConfigBodySchema = z.looseObject({
+  raw_configs: z.looseObject({
+    contexts: z.array(
+      z.looseObject({
+        condition: stringRecord,
+        priority: z.number(),
+        override_with_keys: z.array(z.string()),
+      }),
+    ),
+    overrides: z.record(z.string(), stringRecord),
+    default_configs: stringRecord,
+  }),
+  context_used: stringRecord,
+  payment_methods: z.array(
+    z.looseObject({
+      payment_method: z.string(),
+      payment_method_types: z.array(
+        z.looseObject({
+          payment_method_type: z.string(),
+          criteria_rules: z.array(
+            z.looseObject({
+              criteria_value: z.string(),
+              eligible_connectors: z.array(z.string()),
+            }),
+          ),
+        }),
+      ),
+    }),
+  ),
+});
+type SdkConfigBody = z.output<typeof sdkConfigBodySchema>;
+const e1BodySchema = z.looseObject({
+  payment_methods_enabled: z.array(
+    z.looseObject({
+      payment_method: z.string(),
+      payment_method_type: z.string(),
+      card_networks: z.optional(z.nullable(z.array(z.string()))),
+    }),
+  ),
+  intent_data: stringRecord,
+});
 
 const readBody = (path: string): unknown =>
-  (JSON.parse(readFileSync(new URL(path, fixtures), "utf8")) as { body: unknown }).body;
-const e2 = readBody("sdk-config-1.json") as SdkConfigBody;
-const e1 = readBody("cards/payment-methods.json") as E1Body;
+  z.parse(
+    z.object({ body: z.unknown() }),
+    JSON.parse(readFileSync(new URL(path, fixtures), "utf8")),
+  ).body;
+const e2 = z.parse(sdkConfigBodySchema, readBody("sdk-config-1.json"));
+const e1 = z.parse(e1BodySchema, readBody("cards/payment-methods.json"));
 
 const json = (status: number, body: unknown): HttpResponse => ({
   status,
@@ -279,7 +292,7 @@ async function start(connectors: readonly string[], options: StartOptions = {}):
     posts: () =>
       requests
         .filter((request) => request.method !== "GET")
-        .map((request) => JSON.parse(String(request.body)) as Record<string, unknown>),
+        .map((request) => z.parse(stringRecord, JSON.parse(String(request.body)))),
   };
 }
 

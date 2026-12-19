@@ -43,6 +43,7 @@ export function AddressElement({
   return (
     <SecureElement<AddressElementHandle, AddressElementChangeEvent>
       type="address"
+      create={(elements) => elements.create("address", props.options)}
       fallbackHeight={fallbackHeight}
       {...props}
     />

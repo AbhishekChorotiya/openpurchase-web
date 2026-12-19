@@ -1,6 +1,7 @@
 // Picks the catalog locale for a requested tag and finds its text direction.
 
 import { SUPPORTED_UI_LOCALES, type SupportedLocale } from "../locales/supported-locales.js";
+import { isRecord } from "./is-record.js";
 
 export type CatalogLocale = SupportedLocale;
 
@@ -26,11 +27,14 @@ export function languageOf(tag: string): string {
 // The engine's own answer, or undefined when it has no text-info support or the tag is invalid.
 function textInfoDirection(tag: string): "ltr" | "rtl" | undefined {
   try {
-    const locale = new Intl.Locale(tag) as Intl.Locale & {
-      getTextInfo?: () => { direction?: string };
-      textInfo?: { direction?: string };
-    };
-    const direction = (locale.getTextInfo?.() ?? locale.textInfo)?.direction;
+    const locale = new Intl.Locale(tag);
+    // Newer engines have `getTextInfo()`, older ones the `textInfo` property.
+    const getTextInfo: unknown = Reflect.get(locale, "getTextInfo");
+    const textInfo: unknown =
+      typeof getTextInfo === "function"
+        ? Reflect.apply(getTextInfo, locale, [])
+        : Reflect.get(locale, "textInfo");
+    const direction = isRecord(textInfo) ? textInfo["direction"] : undefined;
     if (direction === "rtl" || direction === "ltr") return direction;
   } catch {
     // An invalid tag falls through to the static list.

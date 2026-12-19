@@ -1,4 +1,6 @@
 // Tests for the loader's structural gate on appearance, fonts, locale and overrides.
+import { isRecord } from "@openpurchase/core/lib";
+import { IntegrationError } from "@openpurchase/core/public";
 import { describe, expect, it, vi } from "vitest";
 
 import { parsePresentation } from "./parse-presentation.js";
@@ -11,7 +13,8 @@ function failure(options: unknown): { code: string; message: string } {
   try {
     parsePresentation(options, "elements.update()");
   } catch (error) {
-    return error as { code: string; message: string };
+    if (error instanceof IntegrationError) return error;
+    throw error;
   }
   throw new Error("expected parsePresentation to throw");
 }
@@ -107,13 +110,15 @@ describe("parsePresentation", () => {
     });
 
     it.each(["__proto__", "constructor", "prototype"])("rejects the key %s at any depth", (key) => {
-      const polluted = JSON.parse(`{"${key}": {"x": 1}}`) as object;
+      const polluted: unknown = JSON.parse(`{"${key}": {"x": 1}}`);
       expect(failure({ appearance: polluted }).code).toBe("invalid_option");
       expect(failure({ appearance: { tokens: polluted } }).code).toBe("invalid_option");
     });
 
     it("accepts null-prototype objects", () => {
-      const tokens = Object.assign(Object.create(null) as object, { "color.focus.ring": "#00f" });
+      const bare: unknown = Object.create(null);
+      if (!isRecord(bare)) throw new Error("expected an object");
+      const tokens = Object.assign(bare, { "color.focus.ring": "#00f" });
       expect(parsePresentation({ appearance: { tokens } }, "x")).toEqual({
         appearance: { tokens: { "color.focus.ring": "#00f" } },
       });

@@ -7,16 +7,14 @@ import type { ContractIssue } from "@openpurchase/core/api";
 import type { HttpRequest, HttpResponse } from "@openpurchase/core/ports";
 import { createSessionEngine, type SessionEngineConfig } from "@openpurchase/core/session";
 import { describe, expect, it, vi } from "vitest";
+import * as z from "zod/mini";
 
 const fixtures = new URL("../../../playground/server/fixtures/", import.meta.url);
 
-interface Recorded {
-  readonly status: number;
-  readonly body: unknown;
-}
+const recordedSchema = z.object({ status: z.number(), body: z.unknown() });
 
-const readRecorded = (path: string): Recorded =>
-  JSON.parse(readFileSync(new URL(path, fixtures), "utf8")) as Recorded;
+const readRecorded = (path: string) =>
+  z.parse(recordedSchema, JSON.parse(readFileSync(new URL(path, fixtures), "utf8")));
 
 const recordedConfigs = [
   { file: "sdk-config-1.json", contexts: 805 },

@@ -17,7 +17,16 @@ export interface MockPayment {
 const errorBodySchema = z.object({ error: z.object({ code: z.string(), message: z.string() }) });
 const createdSchema = z.object({ payment_id: z.string(), client_secret: z.string() });
 const sdkConfigSchema = z.object({
-  payment_methods: z.array(z.unknown()),
+  payment_methods: z.array(
+    z.looseObject({
+      payment_method: z.string(),
+      payment_method_types: z.array(
+        z.looseObject({
+          criteria_rules: z.array(z.looseObject({ eligible_connectors: z.array(z.string()) })),
+        }),
+      ),
+    }),
+  ),
   raw_configs: z.unknown(),
 });
 const statusSchema = z.object({ status: z.string() });
@@ -65,7 +74,7 @@ export function confirmMockPayment(
 export async function readMockSdkConfig(
   request: APIRequestContext,
   payment: MockPayment,
-): Promise<{ readonly payment_methods: readonly unknown[]; readonly raw_configs: unknown }> {
+): Promise<z.output<typeof sdkConfigSchema>> {
   const response = await request.get(`${BACKEND}/v1/sdk/configs/web/sdk_config.json`, {
     headers: { "api-key": MOCK_PUBLISHABLE_KEY },
     params: { client_secret: payment.clientSecret },

@@ -30,5 +30,11 @@ export interface CardNumberProps {
  * @since 0.1.0
  */
 export function CardNumber(props: CardNumberProps): ReactElement {
-  return <SecureElement<CardNumberElement> type="cardNumber" {...props} />;
+  return (
+    <SecureElement<CardNumberElement>
+      type="cardNumber"
+      create={(elements) => elements.create("cardNumber", props.options)}
+      {...props}
+    />
+  );
 }

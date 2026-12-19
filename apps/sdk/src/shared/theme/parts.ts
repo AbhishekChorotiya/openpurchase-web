@@ -1,6 +1,7 @@
 // Compiles merchant `parts` styles into `[data-part]` rules from fixed enums; merchant text never reaches a selector.
+
 import { isVisibleColor, sanitizeValue } from "./css-value.js";
-import { field, isRecord, isUnsafeKey, safeName } from "./record-guards.js";
+import { field, isOneOf, isRecord, isUnsafeKey, safeName } from "./record-guards.js";
 
 const MAX_SELECTORS = 64;
 // `field` and `brand` are internal and cannot be styled; parts with no component yet match nothing.
@@ -35,6 +36,8 @@ const STATE_NAMES = [
 ] as const;
 const PSEUDO_NAMES = ["placeholder", "selection"] as const;
 // React Aria data attributes first, then the native pseudo-classes the plain card inputs need.
+type StateName = (typeof STATE_NAMES)[number];
+
 const STATE_SELECTORS: Readonly<Record<(typeof STATE_NAMES)[number], readonly string[]>> = {
   hover: ["[data-hovered]", ":hover"],
   "focus-visible": ["[data-focus-visible]", ":focus-visible"],
@@ -124,6 +127,19 @@ export interface CompiledParts {
   readonly issues: readonly string[];
 }
 
+interface Variant {
+  readonly suffix: string;
+  readonly state?: StateName;
+  readonly pseudo?: string;
+}
+
+// The selector keys a part accepts: the part alone, with one state, or with one pseudo-element.
+const VARIANTS: readonly Variant[] = [
+  { suffix: "" },
+  ...STATE_NAMES.map((state) => ({ suffix: `:${state}`, state })),
+  ...PSEUDO_NAMES.map((pseudo) => ({ suffix: `::${pseudo}`, pseudo })),
+];
+
 /** Compiles `parts` to rule text meant for the `op.merchant` layer. */
 export function compileParts(parts: unknown): CompiledParts {
   const issues: string[] = [];
@@ -144,37 +160,36 @@ export function compileParts(parts: unknown): CompiledParts {
 
   let css = "";
   for (const part of PART_NAMES) {
-    for (const variant of [
-      "",
-      ...STATE_NAMES.map((s) => `:${s}`),
-      ...PSEUDO_NAMES.map((p) => `::${p}`),
-    ]) {
-      const body = styles.get(`${part}${variant}`);
+    for (const { suffix, state, pseudo } of VARIANTS) {
+      const body = styles.get(`${part}${suffix}`);
       if (body === undefined) continue;
-      const state = variant === "" || variant.startsWith("::") ? undefined : variant.slice(1);
-      const pseudo = variant.startsWith("::") ? variant.slice(2) : undefined;
       css += `${selectorFor(part, state, pseudo)}{${body}}`;
     }
   }
   return { css, issues };
 }
 
-function parseSelector(key: string): { part: string; state?: string; pseudo?: string } | undefined {
+function parseSelector(
+  key: string,
+): { part: string; state?: StateName; pseudo?: string } | undefined {
   if (isUnsafeKey(key)) return undefined;
   const [left = "", pseudo, extra] = key.split("::");
   const [part = "", state, more] = left.split(":");
-  const isPart = (PART_NAMES as readonly string[]).includes(part);
-  const isState = state === undefined || (STATE_NAMES as readonly string[]).includes(state);
-  const isPseudo = pseudo === undefined || (PSEUDO_NAMES as readonly string[]).includes(pseudo);
+  const isPart = isOneOf(PART_NAMES, part);
+  const isPseudo = pseudo === undefined || isOneOf(PSEUDO_NAMES, pseudo);
   const isShape =
     extra === undefined && more === undefined && !(pseudo !== undefined && state !== undefined);
-  if (!isPart || !isState || !isPseudo || !isShape) return undefined;
+  if (state !== undefined && !isOneOf(STATE_NAMES, state)) return undefined;
+  if (!isPart || !isPseudo || !isShape) return undefined;
   return { part, ...(state !== undefined && { state }), ...(pseudo !== undefined && { pseudo }) };
 }
 
-function selectorFor(part: string, state: string | undefined, pseudo: string | undefined): string {
-  const variants =
-    state === undefined ? [""] : STATE_SELECTORS[state as (typeof STATE_NAMES)[number]];
+function selectorFor(
+  part: string,
+  state: StateName | undefined,
+  pseudo: string | undefined,
+): string {
+  const variants = state === undefined ? [""] : STATE_SELECTORS[state];
   const suffix = pseudo === undefined ? "" : `::${pseudo}`;
   return variants.map((variant) => `[data-part="${part}"]${variant}${suffix}`).join(",");
 }
@@ -182,7 +197,7 @@ function selectorFor(part: string, state: string | undefined, pseudo: string | u
 function compileStyle(style: Record<string, unknown>, selector: string, issues: string[]): string {
   let body = "";
   for (const property of Object.keys(style)) {
-    if (!(PROPERTIES as readonly string[]).includes(property)) {
+    if (!isOneOf(PROPERTIES, property)) {
       issues.push(`parts.${safeName(selector)}.${safeName(property)}: property not allowed`);
     }
   }
@@ -258,9 +273,9 @@ function effectProblem(value: string): string | undefined {
 // An allowlist of literal words: anything not recognised is rejected rather than checked for known tricks.
 function outlineProblem(property: string, value: string): string | undefined {
   const hidden = "the focus ring cannot be hidden";
-  const words = value.toLowerCase().match(/[^\s(]+(?:\([^)]*\))?/g) as string[];
+  const words = value.toLowerCase().match(/[^\s(]+(?:\([^)]*\))?/g) ?? [];
   if (property === "outlineOffset") {
-    const offset = words.length === 1 ? offsetPx(words[0] ?? "") : undefined;
+    const offset = words.length === 1 ? offsetPx(words[0]) : undefined;
     return offset !== undefined && offset >= -4 && offset <= 8
       ? undefined
       : "offset must be -4px to 8px";

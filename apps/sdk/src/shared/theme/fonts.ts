@@ -1,5 +1,6 @@
 // Validates merchant font descriptors and loads them with the FontFace API; never emits @font-face or CSS.
-import { field, hasForbiddenChars, isRecord, safeName } from "./record-guards.js";
+
+import { field, hasForbiddenChars, isOneOf, isRecord, safeName } from "./record-guards.js";
 
 const MAX_FONTS = 8;
 const MAX_SRC_LENGTH = 2048;
@@ -7,7 +8,13 @@ const LOAD_TIMEOUT_MS = 5000;
 const FAMILY = /^[A-Za-z0-9][A-Za-z0-9 _-]{0,63}$/;
 const WEIGHT = /^(normal|bold|[1-9]\d{0,3})$/;
 const STYLES = new Set(["normal", "italic", "oblique"]);
-const DISPLAYS = new Set(["auto", "block", "swap", "fallback", "optional"]);
+const DISPLAYS = [
+  "auto",
+  "block",
+  "swap",
+  "fallback",
+  "optional",
+] as const satisfies readonly FontDisplay[];
 // CSS-wide keywords and generic families cannot name a font face.
 const RESERVED_FAMILIES = new Set([
   "inherit",
@@ -39,7 +46,7 @@ export interface ValidFont {
   readonly src: string;
   readonly weight: string;
   readonly style: string;
-  readonly display: string;
+  readonly display: FontDisplay;
 }
 
 export interface FontValidation {
@@ -87,7 +94,7 @@ function validateFont(entry: unknown, allowedOrigins: readonly string[]): ValidF
     return "invalid weight";
   }
   if (typeof style !== "string" || !STYLES.has(style)) return "invalid style";
-  if (typeof display !== "string" || !DISPLAYS.has(display)) return "invalid display";
+  if (typeof display !== "string" || !isOneOf(DISPLAYS, display)) return "invalid display";
   const href = fontHref(src, allowedOrigins);
   return href === undefined
     ? "src is not an allowed https URL"
@@ -136,7 +143,7 @@ export async function loadFonts(
         const face = new FontFace(font.family, `url("${font.src}")`, {
           weight: font.weight,
           style: font.style,
-          display: font.display as FontDisplay,
+          display: font.display,
         });
         await withTimeout(face.load(), LOAD_TIMEOUT_MS);
         doc.fonts.add(face);

@@ -8,6 +8,7 @@ import type { CreateElementFrame } from "../frames/create-element-frame.js";
 import { createPresentationStore } from "../presentation/presentation-store.js";
 import { createElements } from "./elements.js";
 import { noWallets } from "./no-wallets.fixtures.js";
+import { errorMatching, wrongly } from "../../shared/matchers.fixtures.js";
 
 vi.mock("../frames/create-element-frame.js", async (importOriginal) => ({
   ...(await importOriginal<typeof ElementFrameModule>()),
@@ -40,13 +41,15 @@ function setup() {
   }[] = [];
   const createFrame: CreateElementFrame = ({ boot }) => {
     const channel = new MessageChannel();
+    const sent: { type: string; payload: unknown }[] = [];
+    const heights: number[] = [];
     const frame = {
       boot,
       frameEnd: createPaymentHostLink(channel.port2),
-      sent: [] as { type: string; payload: unknown }[],
+      sent,
       focused: 0,
       removed: false,
-      heights: [] as number[],
+      heights,
     };
     for (const type of [
       "element.configure",
@@ -94,7 +97,7 @@ function setup() {
 // Mounted, and the configure and options messages have arrived.
 async function mounted(options?: object) {
   const context = setup();
-  const element = context.elements.create("payment", options as never);
+  const element = context.elements.create("payment", wrongly(options));
   element.mount("#payment");
   await vi.waitFor(() => {
     expect(context.frames[0]?.sent.map(({ type }) => type)).toEqual([
@@ -105,8 +108,8 @@ async function mounted(options?: object) {
   return { ...context, element };
 }
 
-const conflict = expect.objectContaining({ code: "element_conflict" }) as Error;
-const invalid = expect.objectContaining({ code: "invalid_option" }) as Error;
+const conflict = errorMatching({ code: "element_conflict" });
+const invalid = errorMatching({ code: "invalid_option" });
 
 describe("payment element conflicts", () => {
   it("lives beside the address element and a saved security code, in both orders", () => {
@@ -124,12 +127,12 @@ describe("payment element conflicts", () => {
   it("cannot be combined with the card element or any split field, in both orders", () => {
     for (const type of ["card", "cardNumber", "cardExpiry", "cardCvc", "cardholderName"] as const) {
       const cardFirst = setup();
-      cardFirst.elements.create(type as never);
+      cardFirst.elements.create(wrongly(type));
       expect(() => cardFirst.elements.create("payment")).toThrow(conflict);
 
       const paymentFirst = setup();
       paymentFirst.elements.create("payment");
-      expect(() => paymentFirst.elements.create(type as never)).toThrow(conflict);
+      expect(() => paymentFirst.elements.create(wrongly(type))).toThrow(conflict);
     }
   });
 
@@ -191,7 +194,7 @@ describe("elements.create('payment', options)", () => {
       const { elements } = setup();
       let thrown: unknown;
       try {
-        elements.create("payment", options as never);
+        elements.create("payment", wrongly(options));
       } catch (error) {
         thrown = error;
       }
@@ -268,13 +271,16 @@ describe("payment element frame", () => {
     const changes: unknown[] = [];
     element.on("change", (event) => changes.push(event));
     const frameEnd = frames[0]?.frameEnd;
-    frameEnd?.emit("payment.changed", {
-      complete: true,
-      empty: false,
-      selected: { type: "card" },
-      saveRequested: false,
-      value: SENTINEL,
-    } as never);
+    frameEnd?.emit(
+      "payment.changed",
+      wrongly({
+        complete: true,
+        empty: false,
+        selected: { type: "card" },
+        saveRequested: false,
+        value: SENTINEL,
+      }),
+    );
     // A valid change after it proves the link was alive and the first one was dropped, not late.
     frameEnd?.emit("payment.changed", {
       complete: true,
@@ -350,7 +356,7 @@ describe("payment element frame", () => {
       [],
     ]) {
       expect(() => {
-        element.update(patch as never);
+        element.update(wrongly(patch));
       }).toThrow(invalid);
     }
     // `{}` is a no-op that still sends nothing new to read: the options are unchanged.
@@ -366,6 +372,6 @@ describe("payment element frame", () => {
     expect(() => elements.create("card")).not.toThrow();
     expect(() => {
       element.update({});
-    }).toThrow(expect.objectContaining({ code: "element_destroyed" }) as Error);
+    }).toThrow(errorMatching({ code: "element_destroyed" }));
   });
 });

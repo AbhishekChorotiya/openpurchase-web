@@ -7,7 +7,6 @@ import type {
   AppleWalletCompletion,
   createAppleWalletLink,
 } from "../../shared/protocol/messages/apple-wallet.js";
-import { RpcError } from "../../shared/protocol/rpc-channel.js";
 import type { createWalletPageHostLink } from "../../shared/protocol/host-wallet-links.js";
 import {
   type ApplePayApi,
@@ -32,6 +31,8 @@ const BUTTON_STYLES = { auto: "black", dark: "black", light: "white-outline" } a
 
 interface Sheet {
   readonly id: string;
+  // The session version this Safari supports for the sheet's request.
+  readonly version: number;
   readonly request: AppleSheetRequest;
   readonly failed: string;
   readonly unknown: string;
@@ -57,17 +58,17 @@ export function mountApplePay({
 }): { destroy: () => void } {
   // Safari 17 or later with a device that can pay; anything else shows nothing and never costs the backend an Apple call.
   const api = isSupportedSafari(win.navigator.userAgent) ? readApplePay(win) : undefined;
-  // The session version this Safari supports for the newest sheet; what a click opens.
-  let version: number | undefined;
 
-  const shell = createWalletPageShell<Sheet>({
+  const shell = createWalletPageShell<Sheet, ApplePayApi>({
     wallet: WALLET,
     win,
     wrapper,
     controller,
     host,
     isAllowed: api !== undefined && canMakePayments(api),
-    createButton({ options }) {
+    vendor: () => api,
+    start,
+    createButton({ options, onClick }) {
       const created = win.document.createElement("button");
       created.type = "button";
       created.className = "apple-pay-button";
@@ -79,32 +80,42 @@ export function mountApplePay({
     },
   });
 
+  function start(vendor: ApplePayApi, current: Sheet): void {
+    shell.open();
+    shell.freeze();
+    try {
+      open(vendor, current);
+    } catch {
+      shell.release();
+      controller.emit("wallet.cancel", { wallet: WALLET, reason: "error" });
+      return;
+    }
+    controller.emit("wallet.click", { wallet: WALLET });
+  }
+
   // SECURITY: the authorization is read, sent and forgotten; it is held by no variable of the host.
   const authorize = async (current: Sheet, payment: unknown): Promise<AppleWalletCompletion> => {
     const authorization = readAuthorization(payment);
     if (!authorization.success) return failure(current.failed);
-    try {
-      return await controller.request(
-        "wallet.authorize",
-        { wallet: WALLET, sheetId: current.id, authorization: authorization.data },
-        { timeoutMs: AUTHORIZATION_BACKSTOP_MS },
-      );
-    } catch (error) {
-      // A closed link ends the flow's reply, but a payment may already have been sent: the customer must not pay again unchecked.
-      return failure(
-        error instanceof RpcError && error.code === "rpc_closed" ? current.unknown : current.failed,
-      );
-    }
+    return shell.authorize(
+      () =>
+        controller.request(
+          "wallet.authorize",
+          { wallet: WALLET, sheetId: current.id, authorization: authorization.data },
+          { timeoutMs: AUTHORIZATION_BACKSTOP_MS },
+        ),
+      (isPaymentUnknown) => failure(isPaymentUnknown ? current.unknown : current.failed),
+    );
   };
 
   // Throws when Safari refuses the request or the start; the caller releases.
-  const open = (vendor: ApplePayApi, current: Sheet, sessionVersion: number): void => {
+  const open = (vendor: ApplePayApi, current: Sheet): void => {
     let isEnded = false;
     const finish = (): void => {
       isEnded = true;
       shell.release();
     };
-    const session = new vendor(sessionVersion, current.request);
+    const session = new vendor(current.version, current.request);
     const close = (): void => {
       try {
         session.abort();
@@ -173,31 +184,11 @@ export function mountApplePay({
     session.begin();
   };
 
-  // SECURITY: runs in the click's own handler, so `begin()` is called before anything else: no await, no timer, no link round
-  // trip. The request is cached beforehand from `wallet.sheet`. A click with no cached request opens nothing.
-  function onClick(): void {
-    if (shell.isBusy) return;
-    const current = shell.sheet;
-    if (api === undefined || current === undefined || version === undefined) {
-      controller.emit("wallet.failed", { wallet: WALLET, reason: "not_ready" });
-      return;
-    }
-    shell.open();
-    shell.freeze();
-    try {
-      open(api, current, version);
-    } catch {
-      shell.release();
-      controller.emit("wallet.cancel", { wallet: WALLET, reason: "error" });
-      return;
-    }
-    controller.emit("wallet.click", { wallet: WALLET });
-  }
-
   controller.on("wallet.sheet", ({ id, request, failed, unknown }) => {
     if (api === undefined) return;
-    shell.sheet = { id, request, failed, unknown };
-    version = pickVersion(api);
+    const version = pickVersion(api);
+    // Without a version this Safari cannot run the request: a click finds no sheet.
+    shell.sheet = version === undefined ? undefined : { id, version, request, failed, unknown };
     // Only the cached request changed.
     if (shell.isDecided && shell.isReady === (version !== undefined)) return;
     shell.isReady = version !== undefined;

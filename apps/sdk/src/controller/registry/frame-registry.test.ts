@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ElementSiblingLink } from "../../shared/protocol/element-links.js";
 import type { WalletSiblingLink } from "../../shared/protocol/controller-wallet-links.js";
 import { createFrameRegistry } from "./frame-registry.js";
+import { fakeFormLink } from "../fake-form-link.fixtures.js";
 
 const fakeLink = (): { link: ElementSiblingLink; close: ReturnType<typeof vi.fn> } => {
   const close = vi.fn();
@@ -56,8 +57,6 @@ describe("createFrameRegistry", () => {
   });
 
   describe("address frames", () => {
-    const fakeFormLink = () => ({ close: vi.fn() }) as never;
-
     it("lists address frames apart from card frames", () => {
       const registry = createFrameRegistry();
       registry.expect("el_a", { type: "card", isSavedCvc: false });
@@ -94,14 +93,16 @@ describe("createFrameRegistry", () => {
 
     it("closes the old link on a new nonce and the link when forgotten", () => {
       const registry = createFrameRegistry();
-      const first = fakeFormLink() as { close: ReturnType<typeof vi.fn> };
-      const second = fakeFormLink() as { close: ReturnType<typeof vi.fn> };
+      const closeFirst = vi.fn();
+      const closeSecond = vi.fn();
+      const first = fakeFormLink({ close: closeFirst });
+      const second = fakeFormLink({ close: closeSecond });
       registry.expectForm("el_f");
-      registry.linkForm("el_f", first as never);
-      registry.linkForm("el_f", second as never);
-      expect(first.close).toHaveBeenCalledOnce();
+      registry.linkForm("el_f", first);
+      registry.linkForm("el_f", second);
+      expect(closeFirst).toHaveBeenCalledOnce();
       expect(registry.forget("el_f")).toBeUndefined();
-      expect(second.close).toHaveBeenCalledOnce();
+      expect(closeSecond).toHaveBeenCalledOnce();
       expect(registry.linkedForms()).toEqual([]);
       expect(registry.isExpected("el_f")).toBe(false);
     });

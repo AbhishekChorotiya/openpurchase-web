@@ -10,8 +10,8 @@ import { createFormCollect } from "./form-collect.js";
 function setup(request: (type: string) => unknown) {
   const registry = createFrameRegistry();
   registry.expectForm("el_a");
-  const send = vi.fn(request);
-  const link = fakeFormLink({ request: send as never });
+  const send = vi.fn().mockImplementation(request);
+  const link = fakeFormLink({ request: send });
   registry.linkForm("el_a", link);
   return { registry, send, collect: createFormCollect({ registry, nextId: () => "flow_1" }) };
 }

@@ -6,6 +6,7 @@ import { serializedLength } from "../protocol/message-size.js";
 import { FORM_SCHEMA_MAX_BYTES } from "../protocol/messages/form-field.js";
 import { createControllerLink, createHostLink } from "./links.js";
 import { hostToController } from "./messages.js";
+import { parseStringRecord } from "../matchers.fixtures.js";
 
 const schemaRequest = hostToController.requests["form.schema"];
 const validateRequest = hostToController.requests["form.validate"];
@@ -149,7 +150,7 @@ describe("host link round trips", () => {
       seen = values;
       return { email: { code: "field_required", message: "This field is required." } };
     });
-    const values = JSON.parse('{"__proto__":"x","email":""}') as Record<string, string>;
+    const values = parseStringRecord('{"__proto__":"x","email":""}');
     const errors = await host.request("form.validate", { paymentMethodType: "card", values });
     expect(errors["email"]?.code).toBe("field_required");
     expect(Object.keys(seen)).toEqual(["email"]);

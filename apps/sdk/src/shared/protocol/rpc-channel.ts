@@ -1,5 +1,5 @@
 // Wraps a MessagePort into a typed, schema-validated request/response + event channel.
-import type { NoSensitive } from "@openpurchase/core/lib";
+import { isOneOf, type NoSensitive } from "@openpurchase/core/lib";
 import {
   IntegrationError,
   type IntegrationErrorCode,
@@ -77,8 +77,12 @@ export function createRpcChannel<
   AllowsSensitive extends boolean = false,
 >(port: MessagePort, options: RpcChannelOptions<In, Out>): RpcChannel<In, Out, AllowsSensitive> {
   const { name, incoming, outgoing, maxBytesByType = {}, onReject } = options;
-  const handlers = new Map<string, (payload: unknown) => unknown>();
-  const listeners = new Map<string, Set<(payload: unknown) => void>>();
+  // Each closure owns its typed handler: it parses the payload with the type's schema before calling it.
+  const handlers = new Map<
+    string,
+    (envelope: Envelope, spec: RequestMap[string]) => Promise<void>
+  >();
+  const listeners = new Map<string, Set<(payload: never) => void>>();
   const pending = new Map<
     number,
     // `resolve` takes the raw reply payload: the request that owns the entry parses it with its own typed schema.
@@ -130,8 +134,8 @@ export function createRpcChannel<
   };
 
   const handleRequest = async (envelope: Envelope, spec: RequestMap[string]): Promise<void> => {
-    const handler = handlers.get(envelope.type);
-    if (!handler) {
+    const run = handlers.get(envelope.type);
+    if (!run) {
       post(
         replyError(envelope, {
           error: { code: "unsupported", message: `No handler for ${envelope.type}` },
@@ -139,24 +143,7 @@ export function createRpcChannel<
       );
       return;
     }
-    const parsed = spec.request.safeParse(envelope.payload);
-    if (!parsed.success) {
-      report(envelope.type, "schema");
-      post(
-        replyError(envelope, {
-          error: { code: "invalid_request", message: `Invalid ${envelope.type}` },
-        }),
-      );
-      return;
-    }
-    let result: unknown;
-    try {
-      result = await handler(parsed.data);
-    } catch (error) {
-      post(replyError(envelope, toErrorPayload(error)));
-      return;
-    }
-    post(reply(envelope, result));
+    await run(envelope, spec);
   };
 
   const handleEvent = (envelope: Envelope, schema: z.ZodMiniType): void => {
@@ -165,7 +152,9 @@ export function createRpcChannel<
       report(envelope.type, "schema");
       return;
     }
-    for (const listener of listeners.get(envelope.type) ?? []) listener(parsed.data);
+    for (const listener of listeners.get(envelope.type) ?? []) {
+      Reflect.apply(listener, undefined, [parsed.data]);
+    }
   };
 
   // An oversized request with an id gets an error reply, so the caller fails now, not on its timer.
@@ -195,7 +184,7 @@ export function createRpcChannel<
       report("", "envelope");
       return;
     }
-    const message = envelope.data as Envelope;
+    const message = envelope.data;
     if (message.replyTo !== undefined) {
       handleReply(message, message.replyTo);
       return;
@@ -278,20 +267,49 @@ export function createRpcChannel<
     });
   };
 
+  // A listener is typed by its event's schema, which a generic `type` cannot hand to the compiler as a value. The
+  // schema parse in `handleEvent` is what makes the call below safe: `Reflect.apply` passes the parsed payload through.
+  function on<T extends keyof In["events"] & string>(
+    type: T,
+    listener: (payload: Output<In["events"][T]>) => void,
+  ): () => void {
+    const set = listeners.get(type) ?? new Set();
+    set.add(listener);
+    listeners.set(type, set);
+    return () => set.delete(listener);
+  }
+
   return {
     request,
     emit(type, payload) {
       post({ protocol: PROTOCOL_VERSION, type, id: nextId++, payload });
     },
     handle(type, handler) {
-      handlers.set(type, handler as (payload: unknown) => unknown);
+      handlers.set(type, async (envelope, spec) => {
+        const parsed = z.safeParse<In["requests"][typeof type]["request"]>(
+          spec.request,
+          envelope.payload,
+        );
+        if (!parsed.success) {
+          report(envelope.type, "schema");
+          post(
+            replyError(envelope, {
+              error: { code: "invalid_request", message: `Invalid ${envelope.type}` },
+            }),
+          );
+          return;
+        }
+        let result: unknown;
+        try {
+          result = await handler(parsed.data);
+        } catch (error) {
+          post(replyError(envelope, toErrorPayload(error)));
+          return;
+        }
+        post(reply(envelope, result));
+      });
     },
-    on(type, listener) {
-      const set = listeners.get(type) ?? new Set();
-      set.add(listener as (payload: unknown) => void);
-      listeners.set(type, set);
-      return () => set.delete(listener as (payload: unknown) => void);
-    },
+    on,
     close() {
       if (isClosed) return;
       isClosed = true;
@@ -348,9 +366,34 @@ function toErrorPayload(thrown: unknown): ErrorPayload {
   return { error: { code: "internal_error", message: "Internal error" } };
 }
 
+// Every code; `rpc-channel.test.ts` fails when an `IntegrationErrorCode` is missing from this list.
+const INTEGRATION_ERROR_CODES = [
+  "invalid_publishable_key",
+  "insecure_context",
+  "invalid_option",
+  "invalid_credential",
+  "credential_key_mismatch",
+  "mount_target_not_found",
+  "element_conflict",
+  "element_destroyed",
+  "session_destroyed",
+  "flow_in_progress",
+  "return_url_required",
+  "return_url_invalid",
+  "unknown_payment_method",
+  "required_field_missing",
+  "server_field_missing",
+  "wallet_activation_lost",
+  "profile_id_required",
+  "browser_unsupported",
+] as const satisfies readonly IntegrationErrorCode[];
+
+const isIntegrationErrorCode = (code: string): code is IntegrationErrorCode =>
+  isOneOf(INTEGRATION_ERROR_CODES, code);
+
 function toError({ error }: ErrorPayload): unknown {
-  if (error.name === "IntegrationError") {
-    return new IntegrationError(error.code as IntegrationErrorCode, error.message);
+  if (error.name === "IntegrationError" && isIntegrationErrorCode(error.code)) {
+    return new IntegrationError(error.code, error.message);
   }
   if (error.name === "OpError" && isOpError(error.opError)) return error.opError;
   return new RpcError(error.code, error.message);

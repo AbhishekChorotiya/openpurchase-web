@@ -30,5 +30,11 @@ export interface CardProps {
  * @since 0.1.0
  */
 export function Card(props: CardProps): ReactElement {
-  return <SecureElement<CardElement> type="card" {...props} />;
+  return (
+    <SecureElement<CardElement>
+      type="card"
+      create={(elements) => elements.create("card", props.options)}
+      {...props}
+    />
+  );
 }

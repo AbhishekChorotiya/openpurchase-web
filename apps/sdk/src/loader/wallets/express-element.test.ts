@@ -1,7 +1,7 @@
 // Tests for the express checkout element: it announces itself, creates the express frame through the shared frame creator, sends options
 // and reads the height over link H, and relays `ready`. Nothing here ever holds a port to the wallet page or the controller.
 // @vitest-environment jsdom
-import type { ConfirmResult } from "@openpurchase/core/public";
+import type { ConfirmResult, ExpressCheckoutApproveEvent } from "@openpurchase/core/public";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createHostLink, createControllerLink } from "../../shared/host-link/links.js";
@@ -9,6 +9,7 @@ import { createWalletPageHostLink } from "../../shared/protocol/host-wallet-link
 import type { CreateElementFrame, ElementFrame } from "../frames/create-element-frame.js";
 import { createPresentationStore } from "../presentation/presentation-store.js";
 import { createExpressElement } from "./express-element.js";
+import { errorMatching, wrongly } from "../../shared/matchers.fixtures.js";
 
 const cleanups: (() => void)[] = [];
 afterEach(() => {
@@ -251,15 +252,15 @@ describe("createExpressElement", () => {
       { frameId: expects[0]?.frameId, collect: {} },
     ]);
     expect(() => {
-      element.update({ confirmation: "auto" } as never);
-    }).toThrow(expect.objectContaining({ code: "invalid_option" }) as Error);
+      element.update(wrongly({ confirmation: "auto" }));
+    }).toThrow(errorMatching({ code: "invalid_option" }));
   });
 
   it("emits click, cancel and approve for its own frame only, and confirm() resumes exactly its hold", async () => {
     const { element, target, expects, controllerEnd, frames, resumeHold } = setup();
     const click = vi.fn();
     const cancel = vi.fn();
-    const approve = vi.fn();
+    const approve = vi.fn<(event: ExpressCheckoutApproveEvent) => void>();
     element.on("click", click);
     element.on("cancel", cancel);
     element.on("approve", approve);
@@ -282,7 +283,8 @@ describe("createExpressElement", () => {
     });
     expect(click).toHaveBeenCalledExactlyOnceWith({ wallet: "google_pay" });
     expect(cancel).toHaveBeenCalledExactlyOnceWith({ wallet: "google_pay", reason: "expired" });
-    const event = approve.mock.calls[0]?.[0] as { confirm(): Promise<unknown> };
+    const event = approve.mock.calls[0]?.[0];
+    if (event === undefined) throw new Error("approve was not called");
     // The event carries the wallet, the booleans and confirm(): no hold id and no value.
     expect(Object.keys(event).sort()).toEqual(["confirm", "requested", "wallet"]);
     const done: ConfirmResult = {
@@ -370,7 +372,7 @@ describe("createExpressElement", () => {
 
   it("throws for a missing target, an invalid update, an unknown event and use after destroy", () => {
     const { element, target, destroyed } = setup();
-    const code = (value: string) => expect.objectContaining({ code: value }) as Error;
+    const code = (value: string) => errorMatching({ code: value });
     expect(() => {
       element.mount("#missing");
     }).toThrow(code("mount_target_not_found"));
@@ -378,15 +380,15 @@ describe("createExpressElement", () => {
       element.update({ buttons: { height: 99 } });
     }).toThrow(code("invalid_option"));
     expect(() => {
-      element.update({ nope: 1 } as never);
+      element.update(wrongly({ nope: 1 }));
     }).toThrow(code("invalid_option"));
     expect(() => {
-      element.update(null as never);
+      element.update(wrongly(null));
     }).toThrow(code("invalid_option"));
     expect(() => {
-      element.update([] as never);
+      element.update(wrongly([]));
     }).toThrow(code("invalid_option"));
-    expect(() => element.on("change" as never, () => undefined)).toThrow(code("invalid_option"));
+    expect(() => element.on(wrongly("change"), () => undefined)).toThrow(code("invalid_option"));
     element.destroy();
     expect(destroyed).toHaveBeenCalledOnce();
     expect(() => {

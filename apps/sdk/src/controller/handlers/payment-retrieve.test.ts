@@ -2,6 +2,8 @@
 import { IntegrationError } from "@openpurchase/core/public";
 import { describe, expect, it, vi } from "vitest";
 
+import { thrownBy } from "../../shared/matchers.fixtures.js";
+import { fakeLogger, fakePorts } from "../fakes.fixtures.js";
 import { createCredentialClaim } from "./credential-claim.js";
 import { createPaymentRetrieveHandler } from "./payment-retrieve.js";
 
@@ -25,10 +27,10 @@ function setup(options: { isAllowed?: boolean; claim?: () => void } = {}) {
     isAllowedApiOrigin: () => options.isAllowed ?? true,
     base: {
       client: { version: "1", source: "hyperswitch-web", platform: "web" },
-      ports: {},
+      ports: fakePorts(),
       nextId: () => "id",
-      logger: {},
-    } as never,
+      logger: fakeLogger(),
+    },
     retrieve,
   });
   return { handler, retrieve };
@@ -51,9 +53,7 @@ describe("createPaymentRetrieveHandler", () => {
   it("is one-shot: a second retrieve on the frame throws before any request", async () => {
     const { handler, retrieve } = setup();
     await handler(request);
-    expect(() => handler(request)).toThrow(
-      expect.objectContaining({ code: "invalid_option" }) as Error,
-    );
+    expect(thrownBy(() => handler(request))).toMatchObject({ code: "invalid_option" });
     expect(retrieve).toHaveBeenCalledOnce();
   });
 
@@ -69,9 +69,11 @@ describe("createPaymentRetrieveHandler", () => {
 
   it("refuses an api origin outside the build's allowlist without sending the credential", () => {
     const { handler, retrieve } = setup({ isAllowed: false });
-    expect(() => handler({ ...request, apiBaseUrl: "https://evil.example" })).toThrow(
-      expect.objectContaining({ code: "invalid_option" }) as Error,
-    );
+    expect(
+      thrownBy(() => handler({ ...request, apiBaseUrl: "https://evil.example" })),
+    ).toMatchObject({
+      code: "invalid_option",
+    });
     expect(retrieve).not.toHaveBeenCalled();
   });
 

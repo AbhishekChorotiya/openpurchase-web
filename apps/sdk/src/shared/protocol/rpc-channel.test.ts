@@ -1,11 +1,16 @@
 // Tests for the typed request/response/event channel over a MessagePort.
-import { IntegrationError } from "@openpurchase/core/public";
+import { typedKeys } from "@openpurchase/core/lib";
+import { IntegrationError, type IntegrationErrorCode } from "@openpurchase/core/public";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as z from "zod/mini";
 
 import { PROTOCOL_VERSION } from "./envelope.js";
 import type { RpcMessages } from "./messages/rpc-specs.js";
 import { createRpcChannel, type RejectedMessage, RpcError } from "./rpc-channel.js";
+import { errorMatching, wrongly } from "../matchers.fixtures.js";
+
+// What a raw peer reads from a request it receives.
+const sentSchema = z.object({ id: z.number(), type: z.string() });
 
 const callerSends = {
   requests: {
@@ -96,9 +101,44 @@ describe("createRpcChannel", () => {
     });
     const rejection = await caller.request("math.add", { a: 1, b: 2 }).catch((e: unknown) => e);
     expect(rejection).toBeInstanceOf(IntegrationError);
-    expect((rejection as IntegrationError).code).toBe("invalid_option");
-    expect((rejection as IntegrationError).message).toBe("bad call");
+    expect(rejection).toMatchObject({ code: "invalid_option" });
+    expect(rejection).toMatchObject({ message: "bad call" });
   });
+
+  // Exhaustive by type: a code added to `IntegrationErrorCode` fails to compile until it is listed here.
+  const integrationErrorCodes: Readonly<Record<IntegrationErrorCode, true>> = {
+    invalid_publishable_key: true,
+    insecure_context: true,
+    invalid_option: true,
+    invalid_credential: true,
+    credential_key_mismatch: true,
+    mount_target_not_found: true,
+    element_conflict: true,
+    element_destroyed: true,
+    session_destroyed: true,
+    flow_in_progress: true,
+    return_url_required: true,
+    return_url_invalid: true,
+    unknown_payment_method: true,
+    required_field_missing: true,
+    server_field_missing: true,
+    wallet_activation_lost: true,
+    profile_id_required: true,
+    browser_unsupported: true,
+  };
+
+  it.each(typedKeys(integrationErrorCodes))(
+    "rebuilds an IntegrationError with the code %s",
+    async (code) => {
+      const { caller, responder } = createPair();
+      responder.handle("math.add", () => {
+        throw new IntegrationError(code, "bad call");
+      });
+      const rejection = await caller.request("math.add", { a: 1, b: 2 }).catch((e: unknown) => e);
+      expect(rejection).toBeInstanceOf(IntegrationError);
+      expect(rejection).toMatchObject({ code });
+    },
+  );
 
   it("passes a OpError through as plain data", async () => {
     const { caller, responder } = createPair();
@@ -108,8 +148,9 @@ describe("createRpcChannel", () => {
       message: "Declined",
       isRetryable: true,
     };
+    const thrown: unknown = opError;
     responder.handle("math.add", () => {
-      throw opError as unknown;
+      throw thrown;
     });
     const rejection = await caller.request("math.add", { a: 1, b: 2 }).catch((e: unknown) => e);
     expect(rejection).not.toBeInstanceOf(Error);
@@ -123,18 +164,18 @@ describe("createRpcChannel", () => {
     });
     const rejection = await caller.request("math.add", { a: 1, b: 2 }).catch((e: unknown) => e);
     expect(rejection).toBeInstanceOf(RpcError);
-    expect((rejection as RpcError).code).toBe("internal_error");
-    expect((rejection as RpcError).message).toBe("Internal error");
+    expect(rejection).toMatchObject({ code: "internal_error" });
+    expect(rejection).toMatchObject({ message: "Internal error" });
   });
 
   it("rejects a schema-invalid request and reports it on the responder", async () => {
     const { caller, responder, responderRejections } = createPair();
     responder.handle("math.add", ({ a, b }) => ({ sum: a + b }));
     const rejection = await caller
-      .request("math.add", { a: "nope" } as never)
+      .request("math.add", wrongly({ a: "nope" }))
       .catch((e: unknown) => e);
     expect(rejection).toBeInstanceOf(RpcError);
-    expect((rejection as RpcError).code).toBe("invalid_request");
+    expect(rejection).toMatchObject({ code: "invalid_request" });
     expect(responderRejections).toContainEqual({
       channel: "responder",
       type: "math.add",
@@ -145,7 +186,7 @@ describe("createRpcChannel", () => {
   it("answers a request without a handler with `unsupported`", async () => {
     const { caller } = createPair();
     const rejection = await caller.request("math.add", { a: 1, b: 2 }).catch((e: unknown) => e);
-    expect((rejection as RpcError).code).toBe("unsupported");
+    expect(rejection).toMatchObject({ code: "unsupported" });
   });
 
   it("drops bad envelopes, unknown types and unexpected replies", async () => {
@@ -229,7 +270,7 @@ describe("createRpcChannel", () => {
   it("rejects a schema-invalid response", async () => {
     const { channel, peer, rejections } = createRawPair();
     peer.onmessage = (event: MessageEvent) => {
-      const { id, type } = event.data as { id: number; type: string };
+      const { id, type } = z.parse(sentSchema, event.data);
       peer.postMessage({
         protocol: PROTOCOL_VERSION,
         type,
@@ -240,7 +281,7 @@ describe("createRpcChannel", () => {
     };
     const rejection = await channel.request("math.add", { a: 1, b: 2 }).catch((e: unknown) => e);
     expect(rejection).toBeInstanceOf(RpcError);
-    expect((rejection as RpcError).code).toBe("rpc_invalid_response");
+    expect(rejection).toMatchObject({ code: "rpc_invalid_response" });
     expect(rejections).toContainEqual({ channel: "raw-peer", type: "math.add", reason: "schema" });
   });
 
@@ -250,7 +291,7 @@ describe("createRpcChannel", () => {
       .request("math.add", { a: 1, b: 2 }, { timeoutMs: 30 })
       .catch((e: unknown) => e);
     expect(rejection).toBeInstanceOf(RpcError);
-    expect((rejection as RpcError).code).toBe("rpc_timeout");
+    expect(rejection).toMatchObject({ code: "rpc_timeout" });
   });
 
   it("rejects with the abort reason, like fetch", async () => {
@@ -301,7 +342,7 @@ describe("createRpcChannel", () => {
     responder.handle("math.add", handler);
     const started = Date.now();
     await expect(caller.request("math.add", { a: 1, b: 2 }, { timeoutMs: 60_000 })).rejects.toThrow(
-      expect.objectContaining({ code: "too_large" }) as Error,
+      errorMatching({ code: "too_large" }),
     );
     expect(Date.now() - started).toBeLessThan(1000);
     expect(handler).not.toHaveBeenCalled();
@@ -354,7 +395,7 @@ describe("createRpcChannel", () => {
     const { channel, peer, rejections } = createRawPair();
     const sent: { id: number; type: string }[] = [];
     peer.onmessage = (event: MessageEvent) => {
-      sent.push(event.data as { id: number; type: string });
+      sent.push(z.parse(sentSchema, event.data));
     };
     const controller = new AbortController();
     const timedOut = channel
@@ -384,7 +425,7 @@ describe("createRpcChannel", () => {
   it("rejects a malformed error reply with rpc_invalid_response", async () => {
     const { channel, peer, rejections } = createRawPair();
     peer.onmessage = (event: MessageEvent) => {
-      const { id, type } = event.data as { id: number; type: string };
+      const { id, type } = z.parse(sentSchema, event.data);
       peer.postMessage({
         protocol: PROTOCOL_VERSION,
         type,
