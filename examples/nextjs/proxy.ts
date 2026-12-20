@@ -10,6 +10,8 @@ export function proxy(request: NextRequest): NextResponse {
   const csp = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}`,
+    // The wallet buttons (express element, the payment element's strip) are SDK frames too: the wallet page nests inside
+    // them, so the page's CSP needs no wallet or vendor host.
     `frame-src ${LOCAL_SDK_ORIGIN}`,
     `connect-src 'self' ${LOCAL_SDK_ORIGIN}${isDev ? " ws:" : ""}`,
     "img-src 'self' data:",

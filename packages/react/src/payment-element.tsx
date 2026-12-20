@@ -1,13 +1,17 @@
 "use client";
 
 import type {
+  ExpressCheckoutApproveEvent,
+  ExpressCheckoutCancelEvent,
+  ExpressCheckoutClickEvent,
+  ExpressCheckoutReadyEvent,
   PaymentElement as PaymentElementHandle,
   PaymentElementChangeEvent,
   PaymentElementOptions,
 } from "@openpurchase/js";
 import type { CSSProperties, ReactElement, Ref } from "react";
 
-import { SecureElement } from "./secure-element.js";
+import { SecureElement, bindFieldEvents } from "./secure-element.js";
 
 /**
  * Props of {@link PaymentElement}.
@@ -20,6 +24,14 @@ export interface PaymentElementProps {
   readonly onReady?: (() => void) | undefined;
   /** Fires when the customer edits or chooses; never values, brand or last four digits. */
   readonly onChange?: ((event: PaymentElementChangeEvent) => void) | undefined;
+  /** Fires once the wallets that can pay are known; never when the element shows no wallet strip. */
+  readonly onWalletsReady?: ((event: ExpressCheckoutReadyEvent) => void) | undefined;
+  /** The customer clicked a wallet button. A notification: it cannot change or block the sheet. */
+  readonly onWalletClick?: ((event: ExpressCheckoutClickEvent) => void) | undefined;
+  /** A wallet sheet closed without a payment, or a manual approval expired (`reason: "expired"`). */
+  readonly onWalletCancel?: ((event: ExpressCheckoutCancelEvent) => void) | undefined;
+  /** With `walletConfirmation: "manual"` only: the customer approved; call `event.confirm()` in time. */
+  readonly onWalletApprove?: ((event: ExpressCheckoutApproveEvent) => void) | undefined;
   /** Receives the element handle once mounted. */
   readonly ref?: Ref<PaymentElementHandle> | undefined;
   readonly className?: string | undefined;
@@ -31,6 +43,27 @@ export interface PaymentElementProps {
 /** Height reserved until the element is ready, unless `fallbackHeight` says otherwise. */
 const DEFAULT_FALLBACK_HEIGHT = 240;
 
+function bindPaymentEvents(
+  element: PaymentElementHandle,
+  current: () => PaymentElementProps,
+): readonly (() => void)[] {
+  return [
+    ...bindFieldEvents(element, current),
+    element.on("walletsready", (event) => {
+      current().onWalletsReady?.(event);
+    }),
+    element.on("click", (event) => {
+      current().onWalletClick?.(event);
+    }),
+    element.on("cancel", (event) => {
+      current().onWalletCancel?.(event);
+    }),
+    element.on("approve", (event) => {
+      current().onWalletApprove?.(event);
+    }),
+  ];
+}
+
 /**
  * The payment's methods, saved cards and fields in the SDK's own frame; what the customer enters never
  * reaches your page. Inside a `PaymentSessionProvider`, not next to a `Card`.
@@ -41,8 +74,10 @@ export function PaymentElement({
   ...props
 }: PaymentElementProps): ReactElement {
   return (
-    <SecureElement<PaymentElementHandle, PaymentElementChangeEvent>
+    <SecureElement<PaymentElementHandle, PaymentElementProps>
       type="payment"
+      events={props}
+      bind={bindPaymentEvents}
       create={(elements) => elements.create("payment", props.options)}
       recreateKey={`${props.options?.layout ?? "tabs"}|${props.options?.walletConfirmation ?? "auto"}`}
       fallbackHeight={fallbackHeight}

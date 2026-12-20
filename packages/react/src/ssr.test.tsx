@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AddressElement } from "./address-element.js";
 import { Card } from "./card.js";
 import { CardCvc } from "./card-cvc.js";
+import { ExpressCheckoutElement } from "./express-checkout-element.js";
 import { OpProvider } from "./op-provider.js";
 import { PaymentSessionProvider } from "./payment-session-provider.js";
 import { usePaymentMethods } from "./use-payment-methods.js";
@@ -20,6 +21,7 @@ function renderTree(): string {
         <Card fallbackHeight={44} />
         <CardCvc options={{ brand: "visa" }} fallbackHeight={40} />
         <AddressElement options={{ mode: "billing" }} />
+        <ExpressCheckoutElement />
         <Methods />
       </PaymentSessionProvider>
     </OpProvider>,
@@ -57,6 +59,7 @@ describe("server rendering", () => {
     expect(html).toContain('data-op-element="cardCvc"');
     expect(html).toContain('data-op-element="address"');
     expect(html).toContain("min-height:220px");
+    expect(html).toContain('<div data-op-element="expressCheckout"></div>');
     expect(html).toContain('data-count="0"');
     expect(html).not.toContain("<iframe");
     expect(html).not.toContain("secret_a");

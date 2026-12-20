@@ -1,10 +1,15 @@
 // The Next.js example in production mode (the real CSP, no 'unsafe-eval') against the mock backend.
+import { type Page } from "@playwright/test";
+
 import { expect, test } from "../support/csp-guard.js";
 
 import { fillAddress } from "../support/billing.js";
 import { fillCombinedCard } from "../support/card.js";
 import {
   chooseLayout,
+  EXAMPLE_EXPRESS_IFRAME,
+  routeExampleWallets,
+  walletsShown,
   countRequests,
   elementState,
   exampleAddress,
@@ -13,8 +18,15 @@ import {
   LAYOUT_WALK,
   watchHostConsoleErrors,
 } from "../support/example-elements.js";
-import { choose } from "../support/payment-element.js";
 import {
+  authorizeSheet,
+  cancelSheet,
+  clickGoogleButton,
+  fakeCalls,
+} from "../support/fake-google-pay.js";
+import { at, choose } from "../support/payment-element.js";
+import {
+  confirmBodies,
   countListRequests,
   countSdkConfigRequests,
   watchHostSight,
@@ -23,6 +35,12 @@ import {
 
 const APP = "http://localhost:3000";
 const SDK_ORIGIN = "http://localhost:9050";
+
+const pay = (page: Page) => page.getByRole("button", { name: "Pay", exact: true });
+
+test.beforeEach(async ({ page }) => {
+  await routeExampleWallets(page);
+});
 
 test("the page response carries a nonce CSP, resource hints in the head and is not cached", async ({
   request,
@@ -58,6 +76,7 @@ test("checkout hydrates cleanly, loads the SDK and lists methods once, and pays 
   const problems = await watchProblems(page);
   const hostErrors = watchHostConsoleErrors(page, APP);
   await page.goto(`${APP}/`);
+  await walletsShown(page);
   await fillExampleAddress(page);
   await fillCombinedCard(examplePayment(page));
   await expect(elementState(page)).toHaveText("address: complete, payment: complete (card)");
@@ -81,6 +100,7 @@ test("a layout switch replaces the payment frame only and pays in the list layou
 }) => {
   const hostErrors = watchHostConsoleErrors(page, APP);
   await page.goto(`${APP}/`);
+  await walletsShown(page);
   const payment = page.locator('[data-op-element="payment"] iframe[src*="/payment.html"]');
   const address = page.locator('[data-op-element="address"] iframe');
   await expect(examplePayment(page).getByRole("tab", { name: "Card" })).toBeVisible();
@@ -173,4 +193,39 @@ test("values typed in the elements never reach the merchant page", async ({ page
       secret,
     ).toEqual([]);
   }
+});
+
+test("the express element shows Google Pay and the payment element's strip is there", async ({
+  page,
+}) => {
+  const hostErrors = watchHostConsoleErrors(page, APP);
+  await page.goto(`${APP}/`);
+  await walletsShown(page);
+  expect(hostErrors).toEqual([]);
+});
+
+test("a wallet click keeps Pay off until the sheet is cancelled", async ({ page }) => {
+  await page.goto(`${APP}/`);
+  await walletsShown(page);
+  await fillExampleAddress(page);
+  await fillCombinedCard(examplePayment(page));
+  await expect(pay(page)).toBeEnabled();
+  await clickGoogleButton(page, EXAMPLE_EXPRESS_IFRAME);
+  await expect(pay(page)).toBeDisabled();
+  await expect.poll(async () => (await fakeCalls(page)).length).toBe(1);
+  await cancelSheet(page);
+  await expect(pay(page)).toBeEnabled();
+});
+
+test("a wallet payment ends the session; the card form is not involved", async ({ page }) => {
+  const confirms = confirmBodies(page);
+  await page.goto(`${APP}/`);
+  await clickGoogleButton(page, EXAMPLE_EXPRESS_IFRAME);
+  await expect.poll(async () => (await fakeCalls(page)).length).toBe(1);
+  expect(await authorizeSheet(page)).toEqual({ transactionState: "SUCCESS" });
+  await expect(page.getByTestId("session-state")).toContainText(
+    "Session state: completed, payment status: succeeded",
+  );
+  expect(confirms.count()).toBe(1);
+  expect(at(confirms.bodies()[0], "payment_method_type")).toBe("google_pay");
 });

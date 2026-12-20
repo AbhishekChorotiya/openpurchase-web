@@ -8,6 +8,10 @@ import { fillBilling } from "../support/billing.js";
 import { fillCombinedCard, typeInto } from "../support/card.js";
 import {
   chooseLayout,
+  EXAMPLE_EXPRESS_IFRAME,
+  routeExampleWallets,
+  showPaymentElement,
+  walletsShown,
   countRequests,
   elementState,
   examplePayment,
@@ -17,6 +21,12 @@ import {
   LAYOUT_WALK,
   watchHostConsoleErrors,
 } from "../support/example-elements.js";
+import {
+  authorizeSheet,
+  cancelSheet,
+  clickGoogleButton,
+  fakeCalls,
+} from "../support/fake-google-pay.js";
 import { at, choose, fillMethod } from "../support/payment-element.js";
 import {
   confirmBodies,
@@ -34,6 +44,10 @@ const pay = (page: Page) => page.getByRole("button", { name: "Pay", exact: true 
 const outcome = (page: Page) => page.getByRole("status");
 
 test.describe("elements checkout", () => {
+  test.beforeEach(async ({ page }) => {
+    await routeExampleWallets(page);
+  });
+
   test("the address and payment elements pay a card; one list and one config request", async ({
     page,
   }) => {
@@ -42,6 +56,7 @@ test.describe("elements checkout", () => {
     const problems = await watchProblems(page);
     const hostErrors = watchHostConsoleErrors(page, APP);
     await page.goto(`${APP}/`);
+    await walletsShown(page);
     await fillExampleAddress(page);
     await fillCombinedCard(examplePayment(page));
     await expect(elementState(page)).toHaveText("address: complete, payment: complete (card)");
@@ -92,6 +107,8 @@ test.describe("elements checkout", () => {
   test("iDEAL pays through the payment element with the address left empty", async ({ page }) => {
     const confirms = confirmBodies(page);
     await page.goto(`${APP}/`);
+    await walletsShown(page);
+    await showPaymentElement(page);
     await choose(examplePayment(page), "tabs", "iDEAL");
     await fillMethod(examplePayment(page));
     await expect(elementState(page)).toHaveText("address: incomplete, payment: complete (ideal)");
@@ -162,6 +179,40 @@ test.describe("elements checkout", () => {
         secret,
       ).toEqual([]);
     }
+  });
+
+  test("the express element shows Google Pay and the payment element's strip is there", async ({
+    page,
+  }) => {
+    const hostErrors = watchHostConsoleErrors(page, APP);
+    await page.goto(`${APP}/`);
+    await walletsShown(page);
+    expect(hostErrors).toEqual([]);
+  });
+
+  test("a wallet click keeps Pay off until the sheet is cancelled", async ({ page }) => {
+    await page.goto(`${APP}/`);
+    await fillExampleAddress(page);
+    await fillCombinedCard(examplePayment(page));
+    await expect(pay(page)).toBeEnabled();
+    await clickGoogleButton(page, EXAMPLE_EXPRESS_IFRAME);
+    await expect(pay(page)).toBeDisabled();
+    await expect.poll(async () => (await fakeCalls(page)).length).toBe(1);
+    await cancelSheet(page);
+    await expect(pay(page)).toBeEnabled();
+  });
+
+  test("a wallet payment ends the session; the card form is not involved", async ({ page }) => {
+    const confirms = confirmBodies(page);
+    await page.goto(`${APP}/`);
+    await clickGoogleButton(page, EXAMPLE_EXPRESS_IFRAME);
+    await expect.poll(async () => (await fakeCalls(page)).length).toBe(1);
+    expect(await authorizeSheet(page)).toEqual({ transactionState: "SUCCESS" });
+    await expect(page.getByTestId("session-state")).toContainText(
+      "Session state: completed, payment status: succeeded",
+    );
+    expect(confirms.count()).toBe(1);
+    expect(at(confirms.bodies()[0], "payment_method_type")).toBe("google_pay");
   });
 });
 

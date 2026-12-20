@@ -3,7 +3,7 @@
 import type { CardFieldChangeEvent, CardFieldElement, CardFieldOptions } from "@openpurchase/js";
 import type { CSSProperties, ReactElement, Ref } from "react";
 
-import { SecureElement } from "./secure-element.js";
+import { SecureElement, bindFieldEvents } from "./secure-element.js";
 
 /**
  * Props of {@link CardholderName}.
@@ -31,8 +31,10 @@ export interface CardholderNameProps {
  */
 export function CardholderName(props: CardholderNameProps): ReactElement {
   return (
-    <SecureElement<CardFieldElement>
+    <SecureElement<CardFieldElement, CardholderNameProps>
       type="cardholderName"
+      events={props}
+      bind={bindFieldEvents}
       create={(elements) => elements.create("cardholderName", props.options)}
       {...props}
     />

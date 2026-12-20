@@ -7,6 +7,10 @@ export { CardCvc, type CardCvcProps } from "./card-cvc.js";
 export { CardExpiry, type CardExpiryProps } from "./card-expiry.js";
 export { CardholderName, type CardholderNameProps } from "./cardholder-name.js";
 export { CardNumber, type CardNumberProps } from "./card-number.js";
+export {
+  ExpressCheckoutElement,
+  type ExpressCheckoutElementProps,
+} from "./express-checkout-element.js";
 export { OpProvider, type OpProviderProps } from "./op-provider.js";
 export type { OpState } from "./op-context.js";
 export { OpResourceHints, type OpResourceHintsProps } from "./op-resource-hints.js";

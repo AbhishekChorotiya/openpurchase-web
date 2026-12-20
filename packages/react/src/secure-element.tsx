@@ -3,13 +3,14 @@
 import type {
   AddressElement,
   CardElement,
-  CardFieldChangeEvent,
   CardFieldElement,
   CardNumberElement,
   Elements,
   ElementType,
-  PaymentElement as PaymentElementHandle,
+  MountTarget,
+  ExpressCheckoutElement as ExpressCheckoutHandle,
   FrameElement,
+  PaymentElement as PaymentElementHandle,
 } from "@openpurchase/js";
 import {
   useContext,
@@ -24,15 +25,22 @@ import {
 
 import { PaymentSessionContext } from "./payment-session-context.js";
 
-/** The element types a component wraps; the express checkout element has no component yet. */
-type SecureElementType = Exclude<ElementType, "expressCheckout">;
-
 /** Every element type a component wraps. */
 export type AnyElement =
-  CardElement | CardNumberElement | CardFieldElement | AddressElement | PaymentElementHandle;
+  | CardElement
+  | CardNumberElement
+  | CardFieldElement
+  | AddressElement
+  | PaymentElementHandle
+  | ExpressCheckoutHandle;
 
-/** An element handle whose `change` event is `TEvent`; core checks the live options `update` receives. */
-type ElementOf<TEvent> = FrameElement<TEvent, LiveOptions>;
+/** What every element handle has in common; core checks the live options `update` receives. */
+interface Hosted {
+  mount(target: string | MountTarget): void;
+  destroy(): void;
+  on(type: "ready", listener: () => void): () => void;
+  update(options: LiveOptions): void;
+}
 
 /** The options `element.update()` applies live; `brand`, `layout` and `walletConfirmation` are not (they recreate the element). */
 const LIVE_KEYS = [
@@ -51,6 +59,8 @@ const LIVE_KEYS = [
   "wallets",
   "walletButtons",
   "walletCollect",
+  "buttons",
+  "collect",
 ] as const;
 
 type LiveOptions = Partial<Record<(typeof LIVE_KEYS)[number], unknown>>;
@@ -69,16 +79,39 @@ function pickLive(options: object | undefined): LiveOptions {
   return picked;
 }
 
-export interface SecureElementProps<TElement extends AnyElement, TEvent> {
-  readonly type: SecureElementType;
+/** The listener props of a field element: `ready` and `change`. */
+export interface FieldEvents<TChange> {
+  readonly onReady?: (() => void) | undefined;
+  readonly onChange?: ((event: TChange) => void) | undefined;
+}
+
+/** Subscribes the `ready` and `change` listeners of a field element; `current` reads the latest props. */
+export function bindFieldEvents<TChange>(
+  element: Pick<FrameElement<TChange>, "on">,
+  current: () => FieldEvents<TChange>,
+): readonly (() => void)[] {
+  return [
+    element.on("ready", () => {
+      current().onReady?.();
+    }),
+    element.on("change", (event) => {
+      current().onChange?.(event);
+    }),
+  ];
+}
+
+export interface SecureElementProps<TElement extends AnyElement & Hosted, TEvents> {
+  readonly type: ElementType;
   /** The creation options; here only the live ones are read, to diff them. */
   readonly options?: object | undefined;
   /** Creates the element of this type: the caller names the type and passes its own typed options. */
   readonly create: (elements: Elements) => TElement;
   /** What recreates the element when it changes (a saved card's `brand`, the payment element's `layout` and `walletConfirmation`); every other option is live. */
   readonly recreateKey?: string | undefined;
-  readonly onReady?: (() => void) | undefined;
-  readonly onChange?: ((event: TEvent) => void) | undefined;
+  /** The component's listener props; read through a ref when an event arrives, so a new function never resubscribes. */
+  readonly events: TEvents;
+  /** Subscribes the element's events to `events` (`current` reads the latest) and returns the unsubscribers. */
+  readonly bind: (element: TElement, current: () => TEvents) => readonly (() => void)[];
   readonly ref?: Ref<TElement> | undefined;
   readonly className?: string | undefined;
   readonly style?: CSSProperties | undefined;
@@ -94,21 +127,18 @@ function assignRef<TElement>(ref: Ref<TElement> | undefined, value: TElement | n
  * The one component every element component wraps: creates the element, mounts it into a `div` it owns
  * and destroys it on cleanup. The `div` has no React children, so React never touches the iframe.
  */
-export function SecureElement<
-  TElement extends AnyElement & ElementOf<TEvent>,
-  TEvent = CardFieldChangeEvent,
->({
+export function SecureElement<TElement extends AnyElement & Hosted, TEvents>({
   type,
   options,
   create,
   recreateKey,
-  onReady,
-  onChange,
+  events,
+  bind,
   ref,
   className,
   style,
   fallbackHeight,
-}: SecureElementProps<TElement, TEvent>): ReactElement {
+}: SecureElementProps<TElement, TEvents>): ReactElement {
   const context = useContext(PaymentSessionContext);
   if (!context) throw new Error("Card elements must be used inside <PaymentSessionProvider>.");
   const elements = context.elements;
@@ -116,7 +146,7 @@ export function SecureElement<
   // The element that reported `ready`, by what created it; the placeholder height applies until then.
   const [readyFor, setReadyFor] = useState<{
     readonly elements: Elements;
-    readonly type: SecureElementType;
+    readonly type: ElementType;
     readonly recreateKey: string | undefined;
   } | null>(null);
   const isReady =
@@ -129,9 +159,9 @@ export function SecureElement<
   // The live options the element has now; recorded when it is created, so a later diff is against what it got.
   const applied = useRef<LiveOptions | null>(null);
   // Listeners and creation options are read through refs: neither resubscribes nor recreates.
-  const latest = useRef({ onReady, onChange, options, create });
+  const latest = useRef({ events, options, create });
   useLayoutEffect(() => {
-    latest.current = { onReady, onChange, options, create };
+    latest.current = { events, options, create };
   });
 
   useEffect(() => {
@@ -140,20 +170,18 @@ export function SecureElement<
     // An `IntegrationError` here is a programmer mistake: it goes to the nearest error boundary (doc 07 §3).
     const element = latest.current.create(elements);
     applied.current = pickLive(latest.current.options);
-    const unsubscribers = [
-      element.on("ready", () => {
-        setReadyFor({ elements, type, recreateKey });
-        latest.current.onReady?.();
-      }),
-      element.on("change", (event: TEvent) => {
-        latest.current.onChange?.(event);
-      }),
-    ];
+    const unsubscribers: (() => void)[] = [];
     const release = (): void => {
       for (const unsubscribe of unsubscribers) unsubscribe();
       element.destroy();
     };
     try {
+      unsubscribers.push(
+        element.on("ready", () => {
+          setReadyFor({ elements, type, recreateKey });
+        }),
+        ...bind(element, () => latest.current.events),
+      );
       element.mount(container);
     } catch (error) {
       release();
@@ -165,7 +193,7 @@ export function SecureElement<
       elementRef.current = null;
       applied.current = null;
     };
-  }, [elements, type, recreateKey]);
+  }, [elements, type, recreateKey, bind]);
 
   // After creation, so a render that created the element finds an empty diff. A removed key goes back to
   // its default (`undefined`). An error from `update()` reaches the nearest error boundary, like creation.

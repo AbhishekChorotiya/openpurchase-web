@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type {
+  ExpressCheckoutApproveEvent,
   PaymentElement as PaymentElementHandle,
   PaymentElementChangeEvent,
   PaymentElementOptions,
@@ -207,6 +208,87 @@ describe("PaymentElement", () => {
       fake.sessions[0]?.created[0]?.emit("approve", event);
     });
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("passes the wallet events to the four props, not to onReady or onChange", async () => {
+    const fake = createFakeOp();
+    const onReady = vi.fn();
+    const onChange = vi.fn();
+    const onWalletsReady = vi.fn();
+    const onWalletClick = vi.fn();
+    const onWalletCancel = vi.fn();
+    const onWalletApprove = vi.fn<(event: ExpressCheckoutApproveEvent) => void>();
+    render(
+      frame(
+        fake,
+        <PaymentElement
+          options={{ walletConfirmation: "manual" }}
+          onReady={onReady}
+          onChange={onChange}
+          onWalletsReady={onWalletsReady}
+          onWalletClick={onWalletClick}
+          onWalletCancel={onWalletCancel}
+          onWalletApprove={onWalletApprove}
+        />,
+      ),
+    );
+    await flush();
+    const element = fake.sessions[0]?.created[0];
+    const approve = {
+      wallet: "apple_pay" as const,
+      requested: { email: false, phone: false, billingAddress: false, shippingAddress: false },
+      confirm: vi.fn(),
+    };
+    act(() => {
+      element?.emit("walletsready", { wallets: ["apple_pay"] });
+      element?.emit("click", { wallet: "apple_pay" });
+      element?.emit("cancel", { wallet: "apple_pay" });
+      element?.emit("approve", approve);
+    });
+    expect(onWalletsReady).toHaveBeenCalledWith({ wallets: ["apple_pay"] });
+    expect(onWalletClick).toHaveBeenCalledWith({ wallet: "apple_pay" });
+    expect(onWalletCancel).toHaveBeenCalledWith({ wallet: "apple_pay" });
+    expect(onWalletApprove.mock.calls[0]?.[0]).toBe(approve);
+    expect(onReady).not.toHaveBeenCalled();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("reads the latest wallet handler, and a recreate on walletConfirmation is subscribed before it mounts", async () => {
+    const fake = createFakeOp();
+    const first = vi.fn();
+    const second = vi.fn();
+    const { rerender } = render(
+      frame(
+        fake,
+        <PaymentElement options={{ walletConfirmation: "auto" }} onWalletClick={first} />,
+      ),
+    );
+    await flush();
+    rerender(
+      frame(
+        fake,
+        <PaymentElement options={{ walletConfirmation: "auto" }} onWalletClick={second} />,
+      ),
+    );
+    act(() => {
+      fake.sessions[0]?.created[0]?.emit("click", { wallet: "paypal" });
+    });
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledTimes(1);
+    rerender(
+      frame(
+        fake,
+        <PaymentElement options={{ walletConfirmation: "manual" }} onWalletClick={second} />,
+      ),
+    );
+    await flush();
+    const created = fake.sessions[0]?.created ?? [];
+    expect(created).toHaveLength(2);
+    act(() => {
+      created[1]?.emit("click", { wallet: "google_pay" });
+    });
+    expect(second).toHaveBeenLastCalledWith({ wallet: "google_pay" });
+    expect(second).toHaveBeenCalledTimes(2);
   });
 
   it("treats an absent layout as tabs: it never recreates, and a real layout change does once", async () => {

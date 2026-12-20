@@ -6,6 +6,7 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { Card } from "./card.js";
+import { ExpressCheckoutElement } from "./express-checkout-element.js";
 import { OpProvider } from "./op-provider.js";
 import { PaymentSessionProvider } from "./payment-session-provider.js";
 import { createFakeOp } from "./fake-op.fixtures.js";
@@ -20,6 +21,7 @@ describe("hydration", () => {
         <OpProvider op={Promise.resolve(fake.op)}>
           <PaymentSessionProvider options={{ clientSecret: "secret_a" }}>
             <Card fallbackHeight={44} />
+            <ExpressCheckoutElement />
           </PaymentSessionProvider>
         </OpProvider>
       </StrictMode>
@@ -29,6 +31,7 @@ describe("hydration", () => {
       <OpProvider op={Promise.resolve(null)}>
         <PaymentSessionProvider options={{ clientSecret: "secret_a" }}>
           <Card fallbackHeight={44} />
+          <ExpressCheckoutElement />
         </PaymentSessionProvider>
       </OpProvider>,
     );
@@ -46,7 +49,10 @@ describe("hydration", () => {
     expect(errors).not.toHaveBeenCalled();
     expect(recoverable).not.toHaveBeenCalled();
     expect(fake.init).toHaveBeenCalledTimes(1);
-    expect(fake.sessions[0]?.created).toHaveLength(1);
+    expect(fake.sessions[0]?.created.map((element) => element.type)).toEqual([
+      "card",
+      "expressCheckout",
+    ]);
     act(() => {
       root?.unmount();
     });

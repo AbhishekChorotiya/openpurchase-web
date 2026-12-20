@@ -19,6 +19,12 @@ import type { CardNumberElement } from '@openpurchase/js';
 import type { CardNumberOptions } from '@openpurchase/js';
 import type { CSSProperties } from 'react';
 import type { ElementsOptions } from '@openpurchase/js';
+import type { ExpressCheckoutApproveEvent } from '@openpurchase/js';
+import type { ExpressCheckoutCancelEvent } from '@openpurchase/js';
+import type { ExpressCheckoutClickEvent } from '@openpurchase/js';
+import type { ExpressCheckoutElement as ExpressCheckoutElement_2 } from '@openpurchase/js';
+import type { ExpressCheckoutElementOptions } from '@openpurchase/js';
+import type { ExpressCheckoutReadyEvent } from '@openpurchase/js';
 import type { FormErrors } from '@openpurchase/js';
 import type { FormSchema } from '@openpurchase/js';
 import type { FormValues } from '@openpurchase/js';
@@ -132,6 +138,24 @@ export interface CardProps {
 }
 
 // @public
+export function ExpressCheckoutElement(props: ExpressCheckoutElementProps): ReactElement;
+
+// @public
+export interface ExpressCheckoutElementProps {
+    // (undocumented)
+    readonly className?: string | undefined;
+    readonly fallbackHeight?: number | undefined;
+    readonly onApprove?: ((event: ExpressCheckoutApproveEvent) => void) | undefined;
+    readonly onCancel?: ((event: ExpressCheckoutCancelEvent) => void) | undefined;
+    readonly onClick?: ((event: ExpressCheckoutClickEvent) => void) | undefined;
+    readonly onReady?: ((event: ExpressCheckoutReadyEvent) => void) | undefined;
+    readonly options?: ExpressCheckoutElementOptions | undefined;
+    readonly ref?: Ref<ExpressCheckoutElement_2> | undefined;
+    // (undocumented)
+    readonly style?: CSSProperties | undefined;
+}
+
+// @public
 export function OpProvider(input: OpProviderProps): ReactElement;
 
 // @public
@@ -165,6 +189,10 @@ export interface PaymentElementProps {
     readonly fallbackHeight?: number | undefined;
     readonly onChange?: ((event: PaymentElementChangeEvent) => void) | undefined;
     readonly onReady?: (() => void) | undefined;
+    readonly onWalletApprove?: ((event: ExpressCheckoutApproveEvent) => void) | undefined;
+    readonly onWalletCancel?: ((event: ExpressCheckoutCancelEvent) => void) | undefined;
+    readonly onWalletClick?: ((event: ExpressCheckoutClickEvent) => void) | undefined;
+    readonly onWalletsReady?: ((event: ExpressCheckoutReadyEvent) => void) | undefined;
     readonly options?: PaymentElementOptions | undefined;
     readonly ref?: Ref<PaymentElement_2> | undefined;
     // (undocumented)

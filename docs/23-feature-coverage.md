@@ -15,7 +15,8 @@ This SDK is a **new product** with its own API. It is not a migration. This doc 
 | Individual card fields | ✓ | 13 |
 | Single-line card element | ✓ | 13 |
 | Headless saved-method payments | ✓ generalized into the session engine | 25 |
-| Wallet elements (Apple Pay, Google Pay, PayPal, Samsung Pay, Paze, Klarna) | ✓ via `expressCheckout` + `session.wallets` | 12 |
+| Wallet elements (Apple Pay, Google Pay, PayPal, Samsung Pay, Paze, Klarna) | ✓ via `expressCheckout` + `session.wallets`; Apple Pay, Google Pay and PayPal built in M3, React `ExpressCheckoutElement` in step 6 (ADR-063) | 12, 07 §6 |
+| Saved Apple Pay and Google Pay rows | not offered: the reader drops non-card rows; a returning customer uses the strip or the express element (ADR-064) | 12 §6.1 |
 | Express checkout with shipping and tax | ✓ | 12 |
 | All next actions it handled | ✓ plus the types it did not handle (`wait_screen_information`, `invoke_upi_*`) | 11 |
 | External 3DS, 3DS method, DDC, Redsys-style hidden iframe | ✓ | 11 |
@@ -103,7 +104,9 @@ What proves each feature today. Playwright runs Chromium (all specs but the popu
 | Express events and manual confirmation (2d: `click`, `cancel`, `approve`, `event.confirm()` once, hold and expiry, `collect` writes, `confirmresult` and `error` on the session, 3DS after the sheet with no merchant confirm) | `apps/sdk/src/controller/start-wallet-links.test.ts`, `apps/sdk/src/loader/wallets/express-element.test.ts`, `apps/sdk/src/loader/api/payment-session-proxy.test.ts`, `apps/sdk/src/wallet-page/google/mount-google-pay.test.ts`, `apps/sdk/src/wallet-page/wallet-pages.lifecycle.test.ts`, `apps/sdk/src/shared/wallet-pages.test.ts`, `core/packages/core/src/session/wallets/run-wallet-flow.test.ts`, `core/packages/core/src/api/requests/confirm/collected-writes.test.ts` | `express-google-pay-events.spec.ts` | |
 | A hostile merchant page sees no token, contact, nonce or wallet message, cannot read or link the wallet page, and cannot run it by framing it directly | `apps/sdk/src/wallet-page/start-wallet-page.test.ts`, `apps/sdk/headers/page-headers.test.js` | `express-hostile-merchant.spec.ts` | |
 | Session events, `subscribe`, `getSnapshot` | `core/packages/core/src/session/session-events.test.ts` | `session-events.spec.ts` | |
-| React bindings: components, hooks, selector, hints | `packages/react/src/payment-element.test.tsx`, `packages/react/src/use-form-schema.test.tsx`, `packages/react/src/use-form-validation.test.tsx`, `packages/react/src/use-payment-session-selector.test.tsx`, `packages/react/src/op-resource-hints.test.tsx` | `vite.spec.ts`, `nextjs.spec.ts` | |
+| React bindings: components, hooks, selector, hints | `packages/react/src/payment-element.test.tsx`, `packages/react/src/express-checkout-element.test.tsx`, `packages/react/src/use-form-schema.test.tsx`, `packages/react/src/use-form-validation.test.tsx`, `packages/react/src/use-payment-session-selector.test.tsx`, `packages/react/src/op-resource-hints.test.tsx` | `vite.spec.ts`, `nextjs.spec.ts` | |
+| React express checkout element and the payment element's wallet props (ADR-063: props subscribe before mount, `confirmation` recreates, `ref` and props together, StrictMode, `element_conflict`) | `packages/react/src/express-checkout-element.test.tsx`, `packages/react/src/payment-element.test.tsx` | `vite.spec.ts`, `nextjs.spec.ts` | |
+| Saved wallet rows stay dropped (ADR-064) | `core/packages/core/src/api/readers/saved-methods.test.ts` | `payment-element-saved.spec.ts` | |
 | SSR and hydration | `packages/react/src/hydration.test.tsx`, `packages/react/src/ssr.test.tsx`, `packages/react/src/ssr.production.test.tsx` | `nextjs.spec.ts`, `vite.spec.ts` | |
 | CSP with a nonce and the resource hints | `packages/react/src/op-resource-hints.test.tsx` | `nextjs.spec.ts` | |
 | No customer value on the merchant page | `core/packages/core/src/session/form-api.privacy.test.ts` | `payment-element-pii.spec.ts`, `vite.spec.ts`, `nextjs.spec.ts` | |

@@ -12,6 +12,12 @@ import type {
   CardFieldOptions,
   CardNumberElement,
   CardNumberOptions,
+  ExpressCheckoutApproveEvent,
+  ExpressCheckoutCancelEvent,
+  ExpressCheckoutClickEvent,
+  ExpressCheckoutElement as ExpressCheckoutHandle,
+  ExpressCheckoutElementOptions,
+  ExpressCheckoutReadyEvent,
   PaymentElement as PaymentElementHandle,
   PaymentElementChangeEvent,
   PaymentElementOptions,
@@ -31,6 +37,7 @@ import type { CardCvcProps } from "./card-cvc.js";
 import type { CardExpiryProps } from "./card-expiry.js";
 import type { CardholderNameProps } from "./cardholder-name.js";
 import type { CardNumberProps } from "./card-number.js";
+import type { ExpressCheckoutElementProps } from "./express-checkout-element.js";
 import type { PaymentElementProps } from "./payment-element.js";
 import type { OpState } from "./op-context.js";
 import type { OpProviderProps } from "./op-provider.js";
@@ -122,4 +129,41 @@ test("states and hooks", () => {
   expectTypeOf(usePaymentMethods().paymentMethods).toEqualTypeOf<
     PaymentMethodsChange["paymentMethods"]
   >();
+});
+
+test("ExpressCheckoutElementProps forwards the exact core types", () => {
+  expectTypeOf<ExpressCheckoutElementProps["options"]>().toEqualTypeOf<
+    ExpressCheckoutElementOptions | undefined
+  >();
+  expectTypeOf<ExpressCheckoutElementProps["ref"]>().toEqualTypeOf<
+    Ref<ExpressCheckoutHandle> | undefined
+  >();
+  expectTypeOf<
+    Parameters<NonNullable<ExpressCheckoutElementProps["onReady"]>>[0]
+  >().toEqualTypeOf<ExpressCheckoutReadyEvent>();
+  expectTypeOf<
+    Parameters<NonNullable<ExpressCheckoutElementProps["onClick"]>>[0]
+  >().toEqualTypeOf<ExpressCheckoutClickEvent>();
+  expectTypeOf<
+    Parameters<NonNullable<ExpressCheckoutElementProps["onCancel"]>>[0]
+  >().toEqualTypeOf<ExpressCheckoutCancelEvent>();
+  expectTypeOf<
+    Parameters<NonNullable<ExpressCheckoutElementProps["onApprove"]>>[0]
+  >().toEqualTypeOf<ExpressCheckoutApproveEvent>();
+  expectTypeOf<ExpressCheckoutElementProps["fallbackHeight"]>().toEqualTypeOf<number | undefined>();
+});
+
+test("PaymentElementProps carries the four wallet event props with core's event types", () => {
+  expectTypeOf<
+    Parameters<NonNullable<PaymentElementProps["onWalletsReady"]>>[0]
+  >().toEqualTypeOf<ExpressCheckoutReadyEvent>();
+  expectTypeOf<
+    Parameters<NonNullable<PaymentElementProps["onWalletClick"]>>[0]
+  >().toEqualTypeOf<ExpressCheckoutClickEvent>();
+  expectTypeOf<
+    Parameters<NonNullable<PaymentElementProps["onWalletCancel"]>>[0]
+  >().toEqualTypeOf<ExpressCheckoutCancelEvent>();
+  expectTypeOf<
+    Parameters<NonNullable<PaymentElementProps["onWalletApprove"]>>[0]
+  >().toEqualTypeOf<ExpressCheckoutApproveEvent>();
 });

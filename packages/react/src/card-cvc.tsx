@@ -3,7 +3,7 @@
 import type { CardCvcOptions, CardFieldChangeEvent, CardFieldElement } from "@openpurchase/js";
 import type { CSSProperties, ReactElement, Ref } from "react";
 
-import { SecureElement } from "./secure-element.js";
+import { SecureElement, bindFieldEvents } from "./secure-element.js";
 
 /**
  * Props of {@link CardCvc}.
@@ -31,8 +31,10 @@ export interface CardCvcProps {
  */
 export function CardCvc(props: CardCvcProps): ReactElement {
   return (
-    <SecureElement<CardFieldElement>
+    <SecureElement<CardFieldElement, CardCvcProps>
       type="cardCvc"
+      events={props}
+      bind={bindFieldEvents}
       create={(elements) => elements.create("cardCvc", props.options)}
       recreateKey={props.options?.brand}
       {...props}

@@ -10,6 +10,9 @@ import type {
   CardFieldElement,
   Elements,
   ExpressCheckoutApproveEvent,
+  ExpressCheckoutCancelEvent,
+  ExpressCheckoutClickEvent,
+  ExpressCheckoutReadyEvent,
   FormErrors,
   FormField,
   FormSchema,
@@ -43,11 +46,20 @@ type FakeHandle = CardElement &
   PaymentElement &
   ExpressCheckoutElement;
 
-interface Events {
-  ready: () => void;
-  change: (event: ChangeEvent) => void;
-  approve: (event: ExpressCheckoutApproveEvent) => void;
+/** What each event carries; `ready` carries the wallets (empty for a field element, which ignores it). */
+interface Payloads {
+  ready: ExpressCheckoutReadyEvent;
+  change: ChangeEvent;
+  approve: ExpressCheckoutApproveEvent;
+  click: ExpressCheckoutClickEvent;
+  cancel: ExpressCheckoutCancelEvent;
+  walletsready: ExpressCheckoutReadyEvent;
 }
+
+type Events = { [K in keyof Payloads]: (event: Payloads[K]) => void };
+
+/** The payload an `emit` without one sends. */
+const DEFAULT_PAYLOADS: { [K in keyof Payloads]?: Payloads[K] } = { ready: { wallets: [] } };
 
 interface FakeElement {
   readonly type: ElementType;
@@ -60,9 +72,12 @@ interface FakeElement {
   readonly focus: ReturnType<typeof vi.fn<() => void>>;
   readonly blur: ReturnType<typeof vi.fn<() => void>>;
   readonly clear: ReturnType<typeof vi.fn<() => void>>;
-  emit(type: "ready"): void;
+  emit(type: "ready", event?: ExpressCheckoutReadyEvent): void;
   emit(type: "change", event: ChangeEvent): void;
   emit(type: "approve", event: ExpressCheckoutApproveEvent): void;
+  emit(type: "click", event: ExpressCheckoutClickEvent): void;
+  emit(type: "cancel", event: ExpressCheckoutCancelEvent): void;
+  emit(type: "walletsready", event: ExpressCheckoutReadyEvent): void;
 }
 
 interface FakeSession {
@@ -185,6 +200,9 @@ function createFakeElement(
     ready: new Set(),
     change: new Set(),
     approve: new Set(),
+    click: new Set(),
+    cancel: new Set(),
+    walletsready: new Set(),
   };
   const unsubscribe = vi.fn<() => void>();
   const mount = vi.fn<(target: string | MountTarget) => void>();
@@ -223,15 +241,10 @@ function createFakeElement(
     focus,
     blur,
     clear,
-    emit(
-      eventType: "ready" | "change" | "approve",
-      event?: ChangeEvent | ExpressCheckoutApproveEvent,
-    ) {
-      if (eventType === "ready") for (const listener of listeners.ready) listener();
-      else if (eventType === "approve") {
-        if (event && "confirm" in event) for (const listener of listeners.approve) listener(event);
-      } else if (event && !("confirm" in event))
-        for (const listener of listeners.change) listener(event);
+    emit<K extends keyof Payloads>(eventType: K, event?: Payloads[K]) {
+      const payload = event ?? DEFAULT_PAYLOADS[eventType];
+      if (payload === undefined) throw new Error("emit() needs a payload for this event");
+      for (const listener of listeners[eventType]) listener(payload);
     },
   };
 }
@@ -286,13 +299,16 @@ function createFakeSession(): FakeSession {
     for (const listener of [...snapshotListeners]) if (snapshotListeners.has(listener)) listener();
   };
   const hasNewCardSlot = (): boolean =>
-    [...slots].some((slot) => slot !== "savedCvc" && slot !== "address");
+    [...slots].some(
+      (slot) => slot !== "savedCvc" && slot !== "address" && slot !== "expressCheckout",
+    );
   // The loader's rule: one new-card set (combined card, split fields or payment element), each slot at most once; address and a saved card's code are free.
   const create = vi.fn((type: ElementType, options?: FakeOptions) => {
     const slot = slotOf(type, options);
     const isCardSetTaken =
       slot !== "savedCvc" &&
       type !== "address" &&
+      type !== "expressCheckout" &&
       (type === "card" || type === "payment"
         ? hasNewCardSlot()
         : slots.has("card") || slots.has("payment"));

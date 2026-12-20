@@ -7,7 +7,7 @@ import type {
 } from "@openpurchase/js";
 import type { CSSProperties, ReactElement, Ref } from "react";
 
-import { SecureElement } from "./secure-element.js";
+import { SecureElement, bindFieldEvents } from "./secure-element.js";
 
 /**
  * Props of {@link AddressElement}.
@@ -41,8 +41,10 @@ export function AddressElement({
   ...props
 }: AddressElementProps): ReactElement {
   return (
-    <SecureElement<AddressElementHandle, AddressElementChangeEvent>
+    <SecureElement<AddressElementHandle, AddressElementProps>
       type="address"
+      events={props}
+      bind={bindFieldEvents}
       create={(elements) => elements.create("address", props.options)}
       fallbackHeight={fallbackHeight}
       {...props}

@@ -1,10 +1,8 @@
 // The checkout with the address element and the payment element: the SDK shows the methods and their fields.
-import type {
-  PaymentElement as PaymentElementHandle,
-  PaymentSessionSnapshot,
-} from "@openpurchase/js";
+import type { PaymentSessionSnapshot } from "@openpurchase/js";
 import {
   AddressElement,
+  ExpressCheckoutElement,
   PaymentElement,
   usePaymentSession,
   usePaymentSessionSelector,
@@ -28,8 +26,8 @@ function ElementsCheckout() {
   // What the elements report: completeness and the selected type, never a value.
   const [isAddressComplete, setIsAddressComplete] = useState(false);
   const [payment, setPayment] = useState({ isComplete: false, selected: "none" });
-  // The wallet strip above the methods pays by itself: keep Pay off from the wallet click until it is cancelled or the payment ends.
-  const [paymentElement, setPaymentElement] = useState<PaymentElementHandle | null>(null);
+  // A wallet button pays by itself once the customer approves in its sheet: keep Pay off from the click until the sheet is
+  // cancelled or the payment ends (`confirmresult`, below). `onClick` only notifies; it cannot stop the sheet.
   const [isWalletOpen, setIsWalletOpen] = useState(false);
   const [outcome, setOutcome] = useState<Outcome>();
 
@@ -45,22 +43,12 @@ function ElementsCheckout() {
   };
 
   useEffect(() => {
-    if (paymentElement === null || session === null) return undefined;
-    const stops = [
-      paymentElement.on("click", () => {
-        setIsWalletOpen(true);
-      }),
-      paymentElement.on("cancel", () => {
-        setIsWalletOpen(false);
-      }),
-      session.on("confirmresult", () => {
-        setIsWalletOpen(false);
-      }),
-    ];
-    return () => {
-      for (const stop of stops) stop();
-    };
-  }, [paymentElement, session]);
+    if (session === null) return undefined;
+    // A wallet payment that no `confirm()` call of ours carries ends here.
+    return session.on("confirmresult", () => {
+      setIsWalletOpen(false);
+    });
+  }, [session]);
 
   return (
     <>
@@ -80,6 +68,16 @@ function ElementsCheckout() {
           ))}
         </select>
       </label>
+      {/* One wallet is offered once: Google Pay and Apple Pay here, PayPal in the payment element's strip below. */}
+      <ExpressCheckoutElement
+        options={{ wallets: { paypal: "hide" } }}
+        onClick={() => {
+          setIsWalletOpen(true);
+        }}
+        onCancel={() => {
+          setIsWalletOpen(false);
+        }}
+      />
       <AddressElement
         options={{ mode: "billing" }}
         onChange={(event) => {
@@ -87,8 +85,13 @@ function ElementsCheckout() {
         }}
       />
       <PaymentElement
-        ref={setPaymentElement}
-        options={{ layout }}
+        options={{ layout, wallets: { google_pay: "hide", apple_pay: "hide" } }}
+        onWalletClick={() => {
+          setIsWalletOpen(true);
+        }}
+        onWalletCancel={() => {
+          setIsWalletOpen(false);
+        }}
         onChange={(event) => {
           setPayment({ isComplete: event.complete, selected: event.selected?.type ?? "none" });
         }}

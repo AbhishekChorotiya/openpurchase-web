@@ -5,6 +5,7 @@ const exportedFunctions = [
   "PaymentSessionProvider",
   "Card",
   "PaymentElement",
+  "ExpressCheckoutElement",
   "OpResourceHints",
   "AddressElement",
   "CardNumber",
@@ -55,12 +56,16 @@ export async function check(module, { require }) {
       module.PaymentSessionProvider,
       { options: { clientSecret: "pi_smoke_secret_smoke" } },
       createElement(module.OpResourceHints, {}),
+      createElement(module.ExpressCheckoutElement, { fallbackHeight: 48 }),
       createElement(module.PaymentElement, { fallbackHeight: 90 }),
     ),
   );
   const paymentHtml = withoutBrowserGlobals(() => renderToString(paymentTree));
   if (!paymentHtml.includes("data-op-element=") || !paymentHtml.includes("min-height:90px")) {
     throw new Error("the server render has no payment element placeholder");
+  }
+  if (!paymentHtml.includes("min-height:48px")) {
+    throw new Error("the server render has no express checkout placeholder");
   }
   if (!paymentHtml.includes('rel="preload"'))
     throw new Error("the server render has no preload hint");
