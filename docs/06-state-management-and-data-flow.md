@@ -9,7 +9,7 @@
 5. **Sensitive data is local and short-lived.** Card input lives only in the secure field's component state. It is copied into a request during `collect` and dropped after the call.
 6. **Framework-agnostic.** Stores and machines are in `@openpurchase/core`, and UI frameworks only bind to them.
 
-These are the patterns of unidirectional data flow (Flux/Elm architecture) and statecharts (Harel). We use **XState v5** for the session lifecycle (payment flows are async functions that report into it, ADR-035) and **Zustand** (`zustand/vanilla`) for readable data, both framework-agnostic ([26 §6](./26-tech-stack.md#6-state-xstate-for-flows-zustand-for-data)).
+These are the patterns of unidirectional data flow (Flux/Elm architecture) and statecharts (Harel). We use typed **transition tables** for lifecycles (the session and wallet sheets; payment flows are async functions that report into the session, ADR-035, ADR-057) and hand-written stores on `lib/machine.ts` for readable data, both framework-agnostic ([26 §6](./26-tech-stack.md#6-state-transition-tables-for-lifecycles-hand-written-stores-for-data)).
 
 ## 2. Ownership
 
@@ -30,39 +30,25 @@ These are the patterns of unidirectional data flow (Flux/Elm architecture) and s
 ## 3. Primitives (core)
 
 ```ts
-// Flows: XState machines with injected effects
-import { setup, createActor, fromPromise } from 'xstate';
+// Lifecycles: a pure table plus the lib/machine.ts runtime
+// (core/session/session-machine.ts)
+export function sessionTable(now: () => number) {
+  return { transition(state: SessionState, event: SessionEvent): Moved<SessionState, Refusal> { /* switch on state.type, then event.type */ }, timers };
+}
+const holder = createHolder(initial, table.transition, onError); // dispatch, subscribe, getState
+armTimers(holder, table.timers, clock);                          // elapsed time on the injected clock
 
-export const confirmMachine = setup({
-  types: {} as { context: ConfirmContext; events: ConfirmEvent; input: ConfirmInput },
-  actors: {
-    collectInputs: fromPromise<CollectedInputs, CollectRequest>(async () => { throw new Error('provided by engine'); }),
-    submitConfirm: fromPromise<PaymentWire, ConfirmRequestWire>(async () => { throw new Error('provided by engine'); }),
-  },
-}).createMachine({ /* states in §4.2 */ });
-
-// The engine provides real effects (ports, providers); tests provide fakes.
-const actor = createActor(
-  confirmMachine.provide({ actors: { collectInputs: fromPromise(({ input }) => collect(input)), submitConfirm: … } }),
-  { input, clock: ports.clock },
-);
-
-// Data: Zustand vanilla store owned by the engine; readers get a read-only view
+// Data: a store on createHolder owned by the engine; readers get a read-only view
 // (core/session/snapshot-store.ts)
-import { createStore } from 'zustand/vanilla';
-export function createSnapshotStore(initial: SessionSnapshot) {
-  const store = createStore<SessionSnapshot>()(() => Object.freeze(initial));
-  return {
-    readable: { getState: store.getState, subscribe: store.subscribe },  // handed out (ReadableStore)
-    write: (next: SessionSnapshot) => store.setState(Object.freeze(next), true), // stays in the engine
-  };
+export function createSnapshotStore(initial: SessionSnapshot, onError: ErrorSink) {
+  /* readable: { getState, subscribe } is handed out (ReadableStore); write stays in the engine */
 }
 ```
 
-- Owners export only the read-only view plus intent functions. `setState` never leaves the owning module.
+- Owners export only the read-only view plus intent functions. `write` never leaves the owning module.
 - Machines publish to stores: a machine's state changes are projected into the snapshot store, so readers never reach into actors.
 - Bindings:
-  - React / React Native: `useStore(store, selector)` from `zustand` and `useSelector(actor, selector)` from `@xstate/react`, wrapped in `@openpurchase/core-react` hooks.
+  - React / React Native: `useSyncExternalStore` over the store's `subscribe` and `getState`, wrapped in `@openpurchase/core-react` hooks.
   - Merchant bindings for other frameworks: `subscribe` + `getSnapshot` ([27](./27-frameworks-ssr-ssg.md)).
   - Vanilla JS: `subscribe`.
 - **Merchant-side reactivity (M2 step 2).** The loader proxy mirrors the controller's snapshots. `session.subscribe(listener)` and `session.getSnapshot()` expose the mirror (`PaymentSessionSnapshot`: a new top-level frozen object after every snapshot, also after a refresh with equal content; the same object otherwise; the freeze is shallow). On each snapshot the loader assigns the mirror, runs the `subscribe` listeners, then the typed events. Listener errors are reported through `reportError` and never stop the other listeners or the controller link. `destroy()` tears everything down first, then publishes a final `state: 'destroyed'` snapshot once, then clears the listeners.

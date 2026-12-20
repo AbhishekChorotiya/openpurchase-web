@@ -25,7 +25,7 @@
 // Target shape; M0 has only http, clock, random, device and telemetryTransport (see below).
 interface PlatformPorts {
   http: HttpPort;
-  clock: ClockPort;                    // also implements XState's Clock (setTimeout / clearTimeout)
+  clock: ClockPort;                    // the one time source of the transition tables (setTimeout / clearTimeout / now)
   random: RandomPort;
   storage?: StoragePort;               // never used for secrets
   telemetryTransport: TelemetryTransportPort;

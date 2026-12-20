@@ -30,7 +30,7 @@ pnpm example <name>   # run an example app (next-app-router, nuxt, sveltekit, �
 - **Script names:** every check is `check:<what>` (`check:matrix`, `check:catalog`, `check:ssr`, and per package `check:package`, `check:chunks`); the commands that change files (`format`, `contract`, `core:pin`) and the ones that run something (`dev`, `build`, `test`, `size`) keep their plain verbs.
 - `localhost` already counts as a secure context, so M0 runs on plain http. Local HTTPS with `mkcert` comes with wallets, which need it.
 - Hot reload works across runtimes: Vite HMR in frames; the loader rebuilds and the playground reloads.
-- XState machines can be opened in the Stately inspector in development builds, to see flows live.
+- Transition tables are plain `switch` files; the hand-written grid test of each table is its readable spec.
 - `AGENTS.md` (root and key folders) documents the conventions for contributors and AI assistants ([26 §13](./26-tech-stack.md#13-writing-code-with-ai-assistants)).
 - Playground scenarios:
   - card frictionless / challenge
@@ -124,7 +124,7 @@ The UI comes from the form schema. A custom view is needed only when the method 
 
 **Handle a backend contract change:** follow the playbook in [28 §8](./28-contract-evolution-and-changeability.md#8-playbook-what-to-do-for-each-kind-of-backend-change). Start from the wire-sync PR: its type errors list the files to change.
 
-**Change a flow:** edit the XState machine definition; put new steps in their own actor files; gate risky changes behind a remote flag ([28 §6](./28-contract-evolution-and-changeability.md#6-making-sdk-flow-changes-easy)).
+**Change a flow:** edit the transition table (or the async flow function); gate risky changes behind a remote flag ([28 §6](./28-contract-evolution-and-changeability.md#6-making-sdk-flow-changes-easy)).
 
 **Add a wallet:**
 1. `WalletProvider` (core).

@@ -192,7 +192,7 @@ hyperswitch-client-core  (React Native, existing repo)
 | Language | TypeScript 5.x strict (+ `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`) | Correct boundaries |
 | Frame UI | React 19 + React Compiler + React Aria Components | Mainstream, accessible, shared hooks with React Native |
 | Merchant-page loader | Vanilla TypeScript (no framework) | Never clashes with the merchant's framework |
-| State | XState v5 (flows) + Zustand vanilla (data) | Framework-agnostic, explicit flows ([06](./06-state-management-and-data-flow.md)) |
+| State | Typed transition tables on core `lib/machine.ts` (lifecycles) + async functions (flows); hand-written stores (data) | Framework-agnostic, explicit flows ([06](./06-state-management-and-data-flow.md)) |
 | Forms | Own core form engine (provider-neutral) + React Hook Form in the frames (ADR-038, ADR-039) | Dynamic, server-driven forms on web and RN |
 | Runtime validation | Zod v4 | Standard Schema; best-known TS validator |
 | Backend types | Hand-written, checked with openapi-typescript (+ a small own HTTP client over `HttpPort`, ADR-024) | Checked against the backend's OpenAPI spec (ADR-025) |

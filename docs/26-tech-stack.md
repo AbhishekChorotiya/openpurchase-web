@@ -30,8 +30,8 @@ This SDK will be maintained for years, by many contributors and with AI coding a
 | Accessible UI components | **React Aria Components** (Adobe) | ~9M | Frames |
 | Styling | **Tailwind CSS v4** + **tailwind-variants** | ~195M / ~7.6M | Frames |
 | Design-token build | **Style Dictionary v5** (DTCG) | ~3.5M | Build |
-| Flow state (session lifecycle; flows report into it, ADR-035) | **XState v5** | ~9M | Core |
-| App / UI state | **Zustand v5** (`zustand/vanilla` in core) | ~100M | Core, frames |
+| Lifecycle state (session, wallet sheets; ADR-057) | transition tables on `lib/machine.ts` | n/a | Core |
+| App / UI state | hand-written stores on `createHolder` | n/a | Core, frames |
 | Forms | **React Hook Form** (`react-hook-form`) for form state in React; the form engine itself is our own core code (ADR-038, ADR-039) | ~20M | Frames, RN |
 | Schema validation | **Zod v4** (`zod/mini` in the loader, which has a hard size limit) | ~470M | Core, loader, frames |
 | Backend types + HTTP client | Hand-written wire types checked against the Hyperswitch OpenAPI specs with **openapi-typescript** (ADR-025) + a small own client over `HttpPort` (ADR-024) | ~20M | Core |
@@ -103,26 +103,19 @@ The entry CSS (`apps/sdk/src/shared/styles/tailwind.css`) puts Tailwind's theme,
 
 **Considered:** CSS Modules (fine, but more files and less AI fluency), runtime CSS-in-JS such as Emotion or styled-components (runtime cost and CSP conflicts), vanilla-extract / Panda (good, smaller communities).
 
-## 6. State: XState for flows, Zustand for data
+## 6. State: transition tables for lifecycles, hand-written stores for data
 
-There are two kinds of state, and each gets the tool built for it:
+There are two kinds of state, and each gets the smallest tool that fits (ADR-057; XState and Zustand were removed):
 
 | Kind | Example | Tool |
 |---|---|---|
-| **Lifecycle**: states, events, timers | session lifecycle (refresh, flows, expiry); later wallet sheets | **XState v5** state machines |
-| **Flows**: steps, async effects, timeouts, cancellation | confirm, next action, polling | async functions with `Result`, `AbortSignal` and a deadline, reporting events into the session machine (ADR-035) |
-| **Data that components read** | snapshot projections in frames, selected payment method, layout state | **Zustand** stores |
+| **Lifecycle**: states, events, timers | session lifecycle (refresh, flows, expiry), wallet sheets | typed **transition tables** on core `lib/machine.ts` (doc 04 §13) |
+| **Flows**: steps, async effects, timeouts, cancellation | confirm, next action, polling | async functions with `Result`, `AbortSignal` and a deadline, reporting events into the session table (ADR-035, kept) |
+| **Data that components read** | snapshot projections in frames, selected payment method, layout state | hand-written stores on `createHolder` (frames: small stores of their own); no Zustand |
 | **Local component state** | input focus, open/closed | React `useState` |
 
-**XState v5:**
-- Statecharts make the payment flow explicit and reviewable. The Stately visual editor and inspector help debugging and onboarding.
-- Machines are pure definitions. Side effects (HTTP calls, presenters) are injected with `machine.provide({ actors, actions })`, so tests swap them without mocks ([18](./18-testing-readiness.md)).
-- Actors accept a custom **`clock`**, which plugs into our `ClockPort` (fake time in tests, AppState-aware time on RN).
-- Framework-agnostic and works on React Native.
-
-**Zustand v5:**
-- `zustand/vanilla` `createStore` has **no React dependency**, so it can live in `@openpurchase/core`. React and RN bind with `useStore(store, selector)`.
-- It is the most widely used small store, has a tiny API, and AI writes it well.
+- Tables are pure `transition(state, event)` functions; the runtime injects the `ClockPort` and effects, so tests need no mocks ([18](./18-testing-readiness.md)).
+- Both are framework-agnostic and run on React Native. React binds with `useSyncExternalStore` over `subscribe` + `getState`.
 
 **Considered:** Redux Toolkit (heavier and more boilerplate for per-frame state), Jotai (atom sprawl makes ownership unclear), MobX (implicit reactivity is harder to review), our own store (more code with no benefit).
 
@@ -224,14 +217,14 @@ Rules arrive from server config as **serializable references** (`{ rule: 'iban' 
 Choosing mainstream libraries is half of it. The repositories also make the conventions explicit:
 
 - **`AGENTS.md`** at each repo root, and in key folders such as `core/forms`, `shared/protocol` and `loader`. It covers the architecture rules, naming, the security rules ([09 §10](./09-security-and-privacy.md#10-pr-security-checklist)), the "normal flow first, `with*` for exceptions" rule, and how to run checks.
-- **One way to do each thing:** machines in XState, stores in Zustand, forms through the core form engine plus React Hook Form in the frames, schemas in Zod, styling with Tailwind + tailwind-variants. Lint rules stop alternative patterns.
+- **One way to do each thing:** lifecycles as transition tables, stores on `createHolder`, forms through the core form engine plus React Hook Form in the frames, schemas in Zod, styling with Tailwind + tailwind-variants. Lint rules stop alternative patterns.
 - **Types as documentation:** spec-checked wire types, Zod-inferred types, typed telemetry catalog, typed message catalog. Mistakes show up as compile errors.
 - **Small files** in feature folders ([03](./03-repository-and-folder-structure.md)), with a reference skeleton for each common task (payment method, next action, field kind, wallet) in `CONTRIBUTING.md`.
 - **Fast feedback:** `pnpm check` runs types, lint, unit tests and package checks in one command.
 
 ## 14. React Native (mobile team)
 
-- **Shared unchanged:** `@openpurchase/core` (XState machines, Zustand stores, the form engine, Zod schemas, rules, FormatJS messages) and `@openpurchase/assets`.
+- **Shared unchanged:** `@openpurchase/core` (transition tables, stores, the form engine, Zod schemas, rules, FormatJS messages) and `@openpurchase/assets`.
 - **Shared hooks:** `@openpurchase/core-react` (React bindings for core). It works in React DOM and React Native.
 - **Per platform:** visual components (RN components vs React DOM + React Aria) and native providers (secure input, PassKit / Google Pay, 3DS SDK).
 - Tokens: Style Dictionary emits CSS variables / Tailwind theme for web and JS objects for RN from the same DTCG files.

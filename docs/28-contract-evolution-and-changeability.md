@@ -106,8 +106,8 @@ export const confirmContributors = [
 
 ### 6.1 Flows are declarations
 
-- Each flow (session, confirm, tokenize, next action, wallet) is an **XState machine** whose steps are **named** actors, guards and actions. The implementations live in separate small files and are injected with `machine.provide()`.
-- To add, remove or reorder a step, you edit the machine definition (one file). The Stately editor shows the change visually in review.
+- Lifecycles (session, wallet sheet) are **transition tables** (doc 04 §13) and flows (confirm, tokenize, next action) are async functions whose steps are named small functions (ADR-057).
+- To add, remove or reorder a step, you edit the table or the flow function (one file).
 
 ```ts
 // confirm-machine.ts: only the shape of the flow

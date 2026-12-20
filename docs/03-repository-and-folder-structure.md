@@ -46,7 +46,7 @@ packages/
 │     │  └─ contract.ts                   readers + endpoints for contract-manifest.json
 │     ├─ telemetry/                       logger.ts, catalog.ts, redact.ts, batcher.ts, record.ts, safe-string.ts; entry `index.ts`
 │     └─ session/                         the engine; entry `index.ts`
-│        ├─ create-session-engine.ts, session-machine.ts (XState), snapshot-store.ts (Zustand), snapshot.ts, session-events.ts, create-gateway.ts
+│        ├─ create-session-engine.ts, session-machine.ts (transition table), snapshot-store.ts (holder store), snapshot.ts, session-events.ts, create-gateway.ts
 │        ├─ confirm.ts, collect-method.ts, retrieve-payment.ts, to-confirm-result.ts, api-failure.ts (API failure → OpError, open outcome)
 │        ├─ forms-engine.ts, form-api.ts, localize-form.ts, sdk-config-slot.ts (E1/E2 into the form builder)
 │        ├─ next-action/                  run-next-actions.ts, resolve.ts, poll.ts, reconcile.ts, redirect.ts, three-ds.ts, outcome.ts, present-view.ts, abort.ts

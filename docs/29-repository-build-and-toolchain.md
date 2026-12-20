@@ -125,7 +125,6 @@ catalog:
   react: ^19.3.0
   react-dom: ^19.3.0
   zod: ^4.6.0
-  xstate: ^5.33.0
   typescript: ~6.0.3
   vite: ^8.4.0
   # … every third-party dependency, once

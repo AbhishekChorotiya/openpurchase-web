@@ -8,7 +8,7 @@ There are no dates yet. We estimate after M0. Each milestone ends with playgroun
 - [x] Tooling: tsconfig presets, ESLint + naming-convention + platform-neutral core rules, size-limit, knip, publint + Are The Types Wrong, Renovate, `AGENTS.md`.
 - [x] Tooling, part 2: `eslint-plugin-boundaries` (layer rules, shared helper in core's `tooling/eslint-config`), custom security rules (core's `tooling/eslint-plugin`), API Extractor (committed `js` API report, checked in `pnpm check`). Storybook moved to M1, with the first design-system components.
 - [x] Core lib: result, async (abort/timeout/retry), ids. `poll` comes with polling (M1).
-- [x] Core lib, part 2: session lifecycle as an XState machine on `ClockPort` (`startSessionMachine`), snapshot store on `zustand/vanilla` (engine is the only writer), Zod readers typed by the wire types.
+- [x] Core lib, part 2: session lifecycle as a machine on `ClockPort` (`startSessionMachine`; XState then, a transition table since ADR-057), snapshot store (zustand then, a holder store now) (engine is the only writer), Zod readers typed by the wire types.
 - [x] Contract layer, part 1: hand-written wire types checked against the pinned backend spec (`@openpurchase/hyperswitch-wire`, ADR-025), `HttpPort`, API client (request id, auth strategies, client headers, timeout, retry), tolerant readers bound to wire types (E1), backend error mapping (doc 14 §4), v1 gateway (E1), wire-sync workflow, lint boundary for wire imports.
 - [x] Contract layer, part 2: `contract-manifest.json` (generated, checked in CI). The request composer and the remote flag registry come with their first users (M1).
 - [x] Errors (`OpError`, `IntegrationError`, codes).
