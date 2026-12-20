@@ -6,11 +6,11 @@ import type {
   NextActionHost,
 } from "@openpurchase/core/ports";
 import { type Logger, safe } from "@openpurchase/core/telemetry";
-import * as z from "zod/mini";
 
 import {
   BACKEND_MESSAGE_MAX_BYTES,
   backendWireMessageSchema,
+  redirectWireSchema,
   THREE_DS_METHOD_MESSAGE_MAX_BYTES,
   threeDsMethodMessageSchema,
 } from "../../shared/protocol/messages/backend-redirect.js";
@@ -20,16 +20,6 @@ import { createHiddenIframe, createRejectionReporter, runHiddenFrame } from "./h
 
 const NAVIGATE_TIMEOUT_MS = 5000;
 const DDC_MESSAGE_MAX_BYTES = 8192;
-const DDC_URL_MAX_LENGTH = 4096;
-
-// The backend page posts this; only the redirect shape is read, the rest is ignored.
-const ddcMessageSchema = z.strictObject({
-  next_action: z.looseObject({
-    type: z.literal("redirect_to_url"),
-    url: z.string().check(z.maxLength(DDC_URL_MAX_LENGTH)),
-    redirect_mode: z.enum(["required", "if_required"]),
-  }),
-});
 
 function originOf(url: string): string | undefined {
   try {
@@ -104,7 +94,7 @@ export function createNextActionHost(deps: {
         listenToForeignWindow({
           source: iframe.contentWindow,
           origins: [origin],
-          schema: ddcMessageSchema,
+          schema: redirectWireSchema,
           maxBytes: DDC_MESSAGE_MAX_BYTES,
           signal: run.signal,
           onMessage: ({ next_action: action }) => {

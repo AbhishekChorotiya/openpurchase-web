@@ -52,8 +52,8 @@ class IntegrationError extends Error {   // thrown / rejected
 | `expiry_incomplete` / `expiry_invalid` / `expiry_in_past` | validation_error | specific |
 | `cvc_incomplete` / `cvc_invalid` / `cvc_required` | validation_error | specific |
 | `field_required` / `field_invalid` | validation_error | per rule |
-| `card_declined` | card_error | `unified_message` or generic |
-| `payment_failed` | payment_error | `unified_message` or generic |
+| `card_declined` | card_error | `unified_message` or generic; a failed **card** payment only |
+| `payment_failed` | payment_error | `unified_message` or generic; a failed payment of any **other** method (wallet, redirect, bank), a connector error (`CE_*`), and a payment whose method is not known (no `payment_method` from E5, or a session that completed without a confirm in it, ADR-059) |
 | `payment_method_unavailable` | payment_error | generic (also a payment-element selection that is stale at confirm: the saved card or method is gone or expired, or the lists changed between collect and POST; retryable, zero requests, ADR-045) |
 | `next_action_unsupported` | payment_error | generic |
 | `authentication_failed` / `authentication_cancelled` | authentication_error | specific |
@@ -86,7 +86,7 @@ Each code has a docs page (`/sdk/errors#<code>`) and a locale key `error.<code>`
 | `5xx` | `internal_error`, retryable |
 | no response (offline, timeout) | `network_offline` / `network_timeout`, retryable |
 
-3. A payment response with a failed status is `card_error` for cards, otherwise `payment_error`. `declineCode = unified_code`. `message = unified_message` (translated by the server through `Accept-Language`), falling back to the catalog.
+3. A payment response with a failed status is `card_declined` (`card_error`) for card payments and `payment_failed` (`payment_error`) for every other method, wallets included (ADR-059). `retrievePayment` reads the method from E5; a repeated `confirm()` on a completed session makes no API call and uses the method category the session stored for its last confirm. So a failed card stays `card_declined` in both; a payment whose method is not known (no `payment_method` from E5, or a session that completed without a confirm) is `payment_failed`. Retry guidance: both leave the payment retryable with another method (`requires_payment_method`) or final (`failed`) by status, not by code; show `message` and let the customer pick again. A merchant that branched on `card_declined` for wallet or redirect failures must also handle `payment_failed`. In the Google Pay sheet a retryable decline keeps the sheet open (`PAYMENT_DATA_INVALID`) for both codes. `declineCode = unified_code`. `message = unified_message` (translated by the server through `Accept-Language`), falling back to the catalog.
 4. Keep `backendCode` and `requestId`.
 
 **`field` namespace.** `OpError.field` is either a secure-field type name (`cardholderName`, `cardNumber`, `cardExpiry`, `cardCvc`) or a form field id, which always contains a dot except `email` (`billing.address.first_name`). Both can carry `field_required` / `field_invalid`, so a merchant routes by that rule. A form-field error carries the generic localized form message (`form.error.field_required`, `form.error.field_invalid`), not the card-name text, which stays for `cardholderName`. Missing or invalid required form fields at `confirm()` are a **result** (`requires_payment_method` + `validation_error` + `field`, first error in schema order), not an `IntegrationError`; `required_field_missing` keeps its meaning (a card element or CVC element is missing, and later a hidden field the merchant did not supply). Forms are checked before the secure fields are read.

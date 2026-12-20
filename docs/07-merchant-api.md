@@ -158,8 +158,8 @@ interface Session extends EventTarget {
 interface AvailablePaymentMethod {
   type: PaymentMethodType;                   // 'card' | 'apple_pay' | 'ideal' | 'klarna' | …
   category: PaymentMethodCategory;           // 'card' | 'wallet' | 'bank_redirect' | …
-  cardNetworks?: readonly CardBrand[];
-  banks?: readonly { code: string; name: string }[];
+  cardNetworks?: readonly string[];          // backend card network names, as listed
+  banks?: readonly string[];                 // backend bank codes (snake_case); the names are shown from the SDK's own catalog
   saveSupport: 'yes' | 'some-connectors' | 'no'; // from customer_acceptance_support
   experience: readonly ('redirect' | 'sdk' | 'qr' | 'one-click' | 'wait-screen' | 'payment-app')[];
 }
@@ -176,7 +176,7 @@ interface SavedPaymentMethod {
 }
 ```
 
-**Built so far:** `SavedPaymentMethod` is card-only in M1 (`card` is optional, `wallet` and `bankDebit` are not built). `type` is `PaymentMethodType` (a string). **Deviations from the interface above:** `card.brand` is optional (a wire network that maps to no known brand is kept without one); expiry month and year are required, so an item with a missing or unparseable expiry, a `last4` that is not 4 digits, or a non-card type is dropped by the reader and reported without any value (paths and constants only); `holderName` and `nickname` are capped at 128 characters and the list at 200. Brand comes from a reverse network lookup with a scheme fallback; `isExpired` is end-of-month against the injected clock. `PaymentSession.savedPaymentMethods` is the masked list.
+**Built so far:** `SavedPaymentMethod` is card-only in M1 (`card` is optional, `wallet` and `bankDebit` are not built). `type` is `PaymentMethodType` (a string). **Deviations from the interface above:** `AvailablePaymentMethod.cardNetworks` and `banks` are the backend's strings (network names, bank codes), not `CardBrand` and `{ code, name }` (the backend gives codes only); `card.brand` is optional (a wire network that maps to no known brand is kept without one); expiry month and year are required, so an item with a missing or unparseable expiry, a `last4` that is not 4 digits, or a non-card type is dropped by the reader and reported without any value (paths and constants only); `holderName` and `nickname` are capped at 128 characters and the list at 200. Brand comes from a reverse network lookup with a scheme fallback; `isExpired` is end-of-month against the injected clock. `PaymentSession.savedPaymentMethods` is the masked list.
 
 ### 5.2 Payment session
 
@@ -508,7 +508,7 @@ Two kinds, never mixed:
 interface OpError {
   type: 'validation_error' | 'card_error' | 'payment_error' | 'authentication_error' | 'session_error'
       | 'api_error' | 'network_error' | 'wallet_error';
-  code: OpErrorCode;         // stable snake_case, documented
+  code: OpErrorCode;         // stable snake_case, documented; a failed payment is `card_declined` for a card, `payment_failed` for any other method (ADR-059)
   message: string;              // localized, safe to display
   field?: FieldId | CardPart; // validation_error
   declineCode?: string;         // unified_code

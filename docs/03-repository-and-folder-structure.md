@@ -24,7 +24,7 @@ packages/
 │     ├─ lib/                             result.ts, async.ts (timeout, retry with AbortSignal), ids.ts (uuid v7 via RandomPort), brand.ts (every brand: Sensitive, SafeString, SecureFieldRef, AppleMerchantSession; and `checked`, the schema-claims-a-public-type helper: the one place where types are claimed), url-policy.ts, base64.ts, machine.ts (transition-table runtime: holder, timers, until); entry `index.ts`
 │     ├─ ports/                           platform interfaces: http.ts, clock.ts, random.ts, device.ts, telemetry-transport.ts, next-action-host.ts, next-action-presenter.ts, secure-input.ts; entry `index.ts`
 │     ├─ domain/                          pure rules; imports only errors and lib; entry `index.ts`
-│     │  ├─ payment.ts                    PaymentSummary, AvailablePaymentMethod, NextActionType (domain only; wire mapping lives in api/readers)
+│     │  ├─ payment.ts                    PaymentSummary, AvailablePaymentMethod (domain only; wire mapping lives in api/readers)
 │     │  ├─ payment-status.ts             status classification
 │     │  ├─ consent.ts                    save-consent and mandate acceptance rules
 │     │  └─ card/                         card-brand.ts (the CardBrand type, re-exported by public), brands.ts, detect-brand.ts, card-number.ts, card-expiry.ts, card-cvc.ts, cardholder-name.ts, input-mask.ts, mask-card-number.ts, mask-expiry.ts, card-details.ts
@@ -38,7 +38,7 @@ packages/
 │     │  ├─ endpoints.ts                  ENDPOINTS: every endpoint the SDK calls, by id (EndpointId)
 │     │  ├─ credential.ts                 clientSecret | sdkAuthorization → payment id + auth strategy
 │     │  ├─ payments-gateway.ts           PaymentsGateway interface + v1 gateway (v2 later)
-│     │  ├─ readers/                      <endpoint>.ts: tolerant Zod schema + wire → domain (payment-method-list, saved-methods, sdk-config, session-tokens, payment, three-ds, intent-prefill, api-error)
+│     │  ├─ readers/                      <endpoint>.ts: tolerant Zod schema + wire → domain (payment-method-list, saved-methods, sdk-config, session-tokens, payment, next-action, three-ds, intent-prefill, api-error)
 │     │  ├─ tolerant.ts, timestamp.ts     reader helpers (enum fallback, contract issues, timestamps)
 │     │  ├─ requests/confirm/             build-confirm-request.ts, confirm-request-input.ts and contributors/*.ts (strict writer, one rule per file); golden bodies in `__golden__/`
 │     │  ├─ methods/                      registry.ts (METHOD_ROWS, findMethodRow) and wallet-registry.ts (the sheet wallets): the typed registries the request builder and the form engine read

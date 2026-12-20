@@ -22,7 +22,8 @@ const pollStatusWire = z.strictObject({
   }),
 });
 const openUrlWire = z.strictObject({ openurl_if_required: z.string().check(z.maxLength(4096)) });
-const redirectWire = z.strictObject({
+/** The redirect a backend page posts: also what a device data collection (DDC) frame reports. */
+export const redirectWireSchema = z.strictObject({
   next_action: z.looseObject({
     type: z.literal("redirect_to_url"),
     url: z.string().check(z.maxLength(4096)),
@@ -32,7 +33,7 @@ const redirectWire = z.strictObject({
 
 /** What a backend page posts (doc 05 §4.3), turned into the engine's `BackendMessage`. */
 export const backendWireMessageSchema = z.pipe(
-  z.union([pollStatusWire, openUrlWire, redirectWire]),
+  z.union([pollStatusWire, openUrlWire, redirectWireSchema]),
   z.transform((wire): BackendMessage => {
     if ("poll_status" in wire) {
       const { poll_id: pollId, frequency, delay_in_secs: delaySecs } = wire.poll_status;
