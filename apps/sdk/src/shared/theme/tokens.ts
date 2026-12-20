@@ -6,7 +6,8 @@ import {
   referencedPaths,
   sanitizeValue,
 } from "./css-value.js";
-import { field, isRecord, isUnsafeKey, safeName } from "./record-guards.js";
+import { isRecord } from "@openpurchase/core/lib";
+import { field, isUnsafeKey, safeName } from "./record-guards.js";
 
 const MAX_TOKENS = 128;
 const MAX_TREE_DEPTH = 8;

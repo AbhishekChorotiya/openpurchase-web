@@ -14,7 +14,7 @@
         "src/wallet-page/google-pay.ts",
         "src/wallet-page/apple-pay.ts",
         "src/wallet-page/paypal.ts",
-        "src/wallet-page/apple/apple-pay-button.css",
+        "src/wallet-page/apple-pay/apple-pay-button.css",
         "src/controller/main.ts",
         "src/element/main.ts",
         "src/overlay/main.ts",

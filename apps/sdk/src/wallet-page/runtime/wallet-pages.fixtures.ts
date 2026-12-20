@@ -13,8 +13,8 @@ import type { controllerToWallet } from "../../shared/protocol/messages/controll
 import { createAppleWalletLink } from "../../shared/protocol/messages/apple-wallet.js";
 import { createGoogleWalletLink } from "../../shared/protocol/messages/google-wallet.js";
 import { createPaypalWalletLink } from "../../shared/protocol/messages/paypal-wallet.js";
-import { mountApplePay } from "../apple/mount-apple-pay.js";
-import { mountGooglePay } from "../google/mount-google-pay.js";
+import { mountApplePay } from "../apple-pay/mount-apple-pay.js";
+import { mountGooglePay } from "../google-pay/mount-google-pay.js";
 import { mountPaypal } from "../paypal/mount-paypal.js";
 
 const SAFARI_17 =

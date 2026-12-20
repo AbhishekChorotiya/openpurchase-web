@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { checkPinnedFieldIds } from "@openpurchase/core/forms";
 import { describe, expect, it } from "vitest";
 
-const root = resolve(import.meta.dirname, "../../../..");
+const root = resolve(import.meta.dirname, "../../../../..");
 const read = (path: string): unknown => JSON.parse(readFileSync(resolve(root, path), "utf8"));
 const pinned = read("core/packages/core/src/forms/recorded-write-paths.fixtures.json");
 const fixtures = "apps/playground/server/fixtures";

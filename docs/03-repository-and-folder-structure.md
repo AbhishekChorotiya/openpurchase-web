@@ -12,6 +12,7 @@
    - `controller/handlers/`: one file per host request, named after the request (`session-confirm.ts`, `form-schema.ts`). The request name is the concern; the folder is the table of what the controller answers.
    - `loader/api/`: the merchant-facing surface the loader builds (`create-op-factory.ts`, the session proxies, `elements.ts`). It is small by the loader budget, and one object graph is spread over these files.
    There is no allow-list script for these three; a new flat folder is a new decision (an ADR), not an exception.
+   Sibling folders inside `controller/` (`registry/`, `state/`, `handlers/`) and inside core `api/` (`http/`, `v2/`, `requests/`) are concerns, not layers, and may import each other; the folder cycles in them are known and deferred (a `controller/links/` folder and an `api/endpoints/` folder would remove them). `session/` has no cycles, and a new one there is a defect.
 7. Names follow [04](./04-naming-conventions.md): `kebab-case` files, named exports, no `utils` dumping grounds.
 
 ## 2. `openpurchase-core` (shared packages)
@@ -49,15 +50,16 @@ packages/
 │     │  ├─ requests/confirm/             build-confirm-request.ts, confirm-request-input.ts and contributors/*.ts (strict writer, one rule per file); golden bodies in `__golden__/`
 │     │  ├─ methods/                      registry.ts (CARD_ROW, REDIRECT_ROWS, WALLET_ROWS, keyed by kind; ADR-062): the one typed table the request builder, the payment list reader and the form engine read
 │     │  ├─ map-api-failure.ts            error envelope / transport failure → OpError
+│     │  ├─ failure-outcome.ts            an API failure for a session flow: OpError, open outcome
 │     │  └─ contract.ts                   readers + endpoints for contract-manifest.json
 │     ├─ telemetry/                       logger.ts, catalog.ts, redact.ts, batcher.ts, record.ts, safe-string.ts; entry `index.ts`
 │     └─ session/                         the engine; entry `index.ts`
 │        ├─ engine/                       create-session-engine.ts, create-tokenization-engine.ts, engine-common.ts
 │        ├─ state/                        session-machine.ts (transition table), snapshot-store.ts (holder store), snapshot.ts, session-events.ts, start-gate.ts, sdk-config-slot.ts
 │        ├─ gateway/                      create-gateway.ts (the v1 and v2 gateways the engines and `retrievePayment` share; imports only api, errors, ports and telemetry)
-│        ├─ confirm/                      confirm.ts, collect-method.ts, run-flow.ts, settle-update.ts, retrieve-payment.ts, to-confirm-result.ts, failure-outcome.ts (API failure → OpError, open outcome)
-│        ├─ form-bridge/                  forms-engine.ts, form-api.ts, localize-form.ts, field-config-source.ts (E1/E2 into the form builder)
-│        ├─ next-action/                  handle-next-action.ts, run-next-actions.ts, resolve.ts, poll.ts, reconcile.ts, redirect.ts, three-ds.ts, outcome.ts, present-view.ts, abort.ts
+│        ├─ confirm/                      confirm.ts, collect-method.ts, run-flow.ts, settle-update.ts, retrieve-payment.ts, to-confirm-result.ts, handle-next-action.ts (the flow for a payment the merchant's server confirmed)
+│        ├─ form-bridge/                  forms-engine.ts, form-api.ts, localize-form.ts, field-config-source.ts (E1/E2 into the form builder), e1-e2-bodies.fixtures.ts (test bodies, no engine)
+│        ├─ next-action/                  run-next-actions.ts, resolve.ts, poll.ts, reconcile.ts, redirect.ts, three-ds.ts, outcome.ts, present-view.ts, abort.ts
 │        └─ wallets/
 │           ├─ apple-pay/                 apple-request.ts, apple-authorization.ts, apple-completion.ts
 │           ├─ google-pay/                google-request.ts, google-authorization.ts, google-completion.ts
@@ -114,6 +116,7 @@ apps/
 │     ├─ controller/                      SDK origin, hidden
 │     │  ├─ main.ts                       the composition root
 │     │  ├─ wallets/                      the wallet runtime, imported only by main.ts: start-wallet-links.ts (wires a link to its element), wallet-sheet-feed.ts, wallet-page-requests.ts, wallet-ready-tracker.ts, wallet-telemetry.ts, wallet-failure-audience.ts
+│     │  ├─ recorded/                     two tests over the playground's recorded fixtures (recorded-field-ids.test.ts, sdk-config-recorded.test.ts); they name no module, so they sit together
 │     │  ├─ handlers/                     flat on purpose (§1), one file per host request: session-init.ts, session-confirm.ts, session-refresh.ts, payment-retrieve.ts, payment-view.ts, form-schema.ts, form-validate.ts, form-project.ts, method-project.ts, credential-claim.ts, …
 │     │  ├─ messages/                     error-messages.ts, form-labels.ts, payment-labels.ts (localized text for the elements)
 │     │  ├─ ports/                        base-ports.ts (the ports composed), browser-ports.ts (clock, random, device), fetch-http.ts, telemetry-transport.ts, next-action-host.ts, hidden-frame.ts
@@ -130,7 +133,7 @@ apps/
 │     │  ├─ selection/                    reducer.ts, selection-view.ts, selection-id.ts, radio-row-style.ts
 │     │  └─ store/                        payment-store.ts, view-store.ts, method-projections.ts
 │     ├─ express/                         SDK origin, `express.html` (ADR-049): creates the wallet iframe, relays link H, makes link C and hands it to the wallet page; no card data, no vendor code; lint area `express` allows only `shared`, and like the wallet pages it may not import core's engine entries (today `main.ts`)
-│     ├─ wallet-page/                     WALLET origin (ADR-049): the page runtime (`runtime/start-wallet-page.ts`: takes link H and link C only from its parent on the SDK origin) and one entry per vendor, named after its page (`google-pay.ts`, `apple-pay.ts`, `paypal.ts`); `runtime/load-vendor-script.ts` is the vendor script loader of the Google and PayPal pages (one URL, Trusted Types policy `openpurchase`); `paypal/` is the PayPal runtime (`mount-paypal.ts`, `paypal-api.ts` with the pinned SDK URL, `load-script.ts`); `google/` is the Google Pay runtime (`mount-google-pay.ts`, `google-api.ts`, `load-script.ts`); `apple/` is the Apple Pay runtime (`mount-apple-pay.ts` (the `ApplePaySession` slice, session, validation and authorization), `apple-api.ts`, `apple-browser-gate.ts` (the Safari 17 gate), `apple-pay-button.css`); `runtime/wallet-page-shell.ts` is the lifecycle every wallet page shares (slot, options, ready, answer limit, destroy), `runtime/is-record.ts` its one object guard (the runtime folder keeps the vendor-runtime globals ban and the core-engine import ban); no loader or controller code; lint area `walletPage` allows only `shared`
+│     ├─ wallet-page/                     WALLET origin (ADR-049): the page runtime (`runtime/start-wallet-page.ts`: takes link H and link C only from its parent on the SDK origin) and one entry per vendor, named after its page (`google-pay.ts`, `apple-pay.ts`, `paypal.ts`); `runtime/load-vendor-script.ts` is the vendor script loader of the Google and PayPal pages (one URL, Trusted Types policy `openpurchase`); `paypal/` is the PayPal runtime (`mount-paypal.ts`, `paypal-api.ts` with the pinned SDK URL, `load-script.ts`); `google-pay/` is the Google Pay runtime (`mount-google-pay.ts`, `google-api.ts`, `load-script.ts`); `apple-pay/` is the Apple Pay runtime (`mount-apple-pay.ts` (the `ApplePaySession` slice, session, validation and authorization), `apple-api.ts`, `apple-browser-gate.ts` (the Safari 17 gate), `apple-pay-button.css`); `runtime/wallet-page-shell.ts` is the lifecycle every wallet page shares (slot, options, ready, answer limit, destroy), `runtime/is-record.ts` its one object guard (arrays count as objects there, so it is not core `isRecord`; the runtime folder keeps the vendor-runtime globals ban and the core-engine import ban); no loader or controller code; lint area `walletPage` allows only `shared`
 │     ├─ overlay/                         SDK origin, fullscreen: main.ts, overlay-view.tsx, redirect-frame.tsx, three-ds-challenge-frame.tsx, nested-frame.tsx, post-form.ts, escape-bus.ts, use-overlay-effects.ts
 │     ├─ shared/                          shared by SDK-origin runtimes (plain `shared`, including `protocol/`, `url/` and `wallets/`, is open to the loader; `host-link/` stays its own lint area)
 │     │  ├─ protocol/                     flat on purpose (§1): envelope.ts, rpc-channel.ts, handshake.ts, boot-params.ts, message-size.ts, foreign-window.ts;
@@ -142,7 +145,7 @@ apps/
 │     │  ├─ form-render/                  the schema renderer and the one form model (`form-model.ts`, ADR-058), shared by `form` and `payment`; no index.ts: address-form.tsx, field-view.tsx, form-model.ts, projection-store.ts, layout-rows.ts, values.ts, enrich.ts, address-catalog.ts, dial-codes.ts, state-options.ts, …
 │     │  ├─ frame/                        frame helpers: deferred.ts, latest-request.ts, observe-height.ts, visible-frame.ts, presentation-apply.ts, presentation-queue.ts
 │     │  ├─ ui/                           design-system components on React Aria + tailwind-variants: text-input-field.tsx, select-field.tsx, field-group.tsx, brand-badge.tsx, guarded-input-ref.ts; no barrel
-│     │  ├─ theme/                        css-value (tokenizer sanitizer), tokens, parts, compile (layers, one sheet), apply (adopted stylesheet or token-only fallback), fonts (FontFace), theme-applier, record-guards; lazy `ui-theme` chunk, imports packages only
+│     │  ├─ theme/                        css-value (tokenizer sanitizer), tokens, parts, compile (layers, one sheet), apply (adopted stylesheet or token-only fallback), fonts (FontFace), theme-applier, record-guards (`field`, `safeName`, key and character checks; `isOneOf` and `isRecord` come from `@openpurchase/core/lib`); lazy `ui-theme` chunk, imports packages only
 │     │  ├─ styles/                       tailwind.css: @layer order, Tailwind parts into layers, tokens.css into op.theme, hand-written @theme inline mapping to var(--op-*)
 │     │  ├─ i18n/                         catalogs.ts (`en` bundled, `ar` lazy), intl.ts (`createIntl`, `message(key)`), resolve.ts (locale match, `dir`), presentation.ts (configure/update merge), overrides.ts, field.ts, provider.tsx (`useMessage`, `useLocaleTag`)
 │     │  ├─ a11y/                         live-region.ts (`announce`), focus.ts (`focusFirstInvalid`)

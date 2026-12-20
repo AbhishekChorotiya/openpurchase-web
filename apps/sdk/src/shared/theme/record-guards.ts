@@ -5,18 +5,6 @@ export function safeName(name: string): string {
   return name.slice(0, 40).replace(/[^\w.:-]/g, "?");
 }
 
-/** True when `value` is one of the declared `list` (a literal list narrows the string to its union). */
-export function isOneOf<Value extends string>(
-  list: readonly Value[],
-  value: string,
-): value is Value {
-  return list.some((item) => item === value);
-}
-
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 /** True for control characters, zero-width and bidi controls, and line separators: none belongs in a style value or font URL. */
 export function hasForbiddenChars(text: string): boolean {
   for (let index = 0; index < text.length; index += 1) {

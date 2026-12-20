@@ -1,7 +1,8 @@
 // Compiles merchant `parts` styles into `[data-part]` rules from fixed enums; merchant text never reaches a selector.
 
 import { isVisibleColor, sanitizeValue } from "./css-value.js";
-import { field, isOneOf, isRecord, isUnsafeKey, safeName } from "./record-guards.js";
+import { isOneOf, isRecord } from "@openpurchase/core/lib";
+import { field, isUnsafeKey, safeName } from "./record-guards.js";
 
 const MAX_SELECTORS = 64;
 // `field` and `brand` are internal and cannot be styled; parts with no component yet match nothing.

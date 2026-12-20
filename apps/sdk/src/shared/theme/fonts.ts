@@ -1,6 +1,7 @@
 // Validates merchant font descriptors and loads them with the FontFace API; never emits @font-face or CSS.
 
-import { field, hasForbiddenChars, isOneOf, isRecord, safeName } from "./record-guards.js";
+import { isOneOf, isRecord } from "@openpurchase/core/lib";
+import { field, hasForbiddenChars, safeName } from "./record-guards.js";
 
 const MAX_FONTS = 8;
 const MAX_SRC_LENGTH = 2048;

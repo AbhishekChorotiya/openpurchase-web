@@ -9,7 +9,7 @@ import { createSessionEngine, type SessionEngineConfig } from "@openpurchase/cor
 import { describe, expect, it, vi } from "vitest";
 import * as z from "zod/mini";
 
-const fixtures = new URL("../../../playground/server/fixtures/", import.meta.url);
+const fixtures = new URL("../../../../playground/server/fixtures/", import.meta.url);
 
 const recordedSchema = z.object({ status: z.number(), body: z.unknown() });
 

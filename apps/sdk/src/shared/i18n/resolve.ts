@@ -1,7 +1,7 @@
 // Picks the catalog locale for a requested tag and finds its text direction.
 
 import { SUPPORTED_UI_LOCALES, type SupportedLocale } from "../locales/supported-locales.js";
-import { isRecord } from "./is-record.js";
+import { isRecord } from "@openpurchase/core/lib";
 
 export type CatalogLocale = SupportedLocale;
 

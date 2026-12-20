@@ -1,7 +1,7 @@
 // Entry of the Google Pay wallet page (`google-pay.html`, served from the wallet origin).
 import { parseBootParams } from "../shared/protocol/boot-params.js";
 import { createGoogleWalletLink } from "../shared/protocol/messages/google-wallet.js";
-import { mountGooglePay } from "./google/mount-google-pay.js";
+import { mountGooglePay } from "./google-pay/mount-google-pay.js";
 import { startWalletPage } from "./runtime/start-wallet-page.js";
 
 const boot = parseBootParams(location.hash);

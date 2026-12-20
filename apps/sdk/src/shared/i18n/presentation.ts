@@ -1,6 +1,6 @@
 // The presentation options a frame receives from the loader, read and merged without trusting their shape.
 import { field } from "./field.js";
-import { isRecord } from "./is-record.js";
+import { isRecord } from "@openpurchase/core/lib";
 
 const KEYS = ["appearance", "fonts", "locale", "localeOverrides"] as const;
 

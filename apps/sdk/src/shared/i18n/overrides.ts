@@ -1,7 +1,7 @@
 // Merchant text overrides: validates the untrusted `localeOverrides` input and fills a message's declared placeholders.
 import { en, type MessageKey } from "./catalogs.js";
 import { isLocaleTag } from "./resolve.js";
-import { isRecord } from "./is-record.js";
+import { isRecord } from "@openpurchase/core/lib";
 
 const MAX_OVERRIDE_TAGS = 8;
 const MAX_OVERRIDE_KEYS = 64;
