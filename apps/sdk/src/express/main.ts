@@ -23,8 +23,8 @@ import {
   createWalletPageHostLink,
 } from "../shared/protocol/host-wallet-links.js";
 import { randomHex } from "../shared/random-hex.js";
-import { inOrder, WALLET_PAGES } from "../shared/wallet-pages.js";
-import { WALLET_SANDBOX } from "../shared/wallet-sandbox.js";
+import { inOrder, WALLET_PAGES } from "../shared/wallets/wallet-pages.js";
+import { WALLET_SANDBOX } from "../shared/wallets/wallet-sandbox.js";
 
 // How each wallet page is framed; the loader frames this page with the same sandbox flags.
 const WALLET_FRAME = { sandbox: WALLET_SANDBOX, allow: "payment" } as const;

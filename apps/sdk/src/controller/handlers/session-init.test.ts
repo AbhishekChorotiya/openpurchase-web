@@ -13,11 +13,11 @@ import { fakeWallets } from "../fake-engine.fixtures.js";
 import { fakeElementLink } from "../fake-element-link.fixtures.js";
 import { fakeFormLink } from "../fake-form-link.fixtures.js";
 import { fakePaymentLink } from "../fake-payment-link.fixtures.js";
-import { createEngineHolder } from "../engine-holder.js";
+import { createEngineHolder } from "../state/engine-holder.js";
 import { createFormLabels } from "../messages/form-labels.js";
 import { createFrameRegistry } from "../registry/frame-registry.js";
 import { createSelectionContext } from "../state/selection-context.js";
-import { sendFormView, sendPaymentView, sendView } from "../sibling-links.js";
+import { sendFormView, sendPaymentView, sendView } from "../registry/sibling-links.js";
 import { createCredentialClaim } from "./credential-claim.js";
 import { createSessionInitHandler } from "./session-init.js";
 
@@ -26,7 +26,7 @@ vi.mock("@openpurchase/core/session", async (importOriginal) => ({
   createSessionEngine: vi.fn(),
 }));
 
-vi.mock("../sibling-links.js", () => ({
+vi.mock("../registry/sibling-links.js", () => ({
   sendView: vi.fn(),
   sendFormView: vi.fn(),
   sendPaymentView: vi.fn(),

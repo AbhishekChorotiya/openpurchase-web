@@ -7,8 +7,8 @@ import {
   type WalletCompletion,
 } from "../../shared/protocol/messages/google-wallet.js";
 import type { createWalletPageHostLink } from "../../shared/protocol/host-wallet-links.js";
-import { isRecord } from "../is-record.js";
-import { createWalletPageShell } from "../wallet-page-shell.js";
+import { isRecord } from "../runtime/is-record.js";
+import { createWalletPageShell } from "../runtime/wallet-page-shell.js";
 import { type GooglePaymentsApi, isStyleViolation, type PaymentsClient } from "./google-api.js";
 import { loadGooglePay } from "./load-script.js";
 

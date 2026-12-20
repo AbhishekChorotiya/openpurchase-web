@@ -2,8 +2,8 @@
 // runtime exists as a boot param. (What the other lists of wallets must agree with is `wallet-page/wallet-roster.test.ts`.)
 import { describe, expect, it } from "vitest";
 
-import { parseBootParams, toFrameUrl } from "./protocol/boot-params.js";
-import { PROTOCOL_VERSION } from "./protocol/envelope.js";
+import { parseBootParams, toFrameUrl } from "../protocol/boot-params.js";
+import { PROTOCOL_VERSION } from "../protocol/envelope.js";
 import { WALLET_PAGES } from "./wallet-pages.js";
 
 describe("WALLET_PAGES", () => {

@@ -3,7 +3,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { WALLET_ANSWER_LIMIT_MS } from "../shared/wallet-pages.js";
+import { WALLET_ANSWER_LIMIT_MS } from "../../shared/wallets/wallet-pages.js";
 import { WALLET_PAGE_CASES, mountWalletPage } from "./wallet-pages.fixtures.js";
 
 const ends: (() => void)[] = [];

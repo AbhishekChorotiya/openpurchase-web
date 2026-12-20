@@ -8,6 +8,7 @@ import type {
   PaymentElement as PaymentElementHandle,
   PaymentElementChangeEvent,
   PaymentElementOptions,
+  WalletOptions,
 } from "@openpurchase/js";
 import type { CSSProperties, ReactElement, Ref } from "react";
 
@@ -64,21 +65,26 @@ function bindPaymentEvents(
   ];
 }
 
+/** Every `wallets` key but `confirmation`; `satisfies` makes a new `WalletOptions` key a compile error until it is added here. */
+const LIVE_WALLET_KEYS = {
+  wallets: true,
+  order: true,
+  buttons: true,
+  collect: true,
+} satisfies Record<Exclude<keyof WalletOptions, "confirmation">, true>;
+
 /**
- * The options the element applies live: `wallets` without `confirmation` (fixed at creation), each key named so that one removed
- * from `wallets` reaches `update()` as `undefined`, which resets it (`update({ wallets })` merges the keys it is given).
+ * The options the element applies live: `wallets` without `confirmation` (fixed at creation), each live key named so that one
+ * removed from `wallets` reaches `update()` as `undefined`, which resets it (`update({ wallets })` merges the keys it is given).
  */
 function liveOptions(options: PaymentElementOptions | undefined): object | undefined {
   const wallets = options?.wallets;
   if (options === undefined || wallets === undefined) return options;
   return {
     ...options,
-    wallets: {
-      wallets: wallets.wallets,
-      order: wallets.order,
-      buttons: wallets.buttons,
-      collect: wallets.collect,
-    },
+    wallets: Object.fromEntries(
+      Object.keys(LIVE_WALLET_KEYS).map((key) => [key, Reflect.get(Object(wallets), key)]),
+    ),
   };
 }
 

@@ -9,9 +9,9 @@ import type { Logger } from "@openpurchase/core/telemetry";
 
 import { OpFailure } from "../../shared/protocol/rpc-handler.js";
 import type { createHostLink } from "../../shared/host-link/links.js";
-import { createBasePorts } from "../base-ports.js";
-import { createClientInfo } from "../client-info.js";
-import type { EngineHolder } from "../engine-holder.js";
+import { createBasePorts } from "../ports/base-ports.js";
+import { createClientInfo } from "../state/client-info.js";
+import type { EngineHolder } from "../state/engine-holder.js";
 import { createErrorMessages } from "../messages/error-messages.js";
 import { createNextActionHost } from "../ports/next-action-host.js";
 import { browserClock } from "../ports/browser-ports.js";
@@ -19,7 +19,7 @@ import type { OverlayPresenter } from "../providers/overlay-presenter.js";
 import { createElementSecureInput } from "../providers/element-secure-input.js";
 import type { FrameRegistry } from "../registry/frame-registry.js";
 import type { SelectionContext } from "../state/selection-context.js";
-import { sendFormView, sendPaymentView, sendView } from "../sibling-links.js";
+import { sendFormView, sendPaymentView, sendView } from "../registry/sibling-links.js";
 import { assertAllowedApiOrigin } from "./assert-allowed-api-origin.js";
 
 interface InitRequest {

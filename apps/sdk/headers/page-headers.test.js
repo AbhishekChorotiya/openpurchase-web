@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { sdkDefines } from "../build-config.js";
 import { PAGE_SENTINELS, WALLET_PAGE_SENTINELS } from "../scripts/chunk-sentinels.js";
-import { WALLET_PAGES as WALLET_RUNTIMES } from "../src/shared/wallet-pages.js";
+import { WALLET_PAGES as WALLET_RUNTIMES } from "../src/shared/wallets/wallet-pages.js";
 import { paypalSdkUrl } from "../src/wallet-page/paypal/paypal-api.js";
 import frames from "../vite.frames.config.js";
 import wallet from "../vite.wallet.config.js";

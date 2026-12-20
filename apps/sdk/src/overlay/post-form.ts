@@ -1,5 +1,5 @@
 // Builds and submits a hidden POST form into a named frame with DOM APIs only (no HTML sinks).
-import { frameUrlRejection } from "../shared/frame-url.js";
+import { frameUrlRejection } from "../shared/url/frame-url.js";
 
 /** Whether a URL may load in a nested frame: http(s) only, never this (the SDK's) origin. */
 export function isFrameUrl(url: string): boolean {

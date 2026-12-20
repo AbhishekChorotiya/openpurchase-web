@@ -16,7 +16,7 @@ import {
   readAuthorization,
   toApplePayError,
 } from "./apple-api.js";
-import { createWalletPageShell } from "../wallet-page-shell.js";
+import { createWalletPageShell } from "../runtime/wallet-page-shell.js";
 import { isSupportedSafari } from "./apple-browser-gate.js";
 
 const WALLET = "apple_pay";

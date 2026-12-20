@@ -19,7 +19,7 @@ These are the patterns of unidirectional data flow (Flux/Elm architecture) and s
 | Credential | **Session engine** | controller memory only | API client |
 | Payment summary, methods, saved methods (masked) | Session engine | controller | merchant (snapshot), elements (view) |
 | Server prefill (`intent_data` billing/email) | Session engine | controller | elements (as form defaults); **never** the merchant page |
-| SDK config, compiled forms | **Forms engine** (`session/forms-engine.ts`, owned by the session engine) | controller | elements (a `FormSchema` view), merchant (schema without prefill, M2 step 3a). The compiled form's implicit values (`CompiledForm.implicit`, `Sensitive`) never leave the controller |
+| SDK config, compiled forms | **Forms engine** (`session/form-bridge/forms-engine.ts`, owned by the session engine) | controller | elements (a `FormSchema` view), merchant (schema without prefill, M2 step 3a). The compiled form's implicit values (`CompiledForm.implicit`, `Sensitive`) never leave the controller |
 | Wallet session tokens | Session engine | controller | the element hosting that wallet; wallet bridge (sheet request only) |
 | Flow state (confirm, tokenize, next action) | Session engine | controller | merchant (`statuschange`, result), elements (`flow.state`) |
 | Element options, appearance, locale | Loader (validated) | loader + element | that element |
@@ -31,7 +31,7 @@ These are the patterns of unidirectional data flow (Flux/Elm architecture) and s
 
 ```ts
 // Lifecycles: a pure table plus the lib/machine.ts runtime
-// (core/session/session-machine.ts)
+// (core/session/state/session-machine.ts)
 export function sessionTable(now: () => number) {
   return { transition(state: SessionState, event: SessionEvent): Moved<SessionState, Refusal> { /* switch on state.type, then event.type */ }, timers };
 }
@@ -39,7 +39,7 @@ const holder = createHolder(initial, table.transition, onError); // dispatch, su
 armTimers(holder, table.timers, clock);                          // elapsed time on the injected clock
 
 // Data: a store on createHolder owned by the engine; readers get a read-only view
-// (core/session/snapshot-store.ts)
+// (core/session/state/snapshot-store.ts)
 export function createSnapshotStore(initial: SessionSnapshot, onError: ErrorSink) {
   /* readable: { getState, subscribe } is handed out (ReadableStore); write stays in the engine */
 }

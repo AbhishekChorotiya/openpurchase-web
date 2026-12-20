@@ -4,7 +4,7 @@ import * as z from "zod/mini";
 import { cardBrandSchema } from "./messages/card-brand.js";
 import { PROTOCOL_VERSION } from "./envelope.js";
 import { cardFieldTypeSchema } from "./messages/field-types.js";
-import { WALLET_PAGES } from "../wallet-pages.js";
+import { WALLET_PAGES } from "../wallets/wallet-pages.js";
 
 // The card element options the URL fragment may carry; the loader validates the merchant's options with it and the element validates them again.
 // SECURITY: the fragment is page-readable, so address options (`mode`, `defaultValues`) are not here: they travel on `element.options` only (address-options.ts).

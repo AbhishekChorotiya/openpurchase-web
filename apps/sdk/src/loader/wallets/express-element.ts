@@ -18,7 +18,7 @@ import {
   newElementFrameId,
 } from "../frames/create-element-frame.js";
 import { createHostWalletLink } from "../../shared/protocol/host-wallet-links.js";
-import { inOrder, WALLET_PAGES } from "../../shared/wallet-pages.js";
+import { inOrder, WALLET_PAGES } from "../../shared/wallets/wallet-pages.js";
 import { createEmitter, type Emitters, listen } from "../api/emitter.js";
 import { applyPatch } from "../api/option-patch.js";
 import type { ExpressDeps } from "../api/wallets-extension.js";

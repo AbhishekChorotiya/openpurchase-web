@@ -1,4 +1,4 @@
-// The wallet roster of the SDK package is the table of wallet pages (`shared/wallet-pages.ts`). Every other list of wallets is derived
+// The wallet roster of the SDK package is the table of wallet pages (`shared/wallets/wallet-pages.ts`). Every other list of wallets is derived
 // from it or checked here, so a wallet added to the table fails until each place has it.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -11,8 +11,8 @@ import {
   walletPageOptionsSchema,
   walletTypeSchema,
 } from "../shared/protocol/messages/express-options.js";
-import { WALLET_PAGES } from "../shared/wallet-pages.js";
-import { WALLET_PAGE_CASES } from "./wallet-pages.fixtures.js";
+import { WALLET_PAGES } from "../shared/wallets/wallet-pages.js";
+import { WALLET_PAGE_CASES } from "./runtime/wallet-pages.fixtures.js";
 
 const app = join(import.meta.dirname, "../..");
 const wallets = WALLET_PAGES.map(({ wallet }) => wallet);

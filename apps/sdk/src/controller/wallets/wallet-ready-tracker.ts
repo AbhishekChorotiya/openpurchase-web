@@ -3,8 +3,8 @@
 // not send another.
 import type { WalletType } from "@openpurchase/core/public";
 
-import type { createHostLink } from "../shared/host-link/links.js";
-import { WALLET_ANSWER_LIMIT_MS } from "../shared/wallet-pages.js";
+import type { createHostLink } from "../../shared/host-link/links.js";
+import { WALLET_ANSWER_LIMIT_MS } from "../../shared/wallets/wallet-pages.js";
 
 interface Answering {
   answered: Set<WalletType>;

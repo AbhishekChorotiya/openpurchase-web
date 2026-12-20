@@ -5,14 +5,14 @@
 import type { OpErrorCode, WalletType } from "@openpurchase/core/public";
 import type * as z from "zod/mini";
 
-import type { walletIntentSchema } from "../shared/protocol/messages/express-intent.js";
-import { walletTypeSchema } from "../shared/protocol/messages/express-options.js";
-import type { RejectedMessage } from "../shared/protocol/rpc-channel.js";
-import { createWalletSiblingLink } from "../shared/protocol/controller-wallet-links.js";
-import type { createHostLink } from "../shared/host-link/links.js";
-import type { EngineHolder } from "./engine-holder.js";
-import type { SheetTexts } from "./messages/payment-labels.js";
-import type { FrameRegistry } from "./registry/frame-registry.js";
+import type { walletIntentSchema } from "../../shared/protocol/messages/express-intent.js";
+import { walletTypeSchema } from "../../shared/protocol/messages/express-options.js";
+import type { RejectedMessage } from "../../shared/protocol/rpc-channel.js";
+import { createWalletSiblingLink } from "../../shared/protocol/controller-wallet-links.js";
+import type { createHostLink } from "../../shared/host-link/links.js";
+import type { EngineHolder } from "../state/engine-holder.js";
+import type { SheetTexts } from "../messages/payment-labels.js";
+import type { FrameRegistry } from "../registry/frame-registry.js";
 import { createReadyTracker } from "./wallet-ready-tracker.js";
 import { serveWalletPage } from "./wallet-page-requests.js";
 import {

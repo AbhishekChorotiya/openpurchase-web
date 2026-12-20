@@ -61,7 +61,7 @@ interface SecureInputProvider {
   /** Collect sensitive parts from the inputs bound to this request; never exposes values to callers outside the engine. */
   collect(request: { flowId: FlowId; parts: CardPart[] }): Promise<Result<Sensitive<CardParts>, FieldErrors>>;
 }
-// Today (core/session/confirm.ts): collect() returns the whole card or a validation_error OpError.
+// Today (core/session/confirm/confirm.ts): collect() returns the whole card or a validation_error OpError.
 // `parts` and FieldErrors arrive with the card fields and saved card + CVC (M1).
 type CardPart = 'cardNumber' | 'cardExpiry' | 'cardCvc' | 'cardholderName';
 ```

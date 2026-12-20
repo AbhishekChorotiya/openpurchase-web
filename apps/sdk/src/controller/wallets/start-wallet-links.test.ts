@@ -5,14 +5,14 @@ import { markSensitive } from "@openpurchase/core/lib";
 import type { SessionEngine, WalletFlowOutcome, WalletFlowPort } from "@openpurchase/core/session";
 import { describe, expect, it, vi } from "vitest";
 
-import { PROTOCOL_VERSION } from "../shared/protocol/envelope.js";
-import { createAppleWalletLink } from "../shared/protocol/messages/apple-wallet.js";
-import { createGoogleWalletLink } from "../shared/protocol/messages/google-wallet.js";
-import { createPaypalWalletLink } from "../shared/protocol/messages/paypal-wallet.js";
+import { PROTOCOL_VERSION } from "../../shared/protocol/envelope.js";
+import { createAppleWalletLink } from "../../shared/protocol/messages/apple-wallet.js";
+import { createGoogleWalletLink } from "../../shared/protocol/messages/google-wallet.js";
+import { createPaypalWalletLink } from "../../shared/protocol/messages/paypal-wallet.js";
 import { appleMerchantSession } from "./apple-merchant-session.fixtures.js";
-import { createEngineHolder } from "./engine-holder.js";
-import { createFrameRegistry } from "./registry/frame-registry.js";
-import { fakeEngine, fakeWallets } from "./fake-engine.fixtures.js";
+import { createEngineHolder } from "../state/engine-holder.js";
+import { createFrameRegistry } from "../registry/frame-registry.js";
+import { fakeEngine, fakeWallets } from "../fake-engine.fixtures.js";
 import { startWalletLinks } from "./start-wallet-links.js";
 
 const frameId = `el_${"a".repeat(16)}`;

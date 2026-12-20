@@ -6,7 +6,7 @@ import {
   paypalApprovalSchema,
 } from "../../shared/protocol/messages/paypal-wallet.js";
 import type { createWalletPageHostLink } from "../../shared/protocol/host-wallet-links.js";
-import { createWalletPageShell } from "../wallet-page-shell.js";
+import { createWalletPageShell } from "../runtime/wallet-page-shell.js";
 import { loadPaypal } from "./load-script.js";
 import { isPaypalBrowserAllowed, readPaypalBrowser } from "./paypal-browser-gate.js";
 import {

@@ -4,9 +4,9 @@ import type { WalletType } from "@openpurchase/core/public";
 import type { SessionEngine } from "@openpurchase/core/session";
 import type * as z from "zod/mini";
 
-import type { walletIntentSchema } from "../shared/protocol/messages/express-intent.js";
-import type { WalletSiblingLink } from "../shared/protocol/controller-wallet-links.js";
-import type { SheetTexts } from "./messages/payment-labels.js";
+import type { walletIntentSchema } from "../../shared/protocol/messages/express-intent.js";
+import type { WalletSiblingLink } from "../../shared/protocol/controller-wallet-links.js";
+import type { SheetTexts } from "../messages/payment-labels.js";
 import type { createWalletTelemetry } from "./wallet-telemetry.js";
 
 type WalletIntent = z.output<typeof walletIntentSchema>;

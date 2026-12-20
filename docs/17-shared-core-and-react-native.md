@@ -37,7 +37,7 @@ interface PlatformProviders {
   presenter: NextActionPresenter;
   wallets: Partial<Record<WalletType, WalletRuntime>>;
 }
-// M0 (core/session/create-session-engine.ts):
+// M0 (core/session/engine/create-session-engine.ts):
 const result = await createSessionEngine(
   { publishableKey, credential, apiBaseUrl, locale, client, ports: { http, clock, device }, nextId, logger },
   { signal },

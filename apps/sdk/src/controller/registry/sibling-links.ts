@@ -2,26 +2,26 @@
 import type { SessionSnapshot } from "@openpurchase/core/session";
 import { type Logger, safe } from "@openpurchase/core/telemetry";
 
-import { acceptSiblingLinks } from "../shared/protocol/handshake.js";
-import { createFormSiblingLink, type FormSiblingLink } from "../shared/protocol/form-links.js";
+import { acceptSiblingLinks } from "../../shared/protocol/handshake.js";
+import { createFormSiblingLink, type FormSiblingLink } from "../../shared/protocol/form-links.js";
 import {
   createPaymentSiblingLink,
   type PaymentSiblingLink,
-} from "../shared/protocol/payment-links.js";
+} from "../../shared/protocol/payment-links.js";
 import {
   createControllerOverlayLink,
   createElementSiblingLink,
   type ElementSiblingLink,
-} from "../shared/protocol/element-links.js";
-import { type FrameBootParams } from "../shared/protocol/boot-params.js";
-import { type RejectedMessage } from "../shared/protocol/rpc-channel.js";
-import type { EngineHolder } from "./engine-holder.js";
-import { createFormProjectHandler } from "./handlers/form-project.js";
-import { createMethodProjectHandler } from "./handlers/method-project.js";
-import { createPaymentViewHandler } from "./handlers/payment-view.js";
-import type { CvcContext } from "./state/cvc-context.js";
-import type { FrameRegistry } from "./registry/frame-registry.js";
-import type { OverlayRegistry } from "./registry/overlay-registry.js";
+} from "../../shared/protocol/element-links.js";
+import { type FrameBootParams } from "../../shared/protocol/boot-params.js";
+import { type RejectedMessage } from "../../shared/protocol/rpc-channel.js";
+import type { EngineHolder } from "../state/engine-holder.js";
+import { createFormProjectHandler } from "../handlers/form-project.js";
+import { createMethodProjectHandler } from "../handlers/method-project.js";
+import { createPaymentViewHandler } from "../handlers/payment-view.js";
+import type { CvcContext } from "../state/cvc-context.js";
+import type { FrameRegistry } from "./frame-registry.js";
+import type { OverlayRegistry } from "./overlay-registry.js";
 
 interface SiblingLinkDeps {
   sdkOrigin: string;

@@ -2,7 +2,7 @@
 import { parseBootParams } from "../shared/protocol/boot-params.js";
 import { createPaypalWalletLink } from "../shared/protocol/messages/paypal-wallet.js";
 import { mountPaypal } from "./paypal/mount-paypal.js";
-import { startWalletPage } from "./start-wallet-page.js";
+import { startWalletPage } from "./runtime/start-wallet-page.js";
 
 const boot = parseBootParams(location.hash);
 if (boot?.runtime === "paypal") {

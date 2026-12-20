@@ -1,5 +1,5 @@
 // The part of Google's `google.payments.api` the host calls. Google ships no types, so this is the surface read here and nothing more.
-import { isRecord } from "../is-record.js";
+import { isRecord } from "../runtime/is-record.js";
 import type { SheetRequest } from "../../shared/protocol/messages/google-wallet.js";
 
 export interface ButtonOptions {

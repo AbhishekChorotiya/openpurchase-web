@@ -9,13 +9,13 @@ import type { Logger } from "@openpurchase/core/telemetry";
 
 import { OpFailure } from "../../shared/protocol/rpc-handler.js";
 import type { createHostLink } from "../../shared/host-link/links.js";
-import { createBasePorts } from "../base-ports.js";
-import type { EngineHolder } from "../engine-holder.js";
+import { createBasePorts } from "../ports/base-ports.js";
+import type { EngineHolder } from "../state/engine-holder.js";
 import { createErrorMessages } from "../messages/error-messages.js";
 import { createElementSecureInput } from "../providers/element-secure-input.js";
 import type { FrameRegistry } from "../registry/frame-registry.js";
 import type { SelectionContext } from "../state/selection-context.js";
-import { sendView } from "../sibling-links.js";
+import { sendView } from "../registry/sibling-links.js";
 import { assertAllowedApiOrigin } from "./assert-allowed-api-origin.js";
 
 // The API version segment of a payment-method session's routes. One value for every environment until the sandbox

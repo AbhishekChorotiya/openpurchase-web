@@ -6,9 +6,9 @@ import { revealSensitive } from "@openpurchase/core/lib";
 import type { OpErrorCode, WalletType } from "@openpurchase/core/public";
 import type { SessionEngine } from "@openpurchase/core/session";
 
-import type { createHostLink } from "../shared/host-link/links.js";
-import type { WalletSiblingLink } from "../shared/protocol/controller-wallet-links.js";
-import type { RejectedMessage } from "../shared/protocol/rpc-channel.js";
+import type { createHostLink } from "../../shared/host-link/links.js";
+import type { WalletSiblingLink } from "../../shared/protocol/controller-wallet-links.js";
+import type { RejectedMessage } from "../../shared/protocol/rpc-channel.js";
 import { WALLET_FAILURE_AUDIENCE } from "./wallet-failure-audience.js";
 import type { createWalletTelemetry } from "./wallet-telemetry.js";
 

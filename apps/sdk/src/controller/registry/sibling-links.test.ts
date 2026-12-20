@@ -4,18 +4,18 @@ import type { SessionSnapshot } from "@openpurchase/core/session";
 import { safe } from "@openpurchase/core/telemetry";
 import { describe, expect, it, vi } from "vitest";
 
-import type { FrameBootParams } from "../shared/protocol/boot-params.js";
-import { createControllerSiblingLink } from "../shared/protocol/element-links.js";
-import { createControllerFormLink } from "../shared/protocol/form-links.js";
-import { createControllerPaymentLink } from "../shared/protocol/payment-links.js";
-import { createWalletSiblingLink } from "../shared/protocol/controller-wallet-links.js";
-import { fakeEngine, fakeTokenizationEngine } from "./fake-engine.fixtures.js";
-import { createEngineHolder } from "./engine-holder.js";
-import { createCvcContext } from "./state/cvc-context.js";
-import { createFrameRegistry } from "./registry/frame-registry.js";
-import { createOverlayRegistry } from "./registry/overlay-registry.js";
+import type { FrameBootParams } from "../../shared/protocol/boot-params.js";
+import { createControllerSiblingLink } from "../../shared/protocol/element-links.js";
+import { createControllerFormLink } from "../../shared/protocol/form-links.js";
+import { createControllerPaymentLink } from "../../shared/protocol/payment-links.js";
+import { createWalletSiblingLink } from "../../shared/protocol/controller-wallet-links.js";
+import { fakeEngine, fakeTokenizationEngine } from "../fake-engine.fixtures.js";
+import { createEngineHolder } from "../state/engine-holder.js";
+import { createCvcContext } from "../state/cvc-context.js";
+import { createFrameRegistry } from "./frame-registry.js";
+import { createOverlayRegistry } from "./overlay-registry.js";
 import { startSiblingLinks } from "./sibling-links.js";
-import { PROTOCOL_VERSION } from "../shared/protocol/envelope.js";
+import { PROTOCOL_VERSION } from "../../shared/protocol/envelope.js";
 
 interface Captured {
   isExpected: (frameId: string, wallet?: string) => boolean;
@@ -23,7 +23,7 @@ interface Captured {
 }
 let captured: Captured | undefined;
 
-vi.mock("../shared/protocol/handshake.js", async (importOriginal) => ({
+vi.mock("../../shared/protocol/handshake.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   acceptSiblingLinks: (boot: unknown, options: Captured) => {
     captured = options;

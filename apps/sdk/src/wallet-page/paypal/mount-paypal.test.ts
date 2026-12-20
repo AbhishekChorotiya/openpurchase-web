@@ -8,7 +8,7 @@ import {
 } from "../../shared/protocol/host-wallet-links.js";
 import { createWalletSiblingLink } from "../../shared/protocol/controller-wallet-links.js";
 import { createPaypalWalletLink } from "../../shared/protocol/messages/paypal-wallet.js";
-import { WALLET_ANSWER_LIMIT_MS } from "../../shared/wallet-pages.js";
+import { WALLET_ANSWER_LIMIT_MS } from "../../shared/wallets/wallet-pages.js";
 import { mountPaypal } from "./mount-paypal.js";
 import type { PaypalCallbacks } from "./paypal-api.js";
 

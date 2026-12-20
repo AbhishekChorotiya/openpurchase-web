@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { createEngineHolder } from "./engine-holder.js";
-import { fakeEngine, fakeTokenizationEngine } from "./fake-engine.fixtures.js";
+import { fakeEngine, fakeTokenizationEngine } from "../fake-engine.fixtures.js";
 
 describe("createEngineHolder", () => {
   it("holds nothing before set", () => {

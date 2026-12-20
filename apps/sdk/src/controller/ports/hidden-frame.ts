@@ -7,7 +7,7 @@ import {
   type ForeignRejection,
   listenToForeignWindow,
 } from "../../shared/protocol/foreign-window.js";
-import { frameUrlRejection } from "../../shared/frame-url.js";
+import { frameUrlRejection } from "../../shared/url/frame-url.js";
 import { randomHex } from "../../shared/random-hex.js";
 
 export type HiddenFrameOutcome<T> =

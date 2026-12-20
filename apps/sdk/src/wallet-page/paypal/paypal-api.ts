@@ -1,6 +1,6 @@
 // The part of PayPal's JS SDK v6 (`window.paypal`) the page calls. PayPal ships its own types only through npm, and the page loads
 // the script, so this is the surface read here and nothing more. The script URL is the one place the SDK version is named.
-import { isRecord } from "../is-record.js";
+import { isRecord } from "../runtime/is-record.js";
 
 // One exact version, from a reviewed bump (ADR-052); the URL path is what the page's header allows (`/web-sdk/` on this build's host).
 const SDK_VERSION = "6.74.0";

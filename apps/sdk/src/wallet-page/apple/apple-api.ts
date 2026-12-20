@@ -1,6 +1,6 @@
 // The part of Safari's `ApplePaySession` the page calls. Safari ships it natively, with no script to load; this is the surface read
 // here and nothing more.
-import { isRecord } from "../is-record.js";
+import { isRecord } from "../runtime/is-record.js";
 import {
   appleAuthorizationSchema,
   type AppleSheetRequest,

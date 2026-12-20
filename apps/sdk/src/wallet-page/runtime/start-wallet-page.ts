@@ -1,9 +1,9 @@
 // The wallet page runtime shared by every vendor page on the wallet origin: it takes link H (options, height) from its parent, the
 // express frame, and link C (controller) as a port that frame hands it, then gives both to the vendor's mount. It refuses to run
 // anywhere else. It imports no loader or controller code.
-import { acceptHostLink, acceptWalletLinks } from "../shared/protocol/handshake.js";
-import type { FrameBootParams } from "../shared/protocol/boot-params.js";
-import { createWalletPageHostLink } from "../shared/protocol/host-wallet-links.js";
+import { acceptHostLink, acceptWalletLinks } from "../../shared/protocol/handshake.js";
+import type { FrameBootParams } from "../../shared/protocol/boot-params.js";
+import { createWalletPageHostLink } from "../../shared/protocol/host-wallet-links.js";
 
 interface VendorMount<Controller> {
   /** The page's document, the root of the vendor's button and the window of its script. */

@@ -3,16 +3,16 @@
 import type { WalletType } from "@openpurchase/core/public";
 import type * as z from "zod/mini";
 
-import type { walletPageOptionsSchema } from "../shared/protocol/messages/express-options.js";
-import type { createWalletPageHostLink } from "../shared/protocol/host-wallet-links.js";
-import type { RpcChannel } from "../shared/protocol/rpc-channel.js";
+import type { walletPageOptionsSchema } from "../../shared/protocol/messages/express-options.js";
+import type { createWalletPageHostLink } from "../../shared/protocol/host-wallet-links.js";
+import type { RpcChannel } from "../../shared/protocol/rpc-channel.js";
 import type {
   commonFromWallet,
   commonToWallet,
   fromWalletEvents,
-} from "../shared/protocol/messages/wallet-common.js";
-import { RpcError } from "../shared/protocol/rpc-channel.js";
-import { WALLET_ANSWER_LIMIT_MS } from "../shared/wallet-pages.js";
+} from "../../shared/protocol/messages/wallet-common.js";
+import { RpcError } from "../../shared/protocol/rpc-channel.js";
+import { WALLET_ANSWER_LIMIT_MS } from "../../shared/wallets/wallet-pages.js";
 
 type Options = z.output<typeof walletPageOptionsSchema>;
 /** What a page reports once for its life; a click that finds no sheet (`not_ready`) is the page's own. */

@@ -5,7 +5,7 @@ import { connectFrame } from "../../shared/protocol/handshake.js";
 import { type FrameBootParams, toFrameUrl } from "../../shared/protocol/boot-params.js";
 import { PROTOCOL_VERSION } from "../../shared/protocol/envelope.js";
 import { randomHex } from "../../shared/random-hex.js";
-import { WALLET_SANDBOX } from "../../shared/wallet-sandbox.js";
+import { WALLET_SANDBOX } from "../../shared/wallets/wallet-sandbox.js";
 import { frameTitle } from "./frame-titles.js";
 
 export type ElementRuntime = "element" | "form" | "payment" | "express";

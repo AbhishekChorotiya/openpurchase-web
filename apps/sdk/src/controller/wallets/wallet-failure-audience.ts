@@ -4,7 +4,7 @@
 // can fix or a customer saw fail. The one place to decide it: a new reason does not compile until it is listed here.
 import type * as z from "zod/mini";
 
-import type { fromWalletEvents } from "../shared/protocol/messages/wallet-common.js";
+import type { fromWalletEvents } from "../../shared/protocol/messages/wallet-common.js";
 
 export type WalletFailureReason = z.output<(typeof fromWalletEvents)["wallet.failed"]>["reason"];
 

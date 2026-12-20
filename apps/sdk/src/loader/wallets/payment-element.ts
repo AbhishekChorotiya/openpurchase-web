@@ -20,7 +20,7 @@ import {
   walletsUpdateSchema,
 } from "../../shared/protocol/messages/payment-wallet-options.js";
 import { paymentOptionsSchema } from "../../shared/protocol/messages/payment-options.js";
-import { WALLET_PAGES } from "../../shared/wallet-pages.js";
+import { WALLET_PAGES } from "../../shared/wallets/wallet-pages.js";
 import { parseWith } from "../api/element-kinds.js";
 import { createEmitter, type Emitters, listen } from "../api/emitter.js";
 import { applyPatch } from "../api/option-patch.js";

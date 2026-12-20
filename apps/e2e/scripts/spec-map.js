@@ -90,6 +90,8 @@ export const specMap = {
   ],
   "apps/sdk/src/shared/theme/": FULL,
   "apps/sdk/src/shared/ui/": FULL,
+  "apps/sdk/src/shared/url/": FULL,
+  "apps/sdk/src/shared/wallets/": FULL,
   "apps/sdk/src/shared/workarounds/": FULL,
   "apps/sdk/src/wallet-page/": WALLET_PAGES,
   "core/packages/assets/": FULL,

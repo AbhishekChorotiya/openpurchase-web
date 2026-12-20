@@ -7,7 +7,12 @@
 3. **Small modules.** Aim for at most 300 lines. Over 500 lines needs a reason in the PR.
 4. **One public entry per package** (`index.ts`, the file a `package.json` `exports` entry points at). Code inside a package imports the module that defines a symbol, never an `index.ts` (ADR-042).
 5. **Colocation.** Types, schemas, constants and tests (`foo.test.ts` next to `foo.ts`), and later stories, live next to the code they belong to.
-6. Names follow [04](./04-naming-conventions.md): `kebab-case` files, named exports, no `utils` dumping grounds.
+6. **Placement rule.** Name a folder by its concern (`confirm/`, `gateway/`, `form-bridge/`), never by a file kind or a catch-all (`utils/`, `helpers/`, `common/`, `misc/`, `lib2/`). A folder holds one feature or one layer; when it holds files of two concerns, split it. A folder with no concern of its own is a grab bag, and a grab bag is not allowed. A folder may be flat (many files, no subfolders) only when every file is the same kind of thing and the file name already says which. Three flat folders are named on purpose, and each stays flat for one reason:
+   - `shared/protocol/`: the wire between frames. Every file is one link end, one message schema or one piece of the channel; splitting by link would put one channel in several places, and the link name is already in each file name.
+   - `controller/handlers/`: one file per host request, named after the request (`session-confirm.ts`, `form-schema.ts`). The request name is the concern; the folder is the table of what the controller answers.
+   - `loader/api/`: the merchant-facing surface the loader builds (`create-op-factory.ts`, the session proxies, `elements.ts`). It is small by the loader budget, and one object graph is spread over these files.
+   There is no allow-list script for these three; a new flat folder is a new decision (an ADR), not an exception.
+7. Names follow [04](./04-naming-conventions.md): `kebab-case` files, named exports, no `utils` dumping grounds.
 
 ## 2. `openpurchase-core` (shared packages)
 
@@ -37,7 +42,8 @@ packages/
 │     │  ├─ http/                         api-client.ts (own client over HttpPort)
 │     │  ├─ endpoints.ts                  ENDPOINTS: every endpoint the SDK calls, by id (EndpointId)
 │     │  ├─ credential.ts                 clientSecret | sdkAuthorization → payment id + auth strategy
-│     │  ├─ payments-gateway.ts           PaymentsGateway interface + v1 gateway (v2 later)
+│     │  ├─ gateway/                      payments.ts (PaymentsGateway interface + v1 gateway), tokenization.ts (v2 tokenization gateway)
+│     │  ├─ v2/                           endpoints.ts (ENDPOINTS_V2), map-api-failure.ts (v2 failure mapping); readers/v2 and requests/v2 hold the v2 readers and writers
 │     │  ├─ readers/                      <endpoint>.ts: tolerant Zod schema + wire → domain (payment-method-list, saved-methods, sdk-config, session-tokens, payment, next-action, three-ds, intent-prefill, api-error)
 │     │  ├─ tolerant.ts, timestamp.ts     reader helpers (enum fallback, contract issues, timestamps)
 │     │  ├─ requests/confirm/             build-confirm-request.ts, confirm-request-input.ts and contributors/*.ts (strict writer, one rule per file); golden bodies in `__golden__/`
@@ -46,11 +52,19 @@ packages/
 │     │  └─ contract.ts                   readers + endpoints for contract-manifest.json
 │     ├─ telemetry/                       logger.ts, catalog.ts, redact.ts, batcher.ts, record.ts, safe-string.ts; entry `index.ts`
 │     └─ session/                         the engine; entry `index.ts`
-│        ├─ create-session-engine.ts, session-machine.ts (transition table), snapshot-store.ts (holder store), snapshot.ts, session-events.ts, create-gateway.ts
-│        ├─ confirm.ts, collect-method.ts, retrieve-payment.ts, to-confirm-result.ts, api-failure.ts (API failure → OpError, open outcome)
-│        ├─ forms-engine.ts, form-api.ts, localize-form.ts, sdk-config-slot.ts (E1/E2 into the form builder)
-│        ├─ next-action/                  run-next-actions.ts, resolve.ts, poll.ts, reconcile.ts, redirect.ts, three-ds.ts, outcome.ts, present-view.ts, abort.ts
-│        └─ wallets/                      create-wallets.ts (wiring), wallet-sheet.ts, wallet-merchant-session.ts, wallet-create-order.ts, run-wallet-flow.ts, wallet-adapters.ts, sheet-options.ts, apple-*.ts and google-*.ts (request, authorization, completion), charge-total.ts, wallet-contacts.ts, wallet-sheets.ts (registry), sheet-machine.ts (transition table), wallet-start-refusal.ts, wallet-tokens-slot.ts, collected-contacts.ts, select-entry.ts
+│        ├─ engine/                       create-session-engine.ts, create-tokenization-engine.ts, engine-common.ts
+│        ├─ state/                        session-machine.ts (transition table), snapshot-store.ts (holder store), snapshot.ts, session-events.ts, start-gate.ts, sdk-config-slot.ts
+│        ├─ gateway/                      create-gateway.ts (the v1 and v2 gateways the engines and `retrievePayment` share; imports only api, errors, ports and telemetry)
+│        ├─ confirm/                      confirm.ts, collect-method.ts, run-flow.ts, settle-update.ts, retrieve-payment.ts, to-confirm-result.ts, failure-outcome.ts (API failure → OpError, open outcome)
+│        ├─ form-bridge/                  forms-engine.ts, form-api.ts, localize-form.ts, field-config-source.ts (E1/E2 into the form builder)
+│        ├─ next-action/                  handle-next-action.ts, run-next-actions.ts, resolve.ts, poll.ts, reconcile.ts, redirect.ts, three-ds.ts, outcome.ts, present-view.ts, abort.ts
+│        └─ wallets/
+│           ├─ apple-pay/                 apple-request.ts, apple-authorization.ts, apple-completion.ts
+│           ├─ google-pay/                google-request.ts, google-authorization.ts, google-completion.ts
+│           ├─ paypal/                    paypal-authorization.ts, paypal-completion.ts
+│           ├─ sheet/                     sheet-machine.ts (transition table), sheet-options.ts, charge-total.ts, wallet-contacts.ts, collected-contacts.ts
+│           ├─ adapters/                  wallet-adapters.ts (one declared entry per wallet), select-entry.ts
+│           └─ flow/                      create-wallets.ts (wiring), wallet-sheet.ts, wallet-sheets.ts (registry), run-wallet-flow.ts, wallet-create-order.ts, wallet-merchant-session.ts, wallet-start-refusal.ts, wallet-tokens-slot.ts, wallets.fixtures.ts
 ├─ assets/                                @openpurchase/assets (private)
 │  ├─ locales/                            ICU messages, flat dotted keys: `<locale>.json`, `.forms.json`, `.address.json`, `.payment.json` (`en` source and `ar`) with the tests of their catalogs; the build also writes dist/locales/<l>.errors.json (plain per-locale error maps for the controller)
 │  ├─ tokens/                             DTCG: primitives.tokens.json (tier 1, `ref.*`, not emitted), themes/<name>.<scheme>.tokens.json (today: default.light); the build also writes dist/tokens.json, the public token allowlist
@@ -89,8 +103,8 @@ apps/
 │  └─ src/
 │     ├─ loader/                          HOST origin (strictest rules)
 │     │  ├─ entry/main.ts                 IIFE: defines window.OpenPurchase
-│     │  ├─ api/                          create-op-factory.ts, payment-session-proxy.ts, elements.ts, element-kinds.ts, field-element.ts, controller-link.ts, controller-errors.ts,
-│     │  │                                emitter.ts, focus-ring.ts, pick-credential.ts, retrieve-payment.ts, wallets-extension.ts
+│     │  ├─ api/                          flat on purpose (§1): create-op-factory.ts, start-session.ts, payment-session-proxy.ts, payment-method-session-proxy.ts, elements.ts, element-kinds.ts, field-element.ts, option-patch.ts,
+│     │  │                                controller-link.ts, controller-errors.ts, emitter.ts, focus-ring.ts, pick-credential.ts, retrieve-payment.ts, wallets-extension.ts
 │     │  ├─ options/                      op-options.ts, publishable-key.ts (merchant option schemas + normalization)
 │     │  ├─ presentation/                 parse-presentation.ts (shape gate), presentation-store.ts (configure / update / overlay.configure)
 │     │  ├─ frames/                       create-controller-frame.ts, create-element-frame.ts, create-overlay-frame.ts, frame-titles.ts, preconnect.ts
@@ -98,13 +112,14 @@ apps/
 │     │  ├─ wallets/                      install-wallets.ts, express-element.ts, express-options.ts (the express frame; no wallet vendor code in the loader)
 │     │  └─ navigation/                   navigate.ts (URL policy re-check)
 │     ├─ controller/                      SDK origin, hidden
-│     │  ├─ main.ts, engine-holder.ts, base-ports.ts, client-info.ts, sibling-links.ts, start-wallet-links.ts (wires a link to its element), wallet-sheet-feed.ts, wallet-page-requests.ts, wallet-ready-tracker.ts, wallet-telemetry.ts
-│     │  ├─ handlers/                     one file per host request: session-init.ts, session-confirm.ts, session-refresh.ts, payment-retrieve.ts, payment-view.ts, form-schema.ts, form-validate.ts, form-project.ts, method-project.ts, credential-claim.ts, …
+│     │  ├─ main.ts                       the composition root
+│     │  ├─ wallets/                      the wallet runtime, imported only by main.ts: start-wallet-links.ts (wires a link to its element), wallet-sheet-feed.ts, wallet-page-requests.ts, wallet-ready-tracker.ts, wallet-telemetry.ts, wallet-failure-audience.ts
+│     │  ├─ handlers/                     flat on purpose (§1), one file per host request: session-init.ts, session-confirm.ts, session-refresh.ts, payment-retrieve.ts, payment-view.ts, form-schema.ts, form-validate.ts, form-project.ts, method-project.ts, credential-claim.ts, …
 │     │  ├─ messages/                     error-messages.ts, form-labels.ts, payment-labels.ts (localized text for the elements)
-│     │  ├─ ports/                        browser-ports.ts (clock, random, device), fetch-http.ts, telemetry-transport.ts, next-action-host.ts, hidden-frame.ts
+│     │  ├─ ports/                        base-ports.ts (the ports composed), browser-ports.ts (clock, random, device), fetch-http.ts, telemetry-transport.ts, next-action-host.ts, hidden-frame.ts
 │     │  ├─ providers/                    element-secure-input.ts, form-collect.ts, payment-collect.ts, overlay-presenter.ts
-│     │  ├─ registry/                     frame-registry.ts, overlay-registry.ts
-│     │  └─ state/                        cvc-context.ts, selection-context.ts
+│     │  ├─ registry/                     frame-registry.ts, overlay-registry.ts, sibling-links.ts
+│     │  └─ state/                        engine-holder.ts, client-info.ts, cvc-context.ts, selection-context.ts
 │     ├─ element/main.ts                  SDK origin, visible: reads boot params → mounts the card / split-field element (`element.html`)
 │     ├─ form/main.ts                     SDK origin, visible: the schema-driven form frame (`form.html`)
 │     ├─ payment/                         SDK origin, visible: the Payment Element (`payment.html`)
@@ -115,10 +130,10 @@ apps/
 │     │  ├─ selection/                    reducer.ts, selection-view.ts, selection-id.ts, radio-row-style.ts
 │     │  └─ store/                        payment-store.ts, view-store.ts, method-projections.ts
 │     ├─ express/                         SDK origin, `express.html` (ADR-049): creates the wallet iframe, relays link H, makes link C and hands it to the wallet page; no card data, no vendor code; lint area `express` allows only `shared`, and like the wallet pages it may not import core's engine entries (today `main.ts`)
-│     ├─ wallet-page/                     WALLET origin (ADR-049): the page runtime (`start-wallet-page.ts`: takes link H and link C only from its parent on the SDK origin) and one entry per vendor, named after its page (`google-pay.ts`, `apple-pay.ts`, `paypal.ts`); `load-vendor-script.ts` is the vendor script loader of the Google and PayPal pages (one URL, Trusted Types policy `openpurchase`); `paypal/` is the PayPal runtime (`mount-paypal.ts`, `paypal-api.ts` with the pinned SDK URL, `load-script.ts`); `google/` is the Google Pay runtime (`mount-google-pay.ts`, `google-api.ts`, `load-script.ts`); `apple/` is the Apple Pay runtime (`mount-apple-pay.ts` (the `ApplePaySession` slice, session, validation and authorization), `apple-api.ts`, `apple-browser-gate.ts` (the Safari 17 gate), `apple-pay-button.css`); `wallet-page-shell.ts` is the lifecycle every wallet page shares (slot, options, ready, answer limit, destroy), `is-record.ts` its one object guard; no loader or controller code; lint area `walletPage` allows only `shared`
+│     ├─ wallet-page/                     WALLET origin (ADR-049): the page runtime (`runtime/start-wallet-page.ts`: takes link H and link C only from its parent on the SDK origin) and one entry per vendor, named after its page (`google-pay.ts`, `apple-pay.ts`, `paypal.ts`); `runtime/load-vendor-script.ts` is the vendor script loader of the Google and PayPal pages (one URL, Trusted Types policy `openpurchase`); `paypal/` is the PayPal runtime (`mount-paypal.ts`, `paypal-api.ts` with the pinned SDK URL, `load-script.ts`); `google/` is the Google Pay runtime (`mount-google-pay.ts`, `google-api.ts`, `load-script.ts`); `apple/` is the Apple Pay runtime (`mount-apple-pay.ts` (the `ApplePaySession` slice, session, validation and authorization), `apple-api.ts`, `apple-browser-gate.ts` (the Safari 17 gate), `apple-pay-button.css`); `runtime/wallet-page-shell.ts` is the lifecycle every wallet page shares (slot, options, ready, answer limit, destroy), `runtime/is-record.ts` its one object guard (the runtime folder keeps the vendor-runtime globals ban and the core-engine import ban); no loader or controller code; lint area `walletPage` allows only `shared`
 │     ├─ overlay/                         SDK origin, fullscreen: main.ts, overlay-view.tsx, redirect-frame.tsx, three-ds-challenge-frame.tsx, nested-frame.tsx, post-form.ts, escape-bus.ts, use-overlay-effects.ts
-│     ├─ shared/                          shared by SDK-origin runtimes (loader may import only protocol/, host-link/, random-hex.ts and api-origin.ts)
-│     │  ├─ protocol/                     envelope.ts, rpc-channel.ts, handshake.ts, boot-params.ts, message-size.ts, foreign-window.ts;
+│     ├─ shared/                          shared by SDK-origin runtimes (plain `shared`, including `protocol/`, `url/` and `wallets/`, is open to the loader; `host-link/` stays its own lint area)
+│     │  ├─ protocol/                     flat on purpose (§1): envelope.ts, rpc-channel.ts, handshake.ts, boot-params.ts, message-size.ts, foreign-window.ts;
 │     │  │                                element-links.ts (host ↔ element and ↔ overlay, controller ↔ element and ↔ overlay), form-links.ts, payment-links.ts, host-wallet-links.ts (link H), controller-wallet-links.ts (link C), one factory per link end;
 │     │  │                                messages/*.ts: one schema file per link and topic (host-*.ts, controller-*.ts, apple-wallet.ts, google-wallet.ts, wallet-common.ts, presentation.ts, rpc-specs.ts, …)
 │     │  ├─ host-link/                    loader ↔ controller link: links.ts (createHostLink, createControllerLink), messages.ts, form-requests.ts; own lint area, only loader and controller may import it, so its schemas stay out of the frames' shared chunk
@@ -133,8 +148,8 @@ apps/
 │     │  ├─ a11y/                         live-region.ts (`announce`), focus.ts (`focusFirstInvalid`)
 │     │  ├─ workarounds/                  with-react-aria-pressable-style.ts
 │     │  ├─ random-hex.ts                 randomHex() for nonces and frame ids (Web Crypto)
-│     │  ├─ api-origin.ts                 allowed API origins (loader and controller both check)
-│     │  └─ frame-url.ts, wallet-pages.ts, wallet-sandbox.ts   frame URLs, the wallet page list, the wallet iframe sandbox
+│     │  ├─ url/                          api-origin.ts (allowed API origins, loader and controller both check), frame-url.ts (frame URL check)
+│     │  └─ wallets/                      wallet-pages.ts (the wallet page list), wallet-sandbox.ts (the wallet iframe sandbox)
 │     ├─ ambient/                         declaration files in one place: build-config.d.ts (build-time defines), window-frames.d.ts (`op-ctl-*` frame names)
 │     └─ html/                            every page the table in `headers/page-headers.js` names: controller, element, form, payment, overlay and express (SDK origin, built into `dist/`) and google-pay, apple-pay and paypal (wallet origin, built apart into `dist-wallet/`); the vite configs, the size budgets and the chunk sentinels read the same list (a test keeps them in step)
 ├─ playground/                            merchant demo and mock backend (not shipped)

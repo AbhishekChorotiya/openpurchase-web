@@ -1,5 +1,5 @@
 // Loads Google's pay.js into the host's document. The URL is the only one the host ever loads.
-import { createScriptLoader } from "../load-vendor-script.js";
+import { createScriptLoader } from "../runtime/load-vendor-script.js";
 import { readGoogleApi } from "./google-api.js";
 
 const PAY_JS_URL = "https://pay.google.com/gp/p/js/pay.js";

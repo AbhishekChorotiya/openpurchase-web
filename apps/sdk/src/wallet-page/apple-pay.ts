@@ -2,7 +2,7 @@
 import { parseBootParams } from "../shared/protocol/boot-params.js";
 import { createAppleWalletLink } from "../shared/protocol/messages/apple-wallet.js";
 import { mountApplePay } from "./apple/mount-apple-pay.js";
-import { startWalletPage } from "./start-wallet-page.js";
+import { startWalletPage } from "./runtime/start-wallet-page.js";
 
 const boot = parseBootParams(location.hash);
 if (boot?.runtime === "apple-pay") {
