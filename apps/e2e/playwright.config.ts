@@ -1,5 +1,6 @@
-// Playwright config: Chromium (all specs but the popup one), WebKit and Firefox (the express specs; Firefox also the card and payment element smoke specs), two popup-blocking projects for one spec, one worker, and the four dev servers the specs run against (the SDK dev server serves two origins).
+// Playwright config: Chromium (all specs but the popup one), WebKit and Firefox (the express specs; Firefox also the card and payment element smoke specs), two popup-blocking projects for one spec, parallel tests (every test makes its own mock payment, so none shares state), and the four dev servers the specs run against (the SDK dev server serves two origins).
 import { readFileSync } from "node:fs";
+import { availableParallelism } from "node:os";
 
 import { defineConfig, devices } from "@playwright/test";
 import * as z from "zod/mini";
@@ -14,12 +15,26 @@ const { version } = z.parse(
 /** The one spec that needs the browser's popup blocker on; the projects that run with it off must not run it. */
 const POPUP_SPEC = /popup-activation\.spec\.ts/;
 
+/**
+ * Every test creates its own mock payment (random id and client secret) and its own browser context, so tests share only the stateless dev
+ * servers. `OP_E2E_WORKERS` sets the worker count; the default is two on CI (4 vCPU) and half the cores, at most six, elsewhere.
+ */
+const MAX_LOCAL_WORKERS = 6;
+const CI_WORKERS = 2;
+const defaultWorkers = isCi
+  ? CI_WORKERS
+  : Math.min(MAX_LOCAL_WORKERS, Math.max(1, availableParallelism() >> 1));
+const workers = z.parse(
+  z.coerce.number().check(z.int(), z.positive()),
+  process.env["OP_E2E_WORKERS"] ?? defaultWorkers,
+);
+
 const minutes = (count: number): number => count * 60_000;
 
 export default defineConfig({
   testDir: "./specs",
-  fullyParallel: false,
-  workers: 1,
+  fullyParallel: true,
+  workers,
   retries: isCi ? 1 : 0,
   forbidOnly: isCi,
   reporter: isCi ? [["github"], ["list"]] : "list",

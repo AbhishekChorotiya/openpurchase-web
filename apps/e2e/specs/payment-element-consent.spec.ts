@@ -5,7 +5,13 @@ import { expect, test } from "../support/csp-guard.js";
 
 import { fillCombinedCard } from "../support/card.js";
 import { confirmResult, paymentFrame } from "../support/playground.js";
-import { at, choose, fillMethod, startPayment } from "../support/payment-element.js";
+import {
+  at,
+  choose,
+  fillMethod,
+  methodFormSettled,
+  startPayment,
+} from "../support/payment-element.js";
 import { confirmBodies } from "../support/watch.js";
 
 const MERCHANT = "sandboxtesterjp";
@@ -13,6 +19,15 @@ const start = (page: Page, options = {}) =>
   startPayment(page, "tabs", { scenario: "payment-element-saved", ...options });
 
 const checkbox = (page: Page) => paymentFrame(page).locator("[data-part=checkbox]");
+
+/**
+ * Ticks the box with a real click on its row, which waits for the row to hold still (the checkbox input itself sits under the drawn box), and
+ * returns once the box reads as checked.
+ */
+async function tick(page: Page): Promise<void> {
+  await checkbox(page).click();
+  await expect(checkbox(page).getByRole("checkbox")).toBeChecked();
+}
 
 /** Leaves the saved card for the new card form. */
 async function useNewCard(
@@ -24,7 +39,7 @@ async function useNewCard(
     "aria-selected",
     "true",
   );
-  await expect(paymentFrame(page).locator('[aria-busy="true"]')).toHaveCount(0);
+  await methodFormSettled(paymentFrame(page));
 }
 
 test.describe("who is asked", () => {
@@ -71,7 +86,7 @@ test.describe("what the request carries", () => {
     await fillMethod(frame);
     await fillCombinedCard(frame);
     if (isTicked) {
-      await checkbox(page).getByRole("checkbox").check({ force: true });
+      await tick(page);
       await expect(page.locator("#payment-events")).toContainText('"saveRequested": true');
     }
     await page.locator("#pay-payment").click();
@@ -102,7 +117,7 @@ test.describe("what the request carries", () => {
     await start(page);
     await useNewCard(page);
     const frame = paymentFrame(page);
-    await checkbox(page).getByRole("checkbox").check({ force: true });
+    await tick(page);
     await expect(page.locator("#payment-events")).toContainText('"saveRequested": true');
     await choose(frame, "tabs", "Klarna");
     await choose(frame, "tabs", "Card");

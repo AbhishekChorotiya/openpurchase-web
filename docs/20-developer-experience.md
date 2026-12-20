@@ -100,6 +100,10 @@ pnpm example <name>   # run an example app (next-app-router, nuxt, sveltekit, â€
 - `logLevel: 'debug'` prints protocol traffic (type, direction, size; **no payloads**) and flow transitions with timing.
 - In development builds, `globalThis.__OPENPURCHASE_DEVTOOLS__` in each frame shows its store snapshots. It is not present in production.
 
+### Running the e2e suite
+
+`pnpm --filter @repo/e2e e2e` (or `npx playwright test` in `apps/e2e`; add `--project=chromium` or a spec file for a part). Tests (not only files) run in parallel across N workers: set the count with `OP_E2E_WORKERS=<n>` (default: 2 on CI, else the smaller of 6 and half the cores; `OP_E2E_WORKERS=1` runs serially). A new spec must not share mock state with another test: create its own payment and key everything by that session (doc 18).
+
 ## 5. How-to guides (in `CONTRIBUTING.md`)
 
 **Add a payment method:**
