@@ -6,18 +6,19 @@ AI assistants: load the `pragmatic-implementation` skill before any coding work.
 
 ## Commands
 
-| Command                       | What it does                                                                                                  |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `pnpm install`                | Install (Node 26, pnpm 12; both pinned in `package.json`)                                                     |
-| `pnpm build`                  | Build every package and the SDK (development config)                                                          |
-| `pnpm dev`                    | SDK origin http://localhost:9050, wallet origin http://127.0.0.1:9051, playground :5252                       |
-| `pnpm dev:https`              | The same three servers on https://localhost:5252/9050/9051 for Apple Pay; needs `.certs/` (playground README) |
-| `pnpm dev:wallet`             | Only the wallet origin (started by `pnpm dev` too); `pnpm --filter @openpurchase/sdk dev:sdk` the rest        |
-| `pnpm check`                  | Typecheck, lint, tests, package checks, size limits and builds                                                |
-| `pnpm format`                 | Prettier                                                                                                      |
-| `pnpm changeset`              | Describe a change to `@openpurchase/js` for the changelog and version bump                                    |
-| `pnpm core:pin <ref>`         | Pin `core/` to a core commit, branch or tag (`main`) and stage the pointer                                    |
-| `node scripts/setup-hooks.js` | Reinstall the git hooks here and in `core/` (`pnpm install` runs it)                                          |
+| Command                       | What it does                                                                                                                      |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm install`                | Install (Node 26, pnpm 12; both pinned in `package.json`)                                                                         |
+| `pnpm build`                  | Build every package and the SDK (development config)                                                                              |
+| `pnpm dev`                    | SDK origin http://localhost:9050, wallet origin http://127.0.0.1:9051, playground :5252                                           |
+| `pnpm dev:https`              | The same three servers on https://localhost:5252/9050/9051 for Apple Pay; needs `.certs/` (playground README)                     |
+| `pnpm dev:wallet`             | Only the wallet origin (started by `pnpm dev` too); `pnpm --filter @openpurchase/sdk dev:sdk` the rest                            |
+| `pnpm check`                  | Typecheck, lint, tests, package checks, size limits and builds                                                                    |
+| `pnpm check:affected`         | Static checks in full, unit tests and e2e specs only where the change reaches (`--base <ref>`); `pnpm check:full` runs everything |
+| `pnpm format`                 | Prettier                                                                                                                          |
+| `pnpm changeset`              | Describe a change to `@openpurchase/js` for the changelog and version bump                                                        |
+| `pnpm core:pin <ref>`         | Pin `core/` to a core commit, branch or tag (`main`) and stage the pointer                                                        |
+| `node scripts/setup-hooks.js` | Reinstall the git hooks here and in `core/` (`pnpm install` runs it)                                                              |
 
 Examples (mock backend only): with `pnpm dev` running, start `pnpm --filter @repo/example-nextjs dev` (http://localhost:3000) or `pnpm --filter @repo/example-vite dev` (see its README for the port). Each has a README.
 

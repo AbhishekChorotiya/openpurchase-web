@@ -13,6 +13,8 @@ pnpm dev        # SDK runtimes on http://localhost:9050 (SDK origin)
                 # sandbox payments: copy apps/playground/.env.example to .env (apps/playground/README.md)
 pnpm check      # typecheck + lint + tests + package checks (publint, attw, API report) + chunk placement + size limits
 pnpm check:ssr  # import every built package in plain Node (after pnpm build)
+pnpm check:affected [--base <ref>]  # the round command: all static checks, unit tests and e2e specs only where the change reaches (default base origin/main); prints why
+pnpm check:full  # everything CI runs plus the whole e2e suite; run it before a merge to main
 pnpm check:catalog  # the web and core dependency catalogs agree
 
 git submodule update --remote core   # move core/ to the latest core main, then commit `core`
@@ -102,7 +104,7 @@ pnpm example <name>   # run an example app (next-app-router, nuxt, sveltekit, โ€
 
 ### Running the e2e suite
 
-`pnpm --filter @repo/e2e e2e` (or `npx playwright test` in `apps/e2e`; add `--project=chromium` or a spec file for a part). Tests (not only files) run in parallel across N workers: set the count with `OP_E2E_WORKERS=<n>` (default: 2 on CI, else the smaller of 6 and half the cores; `OP_E2E_WORKERS=1` runs serially). A new spec must not share mock state with another test: create its own payment and key everything by that session (doc 18).
+`pnpm --filter @repo/e2e e2e` (or `npx playwright test` in `apps/e2e`; add `--project=chromium` or a spec file for a part). Tests (not only files) run in parallel across N workers: set the count with `OP_E2E_WORKERS=<n>` (default: 2 on CI, else the smaller of 6 and half the cores; `OP_E2E_WORKERS=1` runs serially). `pnpm check:affected` picks the specs from the map in `apps/e2e/scripts/spec-map.js` ([18 ยง4](./18-testing-readiness.md#4-choosing-what-to-run-adr-060)); a new spec must be added to it, or `pnpm test:scripts` fails. A new spec must not share mock state with another test: create its own payment and key everything by that session (doc 18).
 
 ## 5. How-to guides (in `CONTRIBUTING.md`)
 
