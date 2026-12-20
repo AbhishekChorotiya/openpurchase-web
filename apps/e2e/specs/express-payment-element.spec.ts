@@ -76,7 +76,7 @@ test.describe("the wallet strip of the payment element", () => {
     await stripReady(page, "google_pay");
 
     await clickGoogleButton(page, STRIP_IFRAME);
-    await expect(walletEvents(page)).toContainText("click");
+    await expect(walletEvents(page)).toContainText("walletclick");
     await expect.poll(async () => (await fakeCalls(page)).length).toBe(1);
     expect(await authorizeSheet(page)).toEqual({ transactionState: "SUCCESS" });
     await expect(sessionEvents(page)).toContainText('statuschange {"status":"succeeded"');
@@ -87,7 +87,7 @@ test.describe("the wallet strip of the payment element", () => {
     });
     expect(JSON.stringify(confirms.bodies()[0])).not.toContain(SENTINEL.phone);
     // A page that never asked to approve gets no approve event.
-    await expect(walletEvents(page)).not.toContainText("approve");
+    await expect(walletEvents(page)).not.toContainText("walletapprove");
   });
 
   test("a cancelled sheet fires cancel and the strip can be used again", async ({ page }) => {
@@ -96,24 +96,24 @@ test.describe("the wallet strip of the payment element", () => {
     await clickGoogleButton(page, STRIP_IFRAME);
     await expect.poll(async () => (await fakeCalls(page)).length).toBe(1);
     await cancelSheet(page);
-    await expect(walletEvents(page)).toContainText("cancel");
+    await expect(walletEvents(page)).toContainText("walletcancel");
     await expect(async () => {
       await clickGoogleButton(page, STRIP_IFRAME);
       expect((await fakeCalls(page)).length).toBe(2);
     }).toPass();
   });
 
-  test("walletConfirmation manual: approve holds the payment until the page calls confirm()", async ({
+  test("wallets.confirmation manual: walletapprove holds the payment until the page calls confirm()", async ({
     page,
   }) => {
     const confirms = confirmBodies(page);
-    await startStrip(page, { walletConfirmation: "manual" });
+    await startStrip(page, { wallets: { confirmation: "manual" } });
     await stripReady(page, "google_pay");
 
     await clickGoogleButton(page, STRIP_IFRAME);
     await expect.poll(async () => (await fakeCalls(page)).length).toBe(1);
     await authorizeSheet(page);
-    await expect(walletEvents(page)).toContainText("approve");
+    await expect(walletEvents(page)).toContainText("walletapprove");
     expect(confirms.count()).toBe(0);
 
     await page.locator("#payment-wallet-confirm").click();
@@ -189,7 +189,7 @@ test.describe("the PayPal row", () => {
   });
 
   test("is shown when the merchant hides PayPal in the strip", async ({ page }) => {
-    await startStrip(page, { wallets: { paypal: "hide" } });
+    await startStrip(page, { wallets: { wallets: { paypal: "hide" } } });
     await stripReady(page, "google_pay");
     await expect(walletEvents(page)).not.toContainText("paypal");
     await expect(paypalTab(page)).toBeVisible();
@@ -218,7 +218,7 @@ test.describe("a card-only merchant", () => {
   test("a merchant who hides every wallet gets none either", async ({ page }) => {
     const sessionTokens = sessionTokenRequests(page);
     await startStrip(page, {
-      wallets: { google_pay: "hide", apple_pay: "hide", paypal: "hide" },
+      wallets: { wallets: { google_pay: "hide", apple_pay: "hide", paypal: "hide" } },
     });
     await expect(paypalTab(page)).toBeVisible();
     await expect(page.locator(STRIP_IFRAME)).toHaveCount(0);
@@ -232,9 +232,9 @@ test.describe("Apple Pay in the strip (fake ApplePaySession)", () => {
     "the Apple Pay page runs in Safari only",
   );
 
-  test("is hidden when the merchant says wallets.apple_pay 'hide'", async ({ page }) => {
+  test("is hidden when the merchant says wallets.wallets.apple_pay 'hide'", async ({ page }) => {
     await installFakeApplePay(page);
-    await startStrip(page, { wallets: { apple_pay: "hide" } });
+    await startStrip(page, { wallets: { wallets: { apple_pay: "hide" } } });
     await stripReady(page, "google_pay");
     await expect(walletEvents(page)).not.toContainText("apple_pay");
     expect(await appleCalls(page)).toEqual([]);

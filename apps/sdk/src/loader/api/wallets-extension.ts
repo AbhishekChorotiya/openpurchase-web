@@ -3,7 +3,7 @@ import type {
   AvailablePaymentMethod,
   ConfirmResult,
   ExpressCheckoutElement,
-  FrameElement,
+  OpElement,
   PaymentElement,
   PaymentElementChangeEvent,
   PaymentElementUpdateOptions,
@@ -29,7 +29,7 @@ export interface ExpressDeps {
 }
 
 /** The payment frame's element: what the payment element is without its wallet strip. */
-type PaymentBase = FrameElement<PaymentElementChangeEvent, PaymentElementUpdateOptions> & {
+type PaymentBase = OpElement<PaymentElementChangeEvent, PaymentElementUpdateOptions> & {
   collapse(): void;
   /** Tells the payment frame about the strip above it; resent when the frame is linked again. */
   strip(hint: StripHint): void;

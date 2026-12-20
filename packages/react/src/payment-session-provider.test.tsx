@@ -30,7 +30,7 @@ function Tree({ fake, secret = "secret_a", elementsOptions, children }: TreeProp
   return (
     <OpProvider op={fake.op}>
       <PaymentSessionProvider
-        options={{ clientSecret: secret }}
+        sessionOptions={{ clientSecret: secret }}
         {...(elementsOptions ? { elementsOptions } : {})}
       >
         {children ?? <Probe />}
@@ -58,7 +58,7 @@ describe("PaymentSessionProvider", () => {
     const fake = createFakeOp();
     render(
       <OpProvider op={fake.op}>
-        <PaymentSessionProvider options={{ sdkAuthorization: "auth_a" }}>
+        <PaymentSessionProvider sessionOptions={{ sdkAuthorization: "auth_a" }}>
           <Probe />
         </PaymentSessionProvider>
       </OpProvider>,
@@ -71,7 +71,7 @@ describe("PaymentSessionProvider", () => {
   it("starts nothing while OpProvider has no instance", async () => {
     render(
       <OpProvider op={Promise.resolve(null)}>
-        <PaymentSessionProvider options={{ clientSecret: "secret_a" }}>
+        <PaymentSessionProvider sessionOptions={{ clientSecret: "secret_a" }}>
           <Probe />
         </PaymentSessionProvider>
       </OpProvider>,

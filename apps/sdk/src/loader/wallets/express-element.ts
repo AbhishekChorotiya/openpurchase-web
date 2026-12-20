@@ -1,11 +1,11 @@
 // The merchant-facing express checkout element: one iframe of the SDK origin (the express frame) that nests the wallet page. Nothing the
 // wallet returns passes through this realm; the loader only sends options and reads the height over link H.
 import {
-  type ExpressCheckoutApproveEvent,
-  type ExpressCheckoutCancelEvent,
-  type ExpressCheckoutClickEvent,
+  type WalletApproveEvent,
+  type WalletCancelEvent,
+  type WalletClickEvent,
   type ExpressCheckoutElement,
-  type ExpressCheckoutReadyEvent,
+  type WalletReadyEvent,
   IntegrationError,
   type MountTarget,
 } from "@openpurchase/core/public";
@@ -26,10 +26,10 @@ import type { ExpressDeps } from "../api/wallets-extension.js";
 const UPDATABLE = ["wallets", "order", "buttons", "collect"];
 
 interface ExpressEvents {
-  ready: ExpressCheckoutReadyEvent;
-  click: ExpressCheckoutClickEvent;
-  cancel: ExpressCheckoutCancelEvent;
-  approve: ExpressCheckoutApproveEvent;
+  ready: WalletReadyEvent;
+  click: WalletClickEvent;
+  cancel: WalletCancelEvent;
+  approve: WalletApproveEvent;
 }
 
 export function createExpressElement(
@@ -111,7 +111,7 @@ export function createExpressElement(
     let hasEnded = false;
     // `ready` fires once per mount: the controller's, or the empty one of a frame that failed, whichever comes first.
     let isReadyEmitted = false;
-    const emitReady = (wallets: ExpressCheckoutReadyEvent["wallets"]): void => {
+    const emitReady = (wallets: WalletReadyEvent["wallets"]): void => {
       if (isReadyEmitted) return;
       isReadyEmitted = true;
       emitters.ready.emit({ wallets });

@@ -12,7 +12,7 @@ describe("server rendering under NODE_ENV=production", () => {
     expect(process.env["NODE_ENV"]).toBe("production");
     const html = renderToString(
       <OpProvider op={Promise.resolve(null)}>
-        <PaymentSessionProvider options={{ clientSecret: "secret_a" }}>
+        <PaymentSessionProvider sessionOptions={{ clientSecret: "secret_a" }}>
           <Card fallbackHeight={44} />
         </PaymentSessionProvider>
       </OpProvider>,

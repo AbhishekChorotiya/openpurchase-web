@@ -20,9 +20,11 @@ export default async function Page({ searchParams }: PageProps) {
     <main>
       {/* React moves the hint links into <head>; the same options as loadOpenPurchase() in checkout.tsx. */}
       <OpResourceHints
-        sdkOrigin={LOCAL_SDK_ORIGIN}
-        version={SDK_VERSION}
-        {...(nonce !== null && { nonce })}
+        script={{
+          origin: LOCAL_SDK_ORIGIN,
+          version: SDK_VERSION,
+          ...(nonce !== null && { nonce }),
+        }}
       />
       <h1>Checkout</h1>
       <Checkout clientSecret={clientSecret} publishableKey={MOCK_PUBLISHABLE_KEY} />

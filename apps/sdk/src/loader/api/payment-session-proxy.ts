@@ -10,11 +10,11 @@ import {
   type GetFormSchemaOptions,
   type OpError,
   IntegrationError,
-  type PaymentMethodsChange,
+  type PaymentMethodsChangeEvent,
   type PaymentSession,
   type PaymentSessionErrorEvent,
   type PaymentSessionOptions,
-  type PaymentStatusChange,
+  type PaymentStatusChangeEvent,
   type PaymentSummary,
   type SavedPaymentMethod,
   type SessionState,
@@ -49,9 +49,9 @@ const OUTCOME_UNKNOWN_MESSAGE =
 
 // Snapshots are mirrored locally so property reads on the proxy stay synchronous.
 interface SessionEvents {
-  statuschange: PaymentStatusChange;
+  statuschange: PaymentStatusChangeEvent;
   expire: undefined;
-  paymentmethodschange: PaymentMethodsChange;
+  paymentmethodschange: PaymentMethodsChangeEvent;
   confirmresult: ConfirmResult;
   error: PaymentSessionErrorEvent;
 }
@@ -67,10 +67,9 @@ export async function initPaymentSession(
   options: PaymentSessionOptions,
   wallets: WalletsExtension,
 ): Promise<PaymentSession> {
-  const { clientSecret, sdkAuthorization, signal } = options;
   // Also checked by core; failing here saves creating a frame for an obvious mistake.
-  const credential = pickCredential("initPaymentSession", { clientSecret, sdkAuthorization });
-  const base = await startSession(page, credential, signal, {
+  const credential = pickCredential("initPaymentSession", options);
+  const base = await startSession(page, credential, options.signal, {
     init: (controller, payload, options) => controller.request("session.init", payload, options),
     listen: (controller, listener) => controller.on("session.snapshot", listener),
   });

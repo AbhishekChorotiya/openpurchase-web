@@ -42,7 +42,6 @@ export function serveWalletPage({
   answer: () => void;
   requestedBy: (sheetId: string) => {
     email: boolean;
-    phone: boolean;
     billingAddress: boolean;
     shippingAddress: boolean;
   };

@@ -242,7 +242,7 @@ describe("the composite's mount", () => {
 
   it("creates no strip when every wallet is hidden", async () => {
     const hidden = setup({
-      options: { wallets: { google_pay: "hide", apple_pay: "hide", paypal: "hide" } },
+      options: { wallets: { wallets: { google_pay: "hide", apple_pay: "hide", paypal: "hide" } } },
     });
     hidden.element.mount(hidden.target);
     await vi.waitFor(() => {
@@ -252,7 +252,7 @@ describe("the composite's mount", () => {
 
     const apple = setup({
       methods: [method("apple_pay")],
-      options: { wallets: { google_pay: "hide", paypal: "hide" } },
+      options: { wallets: { wallets: { google_pay: "hide", paypal: "hide" } } },
     });
     apple.element.mount(apple.target);
     await vi.waitFor(() => {
@@ -266,7 +266,9 @@ describe("the composite's mount", () => {
       expect(byDefault.strips[0]?.options).toEqual([{}]);
     });
     const optedIn = setup({
-      options: { wallets: { apple_pay: "hide", paypal: "hide" }, walletButtons: { height: 44 } },
+      options: {
+        wallets: { wallets: { apple_pay: "hide", paypal: "hide" }, buttons: { height: 44 } },
+      },
     });
     optedIn.element.mount(optedIn.target);
     await vi.waitFor(() => {
@@ -280,8 +282,7 @@ describe("the composite's mount", () => {
     const context = setup({
       options: {
         readOnly: true,
-        walletCollect: { email: true },
-        walletConfirmation: "manual",
+        wallets: { collect: { email: true }, confirmation: "manual" },
       },
     });
     context.element.mount(context.target);
@@ -339,7 +340,7 @@ describe("the strip's hint to the payment frame", () => {
   it("does not make the PayPal row wait when the merchant hides PayPal in the strip", async () => {
     const context = setup({
       methods: [method("card"), method("google_pay"), method("paypal")],
-      options: { wallets: { paypal: "hide" } },
+      options: { wallets: { wallets: { paypal: "hide" } } },
     });
     context.element.mount(context.target);
     await vi.waitFor(() => {
@@ -351,7 +352,20 @@ describe("the strip's hint to the payment frame", () => {
   it("creates no strip when the only wallets the payment names are hidden", async () => {
     const context = setup({
       methods: [method("card"), method("paypal")],
-      options: { wallets: { paypal: "hide" } },
+      options: { exclude: ["paypal"] },
+    });
+    context.element.mount(context.target);
+    await vi.waitFor(() => {
+      expect(context.payments).toHaveLength(1);
+    });
+    expect(context.created).toEqual(["payment"]);
+    expect(hints(context)).toEqual([]);
+  });
+
+  it("creates no strip when the only wallet the payment names is hidden by wallets.wallets", async () => {
+    const context = setup({
+      methods: [method("card"), method("paypal")],
+      options: { wallets: { wallets: { paypal: "hide" } } },
     });
     context.element.mount(context.target);
     await vi.waitFor(() => {
@@ -367,11 +381,11 @@ describe("the strip's hint to the payment frame", () => {
     await vi.waitFor(() => {
       expect(hints(context)?.at(-1)).toEqual({ state: "shown", wallets: ["google_pay", "paypal"] });
     });
-    context.element.update({ wallets: { paypal: "hide" } });
+    context.element.update({ exclude: ["paypal"] });
     await vi.waitFor(() => {
       expect(hints(context)?.at(-1)).toEqual({ state: "shown", wallets: ["google_pay"] });
     });
-    context.element.update({ wallets: { paypal: "hide", google_pay: "hide" } });
+    context.element.update({ wallets: { wallets: { google_pay: "hide" } } });
     await vi.waitFor(() => {
       expect(hints(context)?.at(-1)).toEqual({ state: "none" });
     });
@@ -459,9 +473,9 @@ describe("event routing", () => {
     const seen: string[] = [];
     context.element.on("ready", () => seen.push("ready"));
     context.element.on("change", () => seen.push("change"));
-    context.element.on("click", ({ wallet }) => seen.push(`click:${wallet}`));
-    context.element.on("cancel", ({ wallet }) => seen.push(`cancel:${wallet}`));
-    context.element.on("approve", ({ wallet }) => seen.push(`approve:${wallet}`));
+    context.element.on("walletclick", ({ wallet }) => seen.push(`click:${wallet}`));
+    context.element.on("walletcancel", ({ wallet }) => seen.push(`cancel:${wallet}`));
+    context.element.on("walletapprove", ({ wallet }) => seen.push(`approve:${wallet}`));
     context.element.on("walletsready", ({ wallets }) =>
       seen.push(`walletsready:${wallets.join()}`),
     );
@@ -481,7 +495,7 @@ describe("event routing", () => {
       frameId,
       wallet,
       holdId: "hold_1",
-      requested: { email: false, phone: false, billingAddress: false, shippingAddress: false },
+      requested: { email: false, billingAddress: false, shippingAddress: false },
     });
     await vi.waitFor(() => {
       expect(seen).toHaveLength(6);
@@ -526,7 +540,10 @@ describe("event routing", () => {
       () => callUntyped(element, "on", "statuschange", vi.fn()),
       "invalid_option",
     );
-    expectIntegrationError(() => callUntyped(element, "on", "click", "nope"), "invalid_option");
+    expectIntegrationError(
+      () => callUntyped(element, "on", "walletclick", "nope"),
+      "invalid_option",
+    );
   });
 });
 
@@ -561,14 +578,11 @@ describe("the method table", () => {
       expect(context.strips[0]?.options).toHaveLength(1);
     });
     const paymentSent = context.payments[0]?.sent.length ?? 0;
-    context.element.update({ wallets: { paypal: "hide" }, walletButtons: { theme: "dark" } });
+    context.element.update({ wallets: { buttons: { theme: "dark" } } });
     await vi.waitFor(() => {
       expect(context.strips[0]?.options).toHaveLength(2);
     });
-    expect(context.strips[0]?.options[1]).toEqual({
-      wallets: { paypal: "hide" },
-      buttons: { theme: "dark" },
-    });
+    expect(context.strips[0]?.options[1]).toEqual({ buttons: { theme: "dark" } });
     expect(context.payments[0]?.sent).toHaveLength(paymentSent);
 
     context.element.update({ exclude: ["ideal"] });
@@ -579,6 +593,39 @@ describe("the method table", () => {
       });
     });
     expect(context.strips[0]?.options).toHaveLength(2);
+  });
+
+  it("deep-merges update({ wallets }): the keys given change, the others stay, undefined resets", async () => {
+    const context = setup({
+      options: { wallets: { buttons: { height: 44 }, order: ["paypal"] } },
+    });
+    context.element.mount(context.target);
+    await vi.waitFor(() => {
+      expect(context.strips[0]?.options).toHaveLength(1);
+    });
+    context.element.update({ wallets: { buttons: { theme: "dark" } } });
+    context.element.update({ wallets: { order: undefined } });
+    await vi.waitFor(() => {
+      expect(context.strips[0]?.options).toHaveLength(3);
+    });
+    expect(context.strips[0]?.options[1]).toEqual({
+      buttons: { theme: "dark" },
+      order: ["paypal"],
+    });
+    expect(context.strips[0]?.options[2]).toEqual({ buttons: { theme: "dark" } });
+  });
+
+  it("follows include: a wallet it leaves out is hidden from the strip", async () => {
+    const context = setup({
+      methods: [method("card"), method("google_pay"), method("paypal")],
+      options: { include: ["card", "google_pay"] },
+    });
+    context.element.mount(context.target);
+    await vi.waitFor(() => {
+      expect(context.strips[0]?.options).toEqual([
+        { wallets: { apple_pay: "hide", paypal: "hide" } },
+      ]);
+    });
   });
 
   it("does not let readOnly touch the strip", async () => {
@@ -596,14 +643,15 @@ describe("the method table", () => {
     expect(hints(context)).toHaveLength(2);
   });
 
-  it("refuses an unknown key, layout, walletConfirmation and a wrong value, and applies none of the patch", async () => {
+  it("refuses an unknown key, layout, wallets.confirmation and a wrong value, and applies none of the patch", async () => {
     const context = await mounted();
     const paymentSent = context.payments[0]?.sent.length ?? 0;
     for (const patch of [
       { nope: 1 },
       { layout: "list" },
-      { walletConfirmation: "manual" },
-      { wallets: { google_pay: "maybe" }, readOnly: true },
+      { wallets: { confirmation: "manual" } },
+      { wallets: "x" },
+      { wallets: { wallets: { google_pay: "maybe" } }, readOnly: true },
       null,
     ]) {
       expectIntegrationError(() => callUntyped(context.element, "update", patch), "invalid_option");

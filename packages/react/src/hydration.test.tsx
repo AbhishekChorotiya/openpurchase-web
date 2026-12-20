@@ -19,7 +19,7 @@ describe("hydration", () => {
     const tree = (
       <StrictMode>
         <OpProvider op={Promise.resolve(fake.op)}>
-          <PaymentSessionProvider options={{ clientSecret: "secret_a" }}>
+          <PaymentSessionProvider sessionOptions={{ clientSecret: "secret_a" }}>
             <Card fallbackHeight={44} />
             <ExpressCheckoutElement />
           </PaymentSessionProvider>
@@ -29,7 +29,7 @@ describe("hydration", () => {
     // The server has no instance (`loadOpenPurchase()` resolves null there).
     const html = renderToString(
       <OpProvider op={Promise.resolve(null)}>
-        <PaymentSessionProvider options={{ clientSecret: "secret_a" }}>
+        <PaymentSessionProvider sessionOptions={{ clientSecret: "secret_a" }}>
           <Card fallbackHeight={44} />
           <ExpressCheckoutElement />
         </PaymentSessionProvider>
@@ -68,7 +68,7 @@ describe("hydration", () => {
     }
     const server = (
       <OpProvider op={Promise.resolve(null)}>
-        <PaymentSessionProvider options={{ clientSecret: "secret_a" }}>
+        <PaymentSessionProvider sessionOptions={{ clientSecret: "secret_a" }}>
           <Probe />
         </PaymentSessionProvider>
       </OpProvider>
@@ -85,7 +85,7 @@ describe("hydration", () => {
       root = hydrateRoot(
         container,
         <OpProvider op={Promise.resolve(fake.op)}>
-          <PaymentSessionProvider options={{ clientSecret: "secret_a" }}>
+          <PaymentSessionProvider sessionOptions={{ clientSecret: "secret_a" }}>
             <Probe />
           </PaymentSessionProvider>
         </OpProvider>,
@@ -113,7 +113,7 @@ describe("hydration", () => {
     failing.catch(() => undefined);
     const tree = (
       <OpProvider op={failing}>
-        <PaymentSessionProvider options={{ clientSecret: "secret_a" }}>
+        <PaymentSessionProvider sessionOptions={{ clientSecret: "secret_a" }}>
           <Probe />
         </PaymentSessionProvider>
       </OpProvider>
@@ -121,7 +121,7 @@ describe("hydration", () => {
     const container = document.createElement("div");
     container.innerHTML = renderToString(
       <OpProvider op={Promise.resolve(null)}>
-        <PaymentSessionProvider options={{ clientSecret: "secret_a" }}>
+        <PaymentSessionProvider sessionOptions={{ clientSecret: "secret_a" }}>
           <Probe />
         </PaymentSessionProvider>
       </OpProvider>,

@@ -23,7 +23,6 @@ const INTEGRATION_ERROR_CODES = [
   "required_field_missing",
   "server_field_missing",
   "wallet_activation_lost",
-  "profile_id_required",
   "browser_unsupported",
 ] as const satisfies readonly IntegrationErrorCode[];
 

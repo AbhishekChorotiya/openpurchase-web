@@ -9,16 +9,16 @@ import type {
   CardFieldChangeEvent,
   CardFieldElement,
   Elements,
-  ExpressCheckoutApproveEvent,
-  ExpressCheckoutCancelEvent,
-  ExpressCheckoutClickEvent,
-  ExpressCheckoutReadyEvent,
+  WalletApproveEvent,
+  WalletCancelEvent,
+  WalletClickEvent,
+  WalletReadyEvent,
   FormErrors,
   FormField,
   FormSchema,
   MountTarget,
   OpenPurchase,
-  PaymentMethodsChange,
+  PaymentMethodsChangeEvent,
   PaymentSession,
   PaymentSessionOptions,
   PaymentSessionSnapshot,
@@ -27,6 +27,7 @@ import type {
   PaymentElement,
   PaymentElementChangeEvent,
   PaymentElementOptions,
+  WalletOptions,
   SavedPaymentMethod,
   SessionState,
 } from "@openpurchase/js";
@@ -37,7 +38,7 @@ import { vi } from "vitest";
 type ChangeEvent = CardFieldChangeEvent | AddressElementChangeEvent | PaymentElementChangeEvent;
 
 /** Creation options of any fake element type. */
-type FakeOptions = CardCvcOptions | AddressElementOptions | PaymentElementOptions;
+type FakeOptions = CardCvcOptions | AddressElementOptions | PaymentElementOptions | WalletOptions;
 
 /** A fake handle serves every element type, so one `create` fits all of `Elements.create`'s overloads. */
 type FakeHandle = CardElement &
@@ -48,12 +49,15 @@ type FakeHandle = CardElement &
 
 /** What each event carries; `ready` carries the wallets (empty for a field element, which ignores it). */
 interface Payloads {
-  ready: ExpressCheckoutReadyEvent;
+  ready: WalletReadyEvent;
   change: ChangeEvent;
-  approve: ExpressCheckoutApproveEvent;
-  click: ExpressCheckoutClickEvent;
-  cancel: ExpressCheckoutCancelEvent;
-  walletsready: ExpressCheckoutReadyEvent;
+  approve: WalletApproveEvent;
+  click: WalletClickEvent;
+  cancel: WalletCancelEvent;
+  walletapprove: WalletApproveEvent;
+  walletclick: WalletClickEvent;
+  walletcancel: WalletCancelEvent;
+  walletsready: WalletReadyEvent;
 }
 
 type Events = { [K in keyof Payloads]: (event: Payloads[K]) => void };
@@ -72,12 +76,12 @@ interface FakeElement {
   readonly focus: ReturnType<typeof vi.fn<() => void>>;
   readonly blur: ReturnType<typeof vi.fn<() => void>>;
   readonly clear: ReturnType<typeof vi.fn<() => void>>;
-  emit(type: "ready", event?: ExpressCheckoutReadyEvent): void;
+  emit(type: "ready", event?: WalletReadyEvent): void;
   emit(type: "change", event: ChangeEvent): void;
-  emit(type: "approve", event: ExpressCheckoutApproveEvent): void;
-  emit(type: "click", event: ExpressCheckoutClickEvent): void;
-  emit(type: "cancel", event: ExpressCheckoutCancelEvent): void;
-  emit(type: "walletsready", event: ExpressCheckoutReadyEvent): void;
+  emit(type: "approve" | "walletapprove", event: WalletApproveEvent): void;
+  emit(type: "click" | "walletclick", event: WalletClickEvent): void;
+  emit(type: "cancel" | "walletcancel", event: WalletCancelEvent): void;
+  emit(type: "walletsready", event: WalletReadyEvent): void;
 }
 
 interface FakeSession {
@@ -99,7 +103,7 @@ interface FakeSession {
   state: SessionState;
   /** When set, `mount()` of every element this session creates throws it. */
   mountError: Error | undefined;
-  setMethods(change: PaymentMethodsChange): void;
+  setMethods(change: PaymentMethodsChangeEvent): void;
   /** Listeners `session.subscribe` has registered and not yet released. */
   listenerCount(): number;
   /** Sets `state` and publishes a new snapshot, as the real session does after any change. */
@@ -202,6 +206,9 @@ function createFakeElement(
     approve: new Set(),
     click: new Set(),
     cancel: new Set(),
+    walletapprove: new Set(),
+    walletclick: new Set(),
+    walletcancel: new Set(),
     walletsready: new Set(),
   };
   const unsubscribe = vi.fn<() => void>();
@@ -277,7 +284,7 @@ function slotOf(type: ElementType, options: FakeOptions | undefined): Slot {
 
 function createFakeSession(): FakeSession {
   const created: FakeElement[] = [];
-  const changeListeners = new Set<(change: PaymentMethodsChange) => void>();
+  const changeListeners = new Set<(change: PaymentMethodsChangeEvent) => void>();
   const otherListeners = new Set<unknown>();
   const unsubscribeMethods = vi.fn<() => void>();
   const unsubscribeSnapshot = vi.fn<() => void>();
@@ -468,7 +475,7 @@ export interface FakeOp {
 /** An `OpenPurchase` whose `initPaymentSession` resolves with a new fake session once `behavior` settles. */
 const NO_SAVED_METHODS: readonly SavedPaymentMethod[] = [];
 
-const isChangeListener = (value: unknown): value is (change: PaymentMethodsChange) => void =>
+const isChangeListener = (value: unknown): value is (change: PaymentMethodsChangeEvent) => void =>
   typeof value === "function";
 
 export function createFakeOp(

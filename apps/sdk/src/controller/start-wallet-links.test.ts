@@ -900,7 +900,7 @@ describe("startWalletLinks", () => {
         frameId,
         wallet: "google_pay",
         holdId: "hold_1",
-        requested: { email: true, phone: false, billingAddress: true, shippingAddress: false },
+        requested: { email: true, billingAddress: true, shippingAddress: false },
       });
       open.walletEnd.close();
     });

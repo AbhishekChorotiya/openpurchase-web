@@ -26,4 +26,4 @@ The root `pnpm dev` does not start the examples.
 
 ## Fixed constants
 
-`src/dev-config.ts` holds the local SDK origin, the mock API URL, the public mock publishable key and the SDK version. They reach `loadOpenPurchase` only from there, never from props or env. A real integration uses the defaults of `loadOpenPurchase` and never passes `sdkOrigin`, `version` or `apiBaseUrl`.
+`src/dev-config.ts` holds the local SDK origin, the mock API URL, the public mock publishable key and the SDK version. They reach `loadOpenPurchase` only from there, never from props or env. A real integration uses the defaults of `loadOpenPurchase` and never passes `script` or `apiBaseUrl`.

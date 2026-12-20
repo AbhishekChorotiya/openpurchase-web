@@ -126,7 +126,6 @@ describe("createRpcChannel", () => {
     required_field_missing: true,
     server_field_missing: true,
     wallet_activation_lost: true,
-    profile_id_required: true,
     browser_unsupported: true,
   };
 

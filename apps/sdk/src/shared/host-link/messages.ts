@@ -252,7 +252,6 @@ export const controllerToHost = {
       holdId: z.string().check(z.maxLength(64)),
       requested: z.strictObject({
         email: z.boolean(),
-        phone: z.boolean(),
         billingAddress: z.boolean(),
         shippingAddress: z.boolean(),
       }),

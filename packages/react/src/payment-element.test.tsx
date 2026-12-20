@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type {
-  ExpressCheckoutApproveEvent,
+  WalletApproveEvent,
   PaymentElement as PaymentElementHandle,
   PaymentElementChangeEvent,
   PaymentElementOptions,
@@ -20,7 +20,7 @@ import { flush } from "./wait.fixtures.js";
 function Tree({ fake, children }: { fake: FakeOp; children: ReactNode }) {
   return (
     <OpProvider op={fake.op}>
-      <PaymentSessionProvider options={{ clientSecret: "secret_a" }}>
+      <PaymentSessionProvider sessionOptions={{ clientSecret: "secret_a" }}>
         {children}
       </PaymentSessionProvider>
     </OpProvider>
@@ -149,31 +149,33 @@ describe("PaymentElement", () => {
     expect(created[1]?.update).not.toHaveBeenCalled();
   });
 
-  it("recreates on a walletConfirmation change, and applies wallets, walletButtons and walletCollect live", async () => {
+  it("recreates on a wallets.confirmation change, and applies the other wallets options live", async () => {
     const fake = createFakeOp();
     const { rerender } = render(
-      frame(fake, <PaymentElement options={{ walletConfirmation: "auto" }} />),
+      frame(fake, <PaymentElement options={{ wallets: { confirmation: "auto" } }} />),
     );
     await flush();
     rerender(frame(fake, <PaymentElement />));
     await flush();
     expect(fake.sessions[0]?.create).toHaveBeenCalledTimes(1);
-    rerender(frame(fake, <PaymentElement options={{ walletConfirmation: "manual" }} />));
+    rerender(frame(fake, <PaymentElement options={{ wallets: { confirmation: "manual" } }} />));
     await flush();
     const created = fake.sessions[0]?.created ?? [];
     expect(created).toHaveLength(2);
     expect(created[0]?.destroy).toHaveBeenCalledTimes(1);
-    expect(created[1]?.options).toEqual({ walletConfirmation: "manual" });
+    expect(created[1]?.options).toEqual({ wallets: { confirmation: "manual" } });
     expect(created[1]?.update).not.toHaveBeenCalled();
     rerender(
       frame(
         fake,
         <PaymentElement
           options={{
-            walletConfirmation: "manual",
-            wallets: { apple_pay: "show" },
-            walletButtons: { height: 48 },
-            walletCollect: { email: true },
+            wallets: {
+              confirmation: "manual",
+              wallets: { apple_pay: "show" },
+              buttons: { height: 48 },
+              collect: { email: true },
+            },
           }}
         />,
       ),
@@ -181,31 +183,55 @@ describe("PaymentElement", () => {
     expect(fake.sessions[0]?.create).toHaveBeenCalledTimes(2);
     expect(created[1]?.update).toHaveBeenCalledTimes(1);
     expect(created[1]?.update).toHaveBeenCalledWith({
-      wallets: { apple_pay: "show" },
-      walletButtons: { height: 48 },
-      walletCollect: { email: true },
+      wallets: {
+        wallets: { apple_pay: "show" },
+        buttons: { height: 48 },
+        collect: { email: true },
+      },
     });
   });
 
-  it("delivers approve to a listener added through the ref after mount", async () => {
+  it("resets a wallets key removed from the options, and leaves the others", async () => {
+    const fake = createFakeOp();
+    const { rerender } = render(
+      frame(
+        fake,
+        <PaymentElement options={{ wallets: { order: ["paypal"], buttons: { height: 48 } } }} />,
+      ),
+    );
+    await flush();
+    rerender(frame(fake, <PaymentElement options={{ wallets: { buttons: { height: 48 } } }} />));
+    const update = fake.sessions[0]?.created[0]?.update;
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(Object.entries(update?.mock.calls[0]?.[0] ?? {})).toEqual([
+      [
+        "wallets",
+        { wallets: undefined, order: undefined, buttons: { height: 48 }, collect: undefined },
+      ],
+    ]);
+  });
+
+  it("delivers walletapprove to a listener added through the ref after mount", async () => {
     const fake = createFakeOp();
     const ref = createRef<PaymentElementHandle>();
-    render(frame(fake, <PaymentElement ref={ref} options={{ walletConfirmation: "manual" }} />));
+    render(
+      frame(fake, <PaymentElement ref={ref} options={{ wallets: { confirmation: "manual" } }} />),
+    );
     await flush();
     const listener = vi.fn();
-    const off = ref.current?.on("approve", listener);
+    const off = ref.current?.on("walletapprove", listener);
     const event = {
       wallet: "google_pay" as const,
-      requested: { email: false, phone: false, billingAddress: false, shippingAddress: false },
+      requested: { email: false, billingAddress: false, shippingAddress: false },
       confirm: vi.fn(),
     };
     act(() => {
-      fake.sessions[0]?.created[0]?.emit("approve", event);
+      fake.sessions[0]?.created[0]?.emit("walletapprove", event);
     });
     expect(listener).toHaveBeenCalledWith(event);
     off?.();
     act(() => {
-      fake.sessions[0]?.created[0]?.emit("approve", event);
+      fake.sessions[0]?.created[0]?.emit("walletapprove", event);
     });
     expect(listener).toHaveBeenCalledTimes(1);
   });
@@ -217,12 +243,12 @@ describe("PaymentElement", () => {
     const onWalletsReady = vi.fn();
     const onWalletClick = vi.fn();
     const onWalletCancel = vi.fn();
-    const onWalletApprove = vi.fn<(event: ExpressCheckoutApproveEvent) => void>();
+    const onWalletApprove = vi.fn<(event: WalletApproveEvent) => void>();
     render(
       frame(
         fake,
         <PaymentElement
-          options={{ walletConfirmation: "manual" }}
+          options={{ wallets: { confirmation: "manual" } }}
           onReady={onReady}
           onChange={onChange}
           onWalletsReady={onWalletsReady}
@@ -236,14 +262,14 @@ describe("PaymentElement", () => {
     const element = fake.sessions[0]?.created[0];
     const approve = {
       wallet: "apple_pay" as const,
-      requested: { email: false, phone: false, billingAddress: false, shippingAddress: false },
+      requested: { email: false, billingAddress: false, shippingAddress: false },
       confirm: vi.fn(),
     };
     act(() => {
       element?.emit("walletsready", { wallets: ["apple_pay"] });
-      element?.emit("click", { wallet: "apple_pay" });
-      element?.emit("cancel", { wallet: "apple_pay" });
-      element?.emit("approve", approve);
+      element?.emit("walletclick", { wallet: "apple_pay" });
+      element?.emit("walletcancel", { wallet: "apple_pay" });
+      element?.emit("walletapprove", approve);
     });
     expect(onWalletsReady).toHaveBeenCalledWith({ wallets: ["apple_pay"] });
     expect(onWalletClick).toHaveBeenCalledWith({ wallet: "apple_pay" });
@@ -253,39 +279,39 @@ describe("PaymentElement", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it("reads the latest wallet handler, and a recreate on walletConfirmation is subscribed before it mounts", async () => {
+  it("reads the latest wallet handler, and a recreate on wallets.confirmation is subscribed before it mounts", async () => {
     const fake = createFakeOp();
     const first = vi.fn();
     const second = vi.fn();
     const { rerender } = render(
       frame(
         fake,
-        <PaymentElement options={{ walletConfirmation: "auto" }} onWalletClick={first} />,
+        <PaymentElement options={{ wallets: { confirmation: "auto" } }} onWalletClick={first} />,
       ),
     );
     await flush();
     rerender(
       frame(
         fake,
-        <PaymentElement options={{ walletConfirmation: "auto" }} onWalletClick={second} />,
+        <PaymentElement options={{ wallets: { confirmation: "auto" } }} onWalletClick={second} />,
       ),
     );
     act(() => {
-      fake.sessions[0]?.created[0]?.emit("click", { wallet: "paypal" });
+      fake.sessions[0]?.created[0]?.emit("walletclick", { wallet: "paypal" });
     });
     expect(first).not.toHaveBeenCalled();
     expect(second).toHaveBeenCalledTimes(1);
     rerender(
       frame(
         fake,
-        <PaymentElement options={{ walletConfirmation: "manual" }} onWalletClick={second} />,
+        <PaymentElement options={{ wallets: { confirmation: "manual" } }} onWalletClick={second} />,
       ),
     );
     await flush();
     const created = fake.sessions[0]?.created ?? [];
     expect(created).toHaveLength(2);
     act(() => {
-      created[1]?.emit("click", { wallet: "google_pay" });
+      created[1]?.emit("walletclick", { wallet: "google_pay" });
     });
     expect(second).toHaveBeenLastCalledWith({ wallet: "google_pay" });
     expect(second).toHaveBeenCalledTimes(2);

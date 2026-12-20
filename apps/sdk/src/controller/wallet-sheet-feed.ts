@@ -18,7 +18,6 @@ export interface ElementIntent {
 export const DEFAULT_INTENT: ElementIntent = { collect: {}, confirmation: "auto" };
 const NOTHING_REQUESTED = {
   email: false,
-  phone: false,
   billingAddress: false,
   shippingAddress: false,
 };
@@ -74,7 +73,14 @@ export function createSheetFeed({
     const { contacts, ...payload } = result.sheet;
     const { failed, unknown } = texts;
     isOffered = true;
-    offered = { id: payload.id, contacts };
+    offered = {
+      id: payload.id,
+      contacts: {
+        email: contacts.email,
+        billingAddress: contacts.billingAddress,
+        shippingAddress: contacts.shippingAddress,
+      },
+    };
     link.emit("wallet.sheet", { ...payload, failed, unknown });
   };
   const send = (): void => {

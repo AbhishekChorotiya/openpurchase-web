@@ -1,5 +1,5 @@
 // Fixed local constants for this example (mock backend only; no .env and no URL knobs).
-// Real integrations use the loadOpenPurchase defaults and never pass `sdkOrigin`, `version` or `apiBaseUrl`.
+// Real integrations use the loadOpenPurchase defaults and never pass `script` or `apiBaseUrl`.
 // The mock secret key lives in lib/mock-backend.ts (server only); nothing secret belongs in this file.
 import jsPackage from "@openpurchase/js/package.json" with { type: "json" };
 

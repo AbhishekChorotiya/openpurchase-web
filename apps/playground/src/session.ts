@@ -14,8 +14,10 @@ type StoredConnection = z.output<typeof storedConnectionSchema>;
 // The locale also localizes the labels of getFormSchema(), which are fixed when the session starts.
 export const loadSdk = (publishableKey: string, apiBaseUrl?: string, locale?: string) =>
   loadOpenPurchase(publishableKey, {
-    sdkOrigin: import.meta.env.VITE_OP_SDK_ORIGIN,
-    version: import.meta.env.VITE_OP_SDK_VERSION,
+    script: {
+      origin: import.meta.env.VITE_OP_SDK_ORIGIN,
+      version: import.meta.env.VITE_OP_SDK_VERSION,
+    },
     ...(apiBaseUrl && { apiBaseUrl }),
     ...(locale && { locale }),
   });

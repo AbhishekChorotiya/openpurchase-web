@@ -1,16 +1,16 @@
 // The express checkout element, when the page asks for it: wallet buttons the SDK mounts in this page. The page sees the events
 // (the wallet and booleans, never a wallet value); a manual approval is confirmed with the button below.
 import type {
-  ExpressCheckoutApproveEvent,
+  WalletApproveEvent,
   ExpressCheckoutElement,
-  ExpressCheckoutElementOptions,
+  WalletOptions,
   PaymentSession,
 } from "@openpurchase/js";
 
 import { elements } from "./dom.js";
 
 let element: ExpressCheckoutElement | undefined;
-let approval: ExpressCheckoutApproveEvent | undefined;
+let approval: WalletApproveEvent | undefined;
 const lines: string[] = [];
 
 // One line per event, newest last; the JSON is pretty-printed so a test reads a key as it is written.
@@ -20,7 +20,7 @@ const log = (name: string, payload: unknown): void => {
 };
 
 // The options from the playground's JSON input; an empty or invalid input gives the defaults.
-const readOptions = (): ExpressCheckoutElementOptions => {
+const readOptions = (): WalletOptions => {
   const text = elements.expressOptions?.value.trim();
   if (text === undefined || text === "") return {};
   try {

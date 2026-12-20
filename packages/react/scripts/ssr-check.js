@@ -38,7 +38,7 @@ export async function check(module, { require }) {
     { op: Promise.resolve(null) },
     createElement(
       module.PaymentSessionProvider,
-      { options: { clientSecret: "pi_smoke_secret_smoke" } },
+      { sessionOptions: { clientSecret: "pi_smoke_secret_smoke" } },
       createElement(module.Card, { fallbackHeight: 44 }),
     ),
   );
@@ -54,7 +54,7 @@ export async function check(module, { require }) {
     { op: Promise.resolve(null) },
     createElement(
       module.PaymentSessionProvider,
-      { options: { clientSecret: "pi_smoke_secret_smoke" } },
+      { sessionOptions: { clientSecret: "pi_smoke_secret_smoke" } },
       createElement(module.OpResourceHints, {}),
       createElement(module.ExpressCheckoutElement, { fallbackHeight: 48 }),
       createElement(module.PaymentElement, { fallbackHeight: 90 }),

@@ -43,7 +43,7 @@ function Ready({ children }: { readonly children: ReactNode }): ReactElement | n
 function tree(fake: FakeOp, children: ReactNode, clientSecret = "secret_a"): ReactElement {
   return (
     <OpProvider op={fake.op}>
-      <PaymentSessionProvider options={{ clientSecret }}>{children}</PaymentSessionProvider>
+      <PaymentSessionProvider sessionOptions={{ clientSecret }}>{children}</PaymentSessionProvider>
     </OpProvider>
   );
 }
@@ -155,7 +155,7 @@ describe("usePaymentSessionSelector", () => {
       }
       const server = renderToString(
         <OpProvider op={Promise.resolve(null)}>
-          <PaymentSessionProvider options={{ clientSecret: "secret_a" }}>
+          <PaymentSessionProvider sessionOptions={{ clientSecret: "secret_a" }}>
             <Probe />
           </PaymentSessionProvider>
         </OpProvider>,
@@ -212,7 +212,7 @@ describe("usePaymentSessionSelector", () => {
       const container = document.createElement("div");
       container.innerHTML = renderToString(
         <OpProvider op={Promise.resolve(null)}>
-          <PaymentSessionProvider options={{ clientSecret: "secret_a" }}>
+          <PaymentSessionProvider sessionOptions={{ clientSecret: "secret_a" }}>
             <Parent />
           </PaymentSessionProvider>
         </OpProvider>,

@@ -9,7 +9,7 @@ import type {
   ElementType,
   MountTarget,
   ExpressCheckoutElement as ExpressCheckoutHandle,
-  FrameElement,
+  OpElement,
   PaymentElement as PaymentElementHandle,
 } from "@openpurchase/js";
 import {
@@ -42,7 +42,7 @@ interface Hosted {
   update(options: LiveOptions): void;
 }
 
-/** The options `element.update()` applies live; `brand`, `layout` and `walletConfirmation` are not (they recreate the element). */
+/** The options `element.update()` applies live; `brand`, `layout` and `wallets.confirmation` are not (they recreate the element). */
 const LIVE_KEYS = [
   "placeholder",
   "disabled",
@@ -57,8 +57,6 @@ const LIVE_KEYS = [
   "include",
   "exclude",
   "wallets",
-  "walletButtons",
-  "walletCollect",
   "buttons",
   "collect",
 ] as const;
@@ -87,7 +85,7 @@ export interface FieldEvents<TChange> {
 
 /** Subscribes the `ready` and `change` listeners of a field element; `current` reads the latest props. */
 export function bindFieldEvents<TChange>(
-  element: Pick<FrameElement<TChange>, "on">,
+  element: Pick<OpElement<TChange, never>, "on">,
   current: () => FieldEvents<TChange>,
 ): readonly (() => void)[] {
   return [
@@ -106,7 +104,7 @@ export interface SecureElementProps<TElement extends AnyElement & Hosted, TEvent
   readonly options?: object | undefined;
   /** Creates the element of this type: the caller names the type and passes its own typed options. */
   readonly create: (elements: Elements) => TElement;
-  /** What recreates the element when it changes (a saved card's `brand`, the payment element's `layout` and `walletConfirmation`); every other option is live. */
+  /** What recreates the element when it changes (a saved card's `brand`, the payment element's `layout` and `wallets.confirmation`); every other option is live. */
   readonly recreateKey?: string | undefined;
   /** The component's listener props; read through a ref when an event arrives, so a new function never resubscribes. */
   readonly events: TEvents;

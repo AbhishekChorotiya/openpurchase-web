@@ -17,7 +17,7 @@ function Methods() {
 function renderTree(): string {
   return renderToString(
     <OpProvider op={Promise.resolve(null)}>
-      <PaymentSessionProvider options={{ clientSecret: "secret_a" }}>
+      <PaymentSessionProvider sessionOptions={{ clientSecret: "secret_a" }}>
         <Card fallbackHeight={44} />
         <CardCvc options={{ brand: "visa" }} fallbackHeight={40} />
         <AddressElement options={{ mode: "billing" }} />

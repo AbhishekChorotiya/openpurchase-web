@@ -17,9 +17,7 @@ export async function retrievePayment(
   },
   options: Parameters<OpenPurchase["retrievePayment"]>[0],
 ): Promise<RetrievePaymentResult> {
-  const clientSecret = "clientSecret" in options ? options.clientSecret : undefined;
-  const sdkAuthorization = "sdkAuthorization" in options ? options.sdkAuthorization : undefined;
-  const credential = pickCredential("retrievePayment", { clientSecret, sdkAuthorization });
+  const credential = pickCredential("retrievePayment", options);
   let frame;
   try {
     frame = await createControllerFrame(undefined);

@@ -36,7 +36,7 @@ function setup(fake = createFakeOp(), initial: Props = {}) {
     return (
       <StrictMode>
         <OpProvider op={fake.op}>
-          <PaymentSessionProvider options={{ clientSecret: props.secret ?? "secret_a" }}>
+          <PaymentSessionProvider sessionOptions={{ clientSecret: props.secret ?? "secret_a" }}>
             <Probe savedId={props.savedId} type={props.type} />
           </PaymentSessionProvider>
         </OpProvider>

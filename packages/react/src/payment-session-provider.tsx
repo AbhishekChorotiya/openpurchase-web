@@ -4,7 +4,7 @@ import type {
   ElementsOptions,
   OpenPurchase,
   PaymentSession,
-  PaymentSessionOptions,
+  SessionCredential,
 } from "@openpurchase/js";
 import { useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 
@@ -23,7 +23,7 @@ export interface PaymentSessionProviderProps {
    * The payment's credential: its `client_secret`, or an SDK authorization token. Changing it destroys
    * the current session and starts another.
    */
-  readonly options: { readonly clientSecret: string } | { readonly sdkAuthorization: string };
+  readonly sessionOptions: SessionCredential;
   /**
    * Appearance and locale of the session's elements. Applied when the session is ready; a later change
    * is passed to `elements.update()` as is (an omitted key stays, `{}` resets a key).
@@ -51,7 +51,7 @@ interface Entry {
 
 const LOADING: PaymentSessionContextValue = { session: null, elements: null, state: "loading" };
 
-function startEntry(op: OpenPurchase, key: string, credential: PaymentSessionOptions): Entry {
+function startEntry(op: OpenPurchase, key: string, credential: SessionCredential): Entry {
   const controller = new AbortController();
   // A synchronous throw becomes a rejection, so it ends in state `error` like any other failure.
   const promise = new Promise<PaymentSession>((resolve) => {
@@ -99,14 +99,15 @@ function stringifyOptions(options: ElementsOptions | undefined): string {
  * @since 0.1.0
  */
 export function PaymentSessionProvider({
-  options,
+  sessionOptions,
   elementsOptions,
   children,
 }: PaymentSessionProviderProps): ReactElement {
   const opContext = useContext(OpContext);
   const op = opContext?.op ?? null;
-  const clientSecret = "clientSecret" in options ? options.clientSecret : undefined;
-  const sdkAuthorization = "sdkAuthorization" in options ? options.sdkAuthorization : undefined;
+  const clientSecret = "clientSecret" in sessionOptions ? sessionOptions.clientSecret : undefined;
+  const sdkAuthorization =
+    "sdkAuthorization" in sessionOptions ? sessionOptions.sdkAuthorization : undefined;
   const key = clientSecret === undefined ? `a:${sdkAuthorization}` : `s:${clientSecret}`;
 
   const [settled, setSettled] = useState<Settled | null>(null);
@@ -121,7 +122,7 @@ export function PaymentSessionProvider({
 
   useEffect(() => {
     if (!op) return;
-    const credential: PaymentSessionOptions | null =
+    const credential: SessionCredential | null =
       clientSecret !== undefined
         ? { clientSecret }
         : sdkAuthorization !== undefined

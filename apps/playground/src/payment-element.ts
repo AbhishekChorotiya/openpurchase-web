@@ -1,6 +1,6 @@
 // The payment element: the SDK shows the methods, saved cards and each method's fields; the page sees only its change events.
 import type {
-  ExpressCheckoutApproveEvent,
+  WalletApproveEvent,
   PaymentElement,
   PaymentElementOptions,
   PaymentSession,
@@ -11,7 +11,7 @@ import { elements, showIn } from "./dom.js";
 import { clearTargets, registerTarget } from "./element-methods.js";
 
 let element: PaymentElement | undefined;
-let approval: ExpressCheckoutApproveEvent | undefined;
+let approval: WalletApproveEvent | undefined;
 const walletLines: string[] = [];
 
 // One line per wallet event of the payment element's strip, newest last; the JSON is pretty-printed like the express page's.
@@ -45,15 +45,15 @@ export const mountPaymentElement = (session: PaymentSession): void => {
   element.on("walletsready", (event) => {
     logWallet("walletsready", event);
   });
-  element.on("click", (event) => {
-    logWallet("click", event);
+  element.on("walletclick", (event) => {
+    logWallet("walletclick", event);
   });
-  element.on("cancel", (event) => {
-    logWallet("cancel", event);
+  element.on("walletcancel", (event) => {
+    logWallet("walletcancel", event);
   });
-  element.on("approve", (event) => {
+  element.on("walletapprove", (event) => {
     approval = event;
-    logWallet("approve", event);
+    logWallet("walletapprove", event);
   });
   element.mount("#payment");
   registerTarget("payment", element);

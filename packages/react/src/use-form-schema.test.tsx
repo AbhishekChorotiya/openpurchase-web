@@ -34,7 +34,7 @@ function setup(fake = createFakeOp(), initial: Props = { type: "card" }) {
   function Tree(props: Props) {
     return (
       <OpProvider op={fake.op}>
-        <PaymentSessionProvider options={{ clientSecret: props.secret ?? "secret_a" }}>
+        <PaymentSessionProvider sessionOptions={{ clientSecret: props.secret ?? "secret_a" }}>
           <Probe type={props.type} options={props.options} />
         </PaymentSessionProvider>
       </OpProvider>
@@ -250,7 +250,7 @@ describe("useFormSchema", () => {
     }
     render(
       <OpProvider op={null}>
-        <PaymentSessionProvider options={{ clientSecret: "secret_a" }}>
+        <PaymentSessionProvider sessionOptions={{ clientSecret: "secret_a" }}>
           <Probe />
         </PaymentSessionProvider>
       </OpProvider>,
@@ -285,7 +285,7 @@ describe("useFormSchema", () => {
     render(
       <StrictMode>
         <OpProvider op={fake.op}>
-          <PaymentSessionProvider options={{ clientSecret: "secret_a" }}>
+          <PaymentSessionProvider sessionOptions={{ clientSecret: "secret_a" }}>
             <Probe />
           </PaymentSessionProvider>
         </OpProvider>

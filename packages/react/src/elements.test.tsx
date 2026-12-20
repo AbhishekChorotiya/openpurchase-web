@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { CardFieldChangeEvent, FrameElement } from "@openpurchase/js";
+import type { CardFieldChangeEvent, CardFieldElement } from "@openpurchase/js";
 import { act, render, screen } from "@testing-library/react";
 import { Component, StrictMode, createRef, type ReactElement, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -22,7 +22,7 @@ interface Props {
   };
   readonly onReady?: () => void;
   readonly onChange?: (event: CardFieldChangeEvent) => void;
-  readonly ref?: React.Ref<FrameElement<CardFieldChangeEvent>>;
+  readonly ref?: React.Ref<CardFieldElement>;
   readonly className?: string;
   readonly fallbackHeight?: number;
 }
@@ -46,7 +46,7 @@ const cases: readonly {
 function Tree({ fake, children }: { fake: FakeOp; children: ReactNode }) {
   return (
     <OpProvider op={fake.op}>
-      <PaymentSessionProvider options={{ clientSecret: "secret_a" }}>
+      <PaymentSessionProvider sessionOptions={{ clientSecret: "secret_a" }}>
         {children}
       </PaymentSessionProvider>
     </OpProvider>
@@ -217,7 +217,7 @@ describe.each(cases)("$name", ({ renderElement, type }) => {
 
   it("assigns the element to an object ref and clears it on unmount; destroys after unsubscribing", async () => {
     const fake = createFakeOp();
-    const ref = createRef<FrameElement<CardFieldChangeEvent>>();
+    const ref = createRef<CardFieldElement>();
     const { unmount } = render(<Tree fake={fake}>{renderElement({ ref })}</Tree>);
     await flush();
     const element = fake.sessions[0]?.created[0];
@@ -352,7 +352,7 @@ describe("element lifecycle against the session", () => {
     session?.destroy.mockImplementation(() => order.push("session"));
     rerender(
       <OpProvider op={fake.op}>
-        <PaymentSessionProvider options={{ clientSecret: "secret_b" }}>
+        <PaymentSessionProvider sessionOptions={{ clientSecret: "secret_b" }}>
           <Card />
         </PaymentSessionProvider>
       </OpProvider>,

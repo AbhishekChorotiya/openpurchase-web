@@ -10,7 +10,7 @@ import { type StartOptions } from "./playground.js";
 /** The strip's frame inside the payment element's mount element. */
 export const STRIP_IFRAME = '#payment iframe[src*="/express.html"]';
 
-/** The wallet events the playground logs for the payment element (`walletsready`, `click`, `cancel`, `approve`). */
+/** The wallet events the playground logs for the payment element (`walletsready`, `walletclick`, `walletcancel`, `walletapprove`). */
 export const walletEvents = (page: Page) => page.locator("#payment-wallet-events");
 
 /** Starts the payment element on the scenario with the wallet options given (tabs layout), with Google Pay's and PayPal's scripts faked. */

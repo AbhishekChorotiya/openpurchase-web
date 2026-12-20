@@ -23,8 +23,7 @@ interface CheckoutProps {
 let opPromise: ReturnType<typeof loadOpenPurchase> | undefined;
 function getOp(publishableKey: string) {
   opPromise ??= loadOpenPurchase(publishableKey, {
-    sdkOrigin: LOCAL_SDK_ORIGIN,
-    version: SDK_VERSION,
+    script: { origin: LOCAL_SDK_ORIGIN, version: SDK_VERSION },
     apiBaseUrl: LOCAL_MOCK_API,
   });
   return opPromise;
@@ -33,7 +32,7 @@ function getOp(publishableKey: string) {
 export function Checkout({ clientSecret, publishableKey }: CheckoutProps) {
   return (
     <OpProvider op={getOp(publishableKey)}>
-      <PaymentSessionProvider options={{ clientSecret }}>
+      <PaymentSessionProvider sessionOptions={{ clientSecret }}>
         <ElementsCheckout />
       </PaymentSessionProvider>
     </OpProvider>
@@ -110,7 +109,7 @@ function ElementsCheckout() {
         }}
       />
       <PaymentElement
-        options={{ layout, wallets: { google_pay: "hide", apple_pay: "hide" } }}
+        options={{ layout, wallets: { wallets: { google_pay: "hide", apple_pay: "hide" } } }}
         onWalletClick={() => {
           setIsWalletOpen(true);
         }}

@@ -19,12 +19,7 @@ import type { CardNumberElement } from '@openpurchase/js';
 import type { CardNumberOptions } from '@openpurchase/js';
 import type { CSSProperties } from 'react';
 import type { ElementsOptions } from '@openpurchase/js';
-import type { ExpressCheckoutApproveEvent } from '@openpurchase/js';
-import type { ExpressCheckoutCancelEvent } from '@openpurchase/js';
-import type { ExpressCheckoutClickEvent } from '@openpurchase/js';
 import type { ExpressCheckoutElement as ExpressCheckoutElement_2 } from '@openpurchase/js';
-import type { ExpressCheckoutElementOptions } from '@openpurchase/js';
-import type { ExpressCheckoutReadyEvent } from '@openpurchase/js';
 import type { FormErrors } from '@openpurchase/js';
 import type { FormSchema } from '@openpurchase/js';
 import type { FormValues } from '@openpurchase/js';
@@ -39,7 +34,14 @@ import { ReactElement } from 'react';
 import { ReactNode } from 'react';
 import type { Ref } from 'react';
 import type { SavedPaymentMethod } from '@openpurchase/js';
+import { ScriptOptions } from '@openpurchase/js';
+import type { SessionCredential } from '@openpurchase/js';
 import type { SessionState } from '@openpurchase/js';
+import type { WalletApproveEvent } from '@openpurchase/js';
+import type { WalletCancelEvent } from '@openpurchase/js';
+import type { WalletClickEvent } from '@openpurchase/js';
+import type { WalletOptions } from '@openpurchase/js';
+import type { WalletReadyEvent } from '@openpurchase/js';
 
 // @public
 export function AddressElement(input: AddressElementProps): ReactElement;
@@ -145,11 +147,11 @@ export interface ExpressCheckoutElementProps {
     // (undocumented)
     readonly className?: string | undefined;
     readonly fallbackHeight?: number | undefined;
-    readonly onApprove?: ((event: ExpressCheckoutApproveEvent) => void) | undefined;
-    readonly onCancel?: ((event: ExpressCheckoutCancelEvent) => void) | undefined;
-    readonly onClick?: ((event: ExpressCheckoutClickEvent) => void) | undefined;
-    readonly onReady?: ((event: ExpressCheckoutReadyEvent) => void) | undefined;
-    readonly options?: ExpressCheckoutElementOptions | undefined;
+    readonly onApprove?: ((event: WalletApproveEvent) => void) | undefined;
+    readonly onCancel?: ((event: WalletCancelEvent) => void) | undefined;
+    readonly onClick?: ((event: WalletClickEvent) => void) | undefined;
+    readonly onReady?: ((event: WalletReadyEvent) => void) | undefined;
+    readonly options?: WalletOptions | undefined;
     readonly ref?: Ref<ExpressCheckoutElement_2> | undefined;
     // (undocumented)
     readonly style?: CSSProperties | undefined;
@@ -170,10 +172,7 @@ export function OpResourceHints(input: OpResourceHintsProps): ReactElement | nul
 
 // @public
 export interface OpResourceHintsProps {
-    readonly integrity?: string;
-    readonly nonce?: string;
-    readonly sdkOrigin?: string;
-    readonly version?: string;
+    readonly script?: ScriptOptions;
 }
 
 // @public
@@ -189,10 +188,10 @@ export interface PaymentElementProps {
     readonly fallbackHeight?: number | undefined;
     readonly onChange?: ((event: PaymentElementChangeEvent) => void) | undefined;
     readonly onReady?: (() => void) | undefined;
-    readonly onWalletApprove?: ((event: ExpressCheckoutApproveEvent) => void) | undefined;
-    readonly onWalletCancel?: ((event: ExpressCheckoutCancelEvent) => void) | undefined;
-    readonly onWalletClick?: ((event: ExpressCheckoutClickEvent) => void) | undefined;
-    readonly onWalletsReady?: ((event: ExpressCheckoutReadyEvent) => void) | undefined;
+    readonly onWalletApprove?: ((event: WalletApproveEvent) => void) | undefined;
+    readonly onWalletCancel?: ((event: WalletCancelEvent) => void) | undefined;
+    readonly onWalletClick?: ((event: WalletClickEvent) => void) | undefined;
+    readonly onWalletsReady?: ((event: WalletReadyEvent) => void) | undefined;
     readonly options?: PaymentElementOptions | undefined;
     readonly ref?: Ref<PaymentElement_2> | undefined;
     // (undocumented)
@@ -207,11 +206,7 @@ export interface PaymentSessionProviderProps {
     // (undocumented)
     readonly children?: ReactNode;
     readonly elementsOptions?: ElementsOptions;
-    readonly options: {
-        readonly clientSecret: string;
-    } | {
-        readonly sdkAuthorization: string;
-    };
+    readonly sessionOptions: SessionCredential;
 }
 
 // @public

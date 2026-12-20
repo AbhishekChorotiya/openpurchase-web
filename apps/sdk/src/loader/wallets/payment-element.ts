@@ -1,11 +1,13 @@
 // The merchant-facing payment element: the payment frame and, above it, the wallet strip (the express element, unchanged) when the
 // payment offers a wallet. Both live in one wrapper the loader makes inside the merchant's target; the strip and the payment frame
 // never see each other except for the one hint the loader gives the payment frame about the strip.
+import type * as z from "zod/mini";
+
 import {
-  type ExpressCheckoutApproveEvent,
-  type ExpressCheckoutCancelEvent,
-  type ExpressCheckoutClickEvent,
-  type ExpressCheckoutReadyEvent,
+  type WalletApproveEvent,
+  type WalletCancelEvent,
+  type WalletClickEvent,
+  type WalletReadyEvent,
   IntegrationError,
   type MountTarget,
   type PaymentElement,
@@ -13,7 +15,10 @@ import {
   type WalletType,
 } from "@openpurchase/core/public";
 
-import { paymentLoaderOptionsSchema } from "../../shared/protocol/messages/payment-wallet-options.js";
+import {
+  paymentLoaderOptionsSchema,
+  walletsUpdateSchema,
+} from "../../shared/protocol/messages/payment-wallet-options.js";
 import { paymentOptionsSchema } from "../../shared/protocol/messages/payment-options.js";
 import { WALLET_PAGES } from "../../shared/wallet-pages.js";
 import { parseWith } from "../api/element-kinds.js";
@@ -26,29 +31,67 @@ import { createExpressElement } from "./express-element.js";
 interface PaymentEvents {
   ready: undefined;
   change: PaymentElementChangeEvent;
-  click: ExpressCheckoutClickEvent;
-  cancel: ExpressCheckoutCancelEvent;
-  approve: ExpressCheckoutApproveEvent;
-  walletsready: ExpressCheckoutReadyEvent;
+  walletclick: WalletClickEvent;
+  walletcancel: WalletCancelEvent;
+  walletapprove: WalletApproveEvent;
+  walletsready: WalletReadyEvent;
 }
 
 const parseOptions = parseWith(paymentLoaderOptionsSchema);
-// `layout` is fixed at creation, and so is how a wallet payment is confirmed.
-const UPDATABLE = Object.keys(paymentLoaderOptionsSchema.shape).filter(
-  (key) => key !== "layout" && key !== "walletConfirmation",
-);
-// The payment frame's own keys; every other key is the strip's.
+const parseWalletsUpdate = parseWith(walletsUpdateSchema);
+// `layout` is fixed at creation; so is `wallets.confirmation`, which `walletsUpdateSchema` refuses.
+const UPDATABLE = Object.keys(paymentLoaderOptionsSchema.shape).filter((key) => key !== "layout");
+// The payment frame's own keys; `wallets` is the strip's.
 const isFrameKey = (key: string): boolean => Object.hasOwn(paymentOptionsSchema.shape, key);
+type Options = z.output<typeof paymentLoaderOptionsSchema>;
+
+// A wallet is hidden by this element's `exclude`, by `include` leaving it out, or by the strip's own `wallets: { wallets }`.
+const isHidden = (options: Options, wallet: WalletType): boolean =>
+  options.exclude?.includes(wallet) === true ||
+  (options.include !== undefined && !options.include.includes(wallet)) ||
+  options.wallets?.wallets?.[wallet] === "hide";
 
 // The wallets the strip can offer: named by the payment's methods and not hidden by the merchant.
-const candidates = (
-  deps: PaymentDeps,
-  wallets: Readonly<Partial<Record<WalletType, "show" | "hide">>> | undefined,
-) =>
+const candidates = (deps: PaymentDeps, options: Options) =>
   WALLET_PAGES.map(({ wallet }) => wallet).filter(
     (wallet) =>
-      wallets?.[wallet] !== "hide" && deps.paymentMethods().some(({ type }) => type === wallet),
+      !isHidden(options, wallet) && deps.paymentMethods().some(({ type }) => type === wallet),
   );
+
+// The strip's options: the merchant's `wallets`, with the wallets this element hides.
+function stripOptions(options: Options): NonNullable<Options["wallets"]> {
+  const hidden = Object.fromEntries(
+    WALLET_PAGES.filter(({ wallet }) => isHidden(options, wallet)).map(({ wallet }) => [
+      wallet,
+      "hide",
+    ]),
+  );
+  return { ...options.wallets, ...(Object.keys(hidden).length > 0 && { wallets: hidden }) };
+}
+
+// What the strip's `update()` takes: every key of the strip's options but `confirmation`, a key the merchant dropped as `undefined`.
+const stripUpdate = (options: Options): object => {
+  const strip = stripOptions(options);
+  return Object.fromEntries(
+    Object.keys(walletsUpdateSchema.shape).map((key) => [key, Reflect.get(strip, key)]),
+  );
+};
+
+const defined = (value: object): object =>
+  Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined));
+
+// `update({ wallets })` changes the keys it names and leaves the others: the patch with `wallets` merged into the current ones. A key
+// set to `undefined` goes back to its default.
+function mergeWallets(current: Options["wallets"], patch: unknown): unknown {
+  if (typeof patch !== "object" || patch === null || !("wallets" in patch)) return patch;
+  const { wallets } = patch;
+  if (wallets === undefined) return patch;
+  const given = typeof wallets === "object" && wallets !== null ? defined(wallets) : undefined;
+  if (parseWalletsUpdate(given) === undefined) {
+    throw new IntegrationError("invalid_option", "update(): invalid options.");
+  }
+  return { ...patch, wallets: defined({ ...current, ...wallets }) };
+}
 
 export function createPaymentElement(deps: PaymentDeps, options: unknown): PaymentElement {
   const initial = parseOptions(options ?? {});
@@ -63,9 +106,9 @@ export function createPaymentElement(deps: PaymentDeps, options: unknown): Payme
   const emitters: Emitters<PaymentEvents> = {
     ready: createEmitter(),
     change: createEmitter(),
-    click: createEmitter(),
-    cancel: createEmitter(),
-    approve: createEmitter(),
+    walletclick: createEmitter(),
+    walletcancel: createEmitter(),
+    walletapprove: createEmitter(),
     walletsready: createEmitter(),
   };
   const strip = createExpressElement(
@@ -77,20 +120,15 @@ export function createPaymentElement(deps: PaymentDeps, options: unknown): Payme
         base.strip({ state: "none" });
       },
     },
-    {
-      ...(initial.wallets !== undefined && { wallets: initial.wallets }),
-      ...(initial.walletButtons !== undefined && { buttons: initial.walletButtons }),
-      ...(initial.walletCollect !== undefined && { collect: initial.walletCollect }),
-      ...(initial.walletConfirmation !== undefined && { confirmation: initial.walletConfirmation }),
-    },
+    stripOptions(initial),
   );
   base.on("ready", () => {
     emitters.ready.emit(undefined);
   });
   base.on("change", emitters.change.emit);
-  strip.on("click", emitters.click.emit);
-  strip.on("cancel", emitters.cancel.emit);
-  strip.on("approve", emitters.approve.emit);
+  strip.on("click", emitters.walletclick.emit);
+  strip.on("cancel", emitters.walletcancel.emit);
+  strip.on("approve", emitters.walletapprove.emit);
   // Every strip failure path answers with no wallets, so a strip with none is taken down the same way.
   strip.on("ready", (event) => {
     shown = event.wallets;
@@ -100,7 +138,7 @@ export function createPaymentElement(deps: PaymentDeps, options: unknown): Payme
   });
 
   // What the strip last reported, kept in step with `wallets` updates so the payment frame's PayPal row follows the strip.
-  let shown: ExpressCheckoutReadyEvent["wallets"] = [];
+  let shown: WalletReadyEvent["wallets"] = [];
   let wrapper: Element | undefined;
   let isDestroyed = false;
   const unmount = (): void => {
@@ -125,10 +163,10 @@ export function createPaymentElement(deps: PaymentDeps, options: unknown): Payme
       wrapper.append(stripBox, paymentBox);
       node.append(wrapper);
       // Decided here, from the methods the session has now and the wallets not hidden.
-      const offered = candidates(deps, current.wallets);
+      const offered = candidates(deps, current);
       const hasStrip = offered.length > 0;
       // The PayPal row waits for the strip, unless the merchant keeps PayPal out of it.
-      if (hasStrip) base.strip({ state: current.wallets?.paypal === "hide" ? "none" : "pending" });
+      if (hasStrip) base.strip({ state: isHidden(current, "paypal") ? "none" : "pending" });
       base.mount(paymentBox);
       if (hasStrip) strip.mount(stripBox);
     },
@@ -137,19 +175,22 @@ export function createPaymentElement(deps: PaymentDeps, options: unknown): Payme
       if (isDestroyed) {
         throw new IntegrationError("element_destroyed", "update(): the element was destroyed.");
       }
-      const { next, given } = applyPatch(current, patch, UPDATABLE, parseOptions);
+      const { next, given } = applyPatch(
+        current,
+        mergeWallets(current.wallets, patch),
+        UPDATABLE,
+        parseOptions,
+      );
+      const before = JSON.stringify(stripUpdate(current));
       current = next;
       const framePatch = given.filter(([key]) => isFrameKey(key));
       if (framePatch.length > 0) base.update(Object.fromEntries(framePatch));
-      if (framePatch.length < given.length) {
-        strip.update({
-          wallets: next.wallets,
-          buttons: next.walletButtons,
-          collect: next.walletCollect,
-        });
+      const stripPatch = stripUpdate(next);
+      if (JSON.stringify(stripPatch) !== before) {
+        strip.update(stripPatch);
         // The strip answers once; a wallet hidden since is no longer in it.
-        if (shown.length > 0 && given.some(([key]) => key === "wallets")) {
-          shown = shown.filter((wallet) => next.wallets?.[wallet] !== "hide");
+        if (shown.length > 0) {
+          shown = shown.filter((wallet) => !isHidden(next, wallet));
           base.strip(shown.length > 0 ? { state: "shown", wallets: shown } : { state: "none" });
         }
       }

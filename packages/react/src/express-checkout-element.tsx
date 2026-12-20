@@ -1,12 +1,12 @@
 "use client";
 
 import type {
-  ExpressCheckoutApproveEvent,
-  ExpressCheckoutCancelEvent,
-  ExpressCheckoutClickEvent,
+  WalletApproveEvent,
+  WalletCancelEvent,
+  WalletClickEvent,
   ExpressCheckoutElement as ExpressCheckoutHandle,
-  ExpressCheckoutElementOptions,
-  ExpressCheckoutReadyEvent,
+  WalletOptions,
+  WalletReadyEvent,
 } from "@openpurchase/js";
 import type { CSSProperties, ReactElement, Ref } from "react";
 
@@ -18,15 +18,15 @@ import { SecureElement } from "./secure-element.js";
  */
 export interface ExpressCheckoutElementProps {
   /** Options; all but `confirmation` apply live, a change of `confirmation` recreates the element and abandons a wallet sheet or held approval that is open. */
-  readonly options?: ExpressCheckoutElementOptions | undefined;
+  readonly options?: WalletOptions | undefined;
   /** Fires once the wallets that can pay are known; `wallets` is empty when none can. */
-  readonly onReady?: ((event: ExpressCheckoutReadyEvent) => void) | undefined;
+  readonly onReady?: ((event: WalletReadyEvent) => void) | undefined;
   /** The customer clicked a wallet button. A notification: it cannot change or block the sheet. */
-  readonly onClick?: ((event: ExpressCheckoutClickEvent) => void) | undefined;
+  readonly onClick?: ((event: WalletClickEvent) => void) | undefined;
   /** A wallet sheet closed without a payment, or a manual approval expired (`reason: "expired"`). */
-  readonly onCancel?: ((event: ExpressCheckoutCancelEvent) => void) | undefined;
+  readonly onCancel?: ((event: WalletCancelEvent) => void) | undefined;
   /** With `confirmation: "manual"` only: the customer approved; call `event.confirm()` in time. Without a handler nothing is charged. */
-  readonly onApprove?: ((event: ExpressCheckoutApproveEvent) => void) | undefined;
+  readonly onApprove?: ((event: WalletApproveEvent) => void) | undefined;
   /** Receives the element handle once mounted (object or callback ref). */
   readonly ref?: Ref<ExpressCheckoutHandle> | undefined;
   readonly className?: string | undefined;

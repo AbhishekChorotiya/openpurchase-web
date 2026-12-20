@@ -1,10 +1,10 @@
 "use client";
 
 import type {
-  ExpressCheckoutApproveEvent,
-  ExpressCheckoutCancelEvent,
-  ExpressCheckoutClickEvent,
-  ExpressCheckoutReadyEvent,
+  WalletApproveEvent,
+  WalletCancelEvent,
+  WalletClickEvent,
+  WalletReadyEvent,
   PaymentElement as PaymentElementHandle,
   PaymentElementChangeEvent,
   PaymentElementOptions,
@@ -18,20 +18,20 @@ import { SecureElement, bindFieldEvents } from "./secure-element.js";
  * @since 0.1.0
  */
 export interface PaymentElementProps {
-  /** Options; all but `layout` and `walletConfirmation` apply live, a change of either recreates the element (the selection is lost). */
+  /** Options; all but `layout` and `wallets.confirmation` apply live, a change of either recreates the element (the selection is lost). */
   readonly options?: PaymentElementOptions | undefined;
   /** Fires once the element is interactive. */
   readonly onReady?: (() => void) | undefined;
   /** Fires when the customer edits or chooses; never values, brand or last four digits. */
   readonly onChange?: ((event: PaymentElementChangeEvent) => void) | undefined;
   /** Fires once the wallets that can pay are known; never when the element shows no wallet strip. */
-  readonly onWalletsReady?: ((event: ExpressCheckoutReadyEvent) => void) | undefined;
+  readonly onWalletsReady?: ((event: WalletReadyEvent) => void) | undefined;
   /** The customer clicked a wallet button. A notification: it cannot change or block the sheet. */
-  readonly onWalletClick?: ((event: ExpressCheckoutClickEvent) => void) | undefined;
+  readonly onWalletClick?: ((event: WalletClickEvent) => void) | undefined;
   /** A wallet sheet closed without a payment, or a manual approval expired (`reason: "expired"`). */
-  readonly onWalletCancel?: ((event: ExpressCheckoutCancelEvent) => void) | undefined;
-  /** With `walletConfirmation: "manual"` only: the customer approved; call `event.confirm()` in time. */
-  readonly onWalletApprove?: ((event: ExpressCheckoutApproveEvent) => void) | undefined;
+  readonly onWalletCancel?: ((event: WalletCancelEvent) => void) | undefined;
+  /** With `wallets: { confirmation: "manual" }` only: the customer approved; call `event.confirm()` in time. */
+  readonly onWalletApprove?: ((event: WalletApproveEvent) => void) | undefined;
   /** Receives the element handle once mounted. */
   readonly ref?: Ref<PaymentElementHandle> | undefined;
   readonly className?: string | undefined;
@@ -52,16 +52,34 @@ function bindPaymentEvents(
     element.on("walletsready", (event) => {
       current().onWalletsReady?.(event);
     }),
-    element.on("click", (event) => {
+    element.on("walletclick", (event) => {
       current().onWalletClick?.(event);
     }),
-    element.on("cancel", (event) => {
+    element.on("walletcancel", (event) => {
       current().onWalletCancel?.(event);
     }),
-    element.on("approve", (event) => {
+    element.on("walletapprove", (event) => {
       current().onWalletApprove?.(event);
     }),
   ];
+}
+
+/**
+ * The options the element applies live: `wallets` without `confirmation` (fixed at creation), each key named so that one removed
+ * from `wallets` reaches `update()` as `undefined`, which resets it (`update({ wallets })` merges the keys it is given).
+ */
+function liveOptions(options: PaymentElementOptions | undefined): object | undefined {
+  const wallets = options?.wallets;
+  if (options === undefined || wallets === undefined) return options;
+  return {
+    ...options,
+    wallets: {
+      wallets: wallets.wallets,
+      order: wallets.order,
+      buttons: wallets.buttons,
+      collect: wallets.collect,
+    },
+  };
 }
 
 /**
@@ -79,9 +97,10 @@ export function PaymentElement({
       events={props}
       bind={bindPaymentEvents}
       create={(elements) => elements.create("payment", props.options)}
-      recreateKey={`${props.options?.layout ?? "tabs"}|${props.options?.walletConfirmation ?? "auto"}`}
+      recreateKey={`${props.options?.layout ?? "tabs"}|${props.options?.wallets?.confirmation ?? "auto"}`}
       fallbackHeight={fallbackHeight}
       {...props}
+      options={liveOptions(props.options)}
     />
   );
 }

@@ -27,7 +27,7 @@ export function CheckoutShell({ scenario, children }: CheckoutShellProps) {
       {payment.status === "loading" && <p>Creating the payment…</p>}
       {payment.status === "error" && <p role="alert">{payment.message}</p>}
       {payment.status === "ready" && (
-        <PaymentSessionProvider options={{ clientSecret: payment.clientSecret }}>
+        <PaymentSessionProvider sessionOptions={{ clientSecret: payment.clientSecret }}>
           {children}
         </PaymentSessionProvider>
       )}

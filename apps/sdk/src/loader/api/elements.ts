@@ -4,7 +4,7 @@ import {
   type AddressElement,
   type AddressElementChangeEvent,
   type AddressElementUpdateOptions,
-  type CardFieldChangeEvent,
+  type CardFieldElement,
   type CardFieldUpdateOptions,
   type Elements,
   type ElementsOptions,
@@ -16,7 +16,7 @@ import {
   type PaymentElement,
   type PaymentElementChangeEvent,
   type PaymentElementUpdateOptions,
-  type FrameElement,
+  type OpElement,
   type CardFieldType,
 } from "@openpurchase/core/public";
 import type { CreateElementFrame } from "../frames/create-element-frame.js";
@@ -59,11 +59,11 @@ export function createElements(deps: {
   function create(type: "address", options: object): AddressElement;
   function create(type: "payment", options?: object): PaymentElement;
   function create(type: "expressCheckout", options?: object): ExpressCheckoutElement;
-  function create(type: CardFieldType, options?: object): FrameElement<CardFieldChangeEvent>;
+  function create(type: CardFieldType, options?: object): CardFieldElement;
   function create(
     type: ElementType,
     options?: object,
-  ): AddressElement | ExpressCheckoutElement | PaymentElement | FrameElement<CardFieldChangeEvent> {
+  ): AddressElement | ExpressCheckoutElement | PaymentElement | CardFieldElement {
     // A JS caller may pass anything, and a payment-method session has only the card elements.
     const unknownType = () =>
       new IntegrationError("invalid_option", "elements.create(): unknown element type.");
@@ -105,7 +105,7 @@ export function createElements(deps: {
   function build<TOptions extends object, TChange, TUpdate = CardFieldUpdateOptions>(
     kind: ElementKind<TOptions, TChange>,
     options: object | undefined,
-  ): FrameElement<TChange, TUpdate> & { collapse(): void; strip(hint: StripHint): void } {
+  ): OpElement<TChange, TUpdate> & { collapse(): void; strip(hint: StripHint): void } {
     const frameOptions = kind.parse(options ?? {});
     if (frameOptions === undefined) {
       throw new IntegrationError("invalid_option", "elements.create(): invalid options.");

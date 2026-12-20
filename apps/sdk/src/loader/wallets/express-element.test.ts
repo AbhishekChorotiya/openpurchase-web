@@ -1,7 +1,7 @@
 // Tests for the express checkout element: it announces itself, creates the express frame through the shared frame creator, sends options
 // and reads the height over link H, and relays `ready`. Nothing here ever holds a port to the wallet page or the controller.
 // @vitest-environment jsdom
-import type { ConfirmResult, ExpressCheckoutApproveEvent } from "@openpurchase/core/public";
+import type { ConfirmResult, WalletApproveEvent } from "@openpurchase/core/public";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createHostLink, createControllerLink } from "../../shared/host-link/links.js";
@@ -260,7 +260,7 @@ describe("createExpressElement", () => {
     const { element, target, expects, controllerEnd, frames, resumeHold } = setup();
     const click = vi.fn();
     const cancel = vi.fn();
-    const approve = vi.fn<(event: ExpressCheckoutApproveEvent) => void>();
+    const approve = vi.fn<(event: WalletApproveEvent) => void>();
     element.on("click", click);
     element.on("cancel", cancel);
     element.on("approve", approve);
@@ -270,7 +270,7 @@ describe("createExpressElement", () => {
     });
     const frameId = expects[0]?.frameId ?? "";
     const other = `el_${"0".repeat(16)}`;
-    const requested = { email: true, phone: false, billingAddress: false, shippingAddress: false };
+    const requested = { email: true, billingAddress: false, shippingAddress: false };
     const wallet = "google_pay";
     controllerEnd.emit("wallet.click", { frameId: other, wallet });
     controllerEnd.emit("wallet.cancel", { frameId: other, wallet });

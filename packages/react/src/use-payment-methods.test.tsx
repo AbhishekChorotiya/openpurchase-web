@@ -30,7 +30,7 @@ describe("usePaymentMethods", () => {
     }
     render(
       <OpProvider op={fake.op}>
-        <PaymentSessionProvider options={{ clientSecret: "secret_a" }}>
+        <PaymentSessionProvider sessionOptions={{ clientSecret: "secret_a" }}>
           <Probe />
         </PaymentSessionProvider>
       </OpProvider>,
@@ -60,7 +60,7 @@ describe("usePaymentMethods", () => {
     }
     const { unmount } = render(
       <OpProvider op={fake.op}>
-        <PaymentSessionProvider options={{ clientSecret: "secret_a" }}>
+        <PaymentSessionProvider sessionOptions={{ clientSecret: "secret_a" }}>
           <Probe />
         </PaymentSessionProvider>
       </OpProvider>,
@@ -114,7 +114,7 @@ describe("session.confirm in documented usage", () => {
     }
     render(
       <OpProvider op={fake.op}>
-        <PaymentSessionProvider options={{ clientSecret: "secret_a" }}>
+        <PaymentSessionProvider sessionOptions={{ clientSecret: "secret_a" }}>
           <Pay />
         </PaymentSessionProvider>
       </OpProvider>,

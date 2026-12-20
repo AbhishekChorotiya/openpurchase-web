@@ -2,16 +2,22 @@
 import type { OpenPurchase, OpFactory, OpOptions } from "@openpurchase/core/public";
 import { IntegrationError } from "@openpurchase/core/public";
 
-/** Options for loading `openpurchase.js`. They choose the script; they are not passed to `OpenPurchase()`. */
-export interface LoadOpOptions extends OpOptions {
+/** Which `openpurchase.js` to load. */
+export interface ScriptOptions {
   /** Exact SDK version (`1.4.2`). Default: the evergreen major (`v1`). */
-  readonly version?: string;
+  readonly version?: string | undefined;
   /** Subresource Integrity hash (`sha384-…`) of the pinned `version`. Requires `version`. */
-  readonly integrity?: string;
+  readonly integrity?: string | undefined;
   /** CSP nonce for the script tag, for frameworks that set a per-request nonce. */
-  readonly nonce?: string;
+  readonly nonce?: string | undefined;
   /** Origin that serves the SDK, for self-hosting. */
-  readonly sdkOrigin?: string;
+  readonly origin?: string | undefined;
+}
+
+/** Options for `loadOpenPurchase()`: the page-level options, and `script` to choose the script. */
+export interface LoadOptions extends OpOptions {
+  /** Which script to load; not passed to `OpenPurchase()`. */
+  readonly script?: ScriptOptions;
 }
 
 const EXACT_VERSION = /^\d+\.\d+\.\d+(-[0-9a-z.-]+)?$/i;
@@ -33,7 +39,7 @@ function memoize<T>(cache: Map<string, Promise<T>>, key: string, create: () => P
 /** Loads `openpurchase.js` from the SDK origin and creates a `OpenPurchase` instance; null during SSR, memoized per key. */
 export function loadOpenPurchase(
   publishableKey: string,
-  options: LoadOpOptions = {},
+  options: LoadOptions = {},
 ): Promise<OpenPurchase | null> {
   if (typeof window === "undefined" || typeof document === "undefined")
     return Promise.resolve(null);
@@ -42,14 +48,11 @@ export function loadOpenPurchase(
   return memoize(instances, key, () => createInstance(publishableKey, options));
 }
 
-async function createInstance(
-  publishableKey: string,
-  options: LoadOpOptions,
-): Promise<OpenPurchase> {
-  const { version, integrity, nonce, sdkOrigin, ...opOptions } = options;
+async function createInstance(publishableKey: string, options: LoadOptions): Promise<OpenPurchase> {
+  const { script, ...opOptions } = options;
   // Inside the async function, so option errors reject like every other failure.
-  const src = getSdkScriptUrl({ version, integrity, sdkOrigin });
-  const factory = await loadScript(src, { integrity, nonce });
+  const src = getSdkScriptUrl(script);
+  const factory = await loadScript(src, { integrity: script?.integrity, nonce: script?.nonce });
   return factory(publishableKey, opOptions);
 }
 
@@ -63,28 +66,22 @@ export const SDK_SCRIPT_CROSS_ORIGIN = "anonymous";
  * Returns the URL of `openpurchase.js` that `loadOpenPurchase` loads for the same options. It touches
  * no browser API, so it is safe during SSR, and throws an `IntegrationError` for an invalid option.
  */
-export function getSdkScriptUrl(
-  options: {
-    readonly version?: string | undefined;
-    readonly integrity?: string | undefined;
-    readonly sdkOrigin?: string | undefined;
-  } = {},
-): string {
-  const { version, integrity, sdkOrigin = __OP_DEFAULT_SDK_ORIGIN__ } = options;
+export function getSdkScriptUrl(script: ScriptOptions = {}): string {
+  const { version, integrity, origin: scriptOrigin = __OP_DEFAULT_SDK_ORIGIN__ } = script;
   if (version !== undefined && !EXACT_VERSION.test(version)) {
     throw new IntegrationError(
       "invalid_option",
-      `loadOpenPurchase(): \`version\` must be an exact version like 1.4.2.`,
+      `loadOpenPurchase(): \`script.version\` must be an exact version like 1.4.2.`,
     );
   }
   // The evergreen `v1` script changes with every release, so its hash would break.
   if (integrity !== undefined && version === undefined) {
     throw new IntegrationError(
       "invalid_option",
-      "loadOpenPurchase(): `integrity` requires `version`.",
+      "loadOpenPurchase(): `script.integrity` requires `script.version`.",
     );
   }
-  const origin = assertSdkOrigin(sdkOrigin);
+  const origin = assertScriptOrigin(scriptOrigin);
   return `${origin}/v${version ?? "1"}/openpurchase.js`;
 }
 
@@ -92,17 +89,23 @@ function isLoopbackHost(hostname: string): boolean {
   return hostname === "localhost" || hostname === "127.0.0.1";
 }
 
-/** Returns the origin of `sdkOrigin`; it must be a URL that is https, or http on a loopback host. */
-function assertSdkOrigin(sdkOrigin: string): string {
+/** Returns the origin of `script.origin`; it must be a URL that is https, or http on a loopback host. */
+function assertScriptOrigin(scriptOrigin: string): string {
   let url: URL;
   try {
     // Not `URL.canParse`: Safari 16 does not have it.
-    url = new URL(sdkOrigin);
+    url = new URL(scriptOrigin);
   } catch {
-    throw new IntegrationError("invalid_option", "loadOpenPurchase(): `sdkOrigin` must be a URL.");
+    throw new IntegrationError(
+      "invalid_option",
+      "loadOpenPurchase(): `script.origin` must be a URL.",
+    );
   }
   if (url.protocol !== "https:" && !isLoopbackHost(url.hostname)) {
-    throw new IntegrationError("invalid_option", "loadOpenPurchase(): `sdkOrigin` must be https.");
+    throw new IntegrationError(
+      "invalid_option",
+      "loadOpenPurchase(): `script.origin` must be https.",
+    );
   }
   return url.origin;
 }

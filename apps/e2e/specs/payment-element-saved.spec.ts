@@ -70,7 +70,7 @@ test.describe("the security code", () => {
   test("a different method can be paid from the saved list", async ({ page }) => {
     const confirms = confirmBodies(page);
     // PayPal is paid from the list here, so the strip does not offer it (the list row is hidden while the strip shows PayPal).
-    await start(page, "list", { paymentOptions: { wallets: { paypal: "hide" } } });
+    await start(page, "list", { paymentOptions: { wallets: { wallets: { paypal: "hide" } } } });
     await choose(paymentFrame(page), "list", "PayPal");
     await expect(cvc(page)).toHaveCount(0);
     await expect(page.locator("#payment-events")).not.toContainText('"savedPaymentMethodId"');

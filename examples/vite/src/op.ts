@@ -8,9 +8,8 @@ import {
   MOCK_PUBLISHABLE_KEY,
 } from "./dev-config.js";
 
-// `sdkOrigin`, `version` and `apiBaseUrl` come from dev-config.ts only. Real integrations use the defaults.
+// `script` and `apiBaseUrl` come from dev-config.ts only. Real integrations use the defaults.
 export const op = loadOpenPurchase(MOCK_PUBLISHABLE_KEY, {
-  sdkOrigin: LOCAL_SDK_ORIGIN,
-  version: LOCAL_SDK_VERSION,
+  script: { origin: LOCAL_SDK_ORIGIN, version: LOCAL_SDK_VERSION },
   apiBaseUrl: LOCAL_MOCK_API,
 });

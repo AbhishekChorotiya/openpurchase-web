@@ -2,7 +2,7 @@
 
 import type {
   AvailablePaymentMethod,
-  PaymentMethodsChange,
+  PaymentMethodsChangeEvent,
   PaymentSession,
   SavedPaymentMethod,
 } from "@openpurchase/js";
@@ -35,7 +35,7 @@ function createStore(session: PaymentSession): Store {
     paymentMethods: session.paymentMethods,
     savedPaymentMethods: session.savedPaymentMethods,
   };
-  const update = (next: PaymentMethodsChange): void => {
+  const update = (next: PaymentMethodsChangeEvent): void => {
     snapshot = {
       paymentMethods: next.paymentMethods,
       savedPaymentMethods: next.savedPaymentMethods,

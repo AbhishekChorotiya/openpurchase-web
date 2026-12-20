@@ -29,14 +29,14 @@ All bindings are **thin**. They call the same `@openpurchase/js` API ([07](./07-
 ```ts
 import { loadOpenPurchase } from '@openpurchase/js';
 
-const opPromise = loadOpenPurchase('pk_snd_…', { profileId: 'pro_…' });
+const opPromise = loadOpenPurchase('pk_snd_…', { locale: 'auto' });
 // Browser: injects <script src="https://checkout.hyperswitch.io/v1/openpurchase.js"> once (shared across calls)
 //          and resolves with an OpenPurchase instance.
 // Server / build / worker without DOM: resolves with null. Nothing is loaded.
 ```
 
 - The script always comes from our CDN, never from the npm bundle. This keeps PCI scope and version pinning correct ([19](./19-versioning-release-deployment.md)).
-- Options: `version` (an exact version instead of the evergreen major), `integrity` (the SRI hash of that version), `nonce` (for CSP nonces set by SSR frameworks), `sdkOrigin` (self-hosting). All other options go to `OpenPurchase()`.
+- Options (`LoadOptions`): `script` (`ScriptOptions`) with `version` (an exact version instead of the evergreen major), `integrity` (the SRI hash of that version), `nonce` (for CSP nonces set by SSR frameworks) and `origin` (self-hosting). All other options (`locale`, `apiBaseUrl`) go to `OpenPurchase()`.
 - **Pure import:** `@openpurchase/js` has no top-level side effects (`"sideEffects": false`). `loadOpenPurchase` is the only function that touches the DOM, and only when called in a browser.
 - `loadOpenPurchase` is memoized per `(publishableKey, options)`, so React Strict Mode double effects and HMR don't load the script twice.
 
@@ -52,7 +52,7 @@ const opPromise = loadOpenPurchase(process.env.NEXT_PUBLIC_HYPERSWITCH_PUBLISHAB
 export function Checkout({ clientSecret }: { clientSecret: string }) {
   return (
     <OpProvider op={opPromise}>
-      <PaymentSessionProvider options={{ clientSecret }} elementsOptions={{ appearance, locale: 'auto' }}>
+      <PaymentSessionProvider sessionOptions={{ clientSecret }} elementsOptions={{ appearance, locale: 'auto' }}>
         <AddressElement options={{ mode: 'billing' }} />
         <PaymentElement options={{ layout: 'tabs' }} />
         <PayButton />
@@ -96,9 +96,9 @@ function BillingFields({ values, onChange }: { values: FormValues; onChange: (id
 - Element components render a `<div>` with `min-height = fallbackHeight` on the server and on the first client render. The iframe is created in an effect after hydration, so hydration always matches; layout shift is limited to the difference between `fallbackHeight` and the frame's real height, which is not yet verified for every layout.
 - IDs come from `useId()`. No `Math.random()` or `Date.now()` during render.
 - Works with React Server Components: providers and elements are client components. Pages and layouts stay server components and pass the credential down as a prop.
-- Resource hints (built): `<OpResourceHints version sdkOrigin integrity nonce />` renders a `preconnect` and a script `preload` as plain `<link>` elements, with the URL from `getSdkScriptUrl` of `@openpurchase/js` (the same one `loadOpenPurchase` loads) and the same `crossorigin` as the script tag, so the browser starts connecting while HTML streams; React 19 hoists the links into `<head>`. Pass the CSP nonce, or a `strict-dynamic` policy blocks the preload. It renders nothing for an invalid option. There is no API-origin hint and no `preinit`: the controller frame calls the API and a connection the page warmed is not the one an iframe uses. No benefit is measured; the checked facts are the links in the server HTML, the nonce and no CSP violation. Use it in SSR frameworks; a client-only SPA adds the links after the bundle ran, so it does not help there. The Next example reads the nonce from an `x-nonce` request header set by `proxy.ts` and passes it down; the layout reads no headers, so only the checkout page is dynamic.
+- Resource hints (built): `<OpResourceHints script={{ version, origin, integrity, nonce }} />` renders a `preconnect` and a script `preload` as plain `<link>` elements, with the URL from `getSdkScriptUrl` of `@openpurchase/js` (the same one `loadOpenPurchase` loads) and the same `crossorigin` as the script tag, so the browser starts connecting while HTML streams; React 19 hoists the links into `<head>`. Pass the CSP nonce, or a `strict-dynamic` policy blocks the preload. It renders nothing for an invalid option. There is no API-origin hint and no `preinit`: the controller frame calls the API and a connection the page warmed is not the one an iframe uses. No benefit is measured; the checked facts are the links in the server HTML, the nonce and no CSP violation. Use it in SSR frameworks; a client-only SPA adds the links after the bundle ran, so it does not help there. The Next example reads the nonce from an `x-nonce` request header set by `proxy.ts` and passes it down; the layout reads no headers, so only the checkout page is dynamic.
 - Strict Mode safe: mount, unmount and mount again reuses the session and destroys elements correctly.
-- **Prop changes:** a new credential in `options` destroys the old session and creates a new one (credentials are never swapped in place, [06 §5.5](./06-state-management-and-data-flow.md#55-refresh)). Changing `elementsOptions` calls `elements.update()`; changing an element's `options` calls `element.update()`.
+- **Prop changes:** a new credential in `sessionOptions` destroys the old session and creates a new one (credentials are never swapped in place, [06 §5.5](./06-state-management-and-data-flow.md#55-refresh)). Changing `elementsOptions` calls `elements.update()`; changing an element's `options` calls `element.update()`.
 
 ## 5. Inside the SDK frames
 
@@ -153,7 +153,7 @@ Then use the API in [07](./07-merchant-api.md) directly.
 
 ## 7. CSP with SSR frameworks
 
-- Frameworks that set a per-request CSP nonce pass it through `loadOpenPurchase(pk, { nonce })`.
+- Frameworks that set a per-request CSP nonce pass it through `loadOpenPurchase(pk, { script: { nonce } })`.
 - The merchant CSP sources are listed in [09 §6](./09-security-and-privacy.md#6-merchant-csp-requirements-documented-publicly).
 
 ## 8. Build and package rules (all bindings)

@@ -13,7 +13,7 @@ import { flush } from "./wait.fixtures.js";
 function Tree({ fake, children }: { fake: FakeOp; children: ReactNode }) {
   return (
     <OpProvider op={fake.op}>
-      <PaymentSessionProvider options={{ clientSecret: "secret_a" }}>
+      <PaymentSessionProvider sessionOptions={{ clientSecret: "secret_a" }}>
         {children}
       </PaymentSessionProvider>
     </OpProvider>

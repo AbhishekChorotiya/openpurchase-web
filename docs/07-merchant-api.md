@@ -86,20 +86,14 @@ Loading from npm (SSR / SSG safe) and framework bindings such as `@openpurchase/
 declare function OpenPurchase(publishableKey: string, options?: OpOptions): OpenPurchase;
 
 interface OpOptions {
-  /** Business profile. Required for v2 sessions. Sent as `X-Profile-Id` (v2). */
-  profileId?: string;
-  /** Default UI language (BCP 47) or 'auto' (navigator.languages). */
-  locale?: string | 'auto';
+  /** Default UI language (BCP 47), or 'auto' to follow the browser. */
+  readonly locale?: string;
   /** API origin; one of the SDK build's API origins (`OP_API_ORIGINS`, doc 19 §3). Defaults from the key environment. */
-  apiBaseUrl?: string;
-  /** Merchant console verbosity. Never affects data sent to Hyperswitch. */
-  logLevel?: 'silent' | 'error' | 'warn' | 'info' | 'debug';
-  /** Custom URL schemes allowed as returnUrl (in-app webviews), e.g. ['myapp']. https is always allowed (doc 09 §7). */
-  allowedAppSchemes?: string[];
+  readonly apiBaseUrl?: string;
 }
 ```
 
-`profileId`, `logLevel` and `allowedAppSchemes` are the planned API; they are added with the features that use them (v2 sessions, merchant console logging, app-scheme return URLs).
+**Not built:** `profileId` (needed only by a v2 payment session, M4b; ADR-065 keeps it out of M4a), `logLevel` and `allowedAppSchemes` (M5). They are added with the features that use them.
 
 ```ts
 interface OpenPurchase {
@@ -107,7 +101,7 @@ interface OpenPurchase {
   initPaymentSession(options: PaymentSessionOptions): Promise<PaymentSession>;
   initPaymentMethodSession(options: PaymentMethodSessionOptions): Promise<PaymentMethodSession>;
   /** After a redirect back to returnUrl: read the outcome without re-creating UI. */
-  retrievePayment(options: { clientSecret: string } | { sdkAuthorization: string }): Promise<RetrievePaymentResult>;
+  retrievePayment(options: SessionCredential): Promise<RetrievePaymentResult>;
 }
 ```
 
@@ -136,7 +130,7 @@ interface Session extends EventTarget {
   /** Re-fetch after the merchant changed the payment on its server. Throws `flow_in_progress` while a confirm, a refresh or an express wallet sheet or hold is running. */
   refresh(options?: { signal?: AbortSignal }): Promise<{ error?: OpError }>;
 
-  /** Wallet capability and headless launching (doc 12, 25). */
+  /** Not built (no milestone; M3 shipped the wallet elements, not headless launching): wallet capability and headless launching (doc 12, 25). */
   readonly wallets: Wallets;
 
   /** Latest snapshot. A new frozen object after every snapshot (also after a refresh with equal content), the same object otherwise. */
@@ -183,17 +177,17 @@ interface SavedPaymentMethod {
 ### 5.2 Payment session
 
 ```ts
-interface PaymentSessionOptions {
-  /** Exactly one credential. */
-  clientSecret?: string;
-  sdkAuthorization?: string;
-  /** How next actions with customer-facing screens are presented (doc 11, 25 §4). */
-  nextActionUi?: 'sdk' | 'merchant';   // default 'sdk'
+/** The credential your server created; both names are Hyperswitch's own (ADR-069). */
+type SessionCredential = { clientSecret: string } | { sdkAuthorization: string };
+
+type PaymentSessionOptions = SessionCredential & {
   signal?: AbortSignal;
-}
+  /** Not built (the "remaining next actions" milestone): how next actions with customer-facing screens are presented (doc 11, 25 §4). */
+  nextActionUi?: 'sdk' | 'merchant';   // default 'sdk'
+};
 ```
 
-`nextActionUi` is added with the next-action features (M1).
+`nextActionUi` is **not built**; it arrives with the remaining next actions (doc 22). Exactly one credential is required: a JavaScript caller that passes both or neither gets `invalid_credential`.
 
 ```ts
 interface PaymentSession extends Session {
@@ -278,7 +272,7 @@ Behaviour to know:
 
 ## 6. Elements (UI layer)
 
-**Built so far** (`core/packages/core/src/public/elements.ts`): `session.elements(options?: ElementsOptions)` returns an `Elements` with `create(...)` and `update(options)`. A later `session.elements(options)` call applies `update` and returns the same instance; a bare `session.elements()` never resets the appearance. `update` replaces each given key (an omitted key stays, `{}` resets that key) and throws `IntegrationError('invalid_option')` when the shape gate fails (doc 16 §4). `ElementsOptions` is built as below, except that `localeOverrides` keys are plain strings (there is no `MessageKey` union). A session has one card element at a time (a second `create` throws `IntegrationError('element_conflict')`). The returned `CardElement` has `mount(target: string | MountTarget)`, `unmount()`, `destroy()` and `on('ready' | 'change', listener)`, which returns a function that removes the listener. `MountTarget` is `{ readonly nodeType: number }`, so an `HTMLElement` is assignable and core needs no DOM lib. The event is not an `EventTarget` event: `on('change')` receives `CardElementChangeEvent` (`{ complete, empty, brand?, error?: { code, message } }`) directly, not under `detail`. `unmount()` removes the iframe and loses what the customer typed; a later `mount()` creates a fresh frame. `mount` throws `mount_target_not_found` or `element_destroyed`. A failure while creating the frame is not reported yet (no `error` event). Also built (M1 step 1): `create('cardNumber' | 'cardExpiry' | 'cardCvc' | 'cardholderName', options?)` with options `placeholder`, `disabled`, `autoAdvance` (default true) and, on `cardCvc` only, `brand` (saved-card mode). A session has one new-card set: `card`, or at most one of each split type; `card` with any split type, or a duplicate, throws `element_conflict`; so does a second branded `cardCvc`. `CardElement`, `CardElementChangeEvent` and `CardElementOptions` remain as aliases of `FrameElement<…>`, `CardFieldChangeEvent` and `CardFieldOptions`; the CVC handle type is `CardFieldElement`. Confirm with a partly mounted split set throws `required_field_missing`; with nothing mounted, `unknown_payment_method`. Also built (M2 step 2): `update(options)`, `focus()`, `blur()`, `clear()` on every frame element (card, split card fields, address, payment), and `showBrandIcon` (`card` and `cardNumber` only). `update` is typed per element type and never accepts `brand`; an unknown key, a wrong type, `brand`, or `showBrandIcon` on a type without it throws `IntegrationError('invalid_option')`; after `destroy()` it throws `element_destroyed`; `{}` is a no-op; a key given as `undefined` is removed from the options. The frame applies the new options without a remount (typed value kept, also when `disabled` toggles). `card` ignores `placeholder` and `autoAdvance`, as at creation; `placeholder: ''` hides the default placeholder. `focus()` is a no-op while disabled. Calling `clear()` during a confirm is the merchant's responsibility. Not built: `get`, `validate`, and the other events. The sections below are the target.
+**Built so far** (`core/packages/core/src/public/elements.ts`): `session.elements(options?: ElementsOptions)` returns an `Elements` with `create(...)` and `update(options)`. A later `session.elements(options)` call applies `update` and returns the same instance; a bare `session.elements()` never resets the appearance. `update` replaces each given key (an omitted key stays, `{}` resets that key) and throws `IntegrationError('invalid_option')` when the shape gate fails (doc 16 §4). `ElementsOptions` is built as below, except that `localeOverrides` keys are plain strings (there is no `MessageKey` union). A session has one card element at a time (a second `create` throws `IntegrationError('element_conflict')`). The returned `CardElement` has `mount(target: string | MountTarget)`, `unmount()`, `destroy()` and `on('ready' | 'change', listener)`, which returns a function that removes the listener. `MountTarget` is `{ readonly nodeType: number }`, so an `HTMLElement` is assignable and core needs no DOM lib. The event is not an `EventTarget` event: `on('change')` receives `CardElementChangeEvent` (`{ complete, empty, brand?, error?: { code, message } }`) directly, not under `detail`. `unmount()` removes the iframe and loses what the customer typed; a later `mount()` creates a fresh frame. `mount` throws `mount_target_not_found` or `element_destroyed`. A failure while creating the frame is not reported yet (no `error` event). Also built (M1 step 1): `create('cardNumber' | 'cardExpiry' | 'cardCvc' | 'cardholderName', options?)` with options `placeholder`, `disabled`, `autoAdvance` (default true) and, on `cardCvc` only, `brand` (saved-card mode). A session has one new-card set: `card`, or at most one of each split type; `card` with any split type, or a duplicate, throws `element_conflict`; so does a second branded `cardCvc`. `CardElement`, `CardElementChangeEvent` and `CardElementOptions` remain as aliases of `OpElement<…>`, `CardFieldChangeEvent` and `CardFieldOptions`; the CVC handle type is `CardFieldElement`. Confirm with a partly mounted split set throws `required_field_missing`; with nothing mounted, `unknown_payment_method`. Also built (M2 step 2): `update(options)`, `focus()`, `blur()`, `clear()` on every frame element (card, split card fields, address, payment), and `showBrandIcon` (`card` and `cardNumber` only). `update` is typed per element type and never accepts `brand`; an unknown key, a wrong type, `brand`, or `showBrandIcon` on a type without it throws `IntegrationError('invalid_option')`; after `destroy()` it throws `element_destroyed`; `{}` is a no-op; a key given as `undefined` is removed from the options. The frame applies the new options without a remount (typed value kept, also when `disabled` toggles). `card` ignores `placeholder` and `autoAdvance`, as at creation; `placeholder: ''` hides the default placeholder. `focus()` is a no-op while disabled. Calling `clear()` during a confirm is the merchant's responsibility. Not built: `get`, `validate`, and the other events. The sections below are the target.
 
 ```ts
 interface ElementsOptions {
@@ -291,9 +285,10 @@ interface ElementsOptions {
 
 interface Elements {
   create<T extends ElementType>(type: T, options?: ElementOptionsByType[T]): ElementByType[T];
+  /** Not built: no `get`; keep the element you created. */
   get<T extends ElementType>(type: T): ElementByType[T] | null;   // like querySelector
   update(options: ElementsOptions): void;
-  /** Validate all mounted inputs and show errors; no network. */
+  /** Not built (deferred): validate all mounted inputs and show errors; no network. */
   validate(): Promise<{ complete: boolean; error?: OpError }>;
 }
 
@@ -309,28 +304,27 @@ Rules:
 - One `payment` **or** one new-card field set (`card`, or the split `cardNumber` / `cardExpiry` / `cardCvc` / `cardholderName`) per session. A second one throws `IntegrationError('element_conflict')`. `expressCheckout` and `address` can be combined with either.
 - `cardCvc` created with `{ brand }` is a **saved-card CVC** field (there is no separate "cvc" type). It does not count as part of the new-card set, so a headless page can offer a saved card and a new card at the same time.
 
-**Payment element (built, M2 step 4; the React component is below).** `elements.create('payment', options?: PaymentElementOptions)` returns a `PaymentElement` (the shared `FrameElement` methods `mount`, `unmount`, `destroy`, `on`, `update`, `focus`, `blur`, `clear`, plus `collapse()`). It shows the saved cards (when `savedPaymentMethods` is not `'hide'`) and the new methods the SDK supports, in tabs, an accordion or a radio list. The nine P0 methods are `ideal`, `eps`, `przelewy24`, `klarna`, `afterpay_clearpay`, `paypal`, `ali_pay`, `knet` and `benefit`, next to `card`; a type the registry does not know is not shown (`session.paymentMethods` still lists every enabled method, doc 25). A method's fields come from the field config (doc 24); a bank method adds a `bank` select. `change` is `PaymentElementChangeEvent { complete, empty, selected: { type, savedPaymentMethodId? } | null, saveRequested, error?: { code, field?, message } }`: it never carries a value, a brand or a last four digits, and `complete` is false until the selected method's form has settled. `update(options)` takes every option except `layout` (create the element again to change it). `collapse()` clears the selection in the accordion and list layouts (`selected` becomes `null` and `confirm()` resolves `requires_payment_method` until the customer chooses again) and does nothing in tabs; `selected` is also `null` while no choice exists. A saved card shows its security code input inside its row when `requiresCvc` is true; selecting another row clears it. A mounted address element owns the field ids it renders and the payment element renders the rest ([ADR-045](./21-decision-log.md#adr-045--the-payment-element-runs-in-its-own-payment-frame-and-owns-the-selection--accepted)). The payment element and the card fields are one set: a second payment element, or a card element next to it, throws `element_conflict` (an address element and a saved-card CVC element may coexist). An `update` with a `layout` key throws `invalid_option`. Each method form checks a field when the customer leaves it and re-checks it on every change after an error, as the address element does (ADR-058); `confirm()` still validates the whole form.
+**Payment element (built, M2 step 4; the React component is below).** `elements.create('payment', options?: PaymentElementOptions)` returns a `PaymentElement` (the shared `OpElement` methods `mount`, `unmount`, `destroy`, `on`, `update`, `focus`, `blur`, `clear`, plus `collapse()`). It shows the saved cards (when `savedPaymentMethods` is not `'hide'`) and the new methods the SDK supports, in tabs, an accordion or a radio list. The nine P0 methods are `ideal`, `eps`, `przelewy24`, `klarna`, `afterpay_clearpay`, `paypal`, `ali_pay`, `knet` and `benefit`, next to `card`; a type the registry does not know is not shown (`session.paymentMethods` still lists every enabled method, doc 25). A method's fields come from the field config (doc 24); a bank method adds a `bank` select. `change` is `PaymentElementChangeEvent { complete, empty, selected: { type, savedPaymentMethodId? } | null, saveRequested, error?: { code, field?, message } }`: it never carries a value, a brand or a last four digits, and `complete` is false until the selected method's form has settled. `update(options)` takes every option except `layout` (create the element again to change it). `collapse()` clears the selection in the accordion and list layouts (`selected` becomes `null` and `confirm()` resolves `requires_payment_method` until the customer chooses again) and does nothing in tabs; `selected` is also `null` while no choice exists. A saved card shows its security code input inside its row when `requiresCvc` is true; selecting another row clears it. A mounted address element owns the field ids it renders and the payment element renders the rest ([ADR-045](./21-decision-log.md#adr-045--the-payment-element-runs-in-its-own-payment-frame-and-owns-the-selection--accepted)). The payment element and the card fields are one set: a second payment element, or a card element next to it, throws `element_conflict` (an address element and a saved-card CVC element may coexist). An `update` with a `layout` key throws `invalid_option`. Each method form checks a field when the customer leaves it and re-checks it on every change after an error, as the address element does (ADR-058); `confirm()` still validates the whole form.
 
 **Wallets in the payment element (M3 step 5, [ADR-056](./21-decision-log.md#adr-056--the-payment-element-shows-a-wallet-strip-above-its-methods-the-express-frame-unchanged--accepted)).** When the payment lists Google Pay, Apple Pay or PayPal, the payment element shows a **wallet strip** above its methods: the express checkout element's frame, unchanged, in the same wrapper the loader makes inside your mount element (the strip first, then the payment frame, and a divider "or" drawn by the payment frame between them). Wallet buttons live in their own wallet page, because a popup or a sheet needs a click inside that page (doc 12 §6); the strip is therefore a second frame, not part of the payment frame, and the payment frame's sandbox and its lack of nested frames are unchanged. A merchant whose payment lists no wallet, or who hides every wallet, gets no strip frame, no wallet code and no E3 call (the list is read when `mount()` runs).
 
-- **Options (create time; the first three also with `update()`).** `wallets` (`'show'` or `'hide'` per wallet, as in the express element; every wallet that can pay is shown by default, Apple Pay included, as in the express element; opt out with `'hide'` (the owner's device test T1 is a release gate for both elements, doc 22)), `walletButtons` (the express `buttons`: `height` 40 to 55, `type`, `theme`), `walletCollect` (the express `collect`: `email`, `billingAddress`, `shippingAddress`; no phone) and `walletConfirmation` (`'auto'` by default, or `'manual'`; fixed at creation: `update()` does not accept it, like `layout`). A key of `update()` that is neither a payment option nor one of these throws `invalid_option` and applies nothing. `readOnly` does **not** affect the strip.
-- **Events.** `on('click' | 'cancel' | 'approve' | 'walletsready', listener)` with the express element's event types (`ExpressCheckoutClickEvent`, `ExpressCheckoutCancelEvent`, `ExpressCheckoutApproveEvent`, `ExpressCheckoutReadyEvent`); nothing new carries a value. `walletsready` is the strip's `ready`: once per mount, after every wallet answered or its 5 s limit passed, with the wallets that can pay; it does not fire when no strip is shown, and it fires with `wallets: []` when the strip's frame is blocked or fails. `ready` and `change` stay the payment frame's. An unknown event type or a listener that is not a function throws `invalid_option`.
+- **Options (one key, `wallets`: a `WalletOptions`, the express element's option type).** `wallets` holds the express options: `wallets` (`'show'` or `'hide'` per wallet), `order`, `buttons` (`height` 40 to 55, `type`, `theme`), `collect` (`email`, `billingAddress`, `shippingAddress`) and `confirmation` (`'auto'` by default, or `'manual'`; fixed at creation: `update()` rejects it, like `layout`). Every wallet that can pay is shown by default, Apple Pay included, as in the express element (the owner's device test T1 is a release gate for both elements, doc 22). The strip also follows the payment element's own `include` and `exclude`: `exclude: ['paypal']` hides PayPal from the strip (and from the methods); `include` hides every wallet it leaves out. `update({ wallets })` merges the keys it names into the current `wallets` (one level deep; a key set to `undefined` goes back to its default). A key of `update()` that is neither a payment option nor `wallets`, or a `wallets` key that is not an express option or is `confirmation`, throws `invalid_option` and applies nothing. `readOnly` does **not** affect the strip.
+- **Events.** `on('walletclick' | 'walletcancel' | 'walletapprove' | 'walletsready', listener)` with the express element's event types (`WalletClickEvent`, `WalletCancelEvent`, `WalletApproveEvent`, `WalletReadyEvent`); nothing new carries a value. `walletsready` is the strip's `ready`: once per mount, after every wallet answered or its 5 s limit passed, with the wallets that can pay; it does not fire when no strip is shown, and it fires with `wallets: []` when the strip's frame is blocked or fails. `ready` and `change` stay the payment frame's. An unknown event type or a listener that is not a function throws `invalid_option`.
 - **Method table (the element is two frames).** `focus()` goes to the payment frame (a wallet button is reached with Tab). `blur()` goes to both. `clear()` and `collapse()` go to the payment frame only. `update()` splits its keys: payment options to the payment frame, wallet options to the strip. `unmount()` removes both frames and the wrapper, and a later `mount()` creates both again. `destroy()` removes both, ends a held manual approval (its `confirm()` then resolves `requires_payment_method` with the retryable `wallet_cancelled`) and frees the session's payment slot.
-- **Which methods the strip shows, and the PayPal row.** The strip is the express element, so PayPal is **shown by default** in it (browser gate and eligibility as in ADR-052). The payment frame's own PayPal redirect row is hidden while this element's strip is pending or shows PayPal, and shown when the strip answered without PayPal (`wallets: { paypal: 'hide' }`, an ineligible browser, the 5 s limit) or there is no strip, so a customer is never offered two PayPals by one element and never none by accident. This rule looks only at this element's own strip.
-- **Duplicates with an `expressCheckout` element are manual (ADR-052 (6) stays).** A session may have both; a wallet they both show is offered twice. Hide one: `wallets: { google_pay: 'hide' }` on either, or, for PayPal, `exclude: ['paypal']` on the payment element as well as `wallets: { paypal: 'hide' }`. There is no automatic dedupe.
-- **Confirmation and the Pay button.** With `walletConfirmation: 'auto'` the wallet pays as soon as the customer approves in the sheet; your Pay button for cards must not start a payment meanwhile. The session refuses a second flow (`flow_in_progress`, ADR-055) and the strip's buttons go inert while a card confirm runs, but your button should say so too: **disable your Pay button from `click` until `cancel` or the session's `confirmresult`** (a wallet payment that no merchant `confirm()` carries ends with `confirmresult`; `session.on('statuschange')` also follows it). With `'manual'` the `approve` event carries `confirm()`; call it once within 60 s (25 s for Apple Pay), and keep Pay disabled until it resolves. A listener that throws does not stop the others or the payment.
+- **Which methods the strip shows, and the PayPal row.** The strip is the express element, so PayPal is **shown by default** in it (browser gate and eligibility as in ADR-052). The payment frame's own PayPal redirect row is hidden while this element's strip is pending or shows PayPal, and shown when the strip answered without PayPal (`wallets: { wallets: { paypal: 'hide' } }`, an ineligible browser, the 5 s limit) or there is no strip, so a customer is never offered two PayPals by one element and never none by accident. This rule looks only at this element's own strip.
+- **Duplicates with an `expressCheckout` element are manual (ADR-052 (6) stays).** A session may have both; a wallet they both show is offered twice. Hide one: `wallets: { google_pay: 'hide' }` on the express element or `exclude: ['google_pay']` on the payment element (`wallets: { wallets: { google_pay: 'hide' } }` hides it from the strip only). There is no automatic dedupe.
+- **Confirmation and the Pay button.** With `wallets: { confirmation: 'auto' }` the wallet pays as soon as the customer approves in the sheet; your Pay button for cards must not start a payment meanwhile. The session refuses a second flow (`flow_in_progress`, ADR-055) and the strip's buttons go inert while a card confirm runs, but your button should say so too: **disable your Pay button from `walletclick` until `walletcancel` or the session's `confirmresult`** (a wallet payment that no merchant `confirm()` carries ends with `confirmresult`; `session.on('statuschange')` also follows it). With `'manual'` the `walletapprove` event carries `confirm()`; call it once within 60 s (25 s for Apple Pay), and keep Pay disabled until it resolves. A listener that throws does not stop the others or the payment.
 
 ```ts
 const element = elements.create("payment", {
-  wallets: { paypal: "hide" },
-  walletConfirmation: "auto",
+  wallets: { confirmation: "auto" },
 });
 let isSheetOpen = false;
-element.on("click", () => {
+element.on("walletclick", () => {
   isSheetOpen = true;
   renderPay();
 });
-element.on("cancel", () => {
+element.on("walletcancel", () => {
   isSheetOpen = false;
   renderPay();
 });
@@ -344,18 +338,18 @@ element.on("walletsready", ({ wallets }) => {
 element.mount("#payment");
 ```
 
-**Express checkout element (M3 step 2; [ADR-049](./21-decision-log.md#adr-049--the-express-checkout-element-nests-a-wallet-page-on-its-own-origin-under-an-sdk-frame--accepted), amends ADR-048).** `elements.create('expressCheckout', options?: ExpressCheckoutElementOptions)` returns an `ExpressCheckoutElement` with `mount`, `unmount`, `destroy`, `update`, `focus`, `blur` and `on('ready' | 'click' | 'cancel' | 'approve', ...)`. It has no `clear`. It mounts **one iframe of the SDK origin** inside your mount element; that frame nests the wallet page on the SDK's separate wallet origin, where the vendor script and button run. No wallet script, token or contact ever exists in your page, and your Content Security Policy needs only the SDK origin (doc 09 §6); do not add the wallet origin or Google's hosts for it. The options accepted are `wallets` (`'show'` or `'hide'` per wallet), `order`, `buttons` (`height` 40 to 55, `type`, `theme`), `collect` (`email`, `billingAddress`, `shippingAddress`: the sheet asks for them and they are written into the payment, never sent to your page) and `confirmation` (`'auto'`, or `'manual'`, fixed at creation: `update()` does not accept it). `update()` accepts `wallets`, `order`, `buttons` and `collect`. A session has at most one (a second is `element_conflict`); it combines with every other element and does not take part in auto-advance. `ready` fires exactly once per mount, after every wallet page has answered or its 5 second limit has passed, with `{ wallets }` (the ones that can pay here and now, in your `order`; wallets it does not list follow). A wallet that becomes available later does not fire it again. `ready` reports `wallets: []` and nothing is shown when no wallet can pay, and also when the express frame or the wallet page is blocked, reloads or does not answer. Google Pay, Apple Pay and PayPal are built. **PayPal is shown by default** when it is eligible, like the other wallets; opt out with `wallets: { paypal: 'hide' }` ([ADR-052](./21-decision-log.md)). It is unavailable (not shown, no error, `ready` lists no PayPal) when PayPal's own eligibility check says no, when the page is not ready within the 5 s answer limit (it then never appears later), in in-app browsers and web views (Facebook `FBAN`/`FBAV`, Instagram, Line, Pinterest, TikTok, QQ, an Android `; wv)` or an iOS user agent with no `Safari/`), Firefox on iOS (`FxiOS`) and on Android, the Google app on iOS (`GSA`), a standalone home-screen web app (`display-mode: standalone` or `navigator.standalone`) and Opera Mini (one gate module in the PayPal page, ADR-052: PayPal's popup cannot work there), when the payment has order tax or a surcharge, or when `collect` asks for anything. Its `click` fires when the customer clicks the PayPal button, and `approve` (manual mode) carries the wallet name and booleans only: your page never sees PayPal's order id or payer id. If the payment element also lists PayPal, hide one of the two: `exclude: ['paypal']` on the payment element, or pass `wallets: { paypal: 'hide' }` to the express element. Events: `ready`, `click`, `cancel` and (manual only) `approve`; a listener that throws does not stop the others or the payment ([ADR-050](./21-decision-log.md#adr-050--public-express-events-manual-confirmation-and-collect--accepted)). The React component is `ExpressCheckoutElement` ([ADR-063](./21-decision-log.md#adr-063--react-wallet-bindings-expresscheckoutelement-and-wallet-props-on-paymentelement--accepted)).
+**Express checkout element (M3 step 2; [ADR-049](./21-decision-log.md#adr-049--the-express-checkout-element-nests-a-wallet-page-on-its-own-origin-under-an-sdk-frame--accepted), amends ADR-048).** `elements.create('expressCheckout', options?: WalletOptions)` returns an `ExpressCheckoutElement` with `mount`, `unmount`, `destroy`, `update`, `focus`, `blur` and `on('ready' | 'click' | 'cancel' | 'approve', ...)`. It has no `clear`. It mounts **one iframe of the SDK origin** inside your mount element; that frame nests the wallet page on the SDK's separate wallet origin, where the vendor script and button run. No wallet script, token or contact ever exists in your page, and your Content Security Policy needs only the SDK origin (doc 09 §6); do not add the wallet origin or Google's hosts for it. The options accepted are `wallets` (`'show'` or `'hide'` per wallet), `order`, `buttons` (`height` 40 to 55, `type`, `theme`), `collect` (`email`, `billingAddress`, `shippingAddress`: the sheet asks for them and they are written into the payment, never sent to your page) and `confirmation` (`'auto'`, or `'manual'`, fixed at creation: `update()` does not accept it). `update()` accepts `wallets`, `order`, `buttons` and `collect`. A session has at most one (a second is `element_conflict`); it combines with every other element and does not take part in auto-advance. `ready` fires exactly once per mount, after every wallet page has answered or its 5 second limit has passed, with `{ wallets }` (the ones that can pay here and now, in your `order`; wallets it does not list follow). A wallet that becomes available later does not fire it again. `ready` reports `wallets: []` and nothing is shown when no wallet can pay, and also when the express frame or the wallet page is blocked, reloads or does not answer. Google Pay, Apple Pay and PayPal are built. **PayPal is shown by default** when it is eligible, like the other wallets; opt out with `wallets: { paypal: 'hide' }` ([ADR-052](./21-decision-log.md)). It is unavailable (not shown, no error, `ready` lists no PayPal) when PayPal's own eligibility check says no, when the page is not ready within the 5 s answer limit (it then never appears later), in in-app browsers and web views (Facebook `FBAN`/`FBAV`, Instagram, Line, Pinterest, TikTok, QQ, an Android `; wv)` or an iOS user agent with no `Safari/`), Firefox on iOS (`FxiOS`) and on Android, the Google app on iOS (`GSA`), a standalone home-screen web app (`display-mode: standalone` or `navigator.standalone`) and Opera Mini (one gate module in the PayPal page, ADR-052: PayPal's popup cannot work there), when the payment has order tax or a surcharge, or when `collect` asks for anything. Its `click` fires when the customer clicks the PayPal button, and `approve` (manual mode) carries the wallet name and booleans only: your page never sees PayPal's order id or payer id. If the payment element also lists PayPal, hide one of the two: `exclude: ['paypal']` on the payment element, or pass `wallets: { paypal: 'hide' }` to the express element. Events: `ready`, `click`, `cancel` and (manual only) `approve`; a listener that throws does not stop the others or the payment ([ADR-050](./21-decision-log.md#adr-050--public-express-events-manual-confirmation-and-collect--accepted)). The React component is `ExpressCheckoutElement` ([ADR-063](./21-decision-log.md#adr-063--react-wallet-bindings-expresscheckoutelement-and-wallet-props-on-paymentelement--accepted)).
 
 **React (`@openpurchase/react`, M2 step 6, [ADR-047](./21-decision-log.md#adr-047--react-bindings-step-6-paymentelement-form-hooks-a-selector-hook-opresourcehints--accepted)).** The binding is client components over `@openpurchase/js`; the list of names is frozen by ADR-047, with `ExpressCheckoutElement` added by [ADR-063](./21-decision-log.md#adr-063--react-wallet-bindings-expresscheckoutelement-and-wallet-props-on-paymentelement--accepted).
 - `PaymentElement` takes `options?: PaymentElementOptions`, `onReady`, `onChange` (core's `PaymentElementChangeEvent`: `complete`, `empty`, `selected`, `saveRequested`, `error`; never a value, brand or last four digits), `ref` (core's `PaymentElement` handle: `focus`, `blur`, `clear`, `collapse`, `update`, `on`), `className`, `style` and `fallbackHeight` (default 240 px, applied until `ready`; set it to your layout's height). Every option except `layout` and `walletConfirmation` applies live through `update()`, so change them without a `key` ([ADR-056](./21-decision-log.md#adr-056--the-payment-element-shows-a-wallet-strip-above-its-methods-the-express-frame-unchanged--accepted) amends this point of ADR-047). The payment element has no `disabled` option; `readOnly` is its equivalent. Changing `layout` or `walletConfirmation` destroys the element and creates a new one: the customer's selection and typed values are lost. The strip's events are props (ADR-063, amending ADR-056 (9)): `onWalletsReady` (`walletsready`), `onWalletClick`, `onWalletCancel` and `onWalletApprove`, each with the express element's event type. They subscribe before `mount()` and a new function each render does not resubscribe; `ref.on` still works next to them. `PaymentElement` next to a `Card` (or the split card fields) throws `element_conflict` to the nearest error boundary; `AddressElement` can sit above it in the same `PaymentSessionProvider`. Under StrictMode one element is created and kept.
-- `ExpressCheckoutElement` takes `options?: ExpressCheckoutElementOptions`, `onReady` (`{ wallets }`), `onClick`, `onCancel`, `onApprove` (with `confirmation: 'manual'`; `event.confirm()` is core's, passed through), `ref` (core's handle), `className`, `style` and `fallbackHeight`. `fallbackHeight` has **no default**: the element is 0 px high until a wallet can pay, so set it only if your layout needs reserved space. `wallets`, `order`, `buttons` and `collect` apply live through `update()`; `confirmation` is fixed at creation, so changing it destroys the element and creates a new one. `onClick` is a notification and cannot block the sheet; disable your Pay button from `onClick` until `onCancel` or `confirmresult`. A second express element in a session throws `element_conflict` to the nearest error boundary; it combines with `Card` and `PaymentElement`.
+- `ExpressCheckoutElement` takes `options?: WalletOptions`, `onReady` (`{ wallets }`), `onClick`, `onCancel`, `onApprove` (with `confirmation: 'manual'`; `event.confirm()` is core's, passed through), `ref` (core's handle), `className`, `style` and `fallbackHeight`. `fallbackHeight` has **no default**: the element is 0 px high until a wallet can pay, so set it only if your layout needs reserved space. `wallets`, `order`, `buttons` and `collect` apply live through `update()`; `confirmation` is fixed at creation, so changing it destroys the element and creates a new one. `onClick` is a notification and cannot block the sheet; disable your Pay button from `onClick` until `onCancel` or `confirmresult`. A second express element in a session throws `element_conflict` to the nearest error boundary; it combines with `Card` and `PaymentElement`.
 - `AddressElement` takes required `options` (`mode: 'billing'`; `defaultValues` applies live), `onReady`, `onChange` (`complete`, `empty`, `error`), `ref`, `className`, `style` and `fallbackHeight` (default 220 px). Shipping mode is P1.
 - `usePaymentSessionSelector(select, isEqual?)` reads one slice of the session snapshot and re-renders only when the slice changes (`Object.is` unless you pass `isEqual`). `select` receives `null` until the session is ready, must be pure (a module-level function or `useCallback`), and returns a primitive or, with `isEqual`, an object. Use it for a status line or a button state; use `usePaymentSession()` when you need the whole snapshot or the session.
 - `useFormSchema(type, { billingCountry?, savedPaymentMethodId? })` returns `{ schema, isPending, error }`: `schema` is `null` while the first one loads and never belongs to another type or session; it asks again after `paymentmethodschange` while `schema.complete` is `false`. `useFormValidation(type, { savedPaymentMethodId? })` returns `{ errors, isValidating, validate(values), reset() }`. Pay with `session.confirm({ fields })` (the one spelling, ADR-041).
-- `OpResourceHints` takes the options of `loadOpenPurchase()` (`version`, `integrity`, `sdkOrigin`) and `nonce`, and renders the preconnect and preload links; see doc 27 §4.
+- `OpResourceHints` takes the `script` option of `loadOpenPurchase()` (`ScriptOptions`: `version`, `integrity`, `nonce`, `origin`) and renders the preconnect and preload links; see doc 27 §4.
 
 ```tsx
-<PaymentSessionProvider options={{ clientSecret }} elementsOptions={{ appearance }}>
+<PaymentSessionProvider sessionOptions={{ clientSecret }} elementsOptions={{ appearance }}>
   <AddressElement options={{ mode: 'billing' }} onChange={setAddressDone} />
   <PaymentElement options={{ layout: 'tabs' }} onChange={(e) => setPayDone(e.complete)} />
   <PayButton disabled={!payDone} />
@@ -365,13 +359,14 @@ element.mount("#payment");
 ### 6.1 Element instance
 
 ```ts
-interface Element<TChange, TOptions> extends EventTarget {
-  mount(target: string | HTMLElement): void;
+interface OpElement<TChange, TUpdate> {
+  mount(target: string | MountTarget): void;
   unmount(): void;
   destroy(): void;
-  update(options: Partial<TOptions>): void;
+  update(options: TUpdate): void;              // create-only keys are rejected (layout, mode, wallets.confirmation)
   focus(): void; blur(): void; clear(): void;
-  on<K extends keyof ElementEventMap<TChange>>(type: K, listener: (e: ElementEventMap<TChange>[K]) => void): () => void;
+  on(type: 'ready', listener: () => void): () => void;
+  on(type: 'change', listener: (event: TChange) => void): () => void;
 }
 ```
 
@@ -381,13 +376,11 @@ interface Element<TChange, TOptions> extends EventTarget {
 |---|---|---|
 | `ready` | all | `{}` |
 | `change` | all | see below |
-| `focus` / `blur` | inputs | `{ field?: FieldId \| CardPart }` |
-| `escape` | all | `{}` |
-| `loaderror` | all | `{ error }` |
+| `focus` / `blur` / `escape` / `loaderror` | all | Not built (M5); only `ready` and `change` exist on the card, address and payment elements |
 | `walletsready`   | payment                                 | The strip's `ready` (`{ wallets }`, the express `ready` payload): once per mount; never when no strip is shown. Same as the express element's `ready`                                                                                                                                                                                                                                                                                                                                                        |
-| `click` | expressCheckout, payment (wallet strip) | `{ wallet }`. A notification: it does not wait for you and cannot change or block the sheet. No order is promised relative to `approve` |
-| `cancel` | expressCheckout, payment (wallet strip) | `{ wallet, reason? }`. The sheet closed without a payment (the customer closed it or the wallet failed); `reason: 'expired'` when a manual approval was not confirmed within 60 s and nothing was charged |
-| `approve` | expressCheckout, payment (wallet strip) | only with `confirmation: 'manual'`: `{ wallet, requested, confirm() }`. The shopper approved in the wallet, the sheet closed and the payment waits for you; `requested` says what the sheet asked for (booleans, never the customer's answer or a value). `confirm(): Promise<ConfirmResult>` charges exactly this approval, once; it never throws, and after the hold ended (60 s, element or session destroyed) or a second call it resolves `requires_payment_method` with a retryable `wallet_cancelled` |
+| `click` / `walletclick` | expressCheckout / payment (wallet strip) | `{ wallet }`. A notification: it does not wait for you and cannot change or block the sheet. No order is promised relative to `approve` |
+| `cancel` / `walletcancel` | expressCheckout / payment (wallet strip) | `{ wallet, reason? }`. The sheet closed without a payment (the customer closed it or the wallet failed); `reason: 'expired'` when a manual approval was not confirmed within 60 s and nothing was charged |
+| `approve` / `walletapprove` | expressCheckout / payment (wallet strip) | only with `confirmation: 'manual'`: `{ wallet, requested, confirm() }`. The shopper approved in the wallet, the sheet closed and the payment waits for you; `requested` says what the sheet asked for (booleans, never the customer's answer or a value). `confirm(): Promise<ConfirmResult>` charges exactly this approval, once; it never throws, and after the hold ended (60 s, element or session destroyed) or a second call it resolves `requires_payment_method` with a retryable `wallet_cancelled` |
 
 ```ts
 interface PaymentElementChange {
@@ -418,10 +411,7 @@ interface PaymentElementOptions {                // built (M2 step 4)
   terms?: 'auto' | 'merchant-displayed';        // 'merchant-displayed' removes the mandate text: you assert your page shows it
   defaultValues?: FormValues;                   // by field id (the ids of getFormSchema), like the address element
   readOnly?: boolean; // does not affect the wallet strip
-  wallets?: Partial<Record<WalletType, "show" | "hide">>; // the strip (M3 step 5): every wallet shown unless 'hide'
-  walletButtons?: ExpressCheckoutOptions["buttons"];
-  walletCollect?: ExpressCheckoutOptions["collect"];
-  walletConfirmation?: "auto" | "manual"; // default 'auto'; create-time only (update() rejects it)
+  wallets?: WalletOptions; // the strip (M3 step 5): the express options; confirmation is create-time only (update() rejects it); the strip also follows include/exclude
   // Deferred, not built: fields (FieldPolicy, doc 24 §6), elements.validate()
 }
 
@@ -434,19 +424,20 @@ interface CardFieldOptions {
   autoAdvance?: boolean;                        // default true
 }
 
-interface ExpressCheckoutOptions {
+interface WalletOptions {                      // express checkout element, and `PaymentElementOptions.wallets`
   wallets?: Partial<Record<WalletType, 'show' | 'hide'>>;  // Apple Pay and Google Pay show unless 'hide'; PayPal shows unless 'hide', and never in the browsers of the PayPal gate (ADR-052)
   order?: WalletType[];
   buttons?: { height?: number; type?: 'buy' | 'pay' | 'checkout' | 'plain' | 'donate'; theme?: 'auto' | 'dark' | 'light' | 'outline' };
-  collect?: { email?: boolean; billingAddress?: boolean; shippingAddress?: boolean };  // phone is not collected (doc 22)
+  collect?: { email?: boolean; billingAddress?: boolean; shippingAddress?: boolean };  // phone is not collected
   confirmation?: 'auto' | 'manual';             // manual → 'approve' event, create-time only (doc 12 §5)
 }
+type WalletType = 'google_pay' | 'apple_pay' | 'paypal';   // samsung_pay, paze, klarna, amazon_pay: not built (P1)
 
 interface AddressElementOptions {
-  mode: 'billing' | 'shipping';
-  allowedCountries?: string[];
-  defaultValues?: Partial<Address>;
-  fields?: FieldPolicy;
+  mode: 'billing';                              // 'shipping' is not built (P1)
+  defaultValues?: FormValues;                   // by field id (the ids of getFormSchema); fields shown by the element only
+  disabled?: boolean;
+  // Not built: allowedCountries, fields?: FieldPolicy (doc 24 §6)
 }
 ```
 
@@ -461,22 +452,16 @@ Styling is not an element option. It lives in `appearance` (doc 16), shared by e
 ```ts
 interface ConfirmParams {
   /** What to pay with. Omit to use the mounted payment element or card fields. */
-  paymentMethod?: PaymentMethodInput;
-  /** Contact/billing the merchant collected in its own UI (when fields.billing: 'never'). */
-  billing?: BillingDetails;
-  shipping?: ShippingDetails;
-  /** Override the server default for this attempt. */
+  paymentMethod?: PaymentMethodInput | NewPaymentMethodInput;
+  /** Override the payment's own return URL for this attempt. */
   returnUrl?: string;
-  /** 'always': navigate to returnUrl after any outcome. 'if-required': only navigate when the method needs it. */
-  redirect?: 'always' | 'if-required';     // default 'if-required'
+  /** Values for the fields of getFormSchema(), by field id. */
+  fields?: FormValues;
   signal?: AbortSignal;
+  // Not built: billing / shipping (deferred, ADR-044), redirect: 'always' | 'if-required'
 }
-
-type PaymentMethodInput =
-  | { savedPaymentMethodId: string; cvc?: Element<CardFieldChange, CardFieldOptions> }          // cardCvc element
-  | { type: PaymentMethodType; save?: boolean } // built (M2 step 4, NewPaymentMethodInput): a new method by type, e.g. 'ideal'; a type alone must name one listed method; unknown or unsupported: unknown_payment_method. `save` is ignored for a non-card method in M2 (no save option for non-card methods). Fields go in ConfirmParams.fields (ADR-041)
-  | { type: 'card'; card: Elements; save?: boolean }                                                // headless card: card elements; billing values go in ConfirmParams.fields
-  | { elements: Elements };                                                                                    // explicit (default)
+type PaymentMethodInput = { savedPaymentMethodId: string; cvc?: CardFieldElement };   // cvc: the cardCvc element made with the saved card's brand
+type NewPaymentMethodInput = { type: PaymentMethodType; save?: boolean };             // a method by type, e.g. 'ideal'; unknown or unsupported: unknown_payment_method
 ```
 
 There is **no** variant that takes raw card numbers or CVC strings. Card data can only come from card fields.
@@ -485,14 +470,14 @@ There is **no** variant that takes raw card numbers or CVC strings. Card data ca
 
 ```ts
 type ConfirmResult =
-  | { status: 'succeeded' | 'processing' | 'requires_capture' | 'requires_customer_action'; payment: PaymentSummary; error?: undefined }
-  | { status: 'failed' | 'requires_payment_method' | 'expired' | 'unknown'; payment?: PaymentSummary; error: OpError };
+  | { status: 'succeeded' | 'processing' | 'requires_capture'; payment: PaymentSummary; error?: undefined }
+  | { status: 'failed' | 'requires_payment_method' | 'expired' | 'unknown'; payment: PaymentSummary; error: OpError };
 ```
 
 - `unknown` (`payment_outcome_unknown`): the confirm response was lost and retrieving the payment failed too, so the payment may have gone through. Do not let the customer pay again until your server has checked the payment.
 - Refusal order: the session's own answer comes first. A destroyed session throws `session_destroyed`, an expired one resolves `expired` and a completed one returns its result again, even while an express wallet sheet is open; only a ready session with a sheet, a hold, a refresh or another confirm in the way throws `flow_in_progress`.
 - If the SDK navigates the page (a redirect method, or `redirect: 'always'`), the promise **never settles**: the page unloads. This is documented, and the merchant handles the outcome on `returnUrl` with `op.retrievePayment`.
-- `requires_customer_action` as a final result only happens for display-type actions that the customer completes later (voucher, bank transfer details), after the view is dismissed or handed to the merchant (`nextActionUi: 'merchant'`). See [11 §7](./11-payment-flow-and-next-actions.md#7-result-mapping).
+- `requires_customer_action` as a final result is **not built** (it would come with display-type actions and `nextActionUi: 'merchant'`). It would only happen for display-type actions that the customer completes later (voucher, bank transfer details), after the view is dismissed or handed to the merchant (`nextActionUi: 'merchant'`). See [11 §7](./11-payment-flow-and-next-actions.md#7-result-mapping).
 
 ### 7.3 Return URL precedence
 
@@ -536,6 +521,8 @@ class IntegrationError extends Error { readonly code: IntegrationErrorCode; read
 Details: [14](./14-error-handling.md).
 
 ## 9. Wallets (headless and element)
+
+**Not built (no milestone).** `session.wallets` and the types below do not exist. The wallet elements (`expressCheckout`, and the payment element's strip) are built in M3 (§6).
 
 ```ts
 interface Wallets {

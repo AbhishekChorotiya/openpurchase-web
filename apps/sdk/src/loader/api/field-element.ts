@@ -3,7 +3,7 @@ import {
   type CardFieldUpdateOptions,
   IntegrationError,
   type MountTarget,
-  type FrameElement,
+  type OpElement,
 } from "@openpurchase/core/public";
 import {
   type CreateElementFrame,
@@ -62,7 +62,7 @@ export function createFieldElement<
   kind: ElementKind<TOptions, TChange>,
   initialOptions: TOptions,
   deps: FieldElementDeps,
-): FrameElement<TChange, TUpdate> & { collapse(): void; strip(hint: StripHint): void } {
+): OpElement<TChange, TUpdate> & { collapse(): void; strip(hint: StripHint): void } {
   const { controller, controllerId, createFrame, ring, presentation, isSavedCvc, onDestroyed } =
     deps;
   interface Events {

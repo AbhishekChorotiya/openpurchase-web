@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type {
-  ExpressCheckoutApproveEvent,
+  WalletApproveEvent,
   ExpressCheckoutElement as ExpressCheckoutHandle,
 } from "@openpurchase/js";
 import { act, render, screen } from "@testing-library/react";
@@ -18,7 +18,7 @@ import { flush } from "./wait.fixtures.js";
 function Tree({ fake, children }: { fake: FakeOp; children: ReactNode }) {
   return (
     <OpProvider op={fake.op}>
-      <PaymentSessionProvider options={{ clientSecret: "secret_a" }}>
+      <PaymentSessionProvider sessionOptions={{ clientSecret: "secret_a" }}>
         {children}
       </PaymentSessionProvider>
     </OpProvider>
@@ -41,10 +41,10 @@ class Boundary extends Component<{ children: ReactNode }, { error: Error | null 
 
 const frame = (fake: FakeOp, ui: ReactNode) => <Tree fake={fake}>{ui}</Tree>;
 
-function approveEvent(): ExpressCheckoutApproveEvent {
+function approveEvent(): WalletApproveEvent {
   return {
     wallet: "google_pay",
-    requested: { email: false, phone: false, billingAddress: false, shippingAddress: false },
+    requested: { email: false, billingAddress: false, shippingAddress: false },
     confirm: vi.fn(),
   };
 }
@@ -146,7 +146,7 @@ describe("ExpressCheckoutElement", () => {
     const onReady = vi.fn();
     const onClick = vi.fn();
     const onCancel = vi.fn();
-    const onApprove = vi.fn<(event: ExpressCheckoutApproveEvent) => void>();
+    const onApprove = vi.fn<(event: WalletApproveEvent) => void>();
     render(
       frame(
         fake,
@@ -332,7 +332,7 @@ describe("ExpressCheckoutElement", () => {
     await flush();
     const [express, payment] = fake.sessions[0]?.created ?? [];
     act(() => {
-      payment?.emit("click", { wallet: "paypal" });
+      payment?.emit("walletclick", { wallet: "paypal" });
     });
     expect(onWalletClick).toHaveBeenCalledTimes(1);
     expect(onClick).not.toHaveBeenCalled();

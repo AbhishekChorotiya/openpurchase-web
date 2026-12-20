@@ -82,10 +82,10 @@ describe("getSdkScriptUrl", () => {
   it("returns the URL loadOpenPurchase loads, without a DOM", async () => {
     const { getSdkScriptUrl } = await import("./load-open-purchase.js");
     expect(getSdkScriptUrl()).toBe(`${__OP_DEFAULT_SDK_ORIGIN__}/v1/openpurchase.js`);
-    expect(getSdkScriptUrl({ version: "1.2.3", sdkOrigin: "https://cdn.example.com/x" })).toBe(
+    expect(getSdkScriptUrl({ version: "1.2.3", origin: "https://cdn.example.com/x" })).toBe(
       "https://cdn.example.com/v1.2.3/openpurchase.js",
     );
-    expect(getSdkScriptUrl({ sdkOrigin: "http://localhost:4000" })).toBe(
+    expect(getSdkScriptUrl({ origin: "http://localhost:4000" })).toBe(
       "http://localhost:4000/v1/openpurchase.js",
     );
   });
@@ -98,10 +98,10 @@ describe("getSdkScriptUrl", () => {
     expect(() => getSdkScriptUrl({ integrity: "sha384-abc" })).toThrow(
       expect.objectContaining(integrationError),
     );
-    expect(() => getSdkScriptUrl({ sdkOrigin: "http://cdn.example.com" })).toThrow(
+    expect(() => getSdkScriptUrl({ origin: "http://cdn.example.com" })).toThrow(
       expect.objectContaining(integrationError),
     );
-    expect(() => getSdkScriptUrl({ sdkOrigin: "nope" })).toThrow(
+    expect(() => getSdkScriptUrl({ origin: "nope" })).toThrow(
       expect.objectContaining(integrationError),
     );
   });
@@ -118,9 +118,9 @@ describe("loadOpenPurchase", () => {
       const loadOpenPurchase = await freshLoadOpenPurchase();
       installDom();
       for (const version of ["1", "v1.2.3", "latest"]) {
-        await expect(loadOpenPurchase(publishableKey, { version })).rejects.toMatchObject(
-          integrationError,
-        );
+        await expect(
+          loadOpenPurchase(publishableKey, { script: { version } }),
+        ).rejects.toMatchObject(integrationError);
       }
     });
 
@@ -128,30 +128,30 @@ describe("loadOpenPurchase", () => {
       const loadOpenPurchase = await freshLoadOpenPurchase();
       installDom();
       await expect(
-        loadOpenPurchase(publishableKey, { integrity: "sha384-abc" }),
+        loadOpenPurchase(publishableKey, { script: { integrity: "sha384-abc" } }),
       ).rejects.toMatchObject(integrationError);
     });
 
-    it("rejects an sdkOrigin that is not a URL", async () => {
+    it("rejects a script.origin that is not a URL", async () => {
       const loadOpenPurchase = await freshLoadOpenPurchase();
       installDom();
       await expect(
-        loadOpenPurchase(publishableKey, { sdkOrigin: "not a url" }),
+        loadOpenPurchase(publishableKey, { script: { origin: "not a url" } }),
       ).rejects.toMatchObject(integrationError);
     });
 
-    it("rejects an http sdkOrigin that is not localhost", async () => {
+    it("rejects an http script.origin that is not localhost", async () => {
       const loadOpenPurchase = await freshLoadOpenPurchase();
       installDom();
       await expect(
-        loadOpenPurchase(publishableKey, { sdkOrigin: "http://example.com" }),
+        loadOpenPurchase(publishableKey, { script: { origin: "http://example.com" } }),
       ).rejects.toMatchObject(integrationError);
     });
 
-    it("accepts an http localhost sdkOrigin", async () => {
+    it("accepts an http localhost script.origin", async () => {
       const loadOpenPurchase = await freshLoadOpenPurchase();
       const dom = installDom();
-      void loadOpenPurchase(publishableKey, { sdkOrigin: "http://localhost:9050" });
+      void loadOpenPurchase(publishableKey, { script: { origin: "http://localhost:9050" } });
       await settle();
       expect(appendedScript(dom).src).toBe("http://localhost:9050/v1/openpurchase.js");
     });
@@ -174,9 +174,7 @@ describe("loadOpenPurchase", () => {
       const loadOpenPurchase = await freshLoadOpenPurchase();
       const dom = installDom();
       void loadOpenPurchase(publishableKey, {
-        version: "1.2.3",
-        integrity: "sha384-abc",
-        nonce: "nonce-1",
+        script: { version: "1.2.3", integrity: "sha384-abc", nonce: "nonce-1" },
       });
       await settle();
       const script = appendedScript(dom);
@@ -185,10 +183,12 @@ describe("loadOpenPurchase", () => {
       expect(script.nonce).toBe("nonce-1");
     });
 
-    it("uses only the origin of sdkOrigin", async () => {
+    it("uses only the origin of script.origin", async () => {
       const loadOpenPurchase = await freshLoadOpenPurchase();
       const dom = installDom();
-      void loadOpenPurchase(publishableKey, { sdkOrigin: "https://cdn.example.com/some/path" });
+      void loadOpenPurchase(publishableKey, {
+        script: { origin: "https://cdn.example.com/some/path" },
+      });
       await settle();
       expect(appendedScript(dom).src).toBe("https://cdn.example.com/v1/openpurchase.js");
     });
@@ -201,8 +201,7 @@ describe("loadOpenPurchase", () => {
       const instance = fakeOpenPurchase();
       const factory = vi.fn<OpFactory>(() => instance);
       const promise = loadOpenPurchase(publishableKey, {
-        version: "1.2.3",
-        sdkOrigin: "https://cdn.example.com",
+        script: { version: "1.2.3", origin: "https://cdn.example.com" },
         locale: "en",
         apiBaseUrl: "https://api.example.com",
       });
@@ -242,8 +241,8 @@ describe("loadOpenPurchase", () => {
     it("returns the same promise for the same key and loads one script", async () => {
       const loadOpenPurchase = await freshLoadOpenPurchase();
       const dom = installDom();
-      const first = loadOpenPurchase(publishableKey, { version: "1.2.3" });
-      const second = loadOpenPurchase(publishableKey, { version: "1.2.3" });
+      const first = loadOpenPurchase(publishableKey, { script: { version: "1.2.3" } });
+      const second = loadOpenPurchase(publishableKey, { script: { version: "1.2.3" } });
       expect(second).toBe(first);
       await settle();
       expect(dom.appended).toHaveLength(1);

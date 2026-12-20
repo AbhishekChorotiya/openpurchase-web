@@ -85,7 +85,7 @@ function ElementsCheckout() {
         }}
       />
       <PaymentElement
-        options={{ layout, wallets: { google_pay: "hide", apple_pay: "hide" } }}
+        options={{ layout, wallets: { wallets: { google_pay: "hide", apple_pay: "hide" } } }}
         onWalletClick={() => {
           setIsWalletOpen(true);
         }}

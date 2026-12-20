@@ -5,7 +5,7 @@
 ```ts
 
 // @public
-export type AddressElement = FrameElement<AddressElementChangeEvent, AddressElementUpdateOptions>;
+export type AddressElement = OpElement<AddressElementChangeEvent, AddressElementUpdateOptions>;
 
 // @public
 export interface AddressElementChangeEvent {
@@ -26,7 +26,7 @@ export interface AddressElementOptions {
 }
 
 // @public
-export type AddressElementUpdateOptions = ElementUpdateOptions<Omit<AddressElementOptions, "mode">>;
+export type AddressElementUpdateOptions = ElementUpdateOptions<AddressElementOptions, "mode">;
 
 // @public
 export type AllowedCssProperty = "color" | "backgroundColor" | "caretColor" | "accentColor" | "fontFamily" | "fontSize" | "fontWeight" | "fontStyle" | "lineHeight" | "letterSpacing" | "textTransform" | "textDecoration" | "border" | "borderColor" | "borderWidth" | "borderStyle" | "borderRadius" | "padding" | "paddingBlock" | "paddingBlockStart" | "paddingBlockEnd" | "paddingInline" | "paddingInlineStart" | "paddingInlineEnd" | "boxShadow" | "outline" | "outlineColor" | "outlineWidth" | "outlineStyle" | "outlineOffset" | "transition" | "transitionDuration" | "transitionTimingFunction";
@@ -64,7 +64,7 @@ export interface CardCvcOptions extends CardFieldOptions {
 }
 
 // @public
-export type CardElement = FrameElement<CardElementChangeEvent, CardElementUpdateOptions>;
+export type CardElement = OpElement<CardElementChangeEvent, CardElementUpdateOptions>;
 
 // @public
 export type CardElementChangeEvent = CardFieldChangeEvent;
@@ -89,7 +89,7 @@ export interface CardFieldChangeEvent {
 }
 
 // @public
-export type CardFieldElement = FrameElement<CardFieldChangeEvent>;
+export type CardFieldElement = OpElement<CardFieldChangeEvent, CardFieldUpdateOptions>;
 
 // @public
 export interface CardFieldOptions {
@@ -105,7 +105,7 @@ export type CardFieldType = "card" | "cardNumber" | "cardExpiry" | "cardCvc" | "
 export type CardFieldUpdateOptions = ElementUpdateOptions<CardFieldOptions>;
 
 // @public
-export type CardNumberElement = FrameElement<CardFieldChangeEvent, CardNumberUpdateOptions>;
+export type CardNumberElement = OpElement<CardFieldChangeEvent, CardNumberUpdateOptions>;
 
 // @public
 export interface CardNumberOptions extends CardFieldOptions {
@@ -145,15 +145,13 @@ export interface Elements {
     create(type: "cardCvc", options?: CardCvcOptions): CardFieldElement;
     create(type: "address", options: AddressElementOptions): AddressElement;
     create(type: "payment", options?: PaymentElementOptions): PaymentElement;
-    create(type: "expressCheckout", options?: ExpressCheckoutElementOptions): ExpressCheckoutElement;
+    create(type: "expressCheckout", options?: WalletOptions): ExpressCheckoutElement;
     update(options: ElementsOptions): void;
 }
 
 // @public
 export interface ElementsOptions {
-    // (undocumented)
     readonly appearance?: Appearance;
-    // (undocumented)
     readonly fonts?: readonly FontSource[];
     readonly locale?: string;
     readonly localeOverrides?: Readonly<Record<string, Readonly<Record<string, string>>>>;
@@ -163,32 +161,9 @@ export interface ElementsOptions {
 export type ElementType = CardFieldType | "address" | "payment" | "expressCheckout";
 
 // @public
-export type ElementUpdateOptions<T> = {
-    readonly [K in Exclude<keyof T, "brand">]?: T[K] | undefined;
+export type ElementUpdateOptions<T, TCreateOnly extends keyof T = never> = {
+    readonly [K in Exclude<keyof T, TCreateOnly>]?: T[K] | undefined;
 };
-
-// @public
-export interface ExpressCheckoutApproveEvent {
-    confirm(): Promise<ConfirmResult>;
-    readonly requested: {
-        readonly email: boolean;
-        readonly phone: boolean;
-        readonly billingAddress: boolean;
-        readonly shippingAddress: boolean;
-    };
-    readonly wallet: WalletType;
-}
-
-// @public
-export interface ExpressCheckoutCancelEvent {
-    readonly reason?: "expired";
-    readonly wallet: WalletType;
-}
-
-// @public
-export interface ExpressCheckoutClickEvent {
-    readonly wallet: WalletType;
-}
 
 // @public
 export interface ExpressCheckoutElement {
@@ -196,53 +171,23 @@ export interface ExpressCheckoutElement {
     destroy(): void;
     focus(): void;
     mount(target: string | MountTarget): void;
-    on(type: "ready", listener: (event: ExpressCheckoutReadyEvent) => void): () => void;
-    on(type: "click", listener: (event: ExpressCheckoutClickEvent) => void): () => void;
-    on(type: "cancel", listener: (event: ExpressCheckoutCancelEvent) => void): () => void;
-    on(type: "approve", listener: (event: ExpressCheckoutApproveEvent) => void): () => void;
+    on(type: "ready", listener: (event: WalletReadyEvent) => void): () => void;
+    on(type: "click", listener: (event: WalletClickEvent) => void): () => void;
+    on(type: "cancel", listener: (event: WalletCancelEvent) => void): () => void;
+    on(type: "approve", listener: (event: WalletApproveEvent) => void): () => void;
     unmount(): void;
-    update(options: ExpressCheckoutUpdateOptions): void;
+    update(options: WalletUpdateOptions): void;
 }
-
-// @public
-export interface ExpressCheckoutElementOptions {
-    readonly buttons?: {
-        readonly height?: number;
-        readonly type?: "plain" | "buy" | "pay" | "checkout";
-        readonly theme?: "auto" | "dark" | "light";
-    };
-    readonly collect?: {
-        readonly email?: boolean;
-        readonly billingAddress?: boolean;
-        readonly shippingAddress?: boolean;
-    };
-    readonly confirmation?: "auto" | "manual";
-    readonly order?: readonly WalletType[];
-    readonly wallets?: Partial<Record<WalletType, "show" | "hide">>;
-}
-
-// @public
-export interface ExpressCheckoutReadyEvent {
-    readonly wallets: readonly WalletType[];
-}
-
-// @public
-export type ExpressCheckoutUpdateOptions = ElementUpdateOptions<Omit<ExpressCheckoutElementOptions, "confirmation">>;
 
 // @public
 export type FieldId = string;
 
 // @public
 export interface FontSource {
-    // (undocumented)
     readonly display?: "auto" | "block" | "swap" | "fallback" | "optional";
-    // (undocumented)
     readonly family: string;
-    // (undocumented)
     readonly src: string;
-    // (undocumented)
     readonly style?: string;
-    // (undocumented)
     readonly weight?: string;
 }
 
@@ -254,30 +199,22 @@ export interface FormField {
     readonly autocomplete?: string;
     readonly composes?: readonly FieldId[];
     readonly group?: "name" | "address" | "phone" | "shipping_address" | "shipping_phone";
-    // (undocumented)
     readonly id: FieldId;
-    // (undocumented)
     readonly kind: FormFieldKind;
     readonly label: string;
-    // (undocumented)
     readonly maxLength?: number;
     readonly options?: readonly {
         readonly value: string;
         readonly label?: string;
     }[];
-    // (undocumented)
     readonly placeholder?: string;
-    // (undocumented)
     readonly required: boolean;
-    // (undocumented)
     readonly rules: readonly FormFieldRule[];
 }
 
 // @public
 export interface FormFieldError {
-    // (undocumented)
     readonly code: "field_required" | "field_invalid";
-    // (undocumented)
     readonly message: string;
     readonly rule?: string;
 }
@@ -309,28 +246,13 @@ export interface FormSchema {
     readonly complete: boolean;
     readonly dependsOnCountry?: FieldId;
     readonly fields: readonly FormField[];
-    // (undocumented)
     readonly paymentMethodType: PaymentMethodType;
     readonly requiresCardFields: boolean;
-    // (undocumented)
     readonly version: 1;
 }
 
 // @public
 export type FormValues = Readonly<Record<FieldId, string>>;
-
-// @public
-export interface FrameElement<TChange, TUpdate = CardFieldUpdateOptions> {
-    blur(): void;
-    clear(): void;
-    destroy(): void;
-    focus(): void;
-    mount(target: string | MountTarget): void;
-    on(type: "ready", listener: () => void): () => void;
-    on(type: "change", listener: (event: TChange) => void): () => void;
-    unmount(): void;
-    update(options: TUpdate): void;
-}
 
 // @public
 export interface GetFormSchemaOptions {
@@ -339,11 +261,7 @@ export interface GetFormSchemaOptions {
 }
 
 // @public
-export function getSdkScriptUrl(options?: {
-    readonly version?: string | undefined;
-    readonly integrity?: string | undefined;
-    readonly sdkOrigin?: string | undefined;
-}): string;
+export function getSdkScriptUrl(script?: ScriptOptions): string;
 
 // @public
 export interface HandleNextActionOptions {
@@ -362,20 +280,17 @@ export class IntegrationError extends Error {
 }
 
 // @public
-export type IntegrationErrorCode = "invalid_publishable_key" | "insecure_context" | "invalid_option" | "invalid_credential" | "credential_key_mismatch" | "mount_target_not_found" | "element_conflict" | "element_destroyed" | "session_destroyed" | "flow_in_progress" | "return_url_required" | "return_url_invalid" | "unknown_payment_method" | "required_field_missing" | "server_field_missing" | "wallet_activation_lost" | "profile_id_required" | "browser_unsupported";
+export type IntegrationErrorCode = "invalid_publishable_key" | "insecure_context" | "invalid_option" | "invalid_credential" | "credential_key_mismatch" | "mount_target_not_found" | "element_conflict" | "element_destroyed" | "session_destroyed" | "flow_in_progress" | "return_url_required" | "return_url_invalid" | "unknown_payment_method" | "required_field_missing" | "server_field_missing" | "wallet_activation_lost" | "browser_unsupported";
 
 // @public
 export function isOpError(value: unknown): value is OpError;
 
 // @public
-export function loadOpenPurchase(publishableKey: string, options?: LoadOpOptions): Promise<OpenPurchase | null>;
+export function loadOpenPurchase(publishableKey: string, options?: LoadOptions): Promise<OpenPurchase | null>;
 
 // @public
-export interface LoadOpOptions extends OpOptions {
-    readonly integrity?: string;
-    readonly nonce?: string;
-    readonly sdkOrigin?: string;
-    readonly version?: string;
+export interface LoadOptions extends OpOptions {
+    readonly script?: ScriptOptions;
 }
 
 // @public
@@ -390,14 +305,23 @@ export interface NewPaymentMethodInput {
 }
 
 // @public
+export interface OpElement<TChange, TUpdate> {
+    blur(): void;
+    clear(): void;
+    destroy(): void;
+    focus(): void;
+    mount(target: string | MountTarget): void;
+    on(type: "ready", listener: () => void): () => void;
+    on(type: "change", listener: (event: TChange) => void): () => void;
+    unmount(): void;
+    update(options: TUpdate): void;
+}
+
+// @public
 export interface OpenPurchase {
     initPaymentMethodSession(options: PaymentMethodSessionOptions): Promise<PaymentMethodSession>;
     initPaymentSession(options: PaymentSessionOptions): Promise<PaymentSession>;
-    retrievePayment(options: {
-        readonly clientSecret: string;
-    } | {
-        readonly sdkAuthorization: string;
-    }): Promise<RetrievePaymentResult>;
+    retrievePayment(options: SessionCredential): Promise<RetrievePaymentResult>;
     readonly version: string;
 }
 
@@ -444,14 +368,14 @@ export type PartState = "hover" | "focus-visible" | "active" | "disabled" | "inv
 export type PartStyle = Partial<Record<AllowedCssProperty, string | number>>;
 
 // @public
-export interface PaymentElement extends FrameElement<PaymentElementChangeEvent, PaymentElementUpdateOptions> {
+export interface PaymentElement extends OpElement<PaymentElementChangeEvent, PaymentElementUpdateOptions> {
     collapse(): void;
     on(type: "ready", listener: () => void): () => void;
     on(type: "change", listener: (event: PaymentElementChangeEvent) => void): () => void;
-    on(type: "click", listener: (event: ExpressCheckoutClickEvent) => void): () => void;
-    on(type: "cancel", listener: (event: ExpressCheckoutCancelEvent) => void): () => void;
-    on(type: "approve", listener: (event: ExpressCheckoutApproveEvent) => void): () => void;
-    on(type: "walletsready", listener: (event: ExpressCheckoutReadyEvent) => void): () => void;
+    on(type: "walletclick", listener: (event: WalletClickEvent) => void): () => void;
+    on(type: "walletcancel", listener: (event: WalletCancelEvent) => void): () => void;
+    on(type: "walletapprove", listener: (event: WalletApproveEvent) => void): () => void;
+    on(type: "walletsready", listener: (event: WalletReadyEvent) => void): () => void;
 }
 
 // @public
@@ -481,14 +405,13 @@ export interface PaymentElementOptions {
     readonly saveConsent?: "auto" | "hidden";
     readonly savedPaymentMethods?: "show" | "hide";
     readonly terms?: "auto" | "merchant-displayed";
-    readonly walletButtons?: ExpressCheckoutElementOptions["buttons"];
-    readonly walletCollect?: ExpressCheckoutElementOptions["collect"];
-    readonly walletConfirmation?: "auto" | "manual";
-    readonly wallets?: Partial<Record<WalletType, "show" | "hide">>;
+    readonly wallets?: WalletOptions;
 }
 
 // @public
-export type PaymentElementUpdateOptions = ElementUpdateOptions<Omit<PaymentElementOptions, "layout" | "walletConfirmation">>;
+export type PaymentElementUpdateOptions = Omit<ElementUpdateOptions<PaymentElementOptions, "layout">, "wallets"> & {
+    readonly wallets?: WalletUpdateOptions | undefined;
+};
 
 // @public
 export type PaymentExperience = "redirect" | "sdk" | "qr" | "one-click" | "wait-screen" | "payment-app";
@@ -503,10 +426,8 @@ export interface PaymentMethodInput {
 }
 
 // @public
-export interface PaymentMethodsChange {
-    // (undocumented)
+export interface PaymentMethodsChangeEvent {
     readonly paymentMethods: readonly AvailablePaymentMethod[];
-    // (undocumented)
     readonly savedPaymentMethods: readonly SavedPaymentMethod[];
 }
 
@@ -551,8 +472,8 @@ export interface PaymentSession {
     getSnapshot(): PaymentSessionSnapshot;
     handleNextAction(options?: HandleNextActionOptions): Promise<ConfirmResult>;
     readonly id: string;
-    on(type: "paymentmethodschange", listener: (change: PaymentMethodsChange) => void): () => void;
-    on(type: "statuschange", listener: (change: PaymentStatusChange) => void): () => void;
+    on(type: "paymentmethodschange", listener: (change: PaymentMethodsChangeEvent) => void): () => void;
+    on(type: "statuschange", listener: (change: PaymentStatusChangeEvent) => void): () => void;
     on(type: "expire", listener: () => void): () => void;
     on(type: "confirmresult", listener: (result: ConfirmResult) => void): () => void;
     on(type: "error", listener: (event: PaymentSessionErrorEvent) => void): () => void;
@@ -575,23 +496,16 @@ export interface PaymentSessionErrorEvent {
 }
 
 // @public
-export interface PaymentSessionOptions {
-    readonly clientSecret?: string;
-    readonly sdkAuthorization?: string;
+export type PaymentSessionOptions = SessionCredential & {
     readonly signal?: AbortSignal;
-}
+};
 
 // @public
 export interface PaymentSessionSnapshot {
-    // (undocumented)
     readonly id: string;
-    // (undocumented)
     readonly payment: PaymentSummary;
-    // (undocumented)
     readonly paymentMethods: readonly AvailablePaymentMethod[];
-    // (undocumented)
     readonly savedPaymentMethods: readonly SavedPaymentMethod[];
-    // (undocumented)
     readonly state: SessionState;
 }
 
@@ -599,10 +513,8 @@ export interface PaymentSessionSnapshot {
 export type PaymentStatus = "succeeded" | "failed" | "cancelled" | "cancelled_post_capture" | "processing" | "requires_customer_action" | "requires_merchant_action" | "requires_payment_method" | "requires_confirmation" | "requires_capture" | "partially_captured" | "partially_captured_and_capturable" | "partially_authorized_and_requires_capture" | "partially_captured_and_processing" | "conflicted" | "expired" | "review";
 
 // @public
-export interface PaymentStatusChange {
-    // (undocumented)
+export interface PaymentStatusChangeEvent {
     readonly previous: PaymentStatus;
-    // (undocumented)
     readonly status: PaymentStatus;
 }
 
@@ -644,7 +556,22 @@ export interface SavedPaymentMethod {
 }
 
 // @public
+export interface ScriptOptions {
+    readonly integrity?: string | undefined;
+    readonly nonce?: string | undefined;
+    readonly origin?: string | undefined;
+    readonly version?: string | undefined;
+}
+
+// @public
 export const SDK_SCRIPT_CROSS_ORIGIN = "anonymous";
+
+// @public
+export type SessionCredential = {
+    readonly clientSecret: string;
+} | {
+    readonly sdkAuthorization: string;
+};
 
 // @public
 export type SessionState = "ready" | "busy" | "completed" | "expired" | "destroyed";
@@ -661,7 +588,6 @@ export interface TokenizationElements {
 export interface TokenizedCard {
     readonly brand?: string;
     readonly expiryMonth: string;
-    // (undocumented)
     readonly expiryYear: string;
     // (undocumented)
     readonly last4: string;
@@ -669,11 +595,9 @@ export interface TokenizedCard {
 
 // @public
 export interface TokenizedPaymentMethod {
-    // (undocumented)
     readonly card: TokenizedCard;
     readonly storage: "persistent" | "volatile";
     readonly token: string;
-    // (undocumented)
     readonly type: "card";
 }
 
@@ -693,7 +617,54 @@ export type TokenizeResult = {
 };
 
 // @public
+export interface WalletApproveEvent {
+    confirm(): Promise<ConfirmResult>;
+    readonly requested: {
+        readonly email: boolean;
+        readonly billingAddress: boolean;
+        readonly shippingAddress: boolean;
+    };
+    readonly wallet: WalletType;
+}
+
+// @public
+export interface WalletCancelEvent {
+    readonly reason?: "expired";
+    readonly wallet: WalletType;
+}
+
+// @public
+export interface WalletClickEvent {
+    readonly wallet: WalletType;
+}
+
+// @public
+export interface WalletOptions {
+    readonly buttons?: {
+        readonly height?: number;
+        readonly type?: "plain" | "buy" | "pay" | "checkout";
+        readonly theme?: "auto" | "dark" | "light";
+    };
+    readonly collect?: {
+        readonly email?: boolean;
+        readonly billingAddress?: boolean;
+        readonly shippingAddress?: boolean;
+    };
+    readonly confirmation?: "auto" | "manual";
+    readonly order?: readonly WalletType[];
+    readonly wallets?: Partial<Record<WalletType, "show" | "hide">>;
+}
+
+// @public
+export interface WalletReadyEvent {
+    readonly wallets: readonly WalletType[];
+}
+
+// @public
 export type WalletType = "google_pay" | "apple_pay" | "paypal";
+
+// @public
+export type WalletUpdateOptions = ElementUpdateOptions<WalletOptions, "confirmation">;
 
 // (No @packageDocumentation comment for this package)
 

@@ -1,6 +1,6 @@
 // Message schemas for the loader ↔ payment frame host link (the payment element).
 import { checked } from "@openpurchase/core/lib";
-import type { ExpressCheckoutReadyEvent } from "@openpurchase/core/public";
+import type { WalletReadyEvent } from "@openpurchase/core/public";
 import * as z from "zod/mini";
 
 import { walletListSchema } from "./express-options.js";
@@ -21,7 +21,7 @@ export const hostToPayment = {
       z.strictObject({ state: z.enum(["pending", "none"]) }),
       z.strictObject({
         state: z.literal("shown"),
-        wallets: checked<ExpressCheckoutReadyEvent["wallets"]>()(walletListSchema),
+        wallets: checked<WalletReadyEvent["wallets"]>()(walletListSchema),
       }),
     ]),
   },
