@@ -5,7 +5,7 @@
 // device tests of the owner's plan do. `userActivation` only shows the click was a real one.
 import { type Frame, type FrameLocator, type Page } from "@playwright/test";
 
-import { SENTINEL, WALLET_ORIGIN } from "./fake-google-pay.js";
+import { EXPRESS_IFRAME, SENTINEL, WALLET_ORIGIN } from "./fake-google-pay.js";
 
 export interface AppleCall {
   readonly version: number;
@@ -124,9 +124,9 @@ const appleFrame = (page: Page): Frame | undefined =>
         frame.url().startsWith(`${WALLET_ORIGIN}/`) && frame.url().includes("/apple-pay.html"),
     );
 
-/** The Apple Pay page nested in the express frame. */
-export const applePage = (page: Page): FrameLocator =>
-  page.frameLocator("#express iframe").frameLocator('iframe[src*="/apple-pay.html"]');
+/** The Apple Pay page nested in the express frame (`iframe` selects it, as for `expressFrame`). */
+export const applePage = (page: Page, iframe: string = EXPRESS_IFRAME): FrameLocator =>
+  page.frameLocator(iframe).frameLocator('iframe[src*="/apple-pay.html"]');
 
 /** What the fake recorded in the Apple Pay page; empty while the page is not there. */
 export async function appleCalls(page: Page): Promise<AppleCall[]> {

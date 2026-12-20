@@ -111,9 +111,12 @@ export const walletFrame = (page: Page): Frame | undefined =>
     );
 
 /** The express frame nested in the merchant's mount element, and the Google Pay page nested in it. */
-export const expressFrame = (page: Page): FrameLocator => page.frameLocator("#express iframe");
-const walletPage = (page: Page): FrameLocator =>
-  expressFrame(page).frameLocator('iframe[src*="/google-pay.html"]');
+export const EXPRESS_IFRAME = "#express iframe";
+/** `iframe` is the selector of the express frame: the express element's own, or the payment element's strip. */
+export const expressFrame = (page: Page, iframe: string = EXPRESS_IFRAME): FrameLocator =>
+  page.frameLocator(iframe);
+const walletPage = (page: Page, iframe: string): FrameLocator =>
+  expressFrame(page, iframe).frameLocator('iframe[src*="/google-pay.html"]');
 
 /**
  * Clicks Google's button the way a customer does. The wallet page sits two cross-origin frames down and the playground page is long, so
@@ -122,9 +125,12 @@ const walletPage = (page: Page): FrameLocator =>
  * the page never sees it (no pointer event at all, about 1 run in 15 under load). So the page is scrolled first, and the click waits for
  * the wallet page's own report that the button is on screen, which it gets only once the browser has told it its new position.
  */
-export async function clickGoogleButton(page: Page): Promise<void> {
-  await page.locator("#express").scrollIntoViewIfNeeded();
-  const button = walletPage(page).getByRole("button", { name: "Fake Google Pay" });
+export async function clickGoogleButton(
+  page: Page,
+  iframe: string = EXPRESS_IFRAME,
+): Promise<void> {
+  await page.locator(iframe).scrollIntoViewIfNeeded();
+  const button = walletPage(page, iframe).getByRole("button", { name: "Fake Google Pay" });
   await button.evaluate(
     (element) =>
       new Promise<void>((resolve) => {

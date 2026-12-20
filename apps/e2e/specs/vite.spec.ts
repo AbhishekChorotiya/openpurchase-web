@@ -65,7 +65,7 @@ test.describe("elements checkout", () => {
     const problems = await watchProblems(page);
     const hostErrors = watchHostConsoleErrors(page, APP);
     await page.goto(`${APP}/`);
-    const payment = page.locator('[data-op-element="payment"] iframe');
+    const payment = page.locator('[data-op-element="payment"] iframe[src*="/payment.html"]');
     const address = page.locator('[data-op-element="address"] iframe');
     await expect(payment).toHaveCount(1);
     await expect(address).toHaveCount(1);

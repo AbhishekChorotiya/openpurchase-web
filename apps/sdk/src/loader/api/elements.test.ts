@@ -115,6 +115,7 @@ function setup(onCreateFrame?: () => void, wallets: WalletsExtension = noWallets
     createFrame,
     presentation,
     wallets,
+    paymentMethods: () => [],
     resumeHold: () => Promise.reject(new Error("no hold")),
   });
   cleanups.push(() => {
@@ -704,6 +705,12 @@ describe("the express checkout element's slot", () => {
   function withStub() {
     const created: { options: unknown; destroy: ReturnType<typeof vi.fn> }[] = [];
     const wallets: WalletsExtension = {
+      ...noWallets,
+      // The payment element is the base with its `on` replaced: this test is about the slot.
+      createPayment: (deps, options) => ({
+        ...deps.createBase(options ?? {}),
+        on: vi.fn(() => vi.fn()),
+      }),
       createExpress: (deps, options) => {
         const destroy = vi.fn(() => {
           deps.onDestroyed();

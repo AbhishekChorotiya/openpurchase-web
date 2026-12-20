@@ -87,6 +87,20 @@ export function confirmBodies(page: Page): {
   return { count: () => bodies.length, bodies: () => bodies };
 }
 
+/** Counts the E3 POSTs (`/payments/session_tokens`, the wallets' session data) seen from the page and its frames. */
+export function sessionTokenRequests(page: Page): () => number {
+  let count = 0;
+  page.on("request", (request) => {
+    if (
+      request.method() === "POST" &&
+      new URL(request.url()).pathname === "/payments/session_tokens"
+    ) {
+      count += 1;
+    }
+  });
+  return () => count;
+}
+
 /** Counts the E9 POSTs (`/payments/<id>/post_session_tokens`, the order a PayPal click needs) seen from the page and its frames. */
 export function orderRequests(page: Page): () => number {
   let count = 0;

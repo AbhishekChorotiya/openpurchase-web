@@ -148,6 +148,67 @@ describe("PaymentElement", () => {
     expect(created[1]?.update).not.toHaveBeenCalled();
   });
 
+  it("recreates on a walletConfirmation change, and applies wallets, walletButtons and walletCollect live", async () => {
+    const fake = createFakeOp();
+    const { rerender } = render(
+      frame(fake, <PaymentElement options={{ walletConfirmation: "auto" }} />),
+    );
+    await flush();
+    rerender(frame(fake, <PaymentElement />));
+    await flush();
+    expect(fake.sessions[0]?.create).toHaveBeenCalledTimes(1);
+    rerender(frame(fake, <PaymentElement options={{ walletConfirmation: "manual" }} />));
+    await flush();
+    const created = fake.sessions[0]?.created ?? [];
+    expect(created).toHaveLength(2);
+    expect(created[0]?.destroy).toHaveBeenCalledTimes(1);
+    expect(created[1]?.options).toEqual({ walletConfirmation: "manual" });
+    expect(created[1]?.update).not.toHaveBeenCalled();
+    rerender(
+      frame(
+        fake,
+        <PaymentElement
+          options={{
+            walletConfirmation: "manual",
+            wallets: { apple_pay: "show" },
+            walletButtons: { height: 48 },
+            walletCollect: { email: true },
+          }}
+        />,
+      ),
+    );
+    expect(fake.sessions[0]?.create).toHaveBeenCalledTimes(2);
+    expect(created[1]?.update).toHaveBeenCalledTimes(1);
+    expect(created[1]?.update).toHaveBeenCalledWith({
+      wallets: { apple_pay: "show" },
+      walletButtons: { height: 48 },
+      walletCollect: { email: true },
+    });
+  });
+
+  it("delivers approve to a listener added through the ref after mount", async () => {
+    const fake = createFakeOp();
+    const ref = createRef<PaymentElementHandle>();
+    render(frame(fake, <PaymentElement ref={ref} options={{ walletConfirmation: "manual" }} />));
+    await flush();
+    const listener = vi.fn();
+    const off = ref.current?.on("approve", listener);
+    const event = {
+      wallet: "google_pay" as const,
+      requested: { email: false, phone: false, billingAddress: false, shippingAddress: false },
+      confirm: vi.fn(),
+    };
+    act(() => {
+      fake.sessions[0]?.created[0]?.emit("approve", event);
+    });
+    expect(listener).toHaveBeenCalledWith(event);
+    off?.();
+    act(() => {
+      fake.sessions[0]?.created[0]?.emit("approve", event);
+    });
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
   it("treats an absent layout as tabs: it never recreates, and a real layout change does once", async () => {
     const fake = createFakeOp();
     const { rerender } = render(frame(fake, <PaymentElement />));

@@ -4,7 +4,7 @@ import { type Consent, consentFor, type ConsentMethod } from "@openpurchase/core
 import type * as z from "zod/mini";
 
 import type { paymentToController } from "../../shared/protocol/messages/controller-payment.js";
-import type { paymentToHost } from "../../shared/protocol/messages/host-payment.js";
+import type { paymentToHost, StripHint } from "../../shared/protocol/messages/host-payment.js";
 import type { paymentOptionsSchema } from "../../shared/protocol/messages/payment-options.js";
 import type { SelectionKey } from "../../shared/protocol/messages/controller-payment.js";
 import {
@@ -28,6 +28,19 @@ export type Effective =
   | { readonly kind: "saved"; readonly saved: ViewSaved }
   | { readonly kind: "method"; readonly method: ViewMethod }
   | { readonly kind: "none" };
+
+/**
+ * The options the lists are derived from: the PayPal redirect row gives way to this element's own wallet strip while it is
+ * pending or shows PayPal, and shows when the strip answered without it or there is no strip.
+ */
+export function withStrip(options: PaymentOptions, strip: StripHint | undefined): PaymentOptions {
+  const isPayPalInStrip =
+    strip?.state === "pending" ||
+    (strip?.state === "shown" && strip.wallets.some((wallet) => wallet === "paypal"));
+  return isPayPalInStrip
+    ? { ...options, exclude: [...(options.exclude ?? []), "paypal"] }
+    : options;
+}
 
 const isNewCard = (method: MethodRef): boolean => method.category === "card";
 

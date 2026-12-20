@@ -81,7 +81,7 @@ test("a layout switch replaces the payment frame only and pays in the list layou
 }) => {
   const hostErrors = watchHostConsoleErrors(page, APP);
   await page.goto(`${APP}/`);
-  const payment = page.locator('[data-op-element="payment"] iframe');
+  const payment = page.locator('[data-op-element="payment"] iframe[src*="/payment.html"]');
   const address = page.locator('[data-op-element="address"] iframe');
   await expect(examplePayment(page).getByRole("tab", { name: "Card" })).toBeVisible();
   // A marker survives only on an element that is not replaced.

@@ -14,7 +14,7 @@ import { SecureElement } from "./secure-element.js";
  * @since 0.1.0
  */
 export interface PaymentElementProps {
-  /** Options; all but `layout` apply live, a `layout` change recreates the element (the selection is lost). */
+  /** Options; all but `layout` and `walletConfirmation` apply live, a change of either recreates the element (the selection is lost). */
   readonly options?: PaymentElementOptions | undefined;
   /** Fires once the element is interactive. */
   readonly onReady?: (() => void) | undefined;
@@ -44,7 +44,7 @@ export function PaymentElement({
     <SecureElement<PaymentElementHandle, PaymentElementChangeEvent>
       type="payment"
       create={(elements) => elements.create("payment", props.options)}
-      recreateKey={props.options?.layout ?? "tabs"}
+      recreateKey={`${props.options?.layout ?? "tabs"}|${props.options?.walletConfirmation ?? "auto"}`}
       fallbackHeight={fallbackHeight}
       {...props}
     />

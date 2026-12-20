@@ -34,7 +34,7 @@ export type AnyElement =
 /** An element handle whose `change` event is `TEvent`; core checks the live options `update` receives. */
 type ElementOf<TEvent> = FrameElement<TEvent, LiveOptions>;
 
-/** The options `element.update()` applies live; `brand` and `layout` are not (they recreate the element). */
+/** The options `element.update()` applies live; `brand`, `layout` and `walletConfirmation` are not (they recreate the element). */
 const LIVE_KEYS = [
   "placeholder",
   "disabled",
@@ -48,6 +48,9 @@ const LIVE_KEYS = [
   "order",
   "include",
   "exclude",
+  "wallets",
+  "walletButtons",
+  "walletCollect",
 ] as const;
 
 type LiveOptions = Partial<Record<(typeof LIVE_KEYS)[number], unknown>>;
@@ -72,7 +75,7 @@ export interface SecureElementProps<TElement extends AnyElement, TEvent> {
   readonly options?: object | undefined;
   /** Creates the element of this type: the caller names the type and passes its own typed options. */
   readonly create: (elements: Elements) => TElement;
-  /** What recreates the element when it changes (a saved card's `brand`, the payment element's `layout`); every other option is live. */
+  /** What recreates the element when it changes (a saved card's `brand`, the payment element's `layout` and `walletConfirmation`); every other option is live. */
   readonly recreateKey?: string | undefined;
   readonly onReady?: (() => void) | undefined;
   readonly onChange?: ((event: TEvent) => void) | undefined;

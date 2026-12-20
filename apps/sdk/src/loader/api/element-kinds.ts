@@ -22,6 +22,7 @@ import type {
   sharedElementToHostEvents,
   sharedHostToElementEvents,
 } from "../../shared/protocol/messages/host-element.js";
+import type { StripHint } from "../../shared/protocol/messages/host-payment.js";
 import { paymentOptionsSchema } from "../../shared/protocol/messages/payment-options.js";
 
 /** The card elements share one set (combined or split); the payment element is the other way to take a new card and cannot be combined with it; the address element and the express checkout element are independent of both. */
@@ -64,6 +65,8 @@ export interface ElementWire<TOptions> {
   readonly off: readonly (() => void)[];
   /** Closes the open method; only the payment frame has one. */
   collapse?(): void;
+  /** Tells the frame about the wallet strip above it; only the payment frame has one. */
+  strip?(hint: StripHint): void;
 }
 
 export interface ElementKind<TOptions extends object, TChange> {
@@ -73,7 +76,7 @@ export interface ElementKind<TOptions extends object, TChange> {
   /** The keys `update()` accepts. */
   readonly updatable: readonly string[];
   /** Undefined when `options` do not fit the kind. */
-  parse(options: unknown): TOptions | undefined;
+  readonly parse: (options: unknown) => TOptions | undefined;
   slot(options: TOptions): Slot;
   /** SECURITY: what goes in the page-readable URL fragment; never address data. */
   boot(options: TOptions): Pick<FrameBootParams, "elementType" | "options"> & {
@@ -129,7 +132,7 @@ export function cardKind(
 }
 
 // The options the schema accepts, or undefined.
-const parseWith =
+export const parseWith =
   <TSchema extends z.ZodMiniType>(schema: TSchema) =>
   (options: unknown): z.output<TSchema> | undefined => {
     const result = schema.safeParse(options);
@@ -179,6 +182,9 @@ export const paymentKind: ElementKind<PaymentOptions, PaymentElementChangeEvent>
       },
       collapse() {
         link.emit("element.collapse", {});
+      },
+      strip(hint) {
+        link.emit("element.strip", hint);
       },
       off: [link.on("payment.changed", on.change)],
     };

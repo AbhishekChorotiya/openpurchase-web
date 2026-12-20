@@ -6,6 +6,7 @@ import { field, projection, reply } from "../shared/form-render/projection.fixtu
 import type { RenderField } from "../shared/form-render/types.js";
 import type { CardElementHandle } from "../shared/card-inputs/card-element.jsx";
 import type { SplitFieldHandle } from "../shared/card-inputs/split-field-element.jsx";
+import type { StripHint } from "../shared/protocol/messages/host-payment.js";
 import type { PaymentOptions, PaymentView } from "./selection/selection-view.js";
 import { createPaymentStore } from "./store/payment-store.js";
 
@@ -19,11 +20,13 @@ export const BANK = field("bank", {
 export interface FixtureConfig {
   readonly view: PaymentView;
   readonly options?: PaymentOptions;
+  /** The wallet strip's hint; none: there is no strip. */
+  readonly strip?: StripHint;
   /** The fields each method's projection holds, by type; a type not named has none. */
   readonly fields?: Readonly<Record<string, readonly RenderField[]>>;
 }
 
-export function createFixtureModel({ view, options = {}, fields = {} }: FixtureConfig) {
+export function createFixtureModel({ view, options = {}, strip, fields = {} }: FixtureConfig) {
   const cardInputs = { card: createRef<CardElementHandle>(), cvc: createRef<SplitFieldHandle>() };
   const model = createPaymentStore({
     requestView: () => Promise.resolve(view),
@@ -38,6 +41,7 @@ export function createFixtureModel({ view, options = {}, fields = {} }: FixtureC
     cardInputs,
   });
   model.setOptions(options);
+  if (strip) model.setStrip(strip);
   model.refresh();
   return { model, cardInputs };
 }

@@ -13,6 +13,7 @@ import type {
   controllerToPayment,
   SelectionKey,
 } from "../../shared/protocol/messages/controller-payment.js";
+import type { StripHint } from "../../shared/protocol/messages/host-payment.js";
 import type { CardElementHandle } from "../../shared/card-inputs/card-element.jsx";
 import type { SplitFieldHandle } from "../../shared/card-inputs/split-field-element.jsx";
 import { methodLabel, paymentMessage, savedLabel } from "../payment-text.js";
@@ -33,6 +34,7 @@ import {
   type PaymentView,
   type ViewMethod,
   type ViewSaved,
+  withStrip,
 } from "../selection/selection-view.js";
 import {
   type Event,
@@ -65,7 +67,9 @@ type UiEvent = Extract<
 
 export interface PaymentSnapshot {
   readonly view: PaymentView | undefined;
+  /** The merchant's options, and the wallet strip's hint (none: no strip). */
   readonly options: PaymentOptions;
+  readonly strip: StripHint | undefined;
   readonly state: State;
   /** The methods and saved cards to show, in order; expired saved cards included (shown disabled). */
   readonly methods: readonly ViewMethod[];
@@ -110,6 +114,8 @@ export interface PaymentStore {
   dispatch: (event: UiEvent) => void;
   /** The full effective options (`element.options`). */
   setOptions: (options: PaymentOptions) => void;
+  /** `element.strip`: what the loader knows of the wallet strip above this element. */
+  setStrip: (strip: StripHint) => void;
   /** `element.collapse`: closes the open method in an accordion or a list, and does nothing in tabs. */
   collapse: () => void;
   /** `element.clear`. */
@@ -139,7 +145,10 @@ const NOT_READY = { notReady: true as const };
 export function createPaymentStore(deps: PaymentStoreDeps): PaymentStore {
   const values = createValueStore();
   const listeners = new Set<() => void>();
-  let options: PaymentOptions = {};
+  let given: PaymentOptions = {};
+  let strip: StripHint | undefined;
+  // The lists derive from the options with the PayPal row's exclusion for the strip (doc 12).
+  let options: PaymentOptions = given;
   let state = INITIAL_STATE;
   let issue: PaymentSnapshot["issue"];
   let freezeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -175,7 +184,8 @@ export function createPaymentStore(deps: PaymentStoreDeps): PaymentStore {
       : { consent: { kind: "none" }, isTermsShown: false };
     return {
       view,
-      options,
+      options: given,
+      strip,
       state,
       methods: view ? orderedMethods(view, options) : [],
       saved: view ? orderedSaved(view, options) : [],
@@ -189,6 +199,12 @@ export function createPaymentStore(deps: PaymentStoreDeps): PaymentStore {
   }
 
   let snapshot = derive();
+
+  function relist(): void {
+    const view = views.get();
+    if (view) dispatchEvent({ type: "list", available: availableFor(view, options) });
+    else refreshSnapshot();
+  }
 
   /** The first shown error of the selected method's form, in schema order, worded by the projection's generic messages. */
   function shownError(current: PaymentSnapshot): PaymentChange["error"] {
@@ -384,11 +400,15 @@ export function createPaymentStore(deps: PaymentStoreDeps): PaymentStore {
     projectionOf: projections.forMethod,
     dispatch: dispatchEvent,
     setOptions(next) {
-      options = next;
+      given = next;
+      options = withStrip(given, strip);
       values.setDefaults(next.defaultValues);
-      const view = views.get();
-      if (view) dispatchEvent({ type: "list", available: availableFor(view, options) });
-      else refreshSnapshot();
+      relist();
+    },
+    setStrip(next) {
+      strip = next;
+      options = withStrip(given, strip);
+      relist();
     },
     collapse() {
       if (isCollapsible(options.layout)) dispatchEvent({ type: "collapse" });

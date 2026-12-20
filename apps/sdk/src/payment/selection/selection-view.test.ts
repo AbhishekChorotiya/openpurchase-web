@@ -11,6 +11,7 @@ import {
   effectiveKey,
   orderedMethods,
   orderedSaved,
+  withStrip,
 } from "./selection-view.js";
 import {
   available,
@@ -308,5 +309,21 @@ describe("isCollapsible", () => {
     [undefined, true],
   ] as const)("%s: %s", (layout, expected) => {
     expect(isCollapsible(layout)).toBe(expected);
+  });
+});
+
+describe("withStrip", () => {
+  it("excludes the PayPal row while the strip is pending or shows PayPal", () => {
+    expect(withStrip({}, { state: "pending" }).exclude).toEqual(["paypal"]);
+    expect(
+      withStrip({ exclude: ["ideal"] }, { state: "shown", wallets: ["paypal"] }).exclude,
+    ).toEqual(["ideal", "paypal"]);
+  });
+
+  it("keeps the row when the strip answered without PayPal or there is no strip", () => {
+    const options = { exclude: ["ideal"] };
+    expect(withStrip(options, { state: "shown", wallets: ["google_pay"] })).toBe(options);
+    expect(withStrip(options, { state: "none" })).toBe(options);
+    expect(withStrip(options, undefined)).toBe(options);
   });
 });

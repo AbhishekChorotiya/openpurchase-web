@@ -16,6 +16,8 @@ import type { FocusRing, RingEntry } from "./focus-ring.js";
 import type { ControllerLink } from "./controller-link.js";
 import type { ElementKind, ElementWire } from "./element-kinds.js";
 import { addListener, createEmitter, type Emitters } from "./emitter.js";
+import { applyPatch } from "./option-patch.js";
+import type { StripHint } from "../../shared/protocol/messages/host-payment.js";
 
 export interface FieldElementDeps {
   readonly controller: ControllerLink;
@@ -60,7 +62,7 @@ export function createFieldElement<
   kind: ElementKind<TOptions, TChange>,
   initialOptions: TOptions,
   deps: FieldElementDeps,
-): FrameElement<TChange, TUpdate> & { collapse(): void } {
+): FrameElement<TChange, TUpdate> & { collapse(): void; strip(hint: StripHint): void } {
   const { controller, controllerId, createFrame, ring, presentation, isSavedCvc, onDestroyed } =
     deps;
   interface Events {
@@ -79,6 +81,8 @@ export function createFieldElement<
   // A `focus()` that came before the frame was linked; applied right after linking, dropped when the frame ends.
   let hasPendingFocus = false;
   let currentFrameId: string | undefined;
+  // What the payment element's strip last told the payment frame; resent when the frame is linked again.
+  let stripHint: StripHint | undefined;
   // Ends the current frame, whether it is still being created or already linked.
   let teardown: (() => void) | undefined;
   const unmount = (): void => {
@@ -110,24 +114,7 @@ export function createFieldElement<
       if (isDestroyed) {
         throw new IntegrationError("element_destroyed", "update(): the element was destroyed.");
       }
-      const given =
-        typeof patch === "object" && patch !== null && !Array.isArray(patch)
-          ? Object.entries(patch)
-          : undefined;
-      if (given?.every(([key]) => kind.updatable.includes(key)) !== true) {
-        throw new IntegrationError("invalid_option", "update(): invalid options.");
-      }
-      // A key set to `undefined` goes back to its default; the schema (exact optional) takes no `undefined`, so those are dropped before it checks the merged result.
-      const next = kind.parse(
-        Object.fromEntries(
-          Object.entries<unknown>({ ...options, ...Object.fromEntries(given) }).filter(
-            ([, value]) => value !== undefined,
-          ),
-        ),
-      );
-      if (next === undefined) {
-        throw new IntegrationError("invalid_option", "update(): invalid options.");
-      }
+      const { next } = applyPatch(options, patch, kind.updatable, kind.parse);
       options = next;
       if (isDisabled(options)) {
         hasPendingFocus = false;
@@ -156,6 +143,10 @@ export function createFieldElement<
     // Closes the open method; only the payment frame has one.
     collapse() {
       live?.wire.collapse?.();
+    },
+    strip(hint: StripHint) {
+      stripHint = hint;
+      live?.wire.strip?.(hint);
     },
   };
   currentFrameIds.set(element, () => currentFrameId);
@@ -262,6 +253,7 @@ export function createFieldElement<
     link.emit("element.configure", presentation.snapshot());
     // An `update()` made while the frame was loading is not in its boot options.
     if (hasNewOptions) sendOptions();
+    if (stripHint !== undefined) wire.strip?.(stripHint);
     const unsubscribe = [
       presentation.subscribe((changes) => {
         link.emit("element.update", changes);

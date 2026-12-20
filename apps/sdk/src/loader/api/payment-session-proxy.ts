@@ -200,6 +200,7 @@ export async function initPaymentSession(
     createFrame: createElementFrame,
     presentation,
     wallets,
+    paymentMethods: () => snapshot.paymentMethods,
     // Never throws: a hold that is gone is a retryable value, and a controller that did not answer may have charged.
     resumeHold: async (holdId) => {
       if (isDestroyed) return heldEndedResult(snapshot.payment);

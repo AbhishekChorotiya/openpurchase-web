@@ -255,3 +255,22 @@ describe("sibling and host links", () => {
     expect(rejected).toBeDefined();
   });
 });
+
+describe("element.strip", () => {
+  const strip = hostToPayment.events["element.strip"];
+
+  it("takes pending and none alone, and shown with the wallets", () => {
+    expect(ok(strip, { state: "pending" })).toBe(true);
+    expect(ok(strip, { state: "none" })).toBe(true);
+    expect(ok(strip, { state: "shown", wallets: ["google_pay", "paypal"] })).toBe(true);
+    expect(ok(strip, { state: "shown", wallets: [] })).toBe(true);
+  });
+
+  it("refuses shown without wallets, wallets on another state, an unknown wallet or state, and an extra key", () => {
+    expect(ok(strip, { state: "shown" })).toBe(false);
+    expect(ok(strip, { state: "none", wallets: ["paypal"] })).toBe(false);
+    expect(ok(strip, { state: "shown", wallets: ["venmo"] })).toBe(false);
+    expect(ok(strip, { state: "hidden" })).toBe(false);
+    expect(ok(strip, { state: "pending", paypal: true })).toBe(false);
+  });
+});

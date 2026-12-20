@@ -1,4 +1,4 @@
-// Playwright config: Chromium (all specs), WebKit and Firefox (the express specs; Firefox also the card and payment element smoke specs), one worker, and the four dev servers the specs run against (the SDK dev server serves two origins).
+// Playwright config: Chromium (all specs but the popup one), WebKit and Firefox (the express specs; Firefox also the card and payment element smoke specs), two popup-blocking projects for one spec, one worker, and the four dev servers the specs run against (the SDK dev server serves two origins).
 import { readFileSync } from "node:fs";
 
 import { defineConfig, devices } from "@playwright/test";
@@ -10,6 +10,9 @@ const { version } = z.parse(
   z.object({ version: z.string() }),
   JSON.parse(readFileSync(new URL("../../packages/js/package.json", import.meta.url), "utf8")),
 );
+
+/** The one spec that needs the browser's popup blocker on; the projects that run with it off must not run it. */
+const POPUP_SPEC = /popup-activation\.spec\.ts/;
 
 const minutes = (count: number): number => count * 60_000;
 
@@ -24,9 +27,28 @@ export default defineConfig({
   expect: { timeout: 15_000 },
   use: { trace: "on-first-retry" },
   projects: [
-    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    { name: "chromium", testIgnore: POPUP_SPEC, use: { ...devices["Desktop Chrome"] } },
     // The wallet pages are the browser-sensitive part (port transfer to a nested cross-site frame, popups): only their specs run in WebKit.
     { name: "webkit", testMatch: /express-.*\.spec\.ts/, use: { ...devices["Desktop Safari"] } },
+    // Playwright turns the popup blocker off by default. These two projects turn it on, to prove the activation rule the wallet buttons rely on: a
+    // popup opens from a click inside the wallet page and not from a click relayed by the merchant page (doc 12 §6, the activation spike).
+    {
+      name: "popups-chromium",
+      testMatch: POPUP_SPEC,
+      use: {
+        ...devices["Desktop Chrome"],
+        channel: "chromium",
+        launchOptions: { ignoreDefaultArgs: ["--disable-popup-blocking"] },
+      },
+    },
+    {
+      name: "popups-firefox",
+      testMatch: POPUP_SPEC,
+      use: {
+        ...devices["Desktop Firefox"],
+        launchOptions: { firefoxUserPrefs: { "dom.disable_open_during_load": true } },
+      },
+    },
     // Frames that run the host-origin check are `strict-origin` because Firefox reports `ancestorOrigins` "null" under `no-referrer` (doc 05 §3).
     {
       name: "firefox",

@@ -8,6 +8,8 @@ export interface PaymentElementScenario {
   readonly fixture: "eur" | "customer";
   /** Whether E2 makes afterpay_clearpay eligible; when false E1 lists it and E2 does not (the empty-form case). */
   readonly isAfterpayEligible: boolean;
+  /** Method types E1 does not list from the start (the unlist call replaces them). */
+  readonly unlisted?: readonly string[];
 }
 
 export const paymentElementScenarios: ReadonlyMap<string, PaymentElementScenario> = new Map([
@@ -15,6 +17,11 @@ export const paymentElementScenarios: ReadonlyMap<string, PaymentElementScenario
   ["payment-element", { fixture: "eur", isAfterpayEligible: true }],
   // The playground customer's saved cards next to the nine methods.
   ["payment-element-saved", { fixture: "customer", isAfterpayEligible: true }],
+  // A card-only merchant: no wallet is listed, so the payment element has no wallet strip.
+  [
+    "payment-element-cards-only",
+    { fixture: "eur", isAfterpayEligible: true, unlisted: ["google_pay", "apple_pay", "paypal"] },
+  ],
   // E1 lists afterpay_clearpay, E2 has no eligibility for it: shown, with an empty form.
   ["payment-element-unlisted", { fixture: "eur", isAfterpayEligible: false }],
 ]);

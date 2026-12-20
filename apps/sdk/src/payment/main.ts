@@ -107,6 +107,10 @@ async function startPayment(boot: FrameBootParams, rootNode: HTMLElement): Promi
     hasOptions.resolve();
   });
 
+  host.on("element.strip", (hint) => {
+    model.setStrip(hint);
+  });
+
   controller.on("session.view", (view) => {
     // SECURITY: the entries clear after a successful payment (doc 09 §4).
     if (view.state === "completed") model.completed();

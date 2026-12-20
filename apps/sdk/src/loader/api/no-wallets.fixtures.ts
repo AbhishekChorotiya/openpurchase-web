@@ -5,4 +5,7 @@ export const noWallets: WalletsExtension = {
   createExpress() {
     throw new Error("this test does not install wallets");
   },
+  createPayment() {
+    throw new Error("this test does not install wallets");
+  },
 };

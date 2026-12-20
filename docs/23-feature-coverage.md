@@ -77,7 +77,7 @@ A codemod (`npx @openpurchase/migrate`) is planned for the common patterns (P1).
 
 ## 4. Verification matrix
 
-What proves each feature today. Playwright runs Chromium (all specs), WebKit (`express-*`) and Firefox (`express-*`, `payment-element-methods`, `playground`). "Unit" is Vitest, "Mock e2e" is Playwright against the mock backend (`apps/e2e/specs`), "Sandbox" is a run by the owner against the Hyperswitch sandbox; agents never run it. `pnpm check` runs `scripts/check-coverage-matrix.js`, which fails when a file named here does not exist or a spec in `apps/e2e/specs` is not named here. A blank sandbox cell means no sandbox run is planned; S1 to S6 are defined in [22](./22-roadmap.md#m2-exit-gate).
+What proves each feature today. Playwright runs Chromium (all specs but the popup one), WebKit (`express-*`), Firefox (`express-*`, `payment-element-methods`, `playground`) and two popup-blocking projects (`popup-activation`). "Unit" is Vitest, "Mock e2e" is Playwright against the mock backend (`apps/e2e/specs`), "Sandbox" is a run by the owner against the Hyperswitch sandbox; agents never run it. `pnpm check` runs `scripts/check-coverage-matrix.js`, which fails when a file named here does not exist or a spec in `apps/e2e/specs` is not named here. A blank sandbox cell means no sandbox run is planned; S1 to S6 are defined in [22](./22-roadmap.md#m2-exit-gate).
 
 | Feature | Unit | Mock e2e | Sandbox |
 |---|---|---|---|
@@ -93,6 +93,8 @@ What proves each feature today. Playwright runs Chromium (all specs), WebKit (`e
 | Headless non-card form (all nine methods) | `core/packages/core/src/session/form-api.test.ts` | `vite.spec.ts` (Klarna) | S2 |
 | Required-field enforcement for a saved card | `core/packages/core/src/session/confirm.forms.test.ts` | `vite.spec.ts` (records the mock outcome) | S4 |
 | Element `update`, `focus`, `blur`, `clear`, `collapse` | `apps/sdk/src/loader/api/elements.test.ts` | `element-update.spec.ts` | |
+| Wallet strip in the payment element (the express frame above the payment frame when the payment lists a wallet, options and events, the "or" divider, the PayPal row rule, Apple Pay shown by default, none for a card-only merchant, destroy removes both frames) | `apps/sdk/src/loader/wallets/payment-element.test.ts`, `apps/sdk/src/payment/payment-element.test.tsx`, `packages/react/src/payment-element.test.tsx` | `express-payment-element.spec.ts` (Chromium; WebKit and Firefox projects too) | |
+| User activation for wallet buttons (a relayed click opens no popup, a click inside the wallet page does) | | `popup-activation.spec.ts` (`popups-chromium` and `popups-firefox`, popup blocker on) | |
 | Express checkout element (an SDK-origin frame nesting the wallet page, `ready` with the wallets, `element.failed`, headers) | `apps/sdk/src/loader/wallets/express-element.test.ts`, `apps/sdk/src/express/main.test.ts`, `apps/sdk/src/wallet-page/start-wallet-page.test.ts` | `express-checkout.spec.ts` | |
 | The host-origin check in Firefox (frames are `strict-origin`: `ancestorOrigins` is `"null"` under `no-referrer`; each wallet page loads in the express frame) | `apps/sdk/src/loader/frames/create-frames.test.ts`, `apps/sdk/src/express/main.test.ts` | `express-checkout.spec.ts` (Chromium, WebKit and Firefox projects) | |
 | Express checkout with Google Pay (2c: sheet inside the click, authorization, cancel and retry, single flight and the busy push) | `apps/sdk/src/wallet-page/google/mount-google-pay.test.ts`, `apps/sdk/src/wallet-page/wallet-pages.lifecycle.test.ts`, `apps/sdk/src/shared/wallet-pages.test.ts`, `core/packages/core/src/session/wallets/create-wallets.test.ts`, `core/packages/core/src/session/wallets/sheet-machine.test.ts`, `core/packages/core/src/session/wallets/wallet-sheets.test.ts`, `core/packages/core/src/session/start-gate.test.ts` | `express-google-pay.spec.ts`, `express-google-pay-events.spec.ts` (single flight) | |
@@ -107,4 +109,4 @@ What proves each feature today. Playwright runs Chromium (all specs), WebKit (`e
 | No customer value on the merchant page | `core/packages/core/src/session/form-api.privacy.test.ts` | `payment-element-pii.spec.ts`, `vite.spec.ts`, `nextjs.spec.ts` | |
 | 3DS, redirect, DDC, hidden iframe | `core/packages/core/src/session/confirm.test.ts` | `playground.spec.ts`, `vite.spec.ts`, `nextjs.spec.ts` | Not run (M1 exit item; the M2 exit does not depend on it) |
 
-Not built, so not in the matrix: wallets and express checkout (M3), tokenization (M4), the eleven unsupported next actions (later milestone), shipping mode and `FieldPolicy` (P1).
+Not built, so not in the matrix: tokenization (M4), the eleven unsupported next actions (later milestone), shipping mode and `FieldPolicy` (P1).

@@ -85,6 +85,7 @@ describe("the express element's resume of a held approval", () => {
   async function openWithResume() {
     let resume: ((holdId: string) => Promise<unknown>) | undefined;
     const wallets: WalletsExtension = {
+      ...noWallets,
       createExpress: (deps) => {
         resume = (holdId) => deps.resume(holdId);
         throw new Error("only the deps are read");

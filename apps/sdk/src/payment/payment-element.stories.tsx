@@ -14,6 +14,7 @@ import {
   CARD,
   IDEAL,
   KLARNA,
+  PAYPAL,
   SAVED_DEFAULT,
   SAVED_EXPIRED,
   SAVED_OTHER,
@@ -78,6 +79,50 @@ export const Mandate: Story = { args: { view: view({ hasMandate: true }) } };
 export const ReadOnly: Story = { args: { options: { readOnly: true } } };
 
 export const Empty: Story = { args: { view: view({ methods: [] }) } };
+
+const WITH_PAYPAL = view({ methods: [CARD, PAYPAL] });
+
+export const WalletStripDivider: Story = {
+  args: { view: WITH_PAYPAL, strip: { state: "shown", wallets: ["google_pay"] } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("tab", { name: "PayPal" })).toBeTruthy();
+    await expect(canvasElement.querySelector('[data-part="divider"]')?.textContent).toBe("or");
+  },
+};
+
+export const WalletStripWithPayPal: Story = {
+  args: { view: WITH_PAYPAL, strip: { state: "shown", wallets: ["paypal"] } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole("textbox", { name: "Card number" });
+    await expect(canvas.queryByRole("tab", { name: "PayPal" })).toBeNull();
+  },
+};
+
+export const WalletStripOff: Story = {
+  args: { view: WITH_PAYPAL },
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByRole("tab", { name: "PayPal" });
+    await expect(canvasElement.querySelector('[data-part="divider"]')).toBeNull();
+  },
+};
+
+export const WalletStripDividerArabic: Story = {
+  args: { view: WITH_PAYPAL, strip: { state: "shown", wallets: ["google_pay"] } },
+  loaders: [
+    async () => {
+      await configureLocale(document, { locale: "ar" });
+      await setPaymentLocale("ar");
+    },
+  ],
+  decorators: [(renderStory) => <I18nProvider>{renderStory()}</I18nProvider>],
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-part="divider"]')?.textContent).toBe("أو");
+    await configureLocale(document, {});
+    await setPaymentLocale("en");
+  },
+};
 
 // The locale and theme are document-wide, so the story sets them in a loader and resets them after.
 export const Arabic: Story = {

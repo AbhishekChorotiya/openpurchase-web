@@ -73,6 +73,9 @@
               <option value="payment-element-saved">
                 payment-element-saved (plus saved cards)
               </option>
+              <option value="payment-element-cards-only">
+                payment-element-cards-only (no wallet listed: no strip)
+              </option>
               <option value="payment-element-unlisted">
                 payment-element-unlisted (E1 lists afterpay_clearpay, E2 does not)
               </option>
@@ -282,6 +285,13 @@
         <div id="payment-block" hidden>
           <div id="payment"></div>
           <pre id="payment-events" aria-live="polite"></pre>
+          <pre id="payment-wallet-events" aria-live="polite"></pre>
+          <p>
+            <button type="button" id="payment-wallet-confirm">
+              wallet approve event: confirm()
+            </button>
+          </p>
+          <pre id="payment-wallet-confirm-result" aria-live="polite"></pre>
           <p>
             <button type="button" id="pay-payment">Pay (session.confirm())</button>
             <button type="button" id="payment-collapse">collapse()</button>

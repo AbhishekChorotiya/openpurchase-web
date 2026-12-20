@@ -440,6 +440,12 @@ export type PartStyle = Partial<Record<AllowedCssProperty, string | number>>;
 // @public
 export interface PaymentElement extends FrameElement<PaymentElementChangeEvent, PaymentElementUpdateOptions> {
     collapse(): void;
+    on(type: "ready", listener: () => void): () => void;
+    on(type: "change", listener: (event: PaymentElementChangeEvent) => void): () => void;
+    on(type: "click", listener: (event: ExpressCheckoutClickEvent) => void): () => void;
+    on(type: "cancel", listener: (event: ExpressCheckoutCancelEvent) => void): () => void;
+    on(type: "approve", listener: (event: ExpressCheckoutApproveEvent) => void): () => void;
+    on(type: "walletsready", listener: (event: ExpressCheckoutReadyEvent) => void): () => void;
 }
 
 // @public
@@ -469,10 +475,14 @@ export interface PaymentElementOptions {
     readonly saveConsent?: "auto" | "hidden";
     readonly savedPaymentMethods?: "show" | "hide";
     readonly terms?: "auto" | "merchant-displayed";
+    readonly walletButtons?: ExpressCheckoutElementOptions["buttons"];
+    readonly walletCollect?: ExpressCheckoutElementOptions["collect"];
+    readonly walletConfirmation?: "auto" | "manual";
+    readonly wallets?: Partial<Record<WalletType, "show" | "hide">>;
 }
 
 // @public
-export type PaymentElementUpdateOptions = ElementUpdateOptions<Omit<PaymentElementOptions, "layout">>;
+export type PaymentElementUpdateOptions = ElementUpdateOptions<Omit<PaymentElementOptions, "layout" | "walletConfirmation">>;
 
 // @public
 export type PaymentExperience = "redirect" | "sdk" | "qr" | "one-click" | "wait-screen" | "payment-app";

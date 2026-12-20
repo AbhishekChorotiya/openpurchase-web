@@ -1,4 +1,5 @@
-// Tests for elements.create('payment'): the options gate, coexistence with the other elements, boot versus wire options, relayed events and collapse.
+// @vitest-environment jsdom
+// Tests for elements.create('payment') with the wallet code installed (the payment methods name no wallet, so no strip): the options gate, coexistence with the other elements, boot versus wire options, relayed events and collapse.
 import { IntegrationError } from "@openpurchase/core/public";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -6,15 +7,15 @@ import { createControllerLink, createHostLink } from "../../shared/host-link/lin
 import { createPaymentHostLink } from "../../shared/protocol/payment-links.js";
 import type * as ElementFrameModule from "../frames/create-element-frame.js";
 import type { CreateElementFrame } from "../frames/create-element-frame.js";
-import { createField } from "./create-field.fixtures.js";
+import { createField } from "../api/create-field.fixtures.js";
 import { createPresentationStore } from "../presentation/presentation-store.js";
-import { createElements } from "./elements.js";
-import { noWallets } from "./no-wallets.fixtures.js";
+import { createElements } from "../api/elements.js";
+import { installWallets } from "./install-wallets.js";
 import { callUntyped, expectIntegrationError, thrownBy } from "../../shared/matchers.fixtures.js";
 
 vi.mock("../frames/create-element-frame.js", async (importOriginal) => ({
   ...(await importOriginal<typeof ElementFrameModule>()),
-  findMountTarget: () => ({ nodeType: 1 }),
+  findMountTarget: () => document.createElement("div"),
 }));
 
 const cleanups: (() => void)[] = [];
@@ -86,7 +87,8 @@ function setup() {
     controllerId: "ctl_1",
     createFrame,
     presentation: createPresentationStore({ requestedLocale: "en" }),
-    wallets: noWallets,
+    wallets: installWallets(),
+    paymentMethods: () => [],
     resumeHold: () => Promise.reject(new Error("no hold")),
   });
   cleanups.push(() => {

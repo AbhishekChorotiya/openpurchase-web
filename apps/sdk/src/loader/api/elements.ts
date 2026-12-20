@@ -9,6 +9,7 @@ import {
   type Elements,
   type ElementsOptions,
   type ElementType,
+  type AvailablePaymentMethod,
   type ExpressCheckoutElement,
   IntegrationError,
   type PaymentElement,
@@ -34,6 +35,7 @@ import {
 } from "./element-kinds.js";
 import { createFieldElement } from "./field-element.js";
 import { createFocusRing } from "./focus-ring.js";
+import type { StripHint } from "../../shared/protocol/messages/host-payment.js";
 import type { WalletsExtension } from "./wallets-extension.js";
 
 export function createElements(deps: {
@@ -42,10 +44,20 @@ export function createElements(deps: {
   createFrame: CreateElementFrame;
   presentation: PresentationStore;
   wallets: WalletsExtension;
+  /** The payment's methods as the session mirror has them now. */
+  paymentMethods: () => readonly AvailablePaymentMethod[];
   resumeHold: (holdId: string) => Promise<ConfirmResult>;
 }): Elements & { destroy(): void; focusFrame(frameId: string): void } {
   const ring = createFocusRing();
   const slots = new Map<Slot, { destroy(): void }>();
+  // What the wallet code needs to make a frame and hear its wallets.
+  const walletParts = {
+    controller: deps.controller,
+    presentation: deps.presentation,
+    controllerId: deps.controllerId,
+    createFrame: deps.createFrame,
+    resume: deps.resumeHold,
+  };
   function create(type: "address", options: object): AddressElement;
   function create(type: "payment", options?: object): PaymentElement;
   function create(type: "expressCheckout", options?: object): ExpressCheckoutElement;
@@ -59,11 +71,7 @@ export function createElements(deps: {
       throw new IntegrationError("invalid_option", "elements.create(): unknown element type.");
     }
     if (type === "expressCheckout") return buildExpress(options);
-    if (type === "payment")
-      return build<PaymentOptions, PaymentElementChangeEvent, PaymentElementUpdateOptions>(
-        paymentKind,
-        options,
-      );
+    if (type === "payment") return buildPayment(options);
     return type === "address"
       ? build<AddressOptions, AddressElementChangeEvent, AddressElementUpdateOptions>(
           addressKind,
@@ -87,7 +95,7 @@ export function createElements(deps: {
   function build<TOptions extends object, TChange, TUpdate = CardFieldUpdateOptions>(
     kind: ElementKind<TOptions, TChange>,
     options: object | undefined,
-  ): FrameElement<TChange, TUpdate> & { collapse(): void } {
+  ): FrameElement<TChange, TUpdate> & { collapse(): void; strip(hint: StripHint): void } {
     const frameOptions = kind.parse(options ?? {});
     if (frameOptions === undefined) {
       throw new IntegrationError("invalid_option", "elements.create(): invalid options.");
@@ -111,11 +119,7 @@ export function createElements(deps: {
     claimSlot("expressCheckout", "expressCheckout");
     const element = deps.wallets.createExpress(
       {
-        controller: deps.controller,
-        presentation: deps.presentation,
-        controllerId: deps.controllerId,
-        createFrame: deps.createFrame,
-        resume: deps.resumeHold,
+        ...walletParts,
         onDestroyed: () => {
           slots.delete("expressCheckout");
         },
@@ -123,6 +127,24 @@ export function createElements(deps: {
       options,
     );
     slots.set("expressCheckout", element);
+    return element;
+  }
+
+  // The payment element is the payment frame (the base, which claims the slot) and, when the payment offers a wallet, the strip above it; the slot holds the whole.
+  function buildPayment(options: object | undefined): PaymentElement {
+    const element = deps.wallets.createPayment(
+      {
+        ...walletParts,
+        paymentMethods: deps.paymentMethods,
+        createBase: (frameOptions) =>
+          build<PaymentOptions, PaymentElementChangeEvent, PaymentElementUpdateOptions>(
+            paymentKind,
+            frameOptions,
+          ),
+      },
+      options,
+    );
+    slots.set("payment", element);
     return element;
   }
 

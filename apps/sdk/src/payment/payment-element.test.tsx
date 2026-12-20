@@ -12,6 +12,7 @@ import {
   CARD,
   IDEAL,
   KLARNA,
+  PAYPAL,
   SAVED_DEFAULT,
   SAVED_EXPIRED,
   SAVED_OTHER,
@@ -233,6 +234,50 @@ describe("states", () => {
     const heading = await screen.findByRole("heading", { level: 3 });
     expect(heading.textContent).not.toContain("Pay with");
     expect(heading.textContent).toMatch(/[؀-ۿ]/);
+  });
+});
+
+describe("wallet strip", () => {
+  const divider = (): Element | null => document.querySelector('[data-part="divider"]');
+  const methods = { view: view({ methods: [CARD, PAYPAL] }), fields: FIELDS };
+
+  it("draws the aria-hidden or divider only while the strip shows wallets", async () => {
+    mount({ ...methods, strip: { state: "shown", wallets: ["google_pay"] } });
+    await screen.findAllByRole("tab");
+    expect(divider()?.textContent).toBe("or");
+    expect(divider()?.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it.each([[{ state: "pending" }], [{ state: "none" }]] as const)(
+    "draws no divider for %j",
+    async (strip) => {
+      mount({ ...methods, strip });
+      await screen.findByRole("textbox", { name: "Card number" });
+      expect(divider()).toBeNull();
+    },
+  );
+
+  it("draws no divider without a strip", async () => {
+    mount(methods);
+    await screen.findByRole("textbox", { name: "Card number" });
+    expect(divider()).toBeNull();
+  });
+
+  it("words the divider in Arabic", async () => {
+    await setPaymentLocale("ar");
+    mount({ ...methods, strip: { state: "shown", wallets: ["google_pay"] } });
+    await screen.findAllByRole("tab");
+    expect(divider()?.textContent).toBe("أو");
+  });
+
+  it("hides the PayPal row while its strip shows PayPal and shows it when the strip has no PayPal", async () => {
+    const model = mount({ ...methods, strip: { state: "shown", wallets: ["paypal"] } });
+    await screen.findByRole("textbox", { name: "Card number" });
+    expect(screen.queryByRole("tab", { name: "PayPal" })).toBeNull();
+    act(() => {
+      model.setStrip({ state: "shown", wallets: ["google_pay"] });
+    });
+    expect(screen.getByRole("tab", { name: "PayPal" })).toBeTruthy();
   });
 });
 

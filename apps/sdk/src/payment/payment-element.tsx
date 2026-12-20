@@ -76,7 +76,7 @@ export function PaymentElement({ ref, model, cardInputs }: PaymentElementProps) 
     focusTarget(root.current)?.focus();
   }, [isFrozen]);
 
-  const { view, methods, saved, effective, options, issue } = snapshot;
+  const { view, methods, saved, effective, options, issue, strip } = snapshot;
   const layout = options.layout ?? "tabs";
   const isDisabled = snapshot.isFrozen || options.readOnly === true;
   const selected = effective.kind === "method" ? effective.method : undefined;
@@ -178,6 +178,15 @@ export function PaymentElement({ ref, model, cardInputs }: PaymentElementProps) 
 
   return (
     <div className="@container">
+      {strip?.state === "shown" && (
+        <div
+          data-part="divider"
+          aria-hidden="true"
+          className="mb-stack flex items-center gap-stack text-caption text-secondary before:h-px before:flex-1 before:bg-current before:opacity-30 before:content-[''] after:h-px after:flex-1 after:bg-current after:opacity-30 after:content-['']"
+        >
+          {message("payment.divider.or")}
+        </div>
+      )}
       <fieldset
         ref={root}
         className="m-0 flex min-w-0 flex-col gap-stack border-0 p-0"

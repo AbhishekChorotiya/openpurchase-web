@@ -98,7 +98,7 @@ Clamps keep the UI usable: the focus ring (`color.focus.ring`) cannot be transpa
 
 ### 3.1 Parts and states
 
-**Payment element parts (built):** `container`, `tab`, `tab-label`, `accordion-item`, `radio`, `saved-method`, `checkbox` (consent), `help-text`, `error-text`, `button` and `input`/`select` in the method forms carry `data-part` in the payment frame. `tab-icon` and `wallet-row` match nothing yet. Storybook has `payment/PaymentElement` stories through the real store types, capped to the states with a distinct DOM (layouts by saved, empty, single method, consent, error).
+**Payment element parts (built):** `container`, `tab`, `tab-label`, `accordion-item`, `radio`, `saved-method`, `checkbox` (consent), `help-text`, `error-text`, `button` and `input`/`select` in the method forms carry `data-part` in the payment frame. `tab-icon` and `wallet-row` match nothing yet. `divider` is the "or" line the payment frame draws between the wallet strip and the methods (ADR-056): `aria-hidden` (a visual line only, the strip and the methods are separate controls) with the text of `payment.divider.or` ("or", "أو"), styled with the appearance tokens, shown only while the element has a strip, and it follows `dir` (right to left in Arabic). The strip itself is the express frame, so it takes the express element's button options, not parts. Storybook has `payment/PaymentElement` stories through the real store types, capped to the states with a distinct DOM (layouts by saved, empty, single method, consent, error).
 
 `PartSelector` = `<part>` or `<part>:<state>` or `<part>::<pseudo-element>`.
 

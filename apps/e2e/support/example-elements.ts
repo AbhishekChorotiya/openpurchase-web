@@ -10,7 +10,7 @@ export const exampleAddress = (page: Page): FrameLocator =>
   page.frameLocator('[data-op-element="address"] iframe');
 
 export const examplePayment = (page: Page): FrameLocator =>
-  page.frameLocator('[data-op-element="payment"] iframe');
+  page.frameLocator('[data-op-element="payment"] iframe[src*="/payment.html"]');
 
 /** The control that chooses a method in each layout. */
 const CHOOSER_ROLE = { tabs: "tab", accordion: "button", list: "radio" } as const;

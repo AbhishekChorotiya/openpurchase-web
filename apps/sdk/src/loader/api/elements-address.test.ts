@@ -86,6 +86,7 @@ function setup() {
     createFrame,
     presentation: createPresentationStore({ requestedLocale: "en" }),
     wallets: noWallets,
+    paymentMethods: () => [],
     resumeHold: () => Promise.reject(new Error("no hold")),
   });
   cleanups.push(() => {

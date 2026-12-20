@@ -19,6 +19,11 @@ export const elements = {
   paymentOptions: document.querySelector<HTMLInputElement>("#payment-options"),
   paymentConfirm: document.querySelector<HTMLSelectElement>("#payment-confirm"),
   paymentEvents: document.querySelector<HTMLPreElement>("#payment-events"),
+  paymentWalletEvents: document.querySelector<HTMLPreElement>("#payment-wallet-events"),
+  paymentWalletConfirm: document.querySelector<HTMLButtonElement>("#payment-wallet-confirm"),
+  paymentWalletConfirmResult: document.querySelector<HTMLPreElement>(
+    "#payment-wallet-confirm-result",
+  ),
   payPayment: document.querySelector<HTMLButtonElement>("#pay-payment"),
   paymentCollapse: document.querySelector<HTMLButtonElement>("#payment-collapse"),
   expressToggle: document.querySelector<HTMLInputElement>("#express-toggle"),

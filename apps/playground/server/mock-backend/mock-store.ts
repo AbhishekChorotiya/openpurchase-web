@@ -182,7 +182,7 @@ function addPayment(input: NewPayment): Payment {
     currency: input.currency ?? recorded.currency ?? "USD",
     customerId: input.customerId ?? recorded.customer_id ?? null,
     expiresAt: Date.now() + (input.sessionExpiry ?? DEFAULT_SESSION_EXPIRY_SECS) * 1000,
-    unlisted: new Set(),
+    unlisted: new Set(paymentElementScenarios.get(input.scenario)?.unlisted),
     appleSessionCalls: 0,
   };
   payments.set(payment.id, payment);

@@ -1,6 +1,10 @@
 "use client";
 
-import { loadOpenPurchase, type PaymentSessionSnapshot } from "@openpurchase/js";
+import {
+  loadOpenPurchase,
+  type PaymentElement as PaymentElementHandle,
+  type PaymentSessionSnapshot,
+} from "@openpurchase/js";
 import {
   AddressElement,
   OpProvider,
@@ -9,7 +13,7 @@ import {
   usePaymentSession,
   usePaymentSessionSelector,
 } from "@openpurchase/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { APP_ORIGIN, LOCAL_MOCK_API, LOCAL_SDK_ORIGIN, SDK_VERSION } from "../dev-config";
 
@@ -52,6 +56,9 @@ function ElementsCheckout() {
   // What the elements report: completeness and the selected type, never a value.
   const [isAddressComplete, setIsAddressComplete] = useState(false);
   const [payment, setPayment] = useState({ isComplete: false, selected: "none" });
+  // The wallet strip above the methods pays by itself: keep Pay off from the wallet click until it is cancelled or the payment ends.
+  const [paymentElement, setPaymentElement] = useState<PaymentElementHandle | null>(null);
+  const [isWalletOpen, setIsWalletOpen] = useState(false);
   const [message, setMessage] = useState<string>();
 
   async function pay() {
@@ -62,6 +69,24 @@ function ElementsCheckout() {
     // A redirect leaves the page before this runs; otherwise the result is the outcome.
     setMessage(result.error ? result.error.message : `Payment ${result.status}.`);
   }
+
+  useEffect(() => {
+    if (paymentElement === null || session === null) return undefined;
+    const stops = [
+      paymentElement.on("click", () => {
+        setIsWalletOpen(true);
+      }),
+      paymentElement.on("cancel", () => {
+        setIsWalletOpen(false);
+      }),
+      session.on("confirmresult", () => {
+        setIsWalletOpen(false);
+      }),
+    ];
+    return () => {
+      for (const stop of stops) stop();
+    };
+  }, [paymentElement, session]);
 
   return (
     <>
@@ -88,6 +113,7 @@ function ElementsCheckout() {
         }}
       />
       <PaymentElement
+        ref={setPaymentElement}
         options={{ layout }}
         onChange={(event) => {
           setPayment({ isComplete: event.complete, selected: event.selected?.type ?? "none" });
@@ -95,7 +121,7 @@ function ElementsCheckout() {
       />
       <button
         type="button"
-        disabled={state !== "ready" || !payment.isComplete}
+        disabled={state !== "ready" || !payment.isComplete || isWalletOpen}
         onClick={() => void pay()}
       >
         {state === "busy" ? "Processing" : "Pay"}

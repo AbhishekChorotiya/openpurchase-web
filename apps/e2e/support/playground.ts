@@ -27,6 +27,7 @@ export type MockScenario =
   | "billing-required-saved"
   | "payment-element"
   | "payment-element-saved"
+  | "payment-element-cards-only"
   | "payment-element-unlisted"
   | "wallet-three-ds"
   | "wallet-shipping"
@@ -54,6 +55,8 @@ export interface StartOptions {
   readonly customerId?: string;
   /** Seconds until the mock payment expires. */
   readonly sessionExpiry?: number;
+  /** The payment's amount (minor units) and currency, when the scenario's wallet session tokens carry a total of their own. */
+  readonly charge?: { readonly amount: number; readonly currency: string };
 }
 
 /**
@@ -71,6 +74,10 @@ export async function startSession(page: Page, options: StartOptions): Promise<v
   await createForm.locator("[name=scenario]").selectOption(options.scenario);
   if (options.customerId !== undefined) {
     await createForm.locator("[name=customerId]").fill(options.customerId);
+  }
+  if (options.charge !== undefined) {
+    await createForm.locator("[name=amount]").fill(String(options.charge.amount));
+    await createForm.locator("[name=currency]").fill(options.charge.currency);
   }
   if (options.sessionExpiry !== undefined) {
     await createForm.locator("[name=sessionExpiry]").fill(String(options.sessionExpiry));
@@ -109,8 +116,11 @@ export async function startSession(page: Page, options: StartOptions): Promise<v
 /** The combined card element's frame. */
 export const cardFrame = (page: Page): FrameLocator => page.frameLocator("#card iframe");
 
+/** The payment element's own frame: its mount element also holds the wallet strip's frame (the express one) when a wallet is offered. */
+export const PAYMENT_IFRAME = '#payment iframe[src*="/payment.html"]';
+
 /** The payment element's frame. */
-export const paymentFrame = (page: Page): FrameLocator => page.frameLocator("#payment iframe");
+export const paymentFrame = (page: Page): FrameLocator => page.frameLocator(PAYMENT_IFRAME);
 
 /** The address element's frame; its title is localized. */
 export const addressFrame = (page: Page, title = "Billing address"): FrameLocator =>

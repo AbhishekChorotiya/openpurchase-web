@@ -4,6 +4,7 @@ import { IntegrationError } from "@openpurchase/core/public";
 import type { WalletsExtension } from "../api/wallets-extension.js";
 import { createExpressElement } from "./express-element.js";
 import { parseExpressOptions } from "./express-options.js";
+import { createPaymentElement } from "./payment-element.js";
 
 export function installWallets(): WalletsExtension {
   return {
@@ -14,5 +15,6 @@ export function installWallets(): WalletsExtension {
       }
       return createExpressElement(deps, parsed);
     },
+    createPayment: createPaymentElement,
   };
 }

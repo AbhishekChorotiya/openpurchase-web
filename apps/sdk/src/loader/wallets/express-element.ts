@@ -19,7 +19,8 @@ import {
 } from "../frames/create-element-frame.js";
 import { createHostWalletLink } from "../../shared/protocol/host-wallet-links.js";
 import { inOrder, WALLET_PAGES } from "../../shared/wallet-pages.js";
-import { addListener, createEmitter, type Emitters } from "../api/emitter.js";
+import { createEmitter, type Emitters, listen } from "../api/emitter.js";
+import { applyPatch } from "../api/option-patch.js";
 import type { ExpressDeps } from "../api/wallets-extension.js";
 
 const UPDATABLE = ["wallets", "order", "buttons", "collect"];
@@ -58,13 +59,7 @@ export function createExpressElement(
   const onEvent = <K extends keyof ExpressEvents>(
     type: K,
     listener: (event: ExpressEvents[K]) => void,
-  ): (() => void) => {
-    // A JS caller may pass anything.
-    if (!Object.hasOwn(emitters, type) || typeof listener !== "function") {
-      throw new IntegrationError("invalid_option", "on(): unknown event type or listener.");
-    }
-    return addListener(emitters, type, listener);
-  };
+  ): (() => void) => listen(emitters, type, listener);
   const element: ExpressCheckoutElement = {
     mount(target: string | MountTarget) {
       if (isDestroyed) {
@@ -82,24 +77,7 @@ export function createExpressElement(
       if (isDestroyed) {
         throw new IntegrationError("element_destroyed", "update(): the element was destroyed.");
       }
-      const given =
-        typeof patch === "object" && patch !== null && !Array.isArray(patch)
-          ? Object.entries(patch)
-          : undefined;
-      if (given?.every(([key]) => UPDATABLE.includes(key)) !== true) {
-        throw new IntegrationError("invalid_option", "update(): invalid options.");
-      }
-      // A key set to `undefined` goes back to its default; the schema takes no `undefined`, so those are dropped first.
-      const next = parseExpressOptions(
-        Object.fromEntries(
-          Object.entries<unknown>({ ...options, ...Object.fromEntries(given) }).filter(
-            ([, value]) => value !== undefined,
-          ),
-        ),
-      );
-      if (next === undefined) {
-        throw new IntegrationError("invalid_option", "update(): invalid options.");
-      }
+      const { next, given } = applyPatch(options, patch, UPDATABLE, parseExpressOptions);
       options = next;
       if (currentFrameId !== undefined && given.some(([key]) => key === "collect")) {
         controller.emit("wallet.collect", { frameId: currentFrameId, collect: next.collect ?? {} });
@@ -175,6 +153,7 @@ export function createExpressElement(
       abort.abort();
       stop();
       controller.emit("frame.gone", { frameId });
+      deps.onEnd?.();
     };
     teardown = end;
     try {

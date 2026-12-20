@@ -5,7 +5,7 @@ import { type Page } from "@playwright/test";
 import { expect, test } from "../support/csp-guard.js";
 
 import { fillCombinedCard } from "../support/card.js";
-import { confirmResult, paymentFrame } from "../support/playground.js";
+import { confirmResult, PAYMENT_IFRAME, paymentFrame } from "../support/playground.js";
 import {
   at,
   choose,
@@ -142,7 +142,7 @@ test.describe("options", () => {
 
   test("destroy removes the frame", async ({ page }) => {
     await startPayment(page, "accordion");
-    await expect(page.locator("#payment iframe")).toHaveCount(1);
+    await expect(page.locator(PAYMENT_IFRAME)).toHaveCount(1);
     await page.locator("#destroy").click();
     await expect(page.locator("#payment iframe")).toHaveCount(0);
   });

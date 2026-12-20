@@ -9,6 +9,7 @@ import type {
   CardFieldChangeEvent,
   CardFieldElement,
   Elements,
+  ExpressCheckoutApproveEvent,
   FormErrors,
   FormField,
   FormSchema,
@@ -45,6 +46,7 @@ type FakeHandle = CardElement &
 interface Events {
   ready: () => void;
   change: (event: ChangeEvent) => void;
+  approve: (event: ExpressCheckoutApproveEvent) => void;
 }
 
 interface FakeElement {
@@ -60,6 +62,7 @@ interface FakeElement {
   readonly clear: ReturnType<typeof vi.fn<() => void>>;
   emit(type: "ready"): void;
   emit(type: "change", event: ChangeEvent): void;
+  emit(type: "approve", event: ExpressCheckoutApproveEvent): void;
 }
 
 interface FakeSession {
@@ -181,6 +184,7 @@ function createFakeElement(
   const listeners: { [K in keyof Events]: Set<Events[K]> } = {
     ready: new Set(),
     change: new Set(),
+    approve: new Set(),
   };
   const unsubscribe = vi.fn<() => void>();
   const mount = vi.fn<(target: string | MountTarget) => void>();
@@ -219,9 +223,15 @@ function createFakeElement(
     focus,
     blur,
     clear,
-    emit(eventType: "ready" | "change", event?: ChangeEvent) {
+    emit(
+      eventType: "ready" | "change" | "approve",
+      event?: ChangeEvent | ExpressCheckoutApproveEvent,
+    ) {
       if (eventType === "ready") for (const listener of listeners.ready) listener();
-      else if (event) for (const listener of listeners.change) listener(event);
+      else if (eventType === "approve") {
+        if (event && "confirm" in event) for (const listener of listeners.approve) listener(event);
+      } else if (event && !("confirm" in event))
+        for (const listener of listeners.change) listener(event);
     },
   };
 }
