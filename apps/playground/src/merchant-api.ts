@@ -69,7 +69,6 @@ export interface CreateSessionInput {
   readonly storageType: string;
   readonly customerId: string;
   readonly expiresIn?: number;
-  readonly scenario: string;
 }
 
 const createdSessionSchema = z.object({

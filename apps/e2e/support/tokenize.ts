@@ -18,7 +18,6 @@ export interface TokenizeStart {
   readonly customerId?: string;
   /** Seconds until the session expires. */
   readonly expiresIn?: number;
-  readonly scenario?: "card" | "billing";
   readonly mode?: "card" | "split";
   /** The session ends on the server before the SDK session starts. */
   readonly expiredBeforeInit?: boolean;
@@ -38,8 +37,6 @@ export async function startTokenize(page: Page, options: TokenizeStart = {}): Pr
   if (options.expiresIn !== undefined) {
     await pm.locator("[name=expiresIn]").fill(String(options.expiresIn));
   }
-  if (options.scenario !== undefined)
-    await pm.locator("[name=scenario]").selectOption(options.scenario);
   if (options.mode !== undefined) await pm.locator("[name=mode]").selectOption(options.mode);
   await pm.locator("#pm-create").click();
   await expect(pm.locator("[name=sdkAuthorization]")).not.toHaveValue("");

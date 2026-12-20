@@ -99,7 +99,6 @@ interface TelemetryCatalog {
   'forms.api_called':                 { method: 'get_schema' | 'validate'; 'openpurchase.payment_method.type': string; field_count: number; error_count?: number; complete?: boolean; country_override_ignored?: boolean };   // headless form API (M2 step 3a); counts and flags only
   'forms.fields_ignored':             { count: number };   // ids in `confirm({ fields })` outside the compiled schema; a count, never the ids
   'forms.cac_diagnostics':            { unsupported_conditions: number; non_regular_dimensions: number; options_conflicts: number; dropped_countries: number; dropped_regexes: number; rejected_targets: number };  // once per compiled form; counts only
-  'forms.v2_rows_dropped':            { count: number };   // v2 `required_fields` rows the form source could not map (ADR-068); a count, never the paths
   'forms.rule_unknown' | 'forms.kind_unknown' | 'forms.target_rejected': { id: string };   // rule id / kind / target root
   'forms.field_error_shown':          { 'openpurchase.field.id': string; 'error.type': string };  // sampled; never the value
   'navigation.redirect':              { reason: string };

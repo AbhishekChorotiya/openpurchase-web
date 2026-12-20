@@ -60,7 +60,7 @@ a `parts` rule for `input:focus-visible` and `label`. Invalid input is reported 
 `#appearance-status`.
 
 The "Tokenize a card" form is the payment-method session scenario (v2): "Create session" asks the merchant server for a
-session (storage, customer, expiry and the mock's list of required fields are its inputs), "initPaymentMethodSession()"
+session (storage, customer and expiry are its inputs), "initPaymentMethodSession()"
 starts the SDK session with the `sdkAuthorization` in the input, the card element (combined or split) is mounted, and
 `session.tokenize()` shows its result in `#pm-result`. The consent checkbox is the merchant's decision to pass
 `consent: "accepted"`; without it no acceptance is sent. The events log (`#pm-events`) holds element changes, snapshots

@@ -411,7 +411,7 @@ When an answer arrives, update §4.1 and §4.3 and the backend asks in §9.
 | Status | ❓ `GET /v2/payments/{id}` is not client-auth. Backend ask B2. |
 | Redirection | `GET /v2/payments/{id}/start-redirection?publishable_key=&profile_id=` | |
 | PM session retrieve | `GET /v2/payment-method-sessions/{id}` | |
-| PM session list | `GET /v2/payment-method-sessions/{id}/list-payment-methods` | |
+| PM session list | `GET /v2/payment-method-sessions/{id}/list-payment-methods` | Not called in M4a (M4b). |
 | PM session confirm (tokenize) | `POST /v2/payment-method-sessions/{id}/confirm` | `{ payment_method_type, payment_method_subtype?, payment_method_data, return_url?, customer_acceptance? }` → `PaymentMethodSessionResponse { next_action?, associated_payment_methods, payment_method_data, … }` |
 
 Note the v2 naming differences, handled in the `V2Gateway` readers and contributors:

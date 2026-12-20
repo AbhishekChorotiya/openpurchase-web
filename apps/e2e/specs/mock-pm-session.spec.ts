@@ -66,59 +66,6 @@ test.describe("the session routes", () => {
     const retrieved = await callSession(request, { path: path(session.id), token: session.token });
     expect(tokensOf(await retrieved.json())).toEqual(second);
   });
-
-  test("a list call writes the customer's saved methods onto the session", async ({ request }) => {
-    const session = await createMockSession(request, { customer_id: "cust_list" });
-    await callSession(request, {
-      path: path(session.id, "/confirm"),
-      token: session.token,
-      body: cardBody(),
-    });
-    const listed = await callSession(request, {
-      path: path(session.id, "/list-payment-methods"),
-      token: session.token,
-    });
-    expect(listed.status()).toBe(200);
-    const retrieved = await callSession(request, { path: path(session.id), token: session.token });
-    // The new token is gone from the session: only a retrieve before the list may tell a lost tokenize from none.
-    expect(tokensOf(await retrieved.json())).toEqual(["token_mock_saved_marker"]);
-  });
-
-  test("two connectors give two card entries, which share only the country and the zip", async ({
-    request,
-  }) => {
-    const session = await createMockSession(request, { mock_scenario: "billing" });
-    const listed = await callSession(request, {
-      path: path(session.id, "/list-payment-methods"),
-      token: session.token,
-    });
-    const entries = z
-      .object({
-        payment_methods_enabled: z.array(
-          z.object({
-            payment_method_type: z.string(),
-            payment_method_subtype: z.string(),
-            required_fields: z.array(z.object({ required_field: z.string() })),
-          }),
-        ),
-      })
-      .parse(await listed.json()).payment_methods_enabled;
-    expect(
-      entries.map((entry) => [entry.payment_method_type, entry.payment_method_subtype]),
-    ).toEqual([
-      ["card", "credit"],
-      ["card", "credit"],
-    ]);
-    const paths = entries.map((entry) =>
-      entry.required_fields.map((field) => field.required_field),
-    );
-    const shared = paths[0]?.filter((one) => paths[1]?.includes(one)) ?? [];
-    expect(shared).toEqual([
-      "payment_method_data.card.card_number",
-      "payment_method_data.billing.address.country",
-      "payment_method_data.billing.address.zip",
-    ]);
-  });
 });
 
 test.describe("storage", () => {
@@ -188,11 +135,9 @@ test.describe("scope and prefix", () => {
       "the wrong profile": encodeToken({ ...fields, profile_id: "pro_other" }),
     };
     for (const [name, token] of Object.entries(wrong)) {
-      for (const route of ["", "/list-payment-methods"]) {
-        const response = await callSession(request, { path: path(session.id, route), token });
-        expect(response.status(), `${name} ${route}`).toBe(401);
-        expect((await errorOf(response)).code, name).toBe("IR_01");
-      }
+      const response = await callSession(request, { path: path(session.id), token });
+      expect(response.status(), name).toBe(401);
+      expect((await errorOf(response)).code, name).toBe("IR_01");
       const confirm = await callSession(request, {
         path: path(session.id, "/confirm"),
         token,
@@ -226,7 +171,6 @@ test.describe("scope and prefix", () => {
     await expireMockSession(request, session);
     for (const [route, body] of [
       ["", undefined],
-      ["/list-payment-methods", undefined],
       ["/confirm", cardBody()],
     ] as const) {
       const response = await callSession(request, {

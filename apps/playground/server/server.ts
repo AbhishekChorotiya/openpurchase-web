@@ -42,8 +42,6 @@ const createSessionRequest = z.looseObject({
   storageType: z.optional(z.enum(["persistent", "volatile"])),
   expiresIn: z.optional(z.number()),
   customerId: z.optional(z.string()),
-  // Mock only: which list of required fields the session serves.
-  scenario: z.optional(z.string()),
 });
 
 const createdSession = z.looseObject({
@@ -249,7 +247,6 @@ app.post("/api/payment-method-sessions", express.json(), async (req, res) => {
         storage_type: input.storageType ?? "persistent",
         expires_in: input.expiresIn,
         customer_id: input.customerId === "" ? undefined : input.customerId,
-        mock_scenario: name === "mock" ? input.scenario : undefined,
       }),
     },
   );

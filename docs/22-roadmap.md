@@ -197,15 +197,14 @@ If T1 or the PayPal framing answer fails, the fallback or the per-merchant walle
 ## M4 · Tokenization + v2 (split: M4a now, M4b later)
 
 ### M4a (decided 2026-12-20, ADRs 065 to 068)
-- [ ] `OpenPurchase.initPaymentMethodSession` (`sdkAuthorization` only) and `PaymentMethodSession.tokenize` with explicit customer acceptance; card, split-card and address elements (ADR-065, 066).
+- [ ] `OpenPurchase.initPaymentMethodSession` (`sdkAuthorization` only) and `PaymentMethodSession.tokenize` with explicit customer acceptance; card and split-card elements (ADR-065, 066; the address element is deferred to M4b).
 - [ ] `PaymentSession.handleNextAction` for server-confirmed v1 payments (ADR-067).
-- [ ] v2 `required_fields` as a second form source, intersection rule (ADR-068).
 - [ ] v2 wire spec checks, mock v2 PM-session routes, e2e; `js.api.md` and a minor changeset. React gets nothing. No size limit is raised.
-- **Exit:** v2 card tokenization against the sandbox (no SDK-side 3DS); `handleNextAction` continues a server-confirmed v1 payment through 3DS; v2 forms from `required_fields`.
+- **Exit:** v2 card tokenization against the sandbox (no SDK-side 3DS); `handleNextAction` continues a server-confirmed v1 payment through 3DS.
 - **Owner sandbox gates** (agents cannot run them, and may not call the sandbox; the owner records key names and outcomes only, never a token, a secret or a card number. Until they pass, v2 behaviour is spec-derived and unverified):
   - G1: path prefix `/v1` or `/v2` on the sandbox.
   - G2: tokenize with acceptance returns `storage_type: persistent`, the card summary and a token.
-  - G3: `list-payment-methods` `required_fields` shape for a card (and whether `value` prefills).
+  - G3 (M4b): `list-payment-methods` `required_fields` shape for a card (and whether `value` prefills).
   - G4: `sdkAuthorization` works on the PM session, and the `IR_01` text on a mismatch.
   - G5: v1 `initPaymentSession` on a `requires_customer_action` payment.
   - G6: v1 server confirm plus `handleNextAction` through a 3DS card, including a server confirm without `browser_info`.
@@ -214,6 +213,7 @@ If T1 or the PayPal framing answer fails, the fallback or the per-merchant walle
 
 ### M4b (later, after the backend asks)
 - [ ] v2 payment sessions and v2 3DS.
+- [ ] v2 `required_fields` as a form source for tokenization (intersection rule, ADR-068, deferred from M4a) and the address element for payment-method sessions. The M4a groundwork was removed; git history keeps it.
 
 ## M5 · Hardening → GA
 - [ ] All locales; a11y audit; visual review of themes.

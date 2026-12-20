@@ -1,8 +1,7 @@
-// The mock's v2 payment-method session routes (create, retrieve, list, confirm = tokenize), served only under the configured
+// The mock's v2 payment-method session routes (create, retrieve, confirm = tokenize), served only under the configured
 // prefix. Built from the pinned v2 spec (tag 2026.12.04.0) and the backend code, not recorded from a deployment.
 // SECURITY: messages name keys, never the card values a tokenize sent; nothing here logs a body.
 import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
 
 import type { Request, Response, Router } from "express";
 import * as z from "zod/mini";
@@ -22,16 +21,6 @@ type StorageKind = (typeof STORAGES)[number];
 const DEFAULT_EXPIRES_IN_SECS = 900;
 const REDACTED = "CLIENT_SECRET_REDACTED";
 
-// The `payment_methods_enabled` of the list, by scenario. `billing` has two card connectors, as the real list does (one entry
-// each): they share only the country and the zip.
-const scenarioLists = z.parse(
-  z.record(z.string(), z.array(z.looseObject({ required_fields: z.array(z.unknown()) }))),
-  JSON.parse(readFileSync(new URL("../fixtures/pm-session-methods.json", import.meta.url), "utf8")),
-);
-
-// Put on the saved method the list call writes onto a session with a customer: the SDK must never hand it to the page.
-const SAVED_TOKEN = "token_mock_saved_marker";
-
 interface CardSummary {
   readonly last4: string;
   readonly network: string | undefined;
@@ -45,11 +34,9 @@ interface PmSession {
   readonly id: string;
   readonly clientSecret: string;
   readonly storageType: StorageKind;
-  readonly scenario: string;
   readonly customerId: string | undefined;
   expiresAt: number;
-  // What `associated_payment_methods` holds: a list call writes the customer's saved methods, a confirm REPLACES them with
-  // the token it made.
+  // What `associated_payment_methods` holds: a confirm REPLACES them with the token it made.
   tokens: string[];
   card?: CardSummary;
   // What stuck at the last confirm.
@@ -62,8 +49,6 @@ const createBody = z.looseObject({
   storage_type: z.enum(STORAGES),
   customer_id: z.optional(z.string()),
   expires_in: z.optional(z.number()),
-  // The mock's own: which `pm-session-methods.json` list the session serves.
-  mock_scenario: z.optional(z.string()),
 });
 
 const acceptance = z.strictObject({
@@ -187,23 +172,12 @@ export function registerPmSessionRoutes(router: Router): void {
     }
     const body = readBody(res, createBody, req.body);
     if (body === undefined) return;
-    const scenario = body.mock_scenario ?? "card";
-    if (!(scenario in scenarioLists)) {
-      fail(
-        res,
-        422,
-        "IR_06",
-        `mock_scenario must be one of: ${Object.keys(scenarioLists).join(", ")}`,
-      );
-      return;
-    }
     const id = `mock_pms_${randomBytes(10).toString("hex")}`;
     const session: PmSession = {
       id,
       clientSecret: `cs_${randomBytes(16).toString("hex")}`,
       storageType: body.storage_type,
       storage: body.storage_type,
-      scenario,
       customerId: body.customer_id,
       expiresAt: Date.now() + (body.expires_in ?? DEFAULT_EXPIRES_IN_SECS) * 1000,
       tokens: [],
@@ -226,20 +200,6 @@ export function registerPmSessionRoutes(router: Router): void {
   router.get(`${base}/:id`, (req, res) => {
     const session = authorize(req, res, req.params.id);
     if (session !== undefined) res.json(sessionBody(session));
-  });
-
-  // Not a pure read: a session with a customer gets the customer's saved methods written onto it.
-  router.get(`${base}/:id/list-payment-methods`, (req, res) => {
-    const session = authorize(req, res, req.params.id);
-    if (session === undefined) return;
-    if (session.customerId !== undefined) session.tokens = [SAVED_TOKEN];
-    res.json({
-      payment_methods_enabled: scenarioLists[session.scenario] ?? [],
-      customer_payment_methods:
-        session.customerId === undefined
-          ? []
-          : [{ payment_method_token: SAVED_TOKEN, card: { last4_digits: "1111" } }],
-    });
   });
 
   // Tokenize. One call, no next action ever (the backend passes no payment to the response). A method is stored `persistent`

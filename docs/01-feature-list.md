@@ -136,7 +136,7 @@ Every `NextActionData` variant in `api_models/src/payments.rs`:
 | I4 | Prefill from server intent data, merchant defaults and wallet contacts; hide fields already known | P0 |
 | I5 | Request-path allowlist for writing values | P0 |
 | I6 | Web (React) and React Native renderers; merchant rendering in headless | P0 / P1 |
-| I7 | v2 `required_fields` as a second source | P1 |
+| I7 | v2 `required_fields` as a second source (deferred to M4b) | P1 |
 
 ## J. Appearance, i18n, a11y — [16](./16-theming-localization-accessibility.md)
 

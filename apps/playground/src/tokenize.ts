@@ -43,7 +43,6 @@ const create = async (): Promise<void> => {
       backend,
       storageType: value(pmForm, "storageType"),
       customerId: value(pmForm, "customerId"),
-      scenario: value(pmForm, "scenario"),
       ...(expiresIn !== "" && { expiresIn: Number(expiresIn) }),
     });
     connection = { publishableKey: created.publishableKey, apiBaseUrl: created.apiBaseUrl };
