@@ -3,7 +3,7 @@ import type { NextActionView, PresenterOutcome } from "@openpurchase/core/ports"
 import * as z from "zod/mini";
 
 import { backendMessageSchema } from "./backend-redirect.js";
-import { checked } from "./checked-schema.js";
+import { checked } from "@openpurchase/core/lib";
 import type { RpcMessages } from "./rpc-specs.js";
 
 const originsSchema = z

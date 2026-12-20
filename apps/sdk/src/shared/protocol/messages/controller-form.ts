@@ -1,9 +1,8 @@
 // Message schemas for the controller ↔ form frame sibling link (the address element). Imported by the controller and the form frame only; never from links.ts, which the card frame loads.
 import type { FormValues } from "@openpurchase/core/public";
-import type { Sensitive } from "@openpurchase/core/lib";
+import { checked, type Sensitive } from "@openpurchase/core/lib";
 import * as z from "zod/mini";
 
-import { checked } from "./checked-schema.js";
 import { sessionViewSchema } from "./controller-element.js";
 import { boundedString, fieldValuesSchema, MAX_FIELD_ID_LENGTH } from "./field-values.js";
 import { MAX_FIELDS, projectedSchemaSchema } from "./form-field.js";

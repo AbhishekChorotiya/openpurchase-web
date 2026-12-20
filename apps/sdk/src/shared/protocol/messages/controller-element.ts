@@ -1,12 +1,11 @@
 // Message schemas for the controller ↔ element sibling link.
 import type { CardDetails } from "@openpurchase/core/domain";
 import type { CardParts } from "@openpurchase/core/ports";
-import type { Sensitive } from "@openpurchase/core/lib";
+import { checked, type Sensitive } from "@openpurchase/core/lib";
 import * as z from "zod/mini";
 
 import { cardBrandSchema } from "./card-brand.js";
 import { cardPartSchema } from "./field-types.js";
-import { checked } from "./checked-schema.js";
 import type { RpcMessages } from "./rpc-specs.js";
 import { sessionStateSchema } from "./session-state.js";
 import { cardValidationCodeSchema } from "./validation-codes.js";

@@ -1,6 +1,6 @@
 // Link C as Google Pay's page speaks it: the sheet it opens, the authorization it sends and the answer it gets. Kept in a file of
 // its own so the Google page's bundle holds no other wallet's schemas.
-import type { Sensitive } from "@openpurchase/core/lib";
+import { checked, type Sensitive } from "@openpurchase/core/lib";
 import type {
   GooglePayAuthorization,
   GooglePayCompletion,
@@ -9,7 +9,6 @@ import type {
 import * as z from "zod/mini";
 
 import { createRpcChannel, type RejectedMessage } from "../rpc-channel.js";
-import { checked } from "./checked-schema.js";
 import type { RpcMessages } from "./rpc-specs.js";
 import {
   fromWalletEvents,

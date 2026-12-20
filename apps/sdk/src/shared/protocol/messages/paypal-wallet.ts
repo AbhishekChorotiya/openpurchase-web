@@ -1,12 +1,11 @@
 // Link C as PayPal's page speaks it: the sheet it starts from, the order it asks for, the authorization it sends and the answer it
 // gets. Kept in a file of its own so the PayPal page's bundle holds no other wallet's schemas. PayPal's popup shows an order the
 // backend built, so nothing here carries a price or a contact.
-import type { Sensitive } from "@openpurchase/core/lib";
+import { checked, type Sensitive } from "@openpurchase/core/lib";
 import type { PaypalAuthorization, PaypalCompletion } from "@openpurchase/core/session";
 import * as z from "zod/mini";
 
 import { createRpcChannel, type RejectedMessage } from "../rpc-channel.js";
-import { checked } from "./checked-schema.js";
 import type { RpcMessages } from "./rpc-specs.js";
 import {
   fromWalletEvents,

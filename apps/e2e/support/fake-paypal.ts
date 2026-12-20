@@ -3,7 +3,7 @@
 // handler with the order as a promise, what the page answered to the callbacks) and that the page's real header (no inline script, Trusted
 // Types names) lets a v6-shaped script run. It does NOT prove PayPal's real button, eligibility, popup or order; the canary and the owner's
 // sandbox run (doc 22) do. The script runs inside the wallet page, so the helpers below reach its frame.
-import { type Frame, type FrameLocator, type Page, type Route } from "@playwright/test";
+import { expect, type Frame, type FrameLocator, type Page, type Route } from "@playwright/test";
 
 import { expressFrame, WALLET_ORIGIN } from "./fake-google-pay.js";
 
@@ -139,10 +139,25 @@ export const paypalFrame = (page: Page): Frame | undefined =>
 const paypalPage = (page: Page): FrameLocator =>
   expressFrame(page).frameLocator('iframe[src*="/paypal.html"]');
 
-/** Clicks PayPal's button the way a customer does (scrolled into view first, like the Google helper: see there). */
+/**
+ * Clicks PayPal's button the way a customer does (scrolled into view first, like the Google helper: see there). The page keeps its slot
+ * `inert` while the session cannot start a flow, and an inert slot takes no click. A customer clicks once the button is usable, so
+ * this waits for the same observable state (the slot is no longer inert) instead of for the merchant's `ready` or `cancel` event.
+ */
 export async function clickPaypalButton(page: Page): Promise<void> {
   await page.locator("#express").scrollIntoViewIfNeeded();
   const button = paypalPage(page).getByRole("button", { name: "Fake PayPal" });
+  await expect(button).toBeVisible();
+  await expect
+    .poll(
+      async () =>
+        (await paypalFrame(page)?.evaluate(() => document.querySelector("[inert]") === null)) ??
+        false,
+      {
+        message: "the PayPal page keeps its button inert",
+      },
+    )
+    .toBe(true);
   await button.evaluate(
     (element) =>
       new Promise<void>((resolve) => {

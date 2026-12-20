@@ -8,7 +8,7 @@ import type {
 } from "@openpurchase/core/public";
 import * as z from "zod/mini";
 
-import { checked } from "../protocol/messages/checked-schema.js";
+import { checked } from "@openpurchase/core/lib";
 import { type RpcMessages } from "../protocol/messages/rpc-specs.js";
 import { opErrorSchema } from "../protocol/envelope.js";
 import { collectSchema, walletIntentSchema } from "../protocol/messages/express-intent.js";

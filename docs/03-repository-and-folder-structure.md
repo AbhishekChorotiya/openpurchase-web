@@ -21,7 +21,7 @@ packages/
 │  └─ src/
 │     ├─ public/                          public API types (PaymentSession, ConfirmParams, OpError, NextActionView, …), re-exported by js; entry `index.ts`
 │     ├─ errors/                          op-error.ts, integration-error.ts, is-op-error.ts, codes.ts, messages-en.ts; imports nothing
-│     ├─ lib/                             result.ts, async.ts (timeout, retry with AbortSignal), ids.ts (uuid v7 via RandomPort), brand.ts (every brand: Sensitive, SafeString, SecureFieldRef, AppleMerchantSession), url-policy.ts, base64.ts, machine.ts (transition-table runtime: holder, timers, until); entry `index.ts`
+│     ├─ lib/                             result.ts, async.ts (timeout, retry with AbortSignal), ids.ts (uuid v7 via RandomPort), brand.ts (every brand: Sensitive, SafeString, SecureFieldRef, AppleMerchantSession; and `checked`, the schema-claims-a-public-type helper: the one place where types are claimed), url-policy.ts, base64.ts, machine.ts (transition-table runtime: holder, timers, until); entry `index.ts`
 │     ├─ ports/                           platform interfaces: http.ts, clock.ts, random.ts, device.ts, telemetry-transport.ts, next-action-host.ts, next-action-presenter.ts, secure-input.ts; entry `index.ts`
 │     ├─ domain/                          pure rules; imports only errors and lib; entry `index.ts`
 │     │  ├─ payment.ts                    PaymentSummary, AvailablePaymentMethod, NextActionType (domain only; wire mapping lives in api/readers)

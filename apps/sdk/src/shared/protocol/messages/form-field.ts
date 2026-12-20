@@ -2,7 +2,7 @@
 import type { FormErrors, FormField, FormSchema } from "@openpurchase/core/public";
 import * as z from "zod/mini";
 
-import { checked } from "./checked-schema.js";
+import { checked } from "@openpurchase/core/lib";
 import { boundedString, MAX_FIELD_ID_LENGTH } from "./field-values.js";
 
 const MAX_FIELD_OPTIONS = 400;
