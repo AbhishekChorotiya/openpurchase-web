@@ -32,6 +32,7 @@ const method = {
   saveSupport: "no",
   experience: ["redirect"],
 };
+const viewMethod = { ...method, kind: "redirect" };
 const saved = {
   id: "tok_1",
   type: "card",
@@ -135,7 +136,7 @@ describe("payment.view", () => {
     paymentKind: "payment",
     hasMandate: false,
     isGuest: false,
-    methods: [method],
+    methods: [viewMethod],
     saved: [saved],
   };
 
@@ -146,10 +147,20 @@ describe("payment.view", () => {
     expect(ok(view.response, { ...body, saved: [], methods: [] })).toBe(true);
   });
 
+  it("takes the kind of each method, and only a known one", () => {
+    expect(ok(view.response, { ...body, methods: [method] })).toBe(false);
+    expect(ok(view.response, { ...body, methods: [{ ...method, kind: "unsupported" }] })).toBe(
+      false,
+    );
+    for (const kind of ["card", "redirect", "wallet"]) {
+      expect(ok(view.response, { ...body, methods: [{ ...method, kind }] })).toBe(true);
+    }
+  });
+
   it("is strict and capped", () => {
     expect(ok(view.response, { ...body, amount: 1 })).toBe(false);
     expect(ok(view.response, { ...body, paymentKind: "refund" })).toBe(false);
-    expect(ok(view.response, { ...body, methods: Array(201).fill(method) })).toBe(false);
+    expect(ok(view.response, { ...body, methods: Array(201).fill(viewMethod) })).toBe(false);
     expect(ok(view.response, { ...body, saved: [{ ...saved, extra: 1 }] })).toBe(false);
   });
 });

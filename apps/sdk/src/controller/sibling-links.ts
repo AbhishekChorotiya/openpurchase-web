@@ -1,5 +1,5 @@
 // The controller's links to its sibling frames: element frames, the address frame, the payment frame and the overlay frame.
-import type { PaymentSessionSnapshot } from "@openpurchase/core/public";
+import type { SessionSnapshot } from "@openpurchase/core/session";
 import { type Logger, safe } from "@openpurchase/core/telemetry";
 
 import { acceptSiblingLinks } from "../shared/protocol/handshake.js";
@@ -37,15 +37,15 @@ interface SiblingLinkDeps {
 
 const isOverlayFrameId = (frameId: string): boolean => frameId.startsWith("ov_");
 
-export function sendView(link: ElementSiblingLink, snapshot: PaymentSessionSnapshot): void {
+export function sendView(link: ElementSiblingLink, snapshot: SessionSnapshot): void {
   link.emit("session.view", { sessionId: snapshot.id, state: snapshot.state });
 }
 
-export function sendFormView(link: FormSiblingLink, snapshot: PaymentSessionSnapshot): void {
+export function sendFormView(link: FormSiblingLink, snapshot: SessionSnapshot): void {
   link.emit("session.view", { sessionId: snapshot.id, state: snapshot.state });
 }
 
-export function sendPaymentView(link: PaymentSiblingLink, snapshot: PaymentSessionSnapshot): void {
+export function sendPaymentView(link: PaymentSiblingLink, snapshot: SessionSnapshot): void {
   link.emit("session.view", { sessionId: snapshot.id, state: snapshot.state });
 }
 

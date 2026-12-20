@@ -1,6 +1,6 @@
 // Tests for the sibling link wiring: which frames may link, and what a rejected hello logs.
 import { markSensitive } from "@openpurchase/core/lib";
-import type { PaymentSessionSnapshot } from "@openpurchase/core/public";
+import type { SessionSnapshot } from "@openpurchase/core/session";
 import { safe } from "@openpurchase/core/telemetry";
 import { describe, expect, it, vi } from "vitest";
 
@@ -39,7 +39,7 @@ const BOOT: FrameBootParams = {
   bootNonce: "b".repeat(32),
 };
 
-const SNAPSHOT: PaymentSessionSnapshot = {
+const SNAPSHOT: SessionSnapshot = {
   id: "s1",
   state: "ready",
   payment: { id: "pay_1", status: "requires_payment_method", amount: 100, kind: "payment" },
@@ -232,7 +232,7 @@ describe("startSiblingLinks", () => {
             state: "ready",
             payment: { id: "s1", status: "requires_payment_method", amount: 1, kind: "payment" },
             paymentMethods: [
-              { category: "card", type: "card", saveSupport: "yes", experience: [] },
+              { category: "card", type: "card", kind: "card", saveSupport: "yes", experience: [] },
             ],
             savedPaymentMethods: [],
           }),

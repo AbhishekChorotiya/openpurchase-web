@@ -1,8 +1,8 @@
 // Tests for the session.confirm host-link handler.
 import { markSensitive, revealSensitive } from "@openpurchase/core/lib";
 import { IntegrationError } from "@openpurchase/core/public";
-import type { ConfirmResult, PaymentSessionSnapshot } from "@openpurchase/core/public";
-import type { SessionEngine } from "@openpurchase/core/session";
+import type { ConfirmResult } from "@openpurchase/core/public";
+import type { SessionEngine, SessionSnapshot } from "@openpurchase/core/session";
 import { describe, expect, it, vi } from "vitest";
 
 import { fakeWallets } from "../fake-engine.fixtures.js";
@@ -18,7 +18,7 @@ import { parseStringRecord } from "../../shared/matchers.fixtures.js";
 
 const registry = createFrameRegistry();
 const payment = { id: "pay_1", status: "succeeded", amount: 100, kind: "payment" } as const;
-const snapshot: PaymentSessionSnapshot = {
+const snapshot: SessionSnapshot = {
   id: "s1",
   state: "ready",
   payment,

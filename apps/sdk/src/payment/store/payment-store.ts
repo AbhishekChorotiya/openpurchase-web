@@ -429,7 +429,7 @@ export function createPaymentStore(deps: PaymentStoreDeps): PaymentStore {
       if (!sameKey(state.frozen, selection) || !sameKey(snapshot.key, selection)) return NOT_READY;
       if (selection.kind === "saved") return deps.cardInputs.cvc.current?.collect() ?? NOT_READY;
       // Only a new card has inputs here; a redirect method has no card inputs to collect.
-      return selection.category === "card"
+      return snapshot.effective.kind === "method" && snapshot.effective.method.kind === "card"
         ? (deps.cardInputs.card.current?.collect() ?? NOT_READY)
         : NOT_READY;
     },

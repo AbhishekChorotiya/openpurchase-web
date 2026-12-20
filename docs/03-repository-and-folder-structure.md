@@ -41,7 +41,7 @@ packages/
 │     │  ├─ readers/                      <endpoint>.ts: tolerant Zod schema + wire → domain (payment-method-list, saved-methods, sdk-config, session-tokens, payment, next-action, three-ds, intent-prefill, api-error)
 │     │  ├─ tolerant.ts, timestamp.ts     reader helpers (enum fallback, contract issues, timestamps)
 │     │  ├─ requests/confirm/             build-confirm-request.ts, confirm-request-input.ts and contributors/*.ts (strict writer, one rule per file); golden bodies in `__golden__/`
-│     │  ├─ methods/                      registry.ts (METHOD_ROWS, findMethodRow) and wallet-registry.ts (the sheet wallets): the typed registries the request builder and the form engine read
+│     │  ├─ methods/                      registry.ts (CARD_ROW, REDIRECT_ROWS, WALLET_ROWS, keyed by kind; ADR-062): the one typed table the request builder, the payment list reader and the form engine read
 │     │  ├─ map-api-failure.ts            error envelope / transport failure → OpError
 │     │  └─ contract.ts                   readers + endpoints for contract-manifest.json
 │     ├─ telemetry/                       logger.ts, catalog.ts, redact.ts, batcher.ts, record.ts, safe-string.ts; entry `index.ts`

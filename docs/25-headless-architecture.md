@@ -196,7 +196,7 @@ created ──init──► loading ──► ready ⇄ busy(flow) ──► com
 2. If it needs data the API lacks, add it to the **public** session API. Never add a private channel.
 
 **New payment method:**
-1. One row in the typed registry (`core/api/methods/registry.ts`, keyed by `(category, type)`: variant, skeleton, dimensions, experience, `sendExperience`) and, for a new family, its wire types (ADR-046); there is no per-type builder file.
+1. One row in the typed registry (`core/api/methods/registry.ts`, keyed by `kind` and `(category, type)` (ADR-062): variant, skeleton, dimensions, experience, `sendExperience`) and, for a new family, its wire types (ADR-046); there is no per-type builder file.
 2. Form semantics, if it has unusual fields.
 3. Icon and strings in assets (`<type>.svg`, the `payment.method.<type>` catalog keys, bank labels in `banks.json`).
 

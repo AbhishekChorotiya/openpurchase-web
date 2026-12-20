@@ -49,7 +49,7 @@ export function MethodPanel({ model, cardRef, method, isDisabled }: MethodPanelP
   const banks = useBankLabels();
   const store = model.projectionOf(method);
   const projection = useSyncExternalStore(store.subscribe, store.get);
-  const isCard = method.category === "card";
+  const isCard = method.kind === "card";
   const isBusy = projection?.complete !== true;
   return (
     <div className="flex flex-col gap-stack" data-part="container" aria-busy={isBusy}>

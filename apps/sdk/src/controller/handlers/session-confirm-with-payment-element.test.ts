@@ -2,7 +2,7 @@
 import { markSensitive, revealSensitive } from "@openpurchase/core/lib";
 import type { ConfirmResult } from "@openpurchase/core/public";
 import type { ConfirmOptions, SessionEngine } from "@openpurchase/core/session";
-import type { PaymentSessionSnapshot } from "@openpurchase/core/public";
+import type { SessionSnapshot } from "@openpurchase/core/session";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -26,9 +26,10 @@ const payment = {
 } as const;
 const succeeded: ConfirmResult = { status: "succeeded", payment };
 
-const method = (category: string, type: string) => ({
+const method = (category: string, type: string, kind: "card" | "redirect" = "redirect") => ({
   category,
   type,
+  kind,
   saveSupport: "no" as const,
   experience: ["redirect" as const],
 });
@@ -40,19 +41,19 @@ const savedCard = (id: string, isExpired = false) => ({
   requiresCvc: true,
 });
 
-function snapshotOf(over: Partial<PaymentSessionSnapshot> = {}): PaymentSessionSnapshot {
+function snapshotOf(over: Partial<SessionSnapshot> = {}): SessionSnapshot {
   return {
     id: "pay_1",
     state: "ready",
     payment: { ...payment, returnUrl: "https://m.example/done" },
-    paymentMethods: [method("card", "card"), method("bank_redirect", "ideal")],
+    paymentMethods: [method("card", "card", "card"), method("bank_redirect", "ideal")],
     savedPaymentMethods: [savedCard("tok_1")],
     ...over,
   };
 }
 
 // The store hands out the same lists until a refresh replaces them, and the controller compares by identity.
-const fixed = (over: Partial<PaymentSessionSnapshot> = {}): (() => PaymentSessionSnapshot) => {
+const fixed = (over: Partial<SessionSnapshot> = {}): (() => SessionSnapshot) => {
   const snapshot = snapshotOf(over);
   return () => snapshot;
 };
@@ -68,7 +69,7 @@ afterEach(() => {
 
 function setup(
   options: {
-    snapshot?: () => PaymentSessionSnapshot;
+    snapshot?: () => SessionSnapshot;
     collect?: () => unknown;
     forms?: Partial<FormCollect>;
     confirm?: (options: ConfirmOptions) => Promise<ConfirmResult>;
@@ -346,7 +347,7 @@ describe("races", () => {
       collect: selected(IDEAL),
       forms: {
         collect: () => {
-          snapshot = snapshotOf({ paymentMethods: [method("card", "card")] });
+          snapshot = snapshotOf({ paymentMethods: [method("card", "card", "card")] });
           return Promise.resolve(undefined);
         },
       },

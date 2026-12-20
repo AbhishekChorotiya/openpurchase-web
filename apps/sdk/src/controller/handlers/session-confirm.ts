@@ -2,20 +2,18 @@
 // Four modes, decided here and never by a flag from the page: an explicit `paymentMethod` (headless), the payment
 // element's selection, the card elements (a new card), or nothing mounted (the engine refuses).
 import { toOpError } from "@openpurchase/core/api";
-import { findMethodRow } from "@openpurchase/core/api";
 import {
   markSensitive,
   revealSensitive,
   type Sensitive,
   toSecureFieldRef,
 } from "@openpurchase/core/lib";
+import { type ConfirmResult, IntegrationError, type OpErrorCode } from "@openpurchase/core/public";
 import {
-  type ConfirmResult,
-  IntegrationError,
-  type OpErrorCode,
-  type PaymentSessionSnapshot,
-} from "@openpurchase/core/public";
-import { type ConfirmOptions, type SessionEngine } from "@openpurchase/core/session";
+  type ConfirmOptions,
+  type SessionEngine,
+  type SessionSnapshot,
+} from "@openpurchase/core/session";
 import { type FormError } from "@openpurchase/core/forms";
 import { type Logger, safe } from "@openpurchase/core/telemetry";
 
@@ -73,11 +71,11 @@ const NEW_CARD_KEY: SelectionKey = { kind: "new", category: "card", type: "card"
 
 // What the lists were when the payment frame was asked; a refresh in between makes the answer stale (identity, like the store's).
 interface Lists {
-  readonly methods: PaymentSessionSnapshot["paymentMethods"];
-  readonly saved: PaymentSessionSnapshot["savedPaymentMethods"];
+  readonly methods: SessionSnapshot["paymentMethods"];
+  readonly saved: SessionSnapshot["savedPaymentMethods"];
 }
 
-const listsOf = ({ paymentMethods, savedPaymentMethods }: PaymentSessionSnapshot): Lists => ({
+const listsOf = ({ paymentMethods, savedPaymentMethods }: SessionSnapshot): Lists => ({
   methods: paymentMethods,
   saved: savedPaymentMethods,
 });
@@ -242,7 +240,7 @@ export function createSessionConfirmHandler(
 // It bypasses the payment frame for the selection: the host names it, and the frame verifies the key it is asked for.
 function planExplicit(
   { paymentMethod, returnUrl }: ConfirmRequest,
-  snapshot: PaymentSessionSnapshot,
+  snapshot: SessionSnapshot,
   registry: FrameRegistry,
 ): Selected | undefined {
   if (paymentMethod === undefined) return undefined;
@@ -279,7 +277,7 @@ function planSaved(
 // A type alone names a method only when the list holds it once (`sepa` exists under two categories).
 function planByType(
   { type, save }: { type: string; save?: boolean | undefined },
-  snapshot: PaymentSessionSnapshot,
+  snapshot: SessionSnapshot,
   registry: FrameRegistry,
 ): Selected {
   if (type === "card") {
@@ -339,7 +337,7 @@ function fromFrame(paid: Extract<CollectedPayment, { kind: "selected" }>, lists:
 function requireReturnUrl(
   selected: Selected,
   returnUrl: string | undefined,
-  snapshot: PaymentSessionSnapshot,
+  snapshot: SessionSnapshot,
 ): void {
   if (selected.kind !== "method" || (returnUrl ?? snapshot.payment.returnUrl) !== undefined) return;
   throw new IntegrationError(
@@ -351,18 +349,17 @@ function requireReturnUrl(
 // The key must still name a listed, usable choice: a saved card that is gone or expired, a method the list no longer holds or the SDK cannot confirm.
 function isStale(
   key: SelectionKey,
-  { paymentMethods, savedPaymentMethods }: PaymentSessionSnapshot,
+  { paymentMethods, savedPaymentMethods }: SessionSnapshot,
 ): boolean {
   if (key.kind === "saved") {
     return !savedPaymentMethods.some(
       ({ id, card }) => id === key.id && card !== undefined && !card.isExpired,
     );
   }
-  const isListed = paymentMethods.some(
+  const listed = paymentMethods.find(
     ({ category, type }) => category === key.category && type === key.type,
   );
-  const isCard = key.category === "card" && key.type === "card";
-  return !isListed || (!isCard && findMethodRow(key.category, key.type) === undefined);
+  return listed?.kind !== "card" && listed?.kind !== "redirect";
 }
 
 function isSameKey(a: SelectionKey, b: SelectionKey): boolean {

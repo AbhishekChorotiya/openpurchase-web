@@ -247,10 +247,10 @@ The schema has no functions, so it can be sent over `postMessage` / RN bridges a
 
 ## 5. Field identity
 
-- `FieldId` is the **base name** without the `dynamic_fields.` prefix (for example `billing.address.line1`, `bank_redirect.eps.bank_name`).
+- `FieldId` is **derived from the confirm-body location** the field writes to: the write path (`_confirm_request_write_path`) without its `payment_method_data.` prefix (`payment_method_data.billing.address.line1` gives `billing.address.line1`; `payment_method_data.bank_redirect.eps.bank_name` gives `bank_redirect.eps.bank_name`; an array index is a segment). The id is therefore not the config base name: the two differ today for `gift_card.cvc` and `gift_card.number`, which write to the `givex` path and are one field with the id `gift_card.givex.cvc` / `gift_card.givex.number`. A path outside `payment_method_data` keeps its own name (`shipping.address.city`, `metadata.note`). Ids that start with a reserved prefix are not part of the public contract.
+- **The derived id is the public contract (ADR-061).** It is stable across releases: merchants use it in headless forms and in `fields` policies, and it appears in `OpError.field`. The earlier promise that the request target "may differ" from the id is withdrawn: if the backend moves a write path, the id moves with it, and that is a breaking change for merchants that use it. A rename is therefore decided deliberately (ADR and changeset), not by accident; see the rename policy in ADR-061. Merchants still never write request paths themselves; they pass values by id.
+- A backend bump is checked: `checkPinnedFieldIds` (`core/forms/field-id-check.ts`) derives the ids from a recorded backend config, and `apps/sdk/src/shared/recorded-field-ids.test.ts` runs it over the recordings in `apps/playground/server/fixtures`, so the normal tests fail when a write path that maps to a pinned public id (`forms/recorded-write-paths.fixtures.json`, pinned by `write-path.test.ts`) moved or disappeared. The pinned list covers the recorded config, not every deployment; a base a deployment adds is derived the same way and is not pinned.
 - In core's code the engine's own types are `PlannedFieldId`, `PlannedField` and `CompiledFormSchema` (in `forms/types.ts`), so they are not mixed up with the public `FieldId`, `FormField` and `FormSchema`; this doc keeps the design names.
-- It is stable across releases. Merchants use it in headless forms and in `fields` policies. Changing it is a breaking change.
-- The request target (`payment_method_data.billing.address.line1`) is internal and may differ. Merchants never deal with request paths.
 - Two ids are not plain base names: the canonical email input is `email` (it fans out to every required billing-contact email target), and the name is two ids (`billing.address.first_name`, `billing.address.last_name`).
 - Field ids can reach the merchant page, for example in `OpError.field` after a `field_required` failure. That tells the page which fields the connector requires; it is accepted, values never travel with it ([09 §10](./09-security-and-privacy.md#10-pr-security-checklist)).
 
@@ -312,7 +312,7 @@ type FieldPolicy = {
 
 ### 7.1 Method forms and the nine P0 targets (built, M2 step 4)
 
-A method's form is compiled by the same provider for `(category, type)` instead of the card (`FieldConfigRequest.category`, `experience`, `banks` and the `dimensions` of the registry row; a card passes category `card` and no dimensions), and the payment frame reads it through `form.project { category, type, country?, locale }`, which recompiles on a country change like the address element. No per-method field table exists in code; the table below is what the recorded config produces and is not a second source of truth.
+A method's form is compiled by the same provider for `(category, type)` instead of the card (`FieldConfigRequest.category`, `kind`, `experience`, `banks` and the `dimensions` of the registry row; a card passes category `card` and no dimensions), and the payment frame reads it through `form.project { category, type, country?, locale }`, which recompiles on a country change like the address element. No per-method field table exists in code; the table below is what the recorded config produces and is not a second source of truth.
 
 | Method | Fields the recorded config can require (by connector) |
 |---|---|

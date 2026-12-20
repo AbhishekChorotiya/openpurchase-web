@@ -10,13 +10,15 @@ import { FULL, folderLevels, specMap } from "./spec-map.js";
 
 const root = resolve(import.meta.dirname, "../../..");
 const lines = (text) => text.split("\n").filter((line) => line !== "");
-const files = (cwd, prefix) =>
-  lines(
-    execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], {
-      cwd,
-      encoding: "utf8",
-    }),
-  ).map((file) => `${prefix}${file}`);
+const git = (cwd, args) =>
+  lines(execFileSync("git", ["ls-files", ...args], { cwd, encoding: "utf8" }));
+// The working tree's files: tracked and untracked, minus files deleted but not yet staged (the index still lists them).
+const files = (cwd, prefix) => {
+  const deleted = new Set(git(cwd, ["--deleted"]));
+  return git(cwd, ["--cached", "--others", "--exclude-standard"])
+    .filter((file) => !deleted.has(file))
+    .map((file) => `${prefix}${file}`);
+};
 // The core submodule is its own repository; its files are mapped under `core/`. Without it `git` would answer for the web repo.
 assert.ok(
   existsSync(resolve(root, "core/.git")),

@@ -68,6 +68,7 @@ The SDK's wire types (`core/api/wire/*.ts`, `snake_case`, suffix `Wire`) are **w
 - When the spec gets the field, the check fails until the entry is removed (`in spec now, remove it…`). So the list is always exactly "what we use that is not released yet, or missing from the spec".
 - Endpoints work the same way: `ENDPOINTS` paths and methods are checked, and `EndpointsNotInSpec` lists the others (for example the SDK config, E2).
 - **What is really checked today:** three response types (`ClientPaymentMethodsListWire`, `PaymentsResponseWire`, `ErrorResponseWire`) and the endpoint list. Request types (e.g. `PaymentsConfirmRequestWire`) and `SdkConfigWire` are hand-written and verified by tests, recorded fixtures and the backend source only. `SdkConfigWire`'s route is not in the spec (B11).
+- **Field ids (ADR-061).** The OpenAPI spec does not describe the Superposition config (E2), so a moved form write path is not seen by the checks above. `checkPinnedFieldIds` derives the public field ids from a recorded config and reports a pinned id whose write path moved or disappeared (doc 24 §5). `recorded-field-ids.test.ts` runs it over the recordings kept for the playground, so refreshing a recording on a backend bump runs the check with the normal tests; it reads files only.
 
 **Working ahead of the backend.** To build against a backend change that is not deployed yet: add the optional field to the wire type and its `…NotInSpec` list, add it to the reader, return it from the mock backend, and guard the feature with a capability (§5). Nothing is generated or patched. Once the backend release is pinned, the check says to remove the list entry.
 
@@ -123,7 +124,7 @@ states: {
 
 | Change | Where | Typical size |
 |---|---|---|
-| New payment method | `payment-methods/<type>.ts` | 1 file |
+| New payment method | one row in `core/api/methods/registry.ts` (ADR-062); the form provider contract carries the method's `kind` (`FieldConfigRequest.kind`) | 1 file |
 | New next action | `next-action/resolvers/<type>.ts` + one view per platform | 2–3 files |
 | New wallet | `WalletProvider` + `WalletRuntime` | 2 files |
 | New form field kind / rule | `forms/field-kinds/*`, `forms/rules/*` | 1–2 files |

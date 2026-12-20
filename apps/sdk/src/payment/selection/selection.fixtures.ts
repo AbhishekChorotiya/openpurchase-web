@@ -6,6 +6,7 @@ export const CARD: ViewMethod = {
   type: "card",
   category: "card",
   saveSupport: "yes",
+  kind: "card",
   experience: ["sdk"],
 };
 export const IDEAL: ViewMethod = {
@@ -13,18 +14,21 @@ export const IDEAL: ViewMethod = {
   category: "bank_redirect",
   banks: ["ing", "rabobank"],
   saveSupport: "no",
+  kind: "redirect",
   experience: ["redirect"],
 };
 export const KLARNA: ViewMethod = {
   type: "klarna",
   category: "pay_later",
   saveSupport: "no",
+  kind: "redirect",
   experience: ["redirect"],
 };
 export const PAYPAL: ViewMethod = {
   type: "paypal",
   category: "wallet",
   saveSupport: "no",
+  kind: "redirect",
   experience: ["redirect"],
 };
 

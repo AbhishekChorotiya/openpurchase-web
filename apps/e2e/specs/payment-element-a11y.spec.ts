@@ -111,9 +111,16 @@ test.describe("the keyboard", () => {
   test("Tab goes from the saved card to its code, then to the other methods", async ({ page }) => {
     await startPayment(page, "tabs", { scenario: "payment-element-saved" });
     const frame = paymentFrame(page);
-    await frame.getByRole("radio", { name: /Visa ending 4242/ }).focus();
+    // The saved-card list is rendered when the selected card shows its code field; focusing before that can hit a
+    // radio that is then re-rendered, and the focus is lost.
+    const code = frame.getByRole("textbox", { name: "Security code" });
+    await expect(code).toBeVisible();
+    await expect(frame.locator('[aria-busy="true"]')).toHaveCount(0);
+    const saved = frame.getByRole("radio", { name: /Visa ending 4242/ });
+    await saved.focus();
+    await expect(saved).toBeFocused();
     await page.keyboard.press("Tab");
-    await expect(frame.getByRole("textbox", { name: "Security code" })).toBeFocused();
+    await expect(code).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(
       frame.getByRole("button", { name: "Use a different payment method" }),

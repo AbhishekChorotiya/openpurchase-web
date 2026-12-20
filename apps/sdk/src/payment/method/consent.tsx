@@ -17,7 +17,7 @@ export function Consent({ model, snapshot, isDisabled }: ConsentProps) {
   const { effective, key, view } = snapshot;
   if (consent.kind === "none" || !view) return null;
   const merchant = view.merchantName ?? message("payment.merchant.fallback");
-  const isCard = effective.kind === "method" && effective.method.category === "card";
+  const isCard = effective.kind === "method" && effective.method.kind === "card";
   const method = effective.kind === "method" ? methodLabel(message, effective.method.type) : "";
   if (consent.kind === "mandate") {
     if (!isTermsShown) return null;

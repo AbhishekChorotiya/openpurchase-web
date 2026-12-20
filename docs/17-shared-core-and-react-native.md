@@ -6,7 +6,7 @@
 |---|---|---|---|
 | Domain (money, status, payment methods, card brands) | ✓ | | |
 | Validation and masking | ✓ | | |
-| Consent rules (`domain/consent.ts`: what to show and what to send for a save or a mandate; the method registry `METHOD_ROWS` and the confirm builder) | ✓ | the payment frame shows what `consentFor` says | RN shows the same decision natively |
+| Consent rules (`domain/consent.ts`: what to show and what to send for a save or a mandate; the method registry (`CARD_ROW`, `REDIRECT_ROWS`, `WALLET_ROWS`) and the confirm builder) | ✓ | the payment frame shows what `consentFor` says | RN shows the same decision natively |
 | API client, auth strategies, gateways, request contributors, readers, errors, remote flags | ✓ | | |
 | Session engine (machine, snapshots, events) | ✓ | | |
 | Form engine (provider-neutral builder, field-config providers, rules, request paths) | ✓ | React renderer (shared form model) | RN renderer (the same model over the same core engine) |

@@ -42,7 +42,7 @@ export function withStrip(options: PaymentOptions, strip: StripHint | undefined)
     : options;
 }
 
-const isNewCard = (method: MethodRef): boolean => method.category === "card";
+const isNewCard = (method: ViewMethod): boolean => method.kind === "card";
 
 /**
  * The methods the merchant allows, in the merchant's `order` (unlisted types follow in list order), else the card

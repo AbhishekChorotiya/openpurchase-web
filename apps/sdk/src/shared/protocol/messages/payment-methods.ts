@@ -23,6 +23,12 @@ export const paymentMethodSchema = z.object({
   experience: z.array(z.enum(["redirect", "sdk", "qr", "one-click", "wait-screen", "payment-app"])),
 });
 
+// The payment frame's method: the public method and the kind core gave it. The host link's snapshot uses `paymentMethodSchema`,
+// which has no `kind`, so a snapshot's `kind` is stripped on receive and never reaches the merchant.
+export const viewMethodSchema = z.extend(paymentMethodSchema, {
+  kind: z.enum(["card", "redirect", "wallet"]),
+});
+
 // SECURITY: masked on purpose (doc 25): the id is the payment token, so it is capped here and never logged.
 export const savedPaymentMethodSchema = z.strictObject({
   id: z.string().check(z.maxLength(MAX_TOKEN_ID_LENGTH)),

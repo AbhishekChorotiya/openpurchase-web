@@ -15,8 +15,8 @@ import {
   MAX_LIST_ITEMS,
   MAX_TOKEN_ID_LENGTH,
   paymentKindSchema,
-  paymentMethodSchema,
   savedPaymentMethodSchema,
+  viewMethodSchema,
 } from "./payment-methods.js";
 
 /**
@@ -47,7 +47,7 @@ const viewSchema = z.strictObject({
   paymentKind: paymentKindSchema,
   hasMandate: z.boolean(),
   isGuest: z.boolean(),
-  methods: z.array(paymentMethodSchema).check(z.maxLength(MAX_LIST_ITEMS)),
+  methods: z.array(viewMethodSchema).check(z.maxLength(MAX_LIST_ITEMS)),
   saved: z.array(savedPaymentMethodSchema).check(z.maxLength(MAX_LIST_ITEMS)),
 });
 

@@ -430,6 +430,38 @@ describe("session.savedPaymentMethods", () => {
   });
 });
 
+describe("session.paymentMethods", () => {
+  const listed = {
+    type: "card",
+    category: "card",
+    saveSupport: "yes",
+    experience: ["sdk"],
+  } as const;
+  const withKind = [{ ...listed, kind: "card" }];
+
+  it("never shows the merchant the kind the controller sends with each method", async () => {
+    const session = await open();
+    end().emit("session.snapshot", { ...snapshot, paymentMethods: withKind });
+    await vi.waitFor(() => {
+      expect(session.paymentMethods).toEqual([listed]);
+    });
+  });
+
+  it("drops the kind from the paymentmethodschange payload", async () => {
+    const session = await open();
+    const listener = vi.fn();
+    session.on("paymentmethodschange", listener);
+    end().emit("session.snapshot", { ...snapshot, paymentMethods: withKind });
+    end().emit("session.event", { type: "paymentmethodschange" });
+    await vi.waitFor(() => {
+      expect(listener).toHaveBeenCalledWith({
+        paymentMethods: [listed],
+        savedPaymentMethods: [savedMethod],
+      });
+    });
+  });
+});
+
 describe("session.on('paymentmethodschange')", () => {
   it("calls listeners with both lists from the mirrored snapshot, in the order snapshot then event", async () => {
     const session = await open();

@@ -1,11 +1,10 @@
 // Tests for the session.init host-link handler: one credential claim, allowlisted origin, claim before engine.
-import type {
-  AvailablePaymentMethod,
-  PaymentSessionSnapshot,
-  PaymentStatus,
-  SessionState,
-} from "@openpurchase/core/public";
-import { createSessionEngine, type SessionEngine } from "@openpurchase/core/session";
+import type { PaymentStatus, SessionState } from "@openpurchase/core/public";
+import {
+  createSessionEngine,
+  type SessionEngine,
+  type SessionSnapshot,
+} from "@openpurchase/core/session";
 import { err, isRecord, ok } from "@openpurchase/core/lib";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -48,8 +47,7 @@ function statusOf(payload: unknown): unknown {
 
 function fakeEngine() {
   const initial = snapshotOf();
-  let listener:
-    ((snapshot: PaymentSessionSnapshot, previous: PaymentSessionSnapshot) => void) | undefined;
+  let listener: ((snapshot: SessionSnapshot, previous: SessionSnapshot) => void) | undefined;
   const engine: SessionEngine = {
     snapshot: {
       getState: () => initial,
@@ -70,14 +68,15 @@ function fakeEngine() {
   };
   return {
     engine,
-    publish: (snapshot: PaymentSessionSnapshot, previous: PaymentSessionSnapshot) =>
+    publish: (snapshot: SessionSnapshot, previous: SessionSnapshot) =>
       listener?.(snapshot, previous),
   };
 }
 
-const CARD_METHOD: AvailablePaymentMethod = {
+const CARD_METHOD: SessionSnapshot["paymentMethods"][number] = {
   type: "card",
   category: "card",
+  kind: "card",
   saveSupport: "yes",
   experience: [],
 };
@@ -86,9 +85,9 @@ function snapshotOf(
   over: {
     state?: SessionState;
     status?: PaymentStatus;
-    paymentMethods?: AvailablePaymentMethod[];
+    paymentMethods?: SessionSnapshot["paymentMethods"][number][];
   } = {},
-): PaymentSessionSnapshot {
+): SessionSnapshot {
   return {
     id: "s1",
     state: over.state ?? "ready",
@@ -216,7 +215,9 @@ describe("createSessionInitHandler", () => {
     publish(base, base);
     expect(host.emit.mock.calls).toEqual([["session.snapshot", base]]);
     const changed = snapshotOf({
-      paymentMethods: [{ type: "card", category: "card", saveSupport: "yes", experience: ["sdk"] }],
+      paymentMethods: [
+        { type: "card", category: "card", kind: "card", saveSupport: "yes", experience: ["sdk"] },
+      ],
       status: "succeeded",
     });
     publish(changed, base);

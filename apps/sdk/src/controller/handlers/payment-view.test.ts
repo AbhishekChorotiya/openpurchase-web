@@ -1,13 +1,17 @@
 // Tests for the payment.view handler: the supported methods, the masked saved list and the intent flags.
-import type { AvailablePaymentMethod, SavedPaymentMethod } from "@openpurchase/core/public";
+import type { SavedPaymentMethod } from "@openpurchase/core/public";
+import type { SessionSnapshot } from "@openpurchase/core/session";
 import { describe, expect, it, vi } from "vitest";
 
 import { fakeEngine } from "../fake-engine.fixtures.js";
 import { createPaymentViewHandler } from "./payment-view.js";
 
-const method = (category: string, type: string): AvailablePaymentMethod => ({
+type Listed = SessionSnapshot["paymentMethods"][number];
+
+const method = (category: string, type: string, kind: Listed["kind"] = "redirect"): Listed => ({
   category,
   type,
+  kind,
   saveSupport: "no",
   experience: ["redirect"],
   banks: ["ing"],
@@ -26,7 +30,7 @@ const payment = {
   kind: "setup",
 } as const;
 
-function setup(paymentMethods: AvailablePaymentMethod[], merchantName?: string) {
+function setup(paymentMethods: Listed[], merchantName?: string) {
   const logger = { log: vi.fn() };
   const state = {
     id: "pay_1",
@@ -44,24 +48,28 @@ function setup(paymentMethods: AvailablePaymentMethod[], merchantName?: string) 
 
 describe("createPaymentViewHandler", () => {
   it("lists the card and the registry methods, with the intent flags and the saved list", () => {
-    const { view } = setup([method("card", "card"), method("bank_redirect", "ideal")], "Acme");
+    const { view } = setup(
+      [method("card", "card", "card"), method("bank_redirect", "ideal")],
+      "Acme",
+    );
     expect(view()).toEqual({
       merchantName: "Acme",
       paymentKind: "setup",
       hasMandate: true,
       isGuest: false,
-      methods: [method("card", "card"), method("bank_redirect", "ideal")],
+      methods: [method("card", "card", "card"), method("bank_redirect", "ideal")],
       saved: [saved],
     });
   });
 
   it("leaves out a method the SDK cannot confirm, and logs the count once per change", () => {
     const { view, logger } = setup([
-      method("card", "card"),
-      method("bank_debit", "sepa"),
-      method("wallet", "apple_pay"),
+      method("card", "card", "card"),
+      method("bank_debit", "sepa", "unsupported"),
+      // A wallet is the strip's, not the frame's.
+      method("wallet", "apple_pay", "wallet"),
       // The type exists in the registry under another category only.
-      method("wallet", "ideal"),
+      method("wallet", "ideal", "unsupported"),
     ]);
     expect(view().methods.map(({ type }) => type)).toEqual(["card"]);
     view();
@@ -70,14 +78,19 @@ describe("createPaymentViewHandler", () => {
     });
   });
 
+  it("sends each method's kind, so the frame never compares a category", () => {
+    const { view } = setup([method("card", "card", "card"), method("wallet", "paypal")]);
+    expect(view().methods.map(({ kind }) => kind)).toEqual(["card", "redirect"]);
+  });
+
   it("logs nothing when every listed method is supported", () => {
-    const { view, logger } = setup([method("card", "card")]);
+    const { view, logger } = setup([method("card", "card", "card")]);
     view();
     expect(logger.log).not.toHaveBeenCalled();
   });
 
   it("sends no merchantName key when the payment has none", () => {
-    const { view } = setup([method("card", "card")]);
+    const { view } = setup([method("card", "card", "card")]);
     expect("merchantName" in view()).toBe(false);
   });
 
