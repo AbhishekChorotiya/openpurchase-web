@@ -67,7 +67,7 @@ interface TelemetryCatalog {
                                         duration_ms: number; 'error.type'?: string; 'openpurchase.backend.code'?: string };
   'user.payment_method.selected':     { 'openpurchase.payment_method.type': string; source: 'list' | 'saved' | 'wallet' };
   'user.form.first_interaction':      { 'openpurchase.element.type': ElementType };
-  'payment.confirm.started':          { 'openpurchase.payment_method.type': string; trigger: 'merchant' | 'wallet' | 'headless' };   // the type is the selected public method type (`card`, `ideal`, ...), never a value
+  'payment.confirm.started':          { 'openpurchase.payment_method.type': string; trigger: 'merchant' | 'wallet' | 'headless' | 'next_action' };   // the type is the selected public method type (`card`, `ideal`, ...), never a value
   'payment.confirm.selection_stale':  { 'openpurchase.payment_method.type': string; saved: boolean };   // M2 step 4: the selection or the lists moved between collect and POST; a type and a flag, never the key (a saved id is the token)
   'payment_element.created':          { layout: string; include_count: number; exclude_count: number; order_count: number };   // M2 step 4: the layout enum and counts, never the option values
   'payment_element.method_unsupported': { count: number };   // M2 step 4: listed methods the registry cannot confirm, so the element does not show them
@@ -99,6 +99,7 @@ interface TelemetryCatalog {
   'forms.api_called':                 { method: 'get_schema' | 'validate'; 'openpurchase.payment_method.type': string; field_count: number; error_count?: number; complete?: boolean; country_override_ignored?: boolean };   // headless form API (M2 step 3a); counts and flags only
   'forms.fields_ignored':             { count: number };   // ids in `confirm({ fields })` outside the compiled schema; a count, never the ids
   'forms.cac_diagnostics':            { unsupported_conditions: number; non_regular_dimensions: number; options_conflicts: number; dropped_countries: number; dropped_regexes: number; rejected_targets: number };  // once per compiled form; counts only
+  'forms.v2_rows_dropped':            { count: number };   // v2 `required_fields` rows the form source could not map (ADR-068); a count, never the paths
   'forms.rule_unknown' | 'forms.kind_unknown' | 'forms.target_rejected': { id: string };   // rule id / kind / target root
   'forms.field_error_shown':          { 'openpurchase.field.id': string; 'error.type': string };  // sampled; never the value
   'navigation.redirect':              { reason: string };

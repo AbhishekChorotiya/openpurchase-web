@@ -20,6 +20,7 @@ import {
   send,
   sendExpired,
 } from "./mock-responses.ts";
+import { registerPmSessionRoutes } from "./mock-pm-session.ts";
 import { checkAddressShapes, checkRequiredBilling } from "./mock-billing.ts";
 import { deriveConnectorOnly } from "./derive-config.ts";
 import { checkMethodConfirm } from "./mock-method-oracle.ts";
@@ -50,7 +51,13 @@ import {
 import type { Payment, Recorded } from "./mock-store.ts";
 
 // Only these paths get CORS and the catch-all 404; everything else is the page or `/api`.
-export const backendPaths = ["/payments", "/v1", "/poll"];
+// The payment-method session routes live under another version segment (`/v2`), so they are named by their resource.
+export const backendPaths = [
+  "/payments",
+  "/v1",
+  "/poll",
+  /^\/v\d+\/payment-method-sessions(?:\/.*)?$/,
+];
 
 const createPaymentBody = z.looseObject({
   amount: z.optional(z.number()),
@@ -269,6 +276,7 @@ export function registerApiRoutes(router: Router): void {
     res.sendStatus(204);
   });
   router.use(backendPaths, express.json());
+  registerPmSessionRoutes(router);
 
   // Server-to-server create: the merchant server calls this with the secret key.
   router.post("/payments", (req, res) => {
@@ -449,6 +457,22 @@ export function registerApiRoutes(router: Router): void {
     }
     payment.unlisted.clear();
     for (const type of types) payment.unlisted.add(type);
+    res.sendStatus(204);
+  });
+
+  // The mock's hook for a merchant that confirms on its own server: the payment ends in the scenario's outcome
+  // (a redirect or 3DS next action, or a success) before any session opens, as a server-side confirm does.
+  router.post("/payments/:id/mock/server-confirm", (req, res) => {
+    if (req.get("api-key") !== MOCK_SECRET_KEY) {
+      invalidApiKey(res);
+      return;
+    }
+    const payment = payments.get(req.params.id);
+    if (payment === undefined) {
+      fail(res, 404, "HE_02", "Payment does not exist in our records");
+      return;
+    }
+    if (!isPaymentExpired(payment)) payment.confirmed = outcomeOf(payment);
     res.sendStatus(204);
   });
 

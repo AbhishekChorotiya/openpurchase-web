@@ -96,7 +96,7 @@ export const confirmContributors = [
 - **One contributor = one rule from [10](./10-backend-api-contracts.md).** A new required field is one new file plus one line in the list. Removing behaviour is deleting a line.
 - **Conflicts fail loudly.** Two contributors writing the same key throws (`build-confirm-request.ts`, test-covered).
 - **The allowlist is the list.** The set of keys contributors can write is the "fields the SDK sends" table in doc 10. A test compares them, so the doc cannot drift from the code.
-- The same pattern is used for `session_tokens`, `3ds/authentication`, `complete_authorize`, `calculate_tax` and the v2 requests.
+- The v2 tokenize request reuses the confirm builder (card and form-patch contributors). `session_tokens` has its own small builder.
 
 ## 5. Backend versions
 

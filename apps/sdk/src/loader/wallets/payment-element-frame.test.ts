@@ -87,9 +87,11 @@ function setup() {
     controllerId: "ctl_1",
     createFrame,
     presentation: createPresentationStore({ requestedLocale: "en" }),
-    wallets: installWallets(),
-    paymentMethods: () => [],
-    resumeHold: () => Promise.reject(new Error("no hold")),
+    payment: {
+      wallets: installWallets(),
+      paymentMethods: () => [],
+      resumeHold: () => Promise.reject(new Error("no hold")),
+    },
   });
   cleanups.push(() => {
     controller.close();

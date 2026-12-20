@@ -14,8 +14,8 @@ Wire types live in `core/api/wire` (`*Wire` types, `snake_case`). They are hand-
 | Credential (merchant passes) | Recognized by | API version |
 |---|---|---|
 | `clientSecret` = `{payment_id}_secret_{20 alnum}` | contains `_secret_` | v1 |
-| `clientSecret` = `cs_…` | prefix `cs_` | v2 (needs `profileId` and a resource id) |
-| `sdkAuthorization` (base64 `k=v,…` with `profile_id`, `publishable_key`, `client_secret`, optional `customer_id`, `payment_id`, `payment_method_session_id`, `client_session_id`) | base64 that decodes to `publishable_key=` | v1 or v2 (from the decoded `client_secret` form) |
+| `clientSecret` = `cs_…` | prefix `cs_` | v2 (needs `profileId` and a resource id). Payments only; not used for payment-method sessions in M4a |
+| `sdkAuthorization` (base64 `k=v,…` with `profile_id`, `publishable_key`, `client_secret`, optional `customer_id`, `payment_id`, `payment_method_session_id`, `client_session_id`) | base64 that decodes to `publishable_key=` | v1 or v2 (from the decoded `client_secret` form). On v2 it is valid for payment-method-session routes only (M4a: `initPaymentMethodSession` takes nothing else) |
 
 - Payment id from a v1 secret: the part before the **last** `_secret_`, the same rule as the backend's `rsplit_once("_secret_")` in `router/src/core/payments/helpers.rs`.
 - The SDK checks that `sdkAuthorization.publishable_key` equals the key given to `OpenPurchase()`. On mismatch it raises `IntegrationError('credential_key_mismatch')`.
@@ -31,6 +31,18 @@ The strategy is chosen **once per session** from the credential type (`Credentia
 | `clientAuthV2` | `Authorization: publishable-key=<pk>,client-secret=<cs>` + `X-Profile-Id: <profile>` | none |
 
 The strategy comes from the credential type. When the merchant passes `sdkAuthorization`, that strategy is used for every client endpoint below, including `/poll/status`.
+
+### 1.3 v2 corrections (research/m4/backend-v2.md §7, ADR-065)
+
+- On v2, `sdkAuthorization` authorizes the payment-method-session routes only. For v2 payments the only credential is `cs_` + `publishable-key` + `X-Profile-Id`. The v2 create-intent response has no `sdk_authorization`; `profile_id` comes from `PaymentsIntentResponse.profile_id` on the merchant server, so a merchant passes `{ clientSecret, profileId }`. This is M4b.
+- `X-Client-Source` and `X-Client-Version` are not stored for v2 confirm (commented out of `HeaderPayload`), and the SDK sends no `X-Client-*` on v2. The "stored on the attempt" claim is v1 only.
+- `customer_acceptance.online.ip_address` is not filled by the server on v2. A guest "save" on a v2 payment is a 400 (the intent needs `customer_id`). On the PM session the SDK sends acceptance only when the merchant passes it explicitly (ADR-066).
+- PM-session confirm returns no `next_action` (`payments_response = None`): tokenization has no 3DS in this backend version. The token and a card summary are the result; `payment_method_id` is not available client-side. A `next_action` in the reply raises `next_action_unsupported` (the method was stored).
+- v2 error `IR_01` is a credential, profile, key or session mismatch and raises `IntegrationError`; only `IR_37` and the expiry timer mean expired.
+- v2 intent lifecycle: confirm and list need `requires_payment_method`, and after a failure there is no retry on the same intent. On v2 `requires_payment_method` can only mean "not yet confirmed", which changes the `failed` versus `requires_payment_method` split in §6 (M4b).
+- get-intent is the only client-readable v2 payment status: `status`, no error, no attempt. A v2 status endpoint stays backend ask B2.
+- The PM-session list returns one entry per connector with no merge; the v2 payments list gives one connector's fields. Wallet and bank details (`collect_*_from_wallets`, `card_networks`, surcharge) are missing from the v2 list, so doc 12 collect flags and doc 24 network narrowing have no v2 source.
+- The PM-session path prefix (`/v1` or `/v2`) is deployment configuration of the gateway, not a constant (gate G1). Ids go into paths only after a charset check and `encodeURIComponent`.
 
 ## 2. Request headers
 
@@ -457,4 +469,8 @@ The SDK reads only `error.code` (the `type` / `error_type` and `message` fields 
 | B8 | Fill `resolved_configs` server-side per payment-method type | Drop the client CAC resolver |
 | B10 | Run the SDK `contract-manifest.json` against the existing `oasdiff breaking` check in backend CI | Flag SDK-breaking PRs before merge ([28 §7](./28-contract-evolution-and-changeability.md#7-detecting-backend-changes-early)) |
 | B11 | Add the SDK config and `calculate_tax` endpoints to the OpenAPI spec | Generated types and diffs for every endpoint the SDK uses |
+| B12 | PM-session `OnlineMandate.ip_address` and `Card.card_holder_name` are spec-required but `Option` in the Rust types: align the spec | The SDK omits both when it has no value |
+| B13 | Fill the mandate IP server-side on v2 | The SDK cannot know the client IP |
+| B14 | A setup-only client scope for payment-method sessions, and consume the session on success | Limits what the token can do ([09 §4](./09-security-and-privacy.md)) |
+| B15 | Return a durable `payment_method_id` to the client; state the path prefix per deployment; distinct `IR_01` messages | Gates G1, G4 |
 | B9 | ✅ Resolved by code reading (§4.4). Optional improvement: keep the create-time `customer_acceptance` for the mandate record, or fall back to the top-level `customer_acceptance` in `generate_mandate`, so the client never needs `mandate_data` | Removes the last client-sent mandate field |

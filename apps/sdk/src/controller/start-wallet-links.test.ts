@@ -68,7 +68,7 @@ function setup(wallets: Partial<SessionEngine["wallets"]> = {}) {
   const host = { emit: vi.fn() };
   const logger = { log: vi.fn() };
   const engineHolder = createEngineHolder();
-  engineHolder.set(fakeEngine({ wallets: fakeWallets(wallets) }));
+  engineHolder.set({ kind: "payment", engine: fakeEngine({ wallets: fakeWallets(wallets) }) });
   const reportRejection = vi.fn();
   const links = startWalletLinks({
     registry,

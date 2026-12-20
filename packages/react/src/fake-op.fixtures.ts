@@ -397,6 +397,7 @@ function createFakeSession(): FakeSession {
       savedPaymentMethods: NO_SAVED_METHODS,
       elements: elementsCall,
       confirm,
+      handleNextAction: vi.fn(() => confirm()),
       getFormSchema,
       validateForm,
       refresh: vi.fn(() => Promise.resolve({})),
@@ -486,6 +487,7 @@ export function createFakeOp(
   const op = {
     version: "0.0.0-test",
     initPaymentSession: init,
+    initPaymentMethodSession: vi.fn(),
     retrievePayment: vi.fn(),
   } satisfies OpenPurchase;
   return { op, init, sessions, calls };

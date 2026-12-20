@@ -14,8 +14,6 @@ import {
   type PaymentSession,
   type PaymentSessionErrorEvent,
   type PaymentSessionOptions,
-  type PaymentSessionSnapshot,
-  type PaymentStatus,
   type PaymentStatusChange,
   type PaymentSummary,
   type SavedPaymentMethod,
@@ -24,26 +22,18 @@ import {
 
 import { isOneOf } from "@openpurchase/core/lib";
 import { RpcError } from "../../shared/protocol/rpc-channel.js";
-import { createControllerLink } from "../../shared/host-link/links.js";
-import { createControllerFrame } from "../frames/create-controller-frame.js";
 import { createElementFrame } from "../frames/create-element-frame.js";
-import { createOverlayFrame } from "../frames/create-overlay-frame.js";
-import { isNavigableUrl, navigatePage } from "../navigation/navigate.js";
-import { createOverlayManager } from "../overlay/overlay-manager.js";
-import { createPresentationStore } from "../presentation/presentation-store.js";
 import { isNoAnswerError, toErrorResult, toPublicError } from "./controller-errors.js";
 import { pickCredential } from "./pick-credential.js";
+import { SESSION_INIT_TIMEOUT_MS, startSession } from "./start-session.js";
 import { addListener, createEmitter, type Emitters } from "./emitter.js";
 import { createElements } from "./elements.js";
 import { frameIdOf } from "./field-element.js";
 import type { WalletsExtension } from "./wallets-extension.js";
 
-// Longer than the engine's worst case for E1: 3 attempts of 10 s plus backoff.
-const SESSION_INIT_TIMEOUT_MS = 45_000;
 // Longer than the controller's confirm worst case: the engine's 100 s deadline, which pauses while a 3DS challenge is
 // shown, plus that challenge's 10 min inactivity cap, plus the reconcile after it.
 const CONFIRM_TIMEOUT_MS = 12 * 60_000;
-const OVERLAY_EXPECT_TIMEOUT_MS = 10_000;
 // SECURITY: the same caps as the controller's schema; a bigger `fields` is refused here, before it is sent.
 const MAX_FIELD_ENTRIES = 32;
 const MAX_FIELD_KEY_LENGTH = 64;
@@ -77,82 +67,24 @@ export async function initPaymentSession(
   options: PaymentSessionOptions,
   wallets: WalletsExtension,
 ): Promise<PaymentSession> {
-  const { requestedLocale, ...sessionPage } = page;
   const { clientSecret, sdkAuthorization, signal } = options;
   // Also checked by core; failing here saves creating a frame for an obvious mistake.
   const credential = pickCredential("initPaymentSession", { clientSecret, sdkAuthorization });
-
-  let frame;
-  try {
-    frame = await createControllerFrame(signal);
-  } catch (error) {
-    throw toPublicError(error);
-  }
-  const link = createControllerLink(frame.port);
-  // The flows that may move the page or show an overlay: the merchant's confirm() calls, counted, and the controller's own wallet flow,
-  // a flag (the core runs one at a time, and an `ended` that no `started` preceded cannot take the count below zero).
-  let confirms = 0;
-  let isWalletFlow = false;
-  const hasFlow = (): boolean => confirms > 0 || isWalletFlow;
-  // SECURITY: the controller may only move the page while a flow is active; the loader re-checks the URL.
-  link.handle("navigate.request", ({ url }) => {
-    const target = hasFlow()
-      ? isNavigableUrl(url, { isLocalHttpAllowed: __OP_ALLOW_LOCAL_API__ })
-      : undefined;
-    if (!target) return { accepted: false };
-    // Later than the reply, so the controller hears `accepted` before the page unloads.
-    setTimeout(() => {
-      navigatePage(target);
-    }, 0);
-    return { accepted: true };
+  const base = await startSession(page, credential, signal, {
+    init: (controller, payload, options) => controller.request("session.init", payload, options),
+    listen: (controller, listener) => controller.on("session.snapshot", listener),
   });
-  // SECURITY: like navigation, an overlay is honoured only while a flow is active.
-  const presentation = createPresentationStore({ requestedLocale });
-  const overlay = createOverlayManager({
-    isConfirmInFlight: hasFlow,
-    createFrame: () =>
-      createOverlayFrame({
-        controllerId: frame.controllerId,
-        presentation,
-        announce: async (frameId) => {
-          await link.request(
-            "overlay.expect",
-            { frameId },
-            { timeoutMs: OVERLAY_EXPECT_TIMEOUT_MS },
-          );
-        },
-      }),
-    onRemoved: (frameId) => {
-      link.emit("frame.gone", { frameId });
-    },
-  });
-  link.handle("overlay.request", () => overlay.request());
-  link.on("overlay.release", () => {
-    overlay.release();
-  });
-  // The controller's own flow (a wallet sheet's payment) counts like a confirm().
-  link.on("wallet.flow", ({ state }) => {
-    isWalletFlow = state === "started";
-    if (!hasFlow()) overlay.release();
-  });
-  let snapshot: PaymentSessionSnapshot;
-  try {
-    snapshot = Object.freeze(
-      await link.request(
-        "session.init",
-        { ...sessionPage, ...credential },
-        { signal, timeoutMs: SESSION_INIT_TIMEOUT_MS },
-      ),
-    );
-  } catch (error) {
-    overlay.destroy();
-    link.close();
-    frame.remove();
-    throw toPublicError(error);
-  }
-
-  // Listeners are registered after the init reply, in the same turn: the next message cannot arrive before them.
-  const subscribers = createEmitter<undefined>();
+  const {
+    link,
+    controllerId,
+    presentation,
+    subscribers,
+    snapshot,
+    previous,
+    isDestroyed,
+    withFlow,
+    destroy: destroySession,
+  } = base;
   const emitters: Emitters<SessionEvents> = {
     statuschange: createEmitter(),
     expire: createEmitter(),
@@ -160,55 +92,51 @@ export async function initPaymentSession(
     confirmresult: createEmitter(),
     error: createEmitter(),
   };
-  let isDestroyed = false;
   // Dev only: the ids the merchant has rendered, to warn about `fields` ids that match none.
   const knownFieldIds = new Set<string>();
-  let previousStatus: PaymentStatus = snapshot.payment.status;
-  // The mirror is assigned before any listener runs, so every listener reads the snapshot that caused it.
-  link.on("session.snapshot", (next) => {
-    if (isDestroyed) return;
-    previousStatus = snapshot.payment.status;
-    snapshot = Object.freeze(next);
-    subscribers.emit(undefined);
-  });
   // Sent after the snapshot that carries the change, so the mirror is current; the detail is read from it here.
   link.on("session.event", ({ type }) => {
-    if (isDestroyed) return;
+    if (isDestroyed()) return;
     if (type === "statuschange") {
-      emitters.statuschange.emit({ status: snapshot.payment.status, previous: previousStatus });
+      emitters.statuschange.emit({
+        status: snapshot().payment.status,
+        previous: previous().payment.status,
+      });
     } else if (type === "expire") {
       emitters.expire.emit(undefined);
     } else {
       emitters.paymentmethodschange.emit({
-        paymentMethods: snapshot.paymentMethods,
-        savedPaymentMethods: snapshot.savedPaymentMethods,
+        paymentMethods: snapshot().paymentMethods,
+        savedPaymentMethods: snapshot().savedPaymentMethods,
       });
     }
   });
 
   // A payment no merchant `confirm()` carries (an express wallet payment), and a failure no call can report.
   link.on("session.result", (result) => {
-    if (!isDestroyed) emitters.confirmresult.emit(result);
+    if (!isDestroyed()) emitters.confirmresult.emit(result);
   });
   link.on("session.error", (event) => {
-    if (!isDestroyed) emitters.error.emit(event);
+    if (!isDestroyed()) emitters.error.emit(event);
   });
 
   const elements = createElements({
     controller: link,
-    controllerId: frame.controllerId,
+    controllerId: controllerId,
     createFrame: createElementFrame,
     presentation,
-    wallets,
-    paymentMethods: () => snapshot.paymentMethods,
-    // Never throws: a hold that is gone is a retryable value, and a controller that did not answer may have charged.
-    resumeHold: async (holdId) => {
-      if (isDestroyed) return heldEndedResult(snapshot.payment);
-      try {
-        return await link.request("wallet.resume", { holdId }, { timeoutMs: CONFIRM_TIMEOUT_MS });
-      } catch {
-        return outcomeUnknownResult(snapshot.payment);
-      }
+    payment: {
+      wallets,
+      paymentMethods: () => snapshot().paymentMethods,
+      // Never throws: a hold that is gone is a retryable value, and a controller that did not answer may have charged.
+      resumeHold: async (holdId) => {
+        if (isDestroyed()) return heldEndedResult(snapshot().payment);
+        try {
+          return await link.request("wallet.resume", { holdId }, { timeoutMs: CONFIRM_TIMEOUT_MS });
+        } catch {
+          return outcomeUnknownResult(snapshot().payment);
+        }
+      },
     },
   });
   link.on("frame.focus", ({ frameId }) => {
@@ -220,15 +148,37 @@ export async function initPaymentSession(
     payload: Parameters<typeof link.request<T>>[1],
   ) => {
     try {
-      if (isDestroyed) {
+      if (isDestroyed()) {
         throw new IntegrationError("session_destroyed", `${name}(): the session was destroyed.`);
       }
       return await link.request(type, payload, { timeoutMs: FORM_TIMEOUT_MS });
     } catch (error) {
       // destroy() closes the link, which rejects a pending request; that is not a retryable failure.
-      if (isDestroyed) {
+      if (isDestroyed()) {
         throw new IntegrationError("session_destroyed", `${name}(): the session was destroyed.`);
       }
+      throw toCallError(name, error);
+    }
+  };
+  const assertLive = (name: string): void => {
+    if (isDestroyed()) {
+      throw new IntegrationError("session_destroyed", `${name}(): the session was destroyed.`);
+    }
+  };
+  // One payment flow on the controller. The signal only stops this wait; it is never sent to the controller.
+  const flowCall = async <T extends "session.confirm" | "session.nextAction">(
+    name: string,
+    type: T,
+    payload: Parameters<typeof link.request<T>>[1],
+    signal: AbortSignal | undefined,
+  ): Promise<ConfirmResult> => {
+    try {
+      return await withFlow(() =>
+        link.request(type, payload, { signal, timeoutMs: CONFIRM_TIMEOUT_MS }),
+      );
+    } catch (error) {
+      // The payment may have gone through: say so rather than suggest paying again.
+      if (isNoAnswerError(error)) return outcomeUnknownResult(snapshot().payment);
       throw toCallError(name, error);
     }
   };
@@ -258,19 +208,19 @@ export async function initPaymentSession(
 
   const session: PaymentSession = {
     get id(): string {
-      return snapshot.id;
+      return snapshot().id;
     },
     get state(): SessionState {
-      return snapshot.state;
+      return snapshot().state;
     },
     get payment(): PaymentSummary {
-      return snapshot.payment;
+      return snapshot().payment;
     },
     get paymentMethods(): readonly AvailablePaymentMethod[] {
-      return snapshot.paymentMethods;
+      return snapshot().paymentMethods;
     },
     get savedPaymentMethods(): readonly SavedPaymentMethod[] {
-      return snapshot.savedPaymentMethods;
+      return snapshot().savedPaymentMethods;
     },
     elements(options?: ElementsOptions): Elements {
       // A bare call never resets what an earlier `elements({ appearance })` set.
@@ -278,9 +228,7 @@ export async function initPaymentSession(
       return elements;
     },
     async refresh(options): Promise<{ error?: OpError }> {
-      if (isDestroyed) {
-        throw new IntegrationError("session_destroyed", "refresh(): the session was destroyed.");
-      }
+      assertLive("refresh");
       try {
         return await link.request(
           "session.refresh",
@@ -297,7 +245,7 @@ export async function initPaymentSession(
       subscribers.add(() => {
         listener();
       }),
-    getSnapshot: () => snapshot,
+    getSnapshot: snapshot,
     on: onEvent,
     getFormSchema: async (paymentMethodType, options) => {
       const schema: FormSchema = await formCall("getFormSchema", "form.schema", {
@@ -314,55 +262,23 @@ export async function initPaymentSession(
         values: pickFields("validateForm", values),
       }),
     async confirm(params?: ConfirmParams): Promise<ConfirmResult> {
-      if (isDestroyed) {
-        throw new IntegrationError("session_destroyed", "confirm(): the session was destroyed.");
-      }
+      assertLive("confirm");
       const request = toConfirmRequest(params);
       if (__OP_ALLOW_LOCAL_API__ && request.fields) warnIgnoredFields(request.fields);
-      confirms += 1;
-      try {
-        // The signal only stops this wait; it is never sent to the controller.
-        return await link.request("session.confirm", request, {
-          signal: params?.signal,
-          timeoutMs: CONFIRM_TIMEOUT_MS,
-        });
-      } catch (error) {
-        // The payment may have gone through: say so rather than suggest paying again.
-        if (isNoAnswerError(error)) return outcomeUnknownResult(snapshot.payment);
-        throw toCallError("confirm", error);
-      } finally {
-        confirms -= 1;
-        // Also on an RPC timeout: the overlay must not outlive the flow, and scroll and focus come back.
-        if (!hasFlow()) overlay.release();
-      }
+      return flowCall("confirm", "session.confirm", request, params?.signal);
+    },
+    async handleNextAction(options): Promise<ConfirmResult> {
+      assertLive("handleNextAction");
+      return flowCall("handleNextAction", "session.nextAction", {}, options?.signal);
     },
     destroy() {
-      if (isDestroyed) return;
-      isDestroyed = true;
-      // Teardown first, each step guarded: one that throws must not leak the controller frame or skip the rest.
+      if (isDestroyed()) return;
       try {
-        try {
+        destroySession(() => {
           elements.destroy();
-        } finally {
-          try {
-            overlay.destroy();
-          } finally {
-            try {
-              // Closing the link and removing the iframe ends the controller; its `pagehide` handler flushes telemetry.
-              link.close();
-            } finally {
-              frame.remove();
-            }
-          }
-        }
+        });
       } finally {
-        snapshot = Object.freeze({ ...snapshot, state: "destroyed" });
-        try {
-          subscribers.emit(undefined);
-        } finally {
-          subscribers.clear();
-          for (const emitter of Object.values(emitters)) emitter.clear();
-        }
+        for (const emitter of Object.values(emitters)) emitter.clear();
       }
     },
   };

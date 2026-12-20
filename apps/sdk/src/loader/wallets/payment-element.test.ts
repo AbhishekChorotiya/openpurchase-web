@@ -157,9 +157,11 @@ function setup(settings: Settings = {}) {
     controllerId: `ctl_${"0".repeat(16)}`,
     createFrame,
     presentation: createPresentationStore({ requestedLocale: "en" }),
-    wallets: installWallets(),
-    paymentMethods: () => settings.methods ?? withWallet,
-    resumeHold: () => Promise.reject(new Error("unused")),
+    payment: {
+      wallets: installWallets(),
+      paymentMethods: () => settings.methods ?? withWallet,
+      resumeHold: () => Promise.reject(new Error("unused")),
+    },
   });
   const element = elements.create("payment", settings.options);
   const target = document.createElement("div");

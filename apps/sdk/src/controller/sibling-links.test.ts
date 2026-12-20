@@ -5,10 +5,11 @@ import { safe } from "@openpurchase/core/telemetry";
 import { describe, expect, it, vi } from "vitest";
 
 import type { FrameBootParams } from "../shared/protocol/boot-params.js";
+import { createControllerSiblingLink } from "../shared/protocol/element-links.js";
 import { createControllerFormLink } from "../shared/protocol/form-links.js";
 import { createControllerPaymentLink } from "../shared/protocol/payment-links.js";
 import { createWalletSiblingLink } from "../shared/protocol/controller-wallet-links.js";
-import { fakeEngine } from "./fake-engine.fixtures.js";
+import { fakeEngine, fakeTokenizationEngine } from "./fake-engine.fixtures.js";
 import { createEngineHolder } from "./engine-holder.js";
 import { createCvcContext } from "./state/cvc-context.js";
 import { createFrameRegistry } from "./registry/frame-registry.js";
@@ -142,6 +143,25 @@ describe("startSiblingLinks", () => {
     expect(options.isExpected("el_f")).toBe(true);
   });
 
+  it("sends an element frame of a payment-method session that session's view", async () => {
+    const holder = createEngineHolder();
+    holder.set({
+      kind: "tokenization",
+      engine: fakeTokenizationEngine({
+        snapshot: { getState: () => ({ id: "pms_1", state: "ready" }), subscribe: vi.fn() },
+      }),
+    });
+    const { options, registry } = setup(holder);
+    registry.expect("el_n", { type: "cardNumber", isSavedCvc: false });
+    const { port1, port2 } = new MessageChannel();
+    const frameEnd = createControllerSiblingLink(port2);
+    const view = new Promise((resolve) => frameEnd.on("session.view", resolve));
+    options.onLink({ frameId: "el_n", port: port1 });
+    await expect(view).resolves.toEqual({ sessionId: "pms_1", state: "ready" });
+    frameEnd.close();
+    registry.forget("el_n");
+  });
+
   describe("an address frame's link", () => {
     const engine = () =>
       fakeEngine({
@@ -160,7 +180,7 @@ describe("startSiblingLinks", () => {
 
     it("links a hello of an announced address frame, sends the view and answers form.project", async () => {
       const holder = createEngineHolder();
-      holder.set(engine());
+      holder.set({ kind: "payment", engine: engine() });
       const { options, registry } = setup(holder);
       registry.expectForm("el_f");
       const { port1, port2 } = new MessageChannel();
@@ -179,14 +199,15 @@ describe("startSiblingLinks", () => {
     it("drops a projection reply when the frame is forgotten while the engine works, without an unhandled rejection", async () => {
       let finish: (value: unknown) => void = () => undefined;
       const holder = createEngineHolder();
-      holder.set(
-        fakeEngine({
+      holder.set({
+        kind: "payment",
+        engine: fakeEngine({
           snapshot: { getState: () => SNAPSHOT, subscribe: vi.fn() },
           formProjection: vi
             .fn()
             .mockImplementation(() => new Promise((resolve) => (finish = resolve))),
         }),
-      );
+      });
       const { options, registry } = setup(holder);
       registry.expectForm("el_f");
       const { port1, port2 } = new MessageChannel();
@@ -244,7 +265,7 @@ describe("startSiblingLinks", () => {
 
     it("links a hello of an announced payment frame, sends the view and answers payment.view and form.project", async () => {
       const holder = createEngineHolder();
-      holder.set(engine());
+      holder.set({ kind: "payment", engine: engine() });
       const { options, registry } = setup(holder);
       registry.expectPayment("el_p");
       const { port1, port2 } = new MessageChannel();
@@ -269,7 +290,7 @@ describe("startSiblingLinks", () => {
 
     it("tells the payment frame when the address frame's rendered ids change, and only then", async () => {
       const holder = createEngineHolder();
-      holder.set(engine());
+      holder.set({ kind: "payment", engine: engine() });
       const { options, registry } = setup(holder);
       registry.expectForm("el_f");
       registry.expectPayment("el_p");

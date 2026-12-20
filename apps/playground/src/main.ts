@@ -21,6 +21,7 @@ import { handleReturnFromRedirect } from "./return-flow.js";
 import { clearEventsLog, watchSession } from "./session-events.js";
 import { clearSavedSelection, destroyCvc, renderSaved, savedConfirmParams } from "./saved-cards.js";
 import { describeError, loadSdk, rememberConnection } from "./session.js";
+import { wireTokenize } from "./tokenize.js";
 
 const {
   createForm,
@@ -41,6 +42,8 @@ const {
   payPayment,
   paymentCollapse,
   paySaved,
+  serverConfirm,
+  nextActionButton,
   refreshButton,
   seedButton,
   seedStatus,
@@ -97,6 +100,7 @@ const createFromForm = async (): Promise<void> => {
       authenticationType: value(createForm, "authenticationType"),
       customerId: value(createForm, "customerId"),
       ...(sessionExpiry !== "" && { sessionExpiry: Number(sessionExpiry) }),
+      ...(serverConfirm?.checked === true && { serverConfirm: true }),
     });
     setValue(sessionForm, "preset", "");
     setValue(sessionForm, "publishableKey", payment.publishableKey);
@@ -236,6 +240,22 @@ paySaved?.addEventListener("click", () => {
 
 modeSelect?.addEventListener("change", updateMode);
 
+// The payment was confirmed by the merchant's server: continue it (3DS, redirect) in the browser.
+const continuePayment = async (): Promise<void> => {
+  if (!session) return;
+  showIn(confirmResult, "Continuing…");
+  try {
+    const result = await session.handleNextAction();
+    showIn(confirmResult, { status: result.status, error: result.error });
+  } catch (error) {
+    showIn(confirmResult, describeError(error));
+  }
+};
+
+nextActionButton?.addEventListener("click", () => {
+  void continuePayment();
+});
+
 const refreshSession = async (): Promise<void> => {
   const current = session;
   if (!current) return;
@@ -315,4 +335,5 @@ destroyButton?.addEventListener("click", () => {
 });
 
 wireElementMethods();
+wireTokenize();
 handleReturnFromRedirect();

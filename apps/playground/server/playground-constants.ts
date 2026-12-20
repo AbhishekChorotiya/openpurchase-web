@@ -12,3 +12,8 @@ export const PLAYGROUND_ORIGIN = process.env["OP_PLAYGROUND_ORIGIN"] ?? "http://
 const playground = new URL(PLAYGROUND_ORIGIN);
 playground.hostname = "127.0.0.1";
 export const ACS_ORIGIN = playground.origin;
+
+// The API version segment the mock serves the v2 payment-method session routes under (`pnpm dev` and the e2e run use the
+// default). The SDK asks for the same segment until the sandbox says which one it serves; every other `/vN/payment-method-sessions`
+// path is a bare 404, like a router with no such route.
+export const PM_SESSION_PREFIX = process.env["OP_PM_SESSION_PREFIX"] ?? "v2";

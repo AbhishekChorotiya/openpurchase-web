@@ -145,6 +145,12 @@ The page loads in a nested frame in the overlay (sandbox `allow-scripts allow-sa
 | `closed` | `{ status: 'expired', error: session_error }` |
 | lost confirm response, and retrieving the payment failed too | `{ status: 'unknown', error: payment_outcome_unknown, payment }`: it may have gone through, so the customer must not pay again until the merchant has checked |
 
+## 7a. `handleNextAction` and PM-session tokenize (M4a, ADR-066, ADR-067)
+
+- **`PaymentSession.handleNextAction(options?)`** continues a payment the merchant server confirmed (v1, status `requires_customer_action`). It retrieves the payment, runs the same `resolveNextAction` pipeline and hop limit as §2 (3DS method, challenge, redirect, polling, display views), and returns a `ConfirmResult`. If no next action is pending it fails with `next_action_not_pending`; an action type the SDK cannot run fails with `next_action_unsupported`. The return URL is validated as a value ([09 §7](./09-security-and-privacy.md)) before any redirect. A server confirm without `browser_info` is sandbox gate G6.
+- **`PaymentMethodSession.tokenize(params)` never runs a next action.** The PM-session confirm returns no `next_action` in this backend version (G7), so the engine does one confirm and returns the token, the card summary and `storage`. If a `next_action` ever appears, the SDK raises `next_action_unsupported` and its TSDoc states the method was stored. There is no SDK-side 3DS for tokenization until M4b.
+- **Lost response:** one retrieve of the session; a new token proves the write, and the result is the non-retryable `payment_outcome_unknown`. Confirm replaces `associated_payment_methods`, and the SDK never reads it at load.
+
 ## 8. Saved methods
 
 - The body carries `payment_token`, `payment_method`, `payment_method_type`, `browser_info`, `return_url`, plus `payment_method_data.card_token.card_cvc` when `requires_cvv`, collected from a secure `cardCvc`.

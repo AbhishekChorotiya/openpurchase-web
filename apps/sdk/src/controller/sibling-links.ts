@@ -37,7 +37,10 @@ interface SiblingLinkDeps {
 
 const isOverlayFrameId = (frameId: string): boolean => frameId.startsWith("ov_");
 
-export function sendView(link: ElementSiblingLink, snapshot: SessionSnapshot): void {
+export function sendView(
+  link: ElementSiblingLink,
+  snapshot: Pick<SessionSnapshot, "id" | "state">,
+): void {
   link.emit("session.view", { sessionId: snapshot.id, state: snapshot.state });
 }
 
@@ -124,8 +127,8 @@ function linkElement(
   });
   const frame = registry.linked().find((linked) => linked.frameId === frameId);
   if (frame) cvcContext.sendTo(frame);
-  const engine = engineHolder.get();
-  if (engine) sendView(link, engine.snapshot.getState());
+  const view = engineHolder.view();
+  if (view) sendView(link, view);
 }
 
 function linkForm(

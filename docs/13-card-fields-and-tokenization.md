@@ -77,19 +77,20 @@ The cardholder name and the billing name are independent (M2 step 3a): the `card
 
 ## 7. Tokenization (v2 payment-method session)
 
+**Built (M4a), verified only against the mock until the sandbox gates G1 to G7 pass ([22](./22-roadmap.md)).**
+
 ```
-merchant server: POST /v2/payment-method-sessions (API key) → { id, client_secret }
+merchant server: creates the payment-method session (API key) and its sdkAuthorization
 browser:
-  const pms = await op.initPaymentMethodSession({ paymentMethodSessionId: id, clientSecret });
+  const pms = await op.initPaymentMethodSession({ sdkAuthorization });
   const els = pms.elements({ appearance });
   els.create('cardNumber').mount('#number'); …
-  const result = await pms.tokenize();
+  const result = await pms.tokenize({ consent: 'accepted' });   // consent only when the customer agreed
 engine:
-  collect → POST /v2/payment-method-sessions/{id}/confirm
-           { payment_method_type: 'card', payment_method_subtype?, payment_method_data: { card: {…}, billing? },
-             customer_acceptance: { acceptance_type: 'online', accepted_at, online: { user_agent } }, return_url? }
-  → next_action? → same engine (3DS)
-  → TokenizeResult { paymentMethod: { id, type, card: { brand, last4, expiryMonth, expiryYear } } }
+  collect → POST /{prefix}/payment-method-sessions/{id}/confirm
+           { payment_method_type: 'card', payment_method_data: { card: {…} },
+             customer_acceptance?: { acceptance_type: 'online', accepted_at, online: { user_agent } } }
+  → TokenizeResult { paymentMethod: { token, type: 'card', card: { brand?, last4, expiryMonth, expiryYear }, storage } }
 ```
 
 ```ts
@@ -98,8 +99,11 @@ type TokenizeResult =
   | { error: OpError; paymentMethod?: undefined };
 ```
 
-- Tokenization always sends `customer_acceptance`, because saving is the purpose of the session.
-- Expired or consumed sessions map to `session_error`.
+- **The one exception to "nothing sensitive to the page"** ([ADR-066](./21-decision-log.md), doc 07 §3): the token and the card summary appear in the `tokenize` reply only. The host-link reply schema is an allowlist; the snapshot (`{ id, state }`), events, telemetry, logs and errors never carry them. The security code is sent to the backend with the card (it is a required card field there).
+- **Consent is explicit.** `customer_acceptance` is sent only for `consent: 'accepted'`. Without it the backend keeps the method for the session only (`storage: 'volatile'`).
+- **No SDK-side 3DS.** The backend returns no next action for this confirm; one that appears gives `next_action_unsupported` and the method was stored all the same.
+- The first success completes the session on this page (`session_completed` after); the backend does not enforce it. A lost answer is `payment_outcome_unknown`, not retryable.
+- An expired session (`IR_37` or the expiry timer) maps to `session_expired`.
 - **Setup without payment (v1):** the merchant creates a payment with amount 0 and `setup_future_usage: off_session`. The normal `PaymentSession.confirm()` sends `customer_acceptance` automatically because `payment_type` is a setup mandate.
 
 ## 8. Saved methods

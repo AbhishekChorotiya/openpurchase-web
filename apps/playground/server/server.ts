@@ -9,7 +9,7 @@ import express from "express";
 import { createServer } from "vite";
 import * as z from "zod/mini";
 
-import { PLAYGROUND_ORIGIN } from "./playground-constants.ts";
+import { PLAYGROUND_ORIGIN, PM_SESSION_PREFIX } from "./playground-constants.ts";
 import {
   MOCK_PROFILE_ID,
   MOCK_PUBLISHABLE_KEY,
@@ -32,8 +32,25 @@ const createPaymentRequest = z.looseObject({
   authenticationType: z.optional(z.string()),
   customerId: z.optional(z.string()),
   sessionExpiry: z.optional(z.number()),
+  // Mock only: the merchant's server confirms the payment before the session opens (for `handleNextAction`).
+  serverConfirm: z.optional(z.boolean()),
 });
 type CreatePaymentRequest = z.output<typeof createPaymentRequest>;
+
+const createSessionRequest = z.looseObject({
+  backend: z.optional(z.string()),
+  storageType: z.optional(z.enum(["persistent", "volatile"])),
+  expiresIn: z.optional(z.number()),
+  customerId: z.optional(z.string()),
+  // Mock only: which list of required fields the session serves.
+  scenario: z.optional(z.string()),
+});
+
+const createdSession = z.looseObject({
+  id: z.optional(z.unknown()),
+  sdk_authorization: z.optional(z.unknown()),
+  expires_at: z.optional(z.unknown()),
+});
 
 const createdPayment = z.looseObject({
   payment_id: z.optional(z.unknown()),
@@ -187,12 +204,69 @@ app.post("/api/payments", express.json(), async (req, res) => {
     res.status(response.status).json(payment);
     return;
   }
+  if (input.serverConfirm === true && name === "mock") {
+    const confirmed = await fetch(
+      `${backend.serverUrl}/payments/${encodeURIComponent(String(payment.payment_id))}/mock/server-confirm`,
+      { method: "POST", headers: backendHeaders(backend) },
+    );
+    if (!confirmed.ok) {
+      jsonError(res, confirmed.status, "the mock server-side confirm failed");
+      return;
+    }
+  }
   res.json({
     paymentId: payment.payment_id,
     clientSecret: payment.client_secret,
     status: payment.status,
     amount: payment.amount,
     currency: payment.currency,
+    publishableKey: backend.publishableKey,
+    apiBaseUrl: backend.serverUrl,
+  });
+});
+
+// A v2 payment-method session, created with the secret key: the merchant page gets its `sdkAuthorization` and nothing else
+// (the session's own client secret stays here, as the token carries it to the SDK).
+app.post("/api/payment-method-sessions", express.json(), async (req, res) => {
+  const parsedInput = createSessionRequest.safeParse(req.body ?? {});
+  if (!parsedInput.success) {
+    jsonError(res, 400, "the request body has the wrong shape");
+    return;
+  }
+  const input = parsedInput.data;
+  const name = input.backend ?? "mock";
+  const backend = backends.get(name);
+  if (backend === undefined) {
+    jsonError(res, 400, `backend not available: ${name}`);
+    return;
+  }
+  const response = await fetch(
+    `${backend.serverUrl}/${PM_SESSION_PREFIX}/payment-method-sessions`,
+    {
+      method: "POST",
+      headers: { ...backendHeaders(backend), "X-Profile-Id": backend.profileId },
+      body: JSON.stringify({
+        storage_type: input.storageType ?? "persistent",
+        expires_in: input.expiresIn,
+        customer_id: input.customerId === "" ? undefined : input.customerId,
+        mock_scenario: name === "mock" ? input.scenario : undefined,
+      }),
+    },
+  );
+  const session = createdSession.parse(await response.json());
+  const token = session.sdk_authorization;
+  if (!response.ok || typeof token !== "string") {
+    jsonError(
+      res,
+      response.ok ? 502 : response.status,
+      "the payment-method session was not created",
+    );
+    return;
+  }
+  res.json({
+    sessionId: session.id,
+    sdkAuthorization: token,
+    expiresAt: session.expires_at,
     publishableKey: backend.publishableKey,
     apiBaseUrl: backend.serverUrl,
   });

@@ -18,8 +18,11 @@ import { createFormValidateHandler } from "./handlers/form-validate.js";
 import { createPaymentRetrieveHandler } from "./handlers/payment-retrieve.js";
 import { createSessionConfirmHandler } from "./handlers/session-confirm.js";
 import { createSessionInitHandler } from "./handlers/session-init.js";
+import { createSessionInitMethodHandler } from "./handlers/session-init-method.js";
 import { requireEngine } from "./handlers/require-engine.js";
+import { createSessionNextActionHandler } from "./handlers/session-next-action.js";
 import { createSessionRefreshHandler } from "./handlers/session-refresh.js";
+import { createSessionTokenizeHandler } from "./handlers/session-tokenize.js";
 import { createErrorMessages } from "./messages/error-messages.js";
 import { createFormLabels } from "./messages/form-labels.js";
 import { createSheetLabels } from "./messages/payment-labels.js";
@@ -116,6 +119,19 @@ function startController(boot: FrameBootParams): void {
       return snapshot;
     });
 
+    host.handle(
+      "session.initMethod",
+      createSessionInitMethodHandler({
+        host,
+        registry,
+        selections,
+        engineHolder,
+        claimCredential,
+        nextId,
+        logger,
+      }),
+    );
+
     // SECURITY: a credential-carrying message like session.init; the shared claim keeps it to one use per frame.
     host.handle(
       "payment.retrieve",
@@ -192,7 +208,14 @@ function startController(boot: FrameBootParams): void {
     host.on("wallet.collect", ({ frameId, collect }) => {
       walletLinks?.collect(frameId, collect);
     });
-    host.handle("session.refresh", createSessionRefreshHandler(engineHolder.get));
+    host.handle(
+      "session.nextAction",
+      createSessionNextActionHandler(engineHolder.get, () => {
+        presenter.release();
+      }),
+    );
+    host.handle("session.tokenize", createSessionTokenizeHandler(engineHolder.getTokenization));
+    host.handle("session.refresh", createSessionRefreshHandler(engineHolder.getAny));
     host.handle(
       "form.schema",
       createFormSchemaHandler(engineHolder.get, () => formMessages),

@@ -59,18 +59,26 @@ The "Appearance and language" form edits the `appearance` JSON and picks the loc
 a `parts` rule for `input:focus-visible` and `label`. Invalid input is reported in
 `#appearance-status`.
 
+The "Tokenize a card" form is the payment-method session scenario (v2): "Create session" asks the merchant server for a
+session (storage, customer, expiry and the mock's list of required fields are its inputs), "initPaymentMethodSession()"
+starts the SDK session with the `sdkAuthorization` in the input, the card element (combined or split) is mounted, and
+`session.tokenize()` shows its result in `#pm-result`. The consent checkbox is the merchant's decision to pass
+`consent: "accepted"`; without it no acceptance is sent. The events log (`#pm-events`) holds element changes, snapshots
+and `expire`, never a token.
+
 ## Server
 
 `server/server.ts` is one small Express server, like the ReScript demo's `server.js`. Everything is on
 `http://localhost:5252`:
 
-| Path                   | What                                                                        |
-| ---------------------- | --------------------------------------------------------------------------- |
-| `/api/backends`        | the backends that work, with their publishable key and API URL              |
-| `/api/payments`        | creates a payment with the secret key (mock or sandbox), returns its secret |
-| `/api/saved-card/seed` | sandbox only: saves a card for the playground customer if none exists       |
-| `/payments`, `/v1/...` | the mock Hyperswitch backend (`server/mock-backend.ts`)                     |
-| everything else        | the page: through Vite (hot reload), or from `dist/` with `--prod`          |
+| Path                                                      | What                                                                                    |
+| --------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `/api/backends`                                           | the backends that work, with their publishable key and API URL                          |
+| `/api/payments`                                           | creates a payment with the secret key (mock or sandbox), returns its secret             |
+| `/api/payment-method-sessions`                            | creates a v2 payment-method session with the secret key, returns its `sdkAuthorization` |
+| `/api/saved-card/seed`                                    | sandbox only: saves a card for the playground customer if none exists                   |
+| `/payments`, `/v1/...`, `/v2/payment-method-sessions/...` | the mock Hyperswitch backend (`server/mock-backend.ts`)                                 |
+| everything else                                           | the page: through Vite (hot reload), or from `dist/` with `--prod`                      |
 
 The secret key stays on the server; the page only gets publishable keys and client secrets.
 

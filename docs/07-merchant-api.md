@@ -78,7 +78,7 @@ Loading from npm (SSR / SSG safe) and framework bindings such as `@openpurchase/
 | Amounts | integer minor units + ISO 4217 currency |
 | Data shapes | `camelCase`. The SDK maps to the backend's `snake_case` internally. |
 | Immutability | All returned objects are frozen snapshots. Updates arrive as events. |
-| Sensitive data | Never returned or emitted: no PAN, CVC, wallet tokens or credentials. |
+| Sensitive data | Never returned or emitted: no PAN, CVC, wallet tokens or credentials. One named exception: `PaymentMethodSession.tokenize` returns the payment-method token and a card summary (brand, last4, expiry) in its own reply only, never in snapshots, events, telemetry, logs or errors ([ADR-066](./21-decision-log.md)). |
 
 ## 4. `OpenPurchase(publishableKey, options?)`
 
@@ -233,18 +233,28 @@ try {
 
 ### 5.3 Payment-method session (tokenization)
 
+**Built (M4a, [ADR-065](./21-decision-log.md) to ADR-066).** `op.initPaymentMethodSession(options)` takes the session's `sdkAuthorization` and nothing else: no `cs_` secret, no `profileId`, no session id option.
+
 ```ts
 interface PaymentMethodSessionOptions {
-  paymentMethodSessionId: string;
-  clientSecret: string;        // v2 cs_… (or sdkAuthorization)
+  sdkAuthorization: string;
   signal?: AbortSignal;
 }
-interface PaymentMethodSession extends Session {
+interface PaymentMethodSession {
+  readonly id: string;
+  readonly state: SessionState;                 // ready | busy | completed | expired | destroyed
+  elements(options?: ElementsOptions): TokenizationElements;   // card and the split card fields only
   tokenize(params?: TokenizeParams): Promise<TokenizeResult>;
+  refresh(options?: { signal?: AbortSignal }): Promise<{ error?: OpError }>;
+  subscribe(listener: () => void): () => void;
+  getSnapshot(): PaymentMethodSessionSnapshot;  // { id, state }: no token, no card detail
+  on(type: 'expire', listener: () => void): () => void;
+  destroy(): void;
 }
+interface TokenizeParams { consent?: 'accepted'; signal?: AbortSignal }
 ```
 
-The same elements, the same form schema and the same next-action engine are used. Only the terminal call differs. See [13 §7](./13-card-fields-and-tokenization.md#7-tokenization-v2-payment-method-session).
+`consent: 'accepted'` is the merchant's own word that the customer agreed to keep the card; the SDK sends a customer acceptance only then and shows no checkbox. Any other value throws `invalid_option`. `TokenizedPaymentMethod.storage` (`persistent` or `volatile`) reports what stuck. A `tokenize` on a session with no mounted card element throws `unknown_payment_method`. `TokenizationElements.create` accepts `card`, `cardNumber`, `cardExpiry`, `cardCvc` and `cardholderName` (no `brand`); the type has no payment, express checkout or address element, and the loader refuses them for a JS caller. The address element joins when the v2 `required_fields` form source is wired into the tokenization engine (ADR-068); until then billing data cannot be collected in a payment-method session. A reply the controller never gives (the frame went silent) resolves `payment_outcome_unknown`, not retryable: check your server before trying again. See [13 §7](./13-card-fields-and-tokenization.md#7-tokenization-v2-payment-method-session).
 
 ### 5.4 Session events
 

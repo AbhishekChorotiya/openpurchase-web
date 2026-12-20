@@ -114,9 +114,11 @@ function setup(onCreateFrame?: () => void, wallets: WalletsExtension = noWallets
     controllerId: "ctl_1",
     createFrame,
     presentation,
-    wallets,
-    paymentMethods: () => [],
-    resumeHold: () => Promise.reject(new Error("no hold")),
+    payment: {
+      wallets,
+      paymentMethods: () => [],
+      resumeHold: () => Promise.reject(new Error("no hold")),
+    },
   });
   cleanups.push(() => {
     controller.close();

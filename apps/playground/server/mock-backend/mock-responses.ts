@@ -3,6 +3,7 @@ import type { Request, Response } from "express";
 import * as z from "zod/mini";
 
 import { MOCK_PUBLISHABLE_KEY } from "../playground-constants.ts";
+import { isPaymentMethodSessionToken } from "./mock-sdk-authorization.ts";
 import { paymentElementListing } from "./mock-payment-element.ts";
 import {
   fixtureOfScenario,
@@ -62,7 +63,11 @@ export function findPayment(
   clientSecret: unknown,
   { checkSecret = true }: { checkSecret?: boolean } = {},
 ): Payment | undefined {
-  if (req.get("api-key") !== MOCK_PUBLISHABLE_KEY) {
+  // A payment-method session's token is the other scope: the backend refuses it on a payment's routes.
+  if (
+    req.get("api-key") !== MOCK_PUBLISHABLE_KEY ||
+    isPaymentMethodSessionToken(req.get("authorization"))
+  ) {
     invalidApiKey(res);
     return undefined;
   }

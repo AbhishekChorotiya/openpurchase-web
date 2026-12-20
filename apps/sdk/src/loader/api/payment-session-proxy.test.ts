@@ -530,6 +530,88 @@ describe("session.refresh()", () => {
   });
 });
 
+describe("session.handleNextAction()", () => {
+  it("sends an empty request, never the signal, and returns the controller's result", async () => {
+    const session = await open();
+    const seen: unknown[] = [];
+    end().handle("session.nextAction", (request) => {
+      seen.push(request);
+      return { status: "succeeded", payment };
+    });
+    const controller = new AbortController();
+    await expect(session.handleNextAction({ signal: controller.signal })).resolves.toEqual({
+      status: "succeeded",
+      payment,
+    });
+    expect(seen).toEqual([{}]);
+  });
+
+  it("rejects with the signal's reason when aborted, without waiting for the controller", async () => {
+    const session = await open();
+    end().handle("session.nextAction", () => new Promise(() => undefined));
+    const controller = new AbortController();
+    const pending = session.handleNextAction({ signal: controller.signal });
+    controller.abort(new Error("stop"));
+    await expect(pending).rejects.toThrow("stop");
+  });
+
+  it("resolves unknown, not failed, when the controller goes silent", async () => {
+    vi.useFakeTimers();
+    const session = await open();
+    end().handle("session.nextAction", () => new Promise(() => undefined));
+    const pending = session.handleNextAction();
+    await vi.advanceTimersByTimeAsync(721_000);
+    await expect(pending).resolves.toMatchObject({
+      status: "unknown",
+      payment,
+      error: { code: "payment_outcome_unknown", isRetryable: false },
+    });
+  });
+
+  it("allows navigation while it runs, and not after", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { assign });
+    const session = await open();
+    let finish: () => void = () => undefined;
+    end().handle(
+      "session.nextAction",
+      () =>
+        new Promise((resolve) => {
+          finish = () => {
+            resolve({ status: "succeeded", payment });
+          };
+        }),
+    );
+    const pending = session.handleNextAction();
+    await vi.waitFor(() => {
+      expect(finish).not.toBe(undefined);
+    });
+    const navigate = () =>
+      end().request("navigate.request", {
+        url: "https://bank.example/3ds",
+        reason: "redirect_to_url",
+      });
+    await expect(navigate()).resolves.toEqual({ accepted: true });
+    finish();
+    await pending;
+    await expect(navigate()).resolves.toEqual({ accepted: false });
+  });
+
+  it("passes flow_in_progress through as a thrown IntegrationError", async () => {
+    const session = await open();
+    end().handle("session.nextAction", () => {
+      throw new IntegrationError("flow_in_progress", "busy");
+    });
+    await expect(session.handleNextAction()).rejects.toMatchObject({ code: "flow_in_progress" });
+  });
+
+  it("throws session_destroyed after destroy()", async () => {
+    const session = await open();
+    session.destroy();
+    await expect(session.handleNextAction()).rejects.toMatchObject({ code: "session_destroyed" });
+  });
+});
+
 describe("session.confirm({ paymentMethod })", () => {
   it("sends the saved id alone when there is no cvc element", async () => {
     const session = await open();

@@ -88,6 +88,11 @@ What proves each feature today. Playwright runs Chromium (all specs but the popu
 | The nine P0 methods (`ideal`, `eps`, `przelewy24`, `klarna`, `afterpay_clearpay`, `paypal`, `ali_pay`, `knet`, `benefit`) | `core/packages/core/src/api/requests/confirm/golden-bodies.test.ts`, `core/packages/core/src/api/methods/registry.test.ts` | `payment-element-methods.spec.ts` | S2, S5: only the methods the profile lists |
 | Saved cards in the payment element | `apps/sdk/src/payment/selection/reducer.test.ts` | `payment-element-saved.spec.ts` | S4 |
 | Consent and save (`customer_acceptance`, `mandate_data`) | `core/packages/core/src/domain/consent.test.ts` | `payment-element-consent.spec.ts` | S5 |
+| Tokenize a card in a v2 payment-method session (token, card summary, storage) | `core/packages/core/src/api/tokenization-gateway.test.ts`, `core/packages/core/src/session/create-tokenization-engine.test.ts`, `apps/sdk/src/controller/handlers/session-tokenize.test.ts` | `tokenize.spec.ts` | G1, G2, G4, G7 (doc 22) |
+| Tokenize consent: `customer_acceptance` only when the merchant passes `consent`; `storage` reports what stuck | `core/packages/core/src/api/requests/v2/tokenize-request.test.ts` | `tokenize.spec.ts`, `mock-pm-session.spec.ts` | G2 |
+| Nothing but the tokenize reply holds the token and the card summary (page, console, `postMessage`, URLs, snapshots) | `core/packages/core/src/api/readers/v2/payment-method-session.test.ts` | `tokenize.spec.ts` | |
+| Session expiry, and a credential made for a payment (cross scope, both directions, `IR_01` is an integration error) | `core/packages/core/src/api/map-api-failure-v2.test.ts`, `core/packages/core/src/api/credential.test.ts` | `tokenize.spec.ts`, `mock-pm-session.spec.ts` | G4 |
+| v2 `required_fields` served per connector (the form source takes the intersection; **not yet wired into `tokenize()` or an address element for payment-method sessions**, owner decision pending) | `core/packages/core/src/api/readers/v2/session.fixtures.ts` | `mock-pm-session.spec.ts` | G3 |
 | Address element (billing) | `apps/sdk/src/form/main.test.tsx` | `address-element.spec.ts`, `payment-element-address.spec.ts` | S3 |
 | Billing-required connector pays through the address element | `core/packages/core/src/session/confirm.forms.test.ts` | `mock-billing.spec.ts`, `payment-element-revalidation.spec.ts` | S3 |
 | Headless billing: `getFormSchema`, `validateForm`, `confirm({ fields })` | `core/packages/core/src/session/form-api.test.ts` | `headless-forms.spec.ts`, `vite.spec.ts` | S3 |
@@ -111,5 +116,6 @@ What proves each feature today. Playwright runs Chromium (all specs but the popu
 | CSP with a nonce and the resource hints | `packages/react/src/op-resource-hints.test.tsx` | `nextjs.spec.ts` | |
 | No customer value on the merchant page | `core/packages/core/src/session/form-api.privacy.test.ts` | `payment-element-pii.spec.ts`, `vite.spec.ts`, `nextjs.spec.ts` | |
 | 3DS, redirect, DDC, hidden iframe | `core/packages/core/src/session/confirm.test.ts` | `playground.spec.ts`, `vite.spec.ts`, `nextjs.spec.ts` | Not run (M1 exit item; the M2 exit does not depend on it) |
+| `handleNextAction` for a payment the merchant's server confirmed (redirect, 3DS, nothing pending, destroy) | `core/packages/core/src/session/handle-next-action.test.ts` | `handle-next-action.spec.ts` | Not run (G5 and G6: sandbox gates, doc 22) |
 
-Not built, so not in the matrix: tokenization (M4), the eleven unsupported next actions (later milestone), shipping mode and `FieldPolicy` (P1).
+Not built, so not in the matrix: v2 payment sessions and v2 3DS (M4b), the eleven unsupported next actions (later milestone), shipping mode and `FieldPolicy` (P1).

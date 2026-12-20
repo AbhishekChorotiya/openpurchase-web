@@ -12,6 +12,11 @@ export function isNoAnswerError(error: unknown): error is RpcError {
   return error instanceof RpcError && NO_ANSWER_CODES.includes(error.code);
 }
 
+/** True when the frame answered with something the loader cannot read: the call may have taken effect all the same. */
+export function isUnreadableAnswer(error: unknown): error is RpcError {
+  return error instanceof RpcError && error.code === "rpc_invalid_response";
+}
+
 // Only a frame that didn't answer (timeout/closed) is worth retrying, not one that rejected the message.
 export function toPublicError(error: unknown): unknown {
   if (!(error instanceof HandshakeError || error instanceof RpcError)) return error;

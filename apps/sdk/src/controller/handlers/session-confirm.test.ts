@@ -52,6 +52,7 @@ function sentValues(confirm: ConfirmMock) {
 function fakeEngine(confirm: SessionEngine["confirm"]): SessionEngine {
   return {
     confirm,
+    handleNextAction: vi.fn(),
     refresh: vi.fn(),
     destroy: vi.fn(),
     sdkConfig: () => ({ status: "pending" }),

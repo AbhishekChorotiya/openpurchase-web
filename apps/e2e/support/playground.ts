@@ -53,6 +53,8 @@ export interface StartOptions {
   /** Also shows the express checkout element, created with these options. */
   readonly express?: boolean | Readonly<Record<string, unknown>>;
   readonly customerId?: string;
+  /** The mock's merchant server confirms the payment before the session opens (the `handleNextAction` flow). */
+  readonly serverConfirm?: boolean;
   /** Seconds until the mock payment expires. */
   readonly sessionExpiry?: number;
   /** The payment's amount (minor units) and currency, when the scenario's wallet session tokens carry a total of their own. */
@@ -82,6 +84,7 @@ export async function startSession(page: Page, options: StartOptions): Promise<v
   if (options.sessionExpiry !== undefined) {
     await createForm.locator("[name=sessionExpiry]").fill(String(options.sessionExpiry));
   }
+  if (options.serverConfirm === true) await createForm.locator("#server-confirm").check();
   await createForm.locator("#create").click();
   await expect(sessionForm.locator("[name=clientSecret]")).not.toHaveValue("");
 

@@ -100,7 +100,7 @@ export function createSessionInitHandler(
     });
     // The `OpError` crosses the link as a value and rejects initPaymentSession.
     if (!result.ok) throw new OpFailure(result.error);
-    engineHolder.set(result.value);
+    engineHolder.set({ kind: "payment", engine: result.value });
     publishSnapshots(result.value, host, registry);
     return result.value.snapshot.getState();
   };

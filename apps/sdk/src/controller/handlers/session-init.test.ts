@@ -57,6 +57,7 @@ function fakeEngine() {
       },
     },
     confirm: vi.fn(),
+    handleNextAction: vi.fn(),
     refresh: vi.fn(),
     sdkConfig: vi.fn(),
     consentIntent: vi.fn(),

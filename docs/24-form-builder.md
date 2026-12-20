@@ -169,6 +169,10 @@ The v2 `RequiredFieldInfo { required_field, display_name, field_type, value }` s
 - `field_type` maps to `kind` through a table (`user_address_country {options}` → `country` with options, `user_full_name` → `full_name`, `drop_down {options}` → `select`, …).
 - `value` maps to `prefill`.
 
+### 4.2a v2 `required_fields` (M4a, ADR-068)
+
+The v2 list-payment-methods response lists `required_fields` per connector entry. The PM-session list returns one entry per connector with no merge. The v2 provider (a second source, same IR) keeps a path only when **every** entry for the method requires it (the intersection), keyed by path. A bare `email` maps to `payment_method_data.billing.email`. Only paths the tokenize body can carry are kept (billing address, email, phone, card holder name); card number, expiry and CVC are the secure fields. Shipping, wallet, bank, voucher and malformed paths are dropped and counted (`forms.v2_rows_dropped`, a count). Field ids follow ADR-061. The reader never uses `value` as a prefill until gate G3. The union rule of §4.3 below is v1 only. `collect_*_from_wallets`, `card_networks` and surcharge are not in the v2 list, so network narrowing has no v2 source.
+
 ### 4.3 Merge across eligible connectors
 
 The payment may route to any connector in the eligible set (`payment_methods[].criteria_rules[].eligible_connectors`). Routing happens **at confirm time**, on the server.

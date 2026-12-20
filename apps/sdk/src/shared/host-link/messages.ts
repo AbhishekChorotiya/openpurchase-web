@@ -2,9 +2,11 @@
 import type {
   ConfirmResult,
   OpError,
+  PaymentMethodSessionSnapshot,
   PaymentSessionErrorEvent,
   RetrievePaymentResult,
   PaymentSessionSnapshot,
+  TokenizeResult,
 } from "@openpurchase/core/public";
 import * as z from "zod/mini";
 
@@ -48,6 +50,32 @@ const sessionSnapshotShape = z.object({
 });
 const sessionSnapshotSchema = checked<PaymentSessionSnapshot>()(sessionSnapshotShape);
 
+// A payment-method session shows its id and state only: no token and no card detail ever rides a snapshot.
+const methodSnapshotSchema = checked<PaymentMethodSessionSnapshot>()(
+  z.object({ id: z.string(), state: sessionStateSchema }),
+);
+
+// SECURITY: the one reply that carries a token and a card summary (ADR-066); it answers `session.tokenize` and nothing else.
+// `checked`: the public `TokenizeResult` ties `error` to the absence of `paymentMethod`.
+const tokenizeResultSchema = checked<TokenizeResult>()(
+  z.union([
+    z.object({
+      paymentMethod: z.object({
+        token: z.string().check(z.maxLength(MAX_TOKEN_ID_LENGTH)),
+        type: z.literal("card"),
+        card: z.object({
+          brand: optionalString,
+          last4: z.string().check(z.maxLength(4)),
+          expiryMonth: z.string().check(z.maxLength(2)),
+          expiryYear: z.string().check(z.maxLength(4)),
+        }),
+        storage: z.enum(["persistent", "volatile"]),
+      }),
+    }),
+    z.object({ error: opErrorSchema }),
+  ]),
+);
+
 // `checked` lets the schema's output type be the public ConfirmResult, whose `error` is tied to `status`.
 const confirmResultShape = z.union([
   z.object({
@@ -80,12 +108,15 @@ const frameRefSchema = z.object({
   frameId: z.string().check(z.regex(/^(el|ov)_[0-9a-f]{16,32}$/)),
 });
 
-const credentialFields = {
+const pageFields = {
   publishableKey: z.string(),
-  clientSecret: optionalString,
-  sdkAuthorization: optionalString,
   apiBaseUrl: z.string(),
   locale: z.string().check(z.maxLength(35)),
+};
+const credentialFields = {
+  ...pageFields,
+  clientSecret: optionalString,
+  sdkAuthorization: optionalString,
 };
 
 export const hostToController = {
@@ -94,6 +125,11 @@ export const hostToController = {
     "session.init": {
       request: z.object(credentialFields),
       response: sessionSnapshotSchema,
+    },
+    // SECURITY: a credential-carrying message like session.init, for a payment-method session (sdkAuthorization only).
+    "session.initMethod": {
+      request: z.strictObject({ ...pageFields, sdkAuthorization: z.string() }),
+      response: methodSnapshotSchema,
     },
     // SECURITY: a payment retrieval on a throwaway controller frame: the credential crosses once, like session.init.
     "payment.retrieve": {
@@ -144,6 +180,16 @@ export const hostToController = {
       }),
       response: confirmResultSchema,
     },
+    // Continues a payment the merchant's server confirmed; the answer is the result of a confirm.
+    "session.nextAction": {
+      request: z.strictObject({}),
+      response: confirmResultSchema,
+    },
+    // The merchant's explicit consent to keep the card travels as `consent`; no card data crosses this link, and the token only back.
+    "session.tokenize": {
+      request: z.strictObject({ consent: z.exactOptional(z.literal("accepted")) }),
+      response: tokenizeResultSchema,
+    },
     "session.refresh": {
       request: z.strictObject({}),
       response: refreshResultSchema,
@@ -178,6 +224,7 @@ export const controllerToHost = {
   },
   events: {
     "session.snapshot": sessionSnapshotSchema,
+    "session.methodSnapshot": methodSnapshotSchema,
     // Sent after the snapshot that carries the change, so the loader reads it from its mirror; the type only, the loader derives any detail.
     "session.event": z.strictObject({
       type: z.enum(["statuschange", "expire", "paymentmethodschange"]),

@@ -22,10 +22,13 @@ const FORMS = [
   "payment-element-methods.spec.ts",
 ];
 const NEXT_ACTIONS = [
+  "handle-next-action.spec.ts",
   "playground.spec.ts",
   "payment-element-layouts.spec.ts",
   "payment-element-methods.spec.ts",
 ];
+// Tokenizing in a v2 payment-method session: the card elements it mounts, and the mock's session routes it calls.
+const TOKENIZE = ["mock-pm-session.spec.ts", "tokenize.spec.ts"];
 const WALLET_PAGES = [
   "express-apple-pay.spec.ts",
   "express-checkout.spec.ts",
@@ -63,6 +66,7 @@ export const specMap = {
     "payment-element-pii.spec.ts",
     "playground.spec.ts",
     "session-events.spec.ts",
+    ...TOKENIZE,
   ],
   "apps/sdk/src/express/": WALLET_PAGES,
   "apps/sdk/src/form/": FORMS,

@@ -130,6 +130,17 @@ describe("snapshot caps", () => {
   });
 });
 
+describe("session.nextAction", () => {
+  const nextAction = hostToController.requests["session.nextAction"];
+
+  it("takes no payload and answers with a confirm result", () => {
+    expect(nextAction.request.safeParse({}).success).toBe(true);
+    expect(nextAction.request.safeParse({ returnUrl: "https://m.example" }).success).toBe(false);
+    expect(nextAction.response.safeParse({ status: "succeeded", payment }).success).toBe(true);
+    expect(nextAction.response.safeParse({ status: "failed", payment }).success).toBe(false);
+  });
+});
+
 describe("session.refresh / session.event / frame.focus", () => {
   const refresh = hostToController.requests["session.refresh"];
   const event = controllerToHost.events["session.event"];
@@ -429,5 +440,113 @@ describe("frame id patterns and limits", () => {
       expect(ok(navigate, navigateTo("x".repeat(8192)))).toBe(true);
       expect(ok(navigate, navigateTo("x".repeat(8193)))).toBe(false);
     });
+  });
+});
+
+describe("session.init response", () => {
+  const init = hostToController.requests["session.init"].response;
+  const snapshot = {
+    id: "pay_1",
+    state: "ready",
+    payment,
+    paymentMethods: [],
+    savedPaymentMethods: [],
+  };
+
+  // The v1 reply is the bare snapshot: no tag is added, so a new variant must not change these bytes.
+  it("parses the v1 snapshot back to the same bytes", () => {
+    const parsed = init.safeParse(snapshot);
+    expect(parsed.success).toBe(true);
+    expect(JSON.stringify(parsed.data)).toBe(JSON.stringify(snapshot));
+  });
+
+  it("is the schema of the session.snapshot event", () => {
+    const withExtra = { ...snapshot, extra: 1 };
+    expect(JSON.stringify(init.safeParse(withExtra).data)).toBe(
+      JSON.stringify(controllerToHost.events["session.snapshot"].safeParse(withExtra).data),
+    );
+  });
+});
+
+const parses = (schema: { safeParse: (value: unknown) => { success: boolean } }, value: unknown) =>
+  schema.safeParse(value).success;
+const opError = { type: "api_error", code: "internal_error", message: "x", isRetryable: true };
+
+describe("session.initMethod", () => {
+  const init = hostToController.requests["session.initMethod"];
+  const request = {
+    publishableKey: "pk_snd_x",
+    sdkAuthorization: "sdk_token",
+    apiBaseUrl: "https://api.example",
+    locale: "en",
+  };
+
+  it("takes the page and the sdkAuthorization, and no client secret or other key", () => {
+    expect(parses(init.request, request)).toBe(true);
+    expect(parses(init.request, { ...request, clientSecret: "pay_1_secret_x" })).toBe(false);
+    expect(parses(init.request, { ...request, profileId: "pro_1" })).toBe(false);
+    expect(parses(init.request, { ...request, sdkAuthorization: undefined })).toBe(false);
+  });
+
+  it("answers with the id and state only, the same schema as the session.methodSnapshot event", () => {
+    const snapshot = { id: "pms_1", state: "ready" };
+    expect(parses(init.response, snapshot)).toBe(true);
+    expect(JSON.stringify(init.response.safeParse({ ...snapshot, token: "token_1" }).data)).toBe(
+      JSON.stringify(snapshot),
+    );
+    expect(parses(controllerToHost.events["session.methodSnapshot"], snapshot)).toBe(true);
+    expect(parses(init.response, { id: "pms_1", state: "paused" })).toBe(false);
+  });
+});
+
+describe("session.tokenize", () => {
+  const tokenize = hostToController.requests["session.tokenize"];
+  const stored = {
+    paymentMethod: {
+      token: "token_1",
+      type: "card",
+      card: { brand: "visa", last4: "4242", expiryMonth: "12", expiryYear: "2030" },
+      storage: "persistent",
+    },
+  };
+
+  it("accepts an empty request or the explicit consent, and nothing else", () => {
+    expect(parses(tokenize.request, {})).toBe(true);
+    expect(parses(tokenize.request, { consent: "accepted" })).toBe(true);
+    for (const request of [
+      { consent: true },
+      { consent: "yes" },
+      { consent: "accepted", returnUrl: "https://m.example" },
+      { card: { number: "4242424242424242" } },
+    ]) {
+      expect(parses(tokenize.request, request)).toBe(false);
+    }
+  });
+
+  it("accepts the stored card or an error, and drops what the allowlist does not name", () => {
+    expect(parses(tokenize.response, stored)).toBe(true);
+    expect(parses(tokenize.response, { error: opError })).toBe(true);
+    const extra = { paymentMethod: { ...stored.paymentMethod, fingerprint: "fp_1", cvc: "123" } };
+    expect(JSON.stringify(tokenize.response.safeParse(extra).data)).toBe(JSON.stringify(stored));
+    expect(
+      parses(tokenize.response, { paymentMethod: { ...stored.paymentMethod, storage: "x" } }),
+    ).toBe(false);
+    expect(
+      parses(tokenize.response, { paymentMethod: { ...stored.paymentMethod, type: "wallet" } }),
+    ).toBe(false);
+  });
+
+  it("caps the token, the last four digits and the expiry", () => {
+    const card = (over: object) => ({
+      paymentMethod: { ...stored.paymentMethod, card: { ...stored.paymentMethod.card, ...over } },
+    });
+    expect(parses(tokenize.response, card({ last4: "42421" }))).toBe(false);
+    expect(parses(tokenize.response, card({ expiryMonth: "012" }))).toBe(false);
+    expect(parses(tokenize.response, card({ expiryYear: "20300" }))).toBe(false);
+    expect(
+      parses(tokenize.response, {
+        paymentMethod: { ...stored.paymentMethod, token: "t".repeat(201) },
+      }),
+    ).toBe(false);
   });
 });

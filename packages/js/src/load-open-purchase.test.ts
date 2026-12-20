@@ -8,6 +8,7 @@ import { SDK_SCRIPT_CROSS_ORIGIN } from "./load-open-purchase.js";
 const fakeOpenPurchase = (): OpenPurchase => ({
   version: "1.2.3",
   initPaymentSession: vi.fn(),
+  initPaymentMethodSession: vi.fn(),
   retrievePayment: vi.fn(),
 });
 

@@ -56,6 +56,7 @@ class IntegrationError extends Error {   // thrown / rejected
 | `payment_failed` | payment_error | `unified_message` or generic; a failed payment of any **other** method (wallet, redirect, bank), a connector error (`CE_*`), and a payment whose method is not known (no `payment_method` from E5, or a session that completed without a confirm in it, ADR-059) |
 | `payment_method_unavailable` | payment_error | generic (also a payment-element selection that is stale at confirm: the saved card or method is gone or expired, or the lists changed between collect and POST; retryable, zero requests, ADR-045) |
 | `next_action_unsupported` | payment_error | generic |
+| `next_action_not_pending` | payment_error | generic, not retryable (`handleNextAction()` on a payment that has no pending action) |
 | `authentication_failed` / `authentication_cancelled` | authentication_error | specific |
 | `session_expired` / `session_completed` | session_error | specific |
 | `wallet_unavailable` / `wallet_denied` / `wallet_cancelled` / `wallet_amount_mismatch` / `wallet_requires_button` | wallet_error | specific |

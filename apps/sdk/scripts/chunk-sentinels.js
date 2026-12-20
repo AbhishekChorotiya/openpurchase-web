@@ -51,7 +51,13 @@ const WALLET_LINK_ONLY = [
   "wallet.failed",
 ];
 // Controller and credential code: the express frame and the wallet pages never hold or ask for any of it.
-const SESSION_ONLY = ["session.init", "payment.retrieve", "frame.expect", "navigate.request"];
+const SESSION_ONLY = [
+  "session.init",
+  "session.tokenize",
+  "payment.retrieve",
+  "frame.expect",
+  "navigate.request",
+];
 const CREDENTIALS = ["clientSecret", "publishableKey"];
 const CARD_ONLY = ["secure_input.collect", "react-dom"];
 

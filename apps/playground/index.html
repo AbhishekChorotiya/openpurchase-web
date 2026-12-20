@@ -119,6 +119,12 @@
             <input name="sessionExpiry" type="number" min="1" placeholder="900" />
           </label>
         </p>
+        <p>
+          <label>
+            <input id="server-confirm" type="checkbox" />
+            Merchant server confirms the payment (mock; then use handleNextAction)
+          </label>
+        </p>
         <button type="submit" id="create">Create payment</button>
         <button type="button" id="seed" hidden>Seed a saved card (sandbox)</button>
         <span id="seed-status"></span>
@@ -321,6 +327,7 @@
           </p>
         </div>
         <p>
+          <button type="button" id="next-action">session.handleNextAction()</button>
           <button type="button" id="refresh">session.refresh()</button>
         </p>
         <fieldset id="element-methods">
@@ -346,6 +353,83 @@
         <pre id="card-events" aria-live="polite"></pre>
         <pre id="confirm-result" aria-live="polite"></pre>
       </section>
+      <form id="pm-form">
+        <h2>Tokenize a card (payment-method session, v2)</h2>
+        <p>
+          The merchant server creates the session with its secret key; the page gets only the
+          session's <code>sdkAuthorization</code>.
+        </p>
+        <p>
+          <label>
+            Backend
+            <select name="backend">
+              <option value="mock">mock</option>
+              <option value="sandbox">sandbox</option>
+            </select>
+          </label>
+          <label>
+            Storage
+            <select name="storageType">
+              <option value="persistent">persistent</option>
+              <option value="volatile">volatile</option>
+            </select>
+          </label>
+          <label>Customer id <input name="customerId" placeholder="guest" size="24" /></label>
+          <label>
+            Expires in (s)
+            <input name="expiresIn" type="number" min="1" placeholder="900" />
+          </label>
+          <label>
+            Mock fields
+            <select name="scenario">
+              <option value="card">card</option>
+              <option value="billing">billing (two connectors)</option>
+            </select>
+          </label>
+          <label>
+            Card mode
+            <select name="mode">
+              <option value="card">combined</option>
+              <option value="split">split</option>
+            </select>
+          </label>
+        </p>
+        <p>
+          <button type="button" id="pm-create">Create session</button>
+        </p>
+        <p>
+          <label>
+            sdkAuthorization
+            <input name="sdkAuthorization" size="64" autocomplete="off" />
+          </label>
+        </p>
+        <button type="submit" id="pm-init">initPaymentMethodSession()</button>
+        <button type="button" id="pm-destroy">destroy()</button>
+        <pre id="pm-status" aria-live="polite"></pre>
+      </form>
+
+      <section id="pm-section" hidden>
+        <div id="pm-combined"><div id="pm-card"></div></div>
+        <div id="pm-split" hidden>
+          <div id="pm-split-name"></div>
+          <div id="pm-split-number"></div>
+          <div id="pm-split-expiry"></div>
+          <div id="pm-split-cvc"></div>
+        </div>
+        <p>
+          <label>
+            <input type="checkbox" id="pm-consent" />
+            The customer accepts that this card is saved (consent: "accepted")
+          </label>
+        </p>
+        <p>
+          <button type="button" id="pm-tokenize">session.tokenize()</button>
+          <button type="button" id="pm-refresh">session.refresh()</button>
+        </p>
+        <pre id="pm-events" aria-live="polite"></pre>
+        <pre id="pm-result" aria-live="polite"></pre>
+      </section>
+
       <pre id="return-status" aria-live="polite"></pre>
       <pre id="output" aria-live="polite"></pre>
     </main>

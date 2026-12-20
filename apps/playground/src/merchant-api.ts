@@ -17,6 +17,8 @@ export interface CreatePaymentInput {
   readonly customerId: string;
   readonly sessionExpiry?: number;
   readonly scenario: string;
+  /** Mock only: the merchant server confirms the payment before the session opens. */
+  readonly serverConfirm?: boolean;
 }
 
 const createdPaymentSchema = z.object({
@@ -60,4 +62,34 @@ export async function seedSavedCard(): Promise<SeedResult> {
     .safeParse(body);
   if (failure.success) throw new Error(failure.data.error.message ?? "seed failed");
   return seedResultSchema.parse(body);
+}
+
+export interface CreateSessionInput {
+  readonly backend: BackendName;
+  readonly storageType: string;
+  readonly customerId: string;
+  readonly expiresIn?: number;
+  readonly scenario: string;
+}
+
+const createdSessionSchema = z.object({
+  ...backendSchema.shape,
+  sessionId: z.string(),
+  sdkAuthorization: z.string(),
+});
+export type CreatedSession = z.output<typeof createdSessionSchema>;
+
+// The merchant server creates the payment-method session with its secret key and hands over only the `sdkAuthorization`.
+export async function createPaymentMethodSession(
+  input: CreateSessionInput,
+): Promise<CreatedSession> {
+  const response = await fetch("/api/payment-method-sessions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  const body: unknown = await response.json();
+  const failure = errorSchema.safeParse(body);
+  if (failure.success) throw new Error(JSON.stringify(failure.data.error));
+  return createdSessionSchema.parse(body);
 }

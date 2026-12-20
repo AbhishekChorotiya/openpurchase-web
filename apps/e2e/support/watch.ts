@@ -13,6 +13,9 @@ declare global {
 /** Mock E1 (payment methods list): GET /payments/<id>/client on the mock backend. */
 const E1_PATH = /^\/payments\/[^/]+\/client$/;
 
+/** The confirm POSTs, which carry the card to the backend: a payment's, and a payment-method session's (tokenize). */
+const CONFIRM_PATH = /^\/(?:payments|v\d+\/payment-method-sessions)\/[^/]+\/confirm$/;
+
 /** Mock E2 (SDK config): GET /v1/sdk/configs/web/sdk_config.json on the mock backend. */
 const E2_PATH = "/v1/sdk/configs/web/sdk_config.json";
 
@@ -169,7 +172,7 @@ export async function watchHostSight(page: Page): Promise<() => Promise<HostSigh
   const logs: string[] = [];
   const realmLogs: string[] = [];
   page.on("request", (request) => {
-    if (!/^\/payments\/[^/]+\/confirm$/.test(new URL(request.url()).pathname)) {
+    if (!CONFIRM_PATH.test(new URL(request.url()).pathname)) {
       otherRequests.push(`${request.url()} ${request.postData() ?? ""}`);
     }
   });

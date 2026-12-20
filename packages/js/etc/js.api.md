@@ -346,6 +346,11 @@ export function getSdkScriptUrl(options?: {
 }): string;
 
 // @public
+export interface HandleNextActionOptions {
+    readonly signal?: AbortSignal;
+}
+
+// @public
 export class IntegrationError extends Error {
     static [Symbol.hasInstance](value: unknown): boolean;
     constructor(code: IntegrationErrorCode, message: string, options?: {
@@ -386,6 +391,7 @@ export interface NewPaymentMethodInput {
 
 // @public
 export interface OpenPurchase {
+    initPaymentMethodSession(options: PaymentMethodSessionOptions): Promise<PaymentMethodSession>;
     initPaymentSession(options: PaymentSessionOptions): Promise<PaymentSession>;
     retrievePayment(options: {
         readonly clientSecret: string;
@@ -408,7 +414,7 @@ export interface OpError {
 }
 
 // @public
-export type OpErrorCode = "card_number_incomplete" | "card_number_invalid" | "card_brand_unsupported" | "expiry_incomplete" | "expiry_invalid" | "expiry_in_past" | "cvc_incomplete" | "cvc_invalid" | "cvc_required" | "field_required" | "field_invalid" | "card_declined" | "payment_failed" | "payment_method_unavailable" | "next_action_unsupported" | "authentication_failed" | "authentication_cancelled" | "session_expired" | "session_completed" | "wallet_unavailable" | "wallet_denied" | "wallet_cancelled" | "wallet_amount_mismatch" | "wallet_setup_failed" | "wallet_requires_button" | "network_timeout" | "network_offline" | "api_unexpected_response" | "payment_outcome_unknown" | "next_action_loop_exceeded" | "internal_error";
+export type OpErrorCode = "card_number_incomplete" | "card_number_invalid" | "card_brand_unsupported" | "expiry_incomplete" | "expiry_invalid" | "expiry_in_past" | "cvc_incomplete" | "cvc_invalid" | "cvc_required" | "field_required" | "field_invalid" | "card_declined" | "payment_failed" | "payment_method_unavailable" | "next_action_unsupported" | "next_action_not_pending" | "authentication_failed" | "authentication_cancelled" | "session_expired" | "session_completed" | "wallet_unavailable" | "wallet_denied" | "wallet_cancelled" | "wallet_amount_mismatch" | "wallet_setup_failed" | "wallet_requires_button" | "network_timeout" | "network_offline" | "api_unexpected_response" | "payment_outcome_unknown" | "next_action_loop_exceeded" | "internal_error";
 
 // @public
 export type OpErrorType = "validation_error" | "card_error" | "payment_error" | "authentication_error" | "session_error" | "api_error" | "network_error" | "wallet_error";
@@ -505,6 +511,35 @@ export interface PaymentMethodsChange {
 }
 
 // @public
+export interface PaymentMethodSession {
+    destroy(): void;
+    elements(options?: ElementsOptions): TokenizationElements;
+    getSnapshot(): PaymentMethodSessionSnapshot;
+    readonly id: string;
+    on(type: "expire", listener: () => void): () => void;
+    refresh(options?: {
+        readonly signal?: AbortSignal;
+    }): Promise<{
+        readonly error?: OpError;
+    }>;
+    readonly state: SessionState;
+    subscribe(listener: () => void): () => void;
+    tokenize(params?: TokenizeParams): Promise<TokenizeResult>;
+}
+
+// @public
+export interface PaymentMethodSessionOptions {
+    readonly sdkAuthorization: string;
+    readonly signal?: AbortSignal;
+}
+
+// @public
+export interface PaymentMethodSessionSnapshot {
+    readonly id: string;
+    readonly state: SessionState;
+}
+
+// @public
 export type PaymentMethodType = string;
 
 // @public
@@ -514,6 +549,7 @@ export interface PaymentSession {
     elements(options?: ElementsOptions): Elements;
     getFormSchema(paymentMethodType: PaymentMethodType, options?: GetFormSchemaOptions): Promise<FormSchema>;
     getSnapshot(): PaymentSessionSnapshot;
+    handleNextAction(options?: HandleNextActionOptions): Promise<ConfirmResult>;
     readonly id: string;
     on(type: "paymentmethodschange", listener: (change: PaymentMethodsChange) => void): () => void;
     on(type: "statuschange", listener: (change: PaymentStatusChange) => void): () => void;
@@ -612,6 +648,49 @@ export const SDK_SCRIPT_CROSS_ORIGIN = "anonymous";
 
 // @public
 export type SessionState = "ready" | "busy" | "completed" | "expired" | "destroyed";
+
+// @public
+export interface TokenizationElements {
+    create(type: "card", options?: CardElementOptions): CardElement;
+    create(type: "cardNumber", options?: CardNumberOptions): CardNumberElement;
+    create(type: "cardExpiry" | "cardCvc" | "cardholderName", options?: CardFieldOptions): CardFieldElement;
+    update(options: ElementsOptions): void;
+}
+
+// @public
+export interface TokenizedCard {
+    readonly brand?: string;
+    readonly expiryMonth: string;
+    // (undocumented)
+    readonly expiryYear: string;
+    // (undocumented)
+    readonly last4: string;
+}
+
+// @public
+export interface TokenizedPaymentMethod {
+    // (undocumented)
+    readonly card: TokenizedCard;
+    readonly storage: "persistent" | "volatile";
+    readonly token: string;
+    // (undocumented)
+    readonly type: "card";
+}
+
+// @public
+export interface TokenizeParams {
+    readonly consent?: "accepted";
+    readonly signal?: AbortSignal;
+}
+
+// @public
+export type TokenizeResult = {
+    readonly paymentMethod: TokenizedPaymentMethod;
+    readonly error?: undefined;
+} | {
+    readonly error: OpError;
+    readonly paymentMethod?: undefined;
+};
 
 // @public
 export type WalletType = "google_pay" | "apple_pay" | "paypal";
