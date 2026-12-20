@@ -29,7 +29,6 @@
     "react": "catalog:",
     "react-aria-components": "catalog:",
     "react-dom": "catalog:",
-    "react-hook-form": "catalog:",
     "tailwind-variants": "catalog:",
     "zod": "catalog:"
   },

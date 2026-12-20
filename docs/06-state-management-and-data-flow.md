@@ -53,7 +53,7 @@ export function createSnapshotStore(initial: SessionSnapshot, onError: ErrorSink
   - Vanilla JS: `subscribe`.
 - **Merchant-side reactivity (M2 step 2).** The loader proxy mirrors the controller's snapshots. `session.subscribe(listener)` and `session.getSnapshot()` expose the mirror (`PaymentSessionSnapshot`: a new top-level frozen object after every snapshot, also after a refresh with equal content; the same object otherwise; the freeze is shallow). On each snapshot the loader assigns the mirror, runs the `subscribe` listeners, then the typed events. Listener errors are reported through `reportError` and never stop the other listeners or the controller link. `destroy()` tears everything down first, then publishes a final `state: 'destroyed'` snapshot once, then clears the listeners.
 - **Live `state` and ordering.** `state` is `'busy'` during every confirm. `statuschange` and `subscribe` listeners fire before `confirm()` settles (FIFO). An expiry during a confirm emits `expire` (and `ConfirmResult.status === 'expired'`) but no `statuschange`.
-- **Form values** are held by one React Hook Form `useForm` per rendered form in the frame that renders it ([26 §7](./26-tech-stack.md#7-forms-react-hook-form-owner-decision-adr-039)). The element owns it; the engine reads it only through `form.collect`.
+- **Form values** are held by one form model (`createFormModel`, ADR-058) per rendered form in the frame that renders it ([26 §7](./26-tech-stack.md#7-forms-no-form-library-owner-decision-adr-058)); a field re-renders only when its own value or error changes. The element owns it; the engine reads it only through `form.collect`.
 
 ## 4. Machines
 

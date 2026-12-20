@@ -4,13 +4,14 @@
 import { useEffect, useSyncExternalStore } from "react";
 
 import { useAddressMessage } from "../../shared/form-render/address-messages.jsx";
+import { FieldView } from "../../shared/form-render/field-view.jsx";
 import { toRows } from "../../shared/form-render/layout-rows.js";
 import { CardElement, type CardElementHandle } from "../../shared/card-inputs/card-element.jsx";
 import { methodLabel, usePaymentMessage } from "../payment-text.js";
 import type { ViewMethod } from "../selection/selection-view.js";
 import type { PaymentStore } from "../store/payment-store.js";
 import type { RefObject } from "react";
-import { StoreField } from "./store-field.jsx";
+import { bankLabel, useBankLabels } from "./bank-labels.js";
 
 export interface MethodPanelProps {
   readonly model: PaymentStore;
@@ -45,6 +46,7 @@ function CardInputs({
 export function MethodPanel({ model, cardRef, method, isDisabled }: MethodPanelProps) {
   const message = usePaymentMessage();
   const addressMessage = useAddressMessage();
+  const banks = useBankLabels();
   const store = model.projectionOf(method);
   const projection = useSyncExternalStore(store.subscribe, store.get);
   const isCard = method.category === "card";
@@ -68,12 +70,16 @@ export function MethodPanel({ model, cardRef, method, isDisabled }: MethodPanelP
               })}
             >
               {row.fields.map((field) => (
-                <StoreField
+                <FieldView
                   key={field.id}
                   field={field}
+                  model={model.values}
                   messages={projection.messages}
-                  model={model}
                   isDisabled={isDisabled}
+                  bank={{
+                    label: (code) => bankLabel(banks, code),
+                    placeholder: message("payment.bank.placeholder"),
+                  }}
                 />
               ))}
             </div>

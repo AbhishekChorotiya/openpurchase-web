@@ -1,12 +1,12 @@
-// One field of the address form: a text input or a select, bound to React Hook Form.
-import { type Control, useController } from "react-hook-form";
+// One field of a form: a text input or a native select bound to the shared form model. A bank list and any other option
+// list is a select. The field re-renders only when its own value or error changes.
+import { useCallback, useSyncExternalStore } from "react";
 
-import { useAddressMessage } from "./address-messages.jsx";
-import { TextInputField } from "../ui/text-input-field.jsx";
 import { SelectField } from "../ui/select-field.jsx";
-import { readValue, type Values } from "./resolver.js";
-import type { RenderField } from "./types.js";
-import { fieldKey } from "./values.js";
+import { TextInputField } from "../ui/text-input-field.jsx";
+import { useAddressMessage } from "./address-messages.jsx";
+import type { FormModel } from "./form-model.js";
+import type { RenderField, ValidationMessages } from "./types.js";
 
 // Email, phone numbers, codes and dates stay left-to-right in right-to-left languages.
 const LTR_KINDS: ReadonlySet<RenderField["kind"]> = new Set([
@@ -22,41 +22,58 @@ const INPUT_MODES: Readonly<Partial<Record<RenderField["kind"], "email" | "tel">
 
 export interface FieldViewProps {
   readonly field: RenderField;
-  readonly control: Control<Values>;
+  readonly model: FormModel;
+  readonly messages: ValidationMessages;
   readonly isDisabled: boolean;
-  /** Called when the customer changes the value, so a later projection never overwrites it. */
-  readonly onEdit: (key: string) => void;
+  /** A bank list shows the bank's name for its code, and its own blank first choice. */
+  readonly bank?: {
+    readonly label: (code: string) => string;
+    readonly placeholder: string;
+  };
 }
 
-export function FieldView({ field, control, isDisabled, onEdit }: FieldViewProps) {
-  const message = useAddressMessage();
-  const key = fieldKey(field.id);
-  const { field: bound, fieldState } = useController({ name: key, control });
-  const errorMessage = fieldState.error?.message;
+export function FieldView({ field, model, messages, isDisabled, bank }: FieldViewProps) {
+  const addressMessage = useAddressMessage();
+  const { id } = field;
+  const subscribe = useCallback(
+    (listener: () => void) => model.subscribeField(id, listener),
+    [model, id],
+  );
+  useSyncExternalStore(subscribe, () => model.fieldVersion(id));
+  const code = model.errorOf(id);
+  const errorMessage = code === undefined ? undefined : messages[code];
   const dir = LTR_KINDS.has(field.kind) ? ("ltr" as const) : undefined;
-  const value = readValue({ [key]: bound.value }, key);
-  const onChange = (next: string): void => {
-    onEdit(key);
-    bound.onChange(next);
-  };
   const shared = {
     label: field.label,
-    value,
-    onChange,
+    value: model.valueOf(id),
+    onChange: (next: string): void => {
+      model.edit(field, next);
+    },
     errorMessage,
     isDisabled,
-    name: field.id,
+    name: id,
     kind: field.kind,
     ...(field.autocomplete !== undefined && { autoComplete: field.autocomplete }),
   };
-  if (field.options !== undefined && field.options.length > 0) {
+  const onBlur = (): void => {
+    model.blur(field);
+  };
+  const isBank = bank !== undefined && field.kind === "bank";
+  if (isBank || (field.options?.length ?? 0) > 0) {
+    const options = field.options ?? [];
     return (
       <SelectField
         {...shared}
-        onBlur={bound.onBlur}
-        options={field.options}
-        placeholder={message("address.select.placeholder")}
-        selectRef={bound.ref}
+        onBlur={onBlur}
+        options={
+          isBank
+            ? options.map((option) => ({
+                ...option,
+                label: option.label ?? bank.label(option.value),
+              }))
+            : options
+        }
+        placeholder={isBank ? bank.placeholder : addressMessage("address.select.placeholder")}
         {...(dir !== undefined && { dir })}
         {...(field.isEnglish && { isEnglish: true })}
       />
@@ -66,10 +83,9 @@ export function FieldView({ field, control, isDisabled, onEdit }: FieldViewProps
   return (
     <TextInputField
       {...shared}
-      isInvalid={errorMessage !== undefined}
-      inputRef={bound.ref}
+      isInvalid={code !== undefined}
       inputProps={{
-        onBlur: bound.onBlur,
+        onBlur,
         ...(dir !== undefined && { dir }),
         ...(inputMode !== undefined && { inputMode }),
         ...(field.placeholder !== undefined && { placeholder: field.placeholder }),

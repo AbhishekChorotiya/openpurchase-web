@@ -2,11 +2,11 @@
 // Effects run in `dispatch`, outside React; the UI reads `getSnapshot()` and sends events. The frame answers the
 // controller from here: `payment.collect` freezes it for the selection it answers, and the card or the security code is
 // released only for that same key.
-import { validateForm } from "@openpurchase/core/forms";
 import { markSensitive } from "@openpurchase/core/lib";
 import type { RefObject } from "react";
 import type * as z from "zod/mini";
 
+import { createFormModel, type FormModel } from "../../shared/form-render/form-model.js";
 import type { Projection, ProjectReply } from "../../shared/form-render/types.js";
 import type { LatestRequest } from "../../shared/frame/latest-request.js";
 import type {
@@ -46,7 +46,6 @@ import {
   type State,
 } from "../selection/reducer.js";
 import { createMethodProjections, panelOf } from "./method-projections.js";
-import { createValueStore, type ValueStore } from "./value-store.js";
 import { createViewStore } from "./view-store.js";
 
 /** The longest a frozen frame waits for `payment.settled`; a confirm that never reports must not lock it for good. */
@@ -106,7 +105,7 @@ export interface PaymentStoreDeps {
 }
 
 export interface PaymentStore {
-  readonly values: ValueStore;
+  readonly values: FormModel;
   subscribe: (listener: () => void) => () => void;
   getSnapshot: () => PaymentSnapshot;
   /** The projection of a method the frame shows a form for; it is asked for on first use. */
@@ -143,7 +142,7 @@ const EMPTY_CHANGE: PaymentChange = {
 const NOT_READY = { notReady: true as const };
 
 export function createPaymentStore(deps: PaymentStoreDeps): PaymentStore {
-  const values = createValueStore();
+  const values = createFormModel();
   const listeners = new Set<() => void>();
   let given: PaymentOptions = {};
   let strip: StripHint | undefined;
@@ -375,9 +374,8 @@ export function createPaymentStore(deps: PaymentStoreDeps): PaymentStore {
     const { fields } = projection;
     const entries = values.entries(fields);
     // A read-only element is not held to its rules; core still refuses what the method needs.
-    const found = options.readOnly ? [] : validateForm({ fields }, markSensitive(entries));
+    const found = options.readOnly ? [] : values.validate(fields);
     if (found.length > 0) {
-      values.setErrors(found);
       deps.announce(paymentMessage("payment.errors.summary"));
       settled();
       return { errors: [...found] };

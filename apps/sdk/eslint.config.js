@@ -99,7 +99,7 @@ export default [
       ui: "src/shared/ui",
       // The card inputs and their rules, shared by the card frame and the payment frame.
       cardInputs: "src/shared/card-inputs",
-      // The address form renderer, shared by the form frame and the payment frame: the only place that imports react-hook-form.
+      // The form model and field renderer, shared by the form frame and the payment frame.
       formRender: "src/shared/form-render",
       // The visible frames' shared runtime code (presentation, height); it comes before `shared` so it matches first.
       frame: "src/shared/frame",

@@ -143,7 +143,7 @@ describe("a method's form", () => {
     expect(changes.at(-1)).toMatchObject({ complete: false, selected: { type: "ideal" } });
     await answerProject([EMAIL]);
     expect(changes.at(-1)).toMatchObject({ complete: false, empty: true });
-    model.values.edit("billing.email", "a@b.co");
+    model.values.edit(EMAIL, "a@b.co");
     expect(changes.at(-1)).toMatchObject({ complete: true, empty: false });
   });
 
@@ -164,7 +164,7 @@ describe("a method's form", () => {
     await loadView();
     model.dispatch({ type: "select.method", method: ref(IDEAL) });
     await answerProject([EMAIL]);
-    model.values.edit("billing.email", "a@b.co");
+    model.values.edit(EMAIL, "a@b.co");
     model.dispatch({ type: "select.method", method: ref(KLARNA) });
     await answerProject([EMAIL, NAME]);
     expect(model.values.valueOf("billing.email")).toBe("a@b.co");
@@ -191,7 +191,7 @@ describe("payment.collect", () => {
 
   it("answers the selection key, the entries of the selected form and the ids the customer changed", async () => {
     const { model, settle } = await ready();
-    model.values.edit("billing.email", "a@b.co");
+    model.values.edit(EMAIL, "a@b.co");
     const pending = model.collect();
     await settle();
     const answer = await pending;
@@ -204,7 +204,7 @@ describe("payment.collect", () => {
 
   it("freezes the frame: no edit changes the selection until it settles", async () => {
     const { model, settle } = await ready();
-    model.values.edit("billing.email", "a@b.co");
+    model.values.edit(EMAIL, "a@b.co");
     const pending = model.collect();
     await settle();
     await pending;
@@ -218,7 +218,7 @@ describe("payment.collect", () => {
 
   it("thaws itself after the safety time when no confirm reports", async () => {
     const { model, settle } = await ready();
-    model.values.edit("billing.email", "a@b.co");
+    model.values.edit(EMAIL, "a@b.co");
     const pending = model.collect();
     await settle();
     await pending;
@@ -243,7 +243,7 @@ describe("payment.collect", () => {
       field: "billing.email",
       message: "Required",
     });
-    model.values.edit("billing.email", "a@b.co");
+    model.values.edit(EMAIL, "a@b.co");
     expect(model.values.errorOf("billing.email")).toBeUndefined();
   });
 
@@ -277,7 +277,7 @@ describe("payment.collect", () => {
     await harness.loadView(makeView({ methods: [CARD] }));
     const { model, answerProject, settle } = harness;
     await answerProject([EMAIL]);
-    model.values.edit("billing.email", "a@b.co");
+    model.values.edit(EMAIL, "a@b.co");
     model.dispatch({
       type: "consent",
       key: model.getSnapshot().key ?? { kind: "saved", id: "" },
@@ -410,7 +410,7 @@ describe("the controller's other messages", () => {
     await loadView();
     model.dispatch({ type: "select.method", method: ref(IDEAL) });
     await answerProject([EMAIL]);
-    model.values.edit("billing.email", "a@b.co");
+    model.values.edit(EMAIL, "a@b.co");
     void model.collect();
     await settle();
     model.completed();
@@ -437,7 +437,7 @@ describe("what leaves the frame", () => {
     await loadView(makeView({ saved: [SAVED_DEFAULT] }));
     model.dispatch({ type: "select.method", method: ref(IDEAL) });
     await answerProject([EMAIL]);
-    model.values.edit("billing.email", "sentinel-value@example.com");
+    model.values.edit(EMAIL, "sentinel-value@example.com");
     model.dispatch({
       type: "consent",
       key: { kind: "new", category: "bank_redirect", type: "ideal" },

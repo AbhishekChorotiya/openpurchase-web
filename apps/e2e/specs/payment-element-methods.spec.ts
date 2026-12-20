@@ -153,6 +153,21 @@ test.describe("what a method's form asks for", () => {
     await expect(frame.locator('[name="billing.address.line1"]')).toBeVisible();
   });
 
+  test("an invalid field shows its error after blur and fixing it clears it on change", async ({
+    page,
+  }) => {
+    await startPayment(page, "tabs");
+    const frame = paymentFrame(page);
+    await choose(frame, "tabs", "Afterpay / Clearpay");
+    const line1 = frame.locator('[name="shipping.address.line1"]');
+    await line1.click();
+    await expect(line1).not.toHaveAttribute("aria-invalid", "true");
+    await line1.blur();
+    await expect(line1).toHaveAttribute("aria-invalid", "true");
+    await line1.fill("1 Main Street");
+    await expect(line1).not.toHaveAttribute("aria-invalid", "true");
+  });
+
   test("a declined payment returns as failed", async ({ page }) => {
     await startPayment(page, "tabs");
     await choose(paymentFrame(page), "tabs", "PayPal");

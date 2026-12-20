@@ -32,7 +32,7 @@ This SDK will be maintained for years, by many contributors and with AI coding a
 | Design-token build | **Style Dictionary v5** (DTCG) | ~3.5M | Build |
 | Lifecycle state (session, wallet sheets; ADR-057) | transition tables on `lib/machine.ts` | n/a | Core |
 | App / UI state | hand-written stores on `createHolder` | n/a | Core, frames |
-| Forms | **React Hook Form** (`react-hook-form`) for form state in React; the form engine itself is our own core code (ADR-038, ADR-039) | ~20M | Frames, RN |
+| Forms | **No form library**: one shared form model and renderer in the frames; the form engine itself is our own core code (ADR-038, ADR-058) | ~20M | Frames, RN |
 | Schema validation | **Zod v4** (`zod/mini` in the loader, which has a hard size limit) | ~470M | Core, loader, frames |
 | Backend types + HTTP client | Hand-written wire types checked against the Hyperswitch OpenAPI specs with **openapi-typescript** (ADR-025) + a small own client over `HttpPort` (ADR-024) | ~20M | Core |
 | i18n | **FormatJS**: `@formatjs/intl` (`createIntl`, frames), `@formatjs/icu-messageformat-parser` (build precompile); core has no intl library yet | ~6M | Core, frames, RN |
@@ -64,7 +64,7 @@ This SDK will be maintained for years, by many contributors and with AI coding a
 
 | Option | Verdict |
 |---|---|
-| Preact | Smaller (~5 KB), but `preact/compat` edge cases with libraries like React Aria and React Hook Form, less AI training data, and no direct code sharing with RN. Size is not worth these costs. |
+| Preact | Smaller (~5 KB), but `preact/compat` edge cases with libraries like React Aria and form libraries, less AI training data, and no direct code sharing with RN. Size is not worth these costs. |
 | Solid, Svelte, Vue | Good frameworks, but smaller talent pool for this kind of SDK and no sharing with RN. |
 | Lit / web components | Shadow DOM adds nothing inside our own iframe. Weaker ecosystem for accessible form controls. |
 
@@ -86,7 +86,7 @@ We use it for: `TextField`, `NumberField`, `Select`, `ComboBox` (searchable coun
 
 **Considered:** Radix UI (very popular, but fewer form controls and weaker i18n), Base UI (good, newer), Headless UI (too few components), building our own (more code to maintain and to get wrong for accessibility).
 
-**Card inputs** (number, expiry, CVC) are our own components on a plain `<input>`, because they need caret-aware masking and strict data handling. They still use React Aria's `useTextField` hook for labels, descriptions and errors.
+**Card inputs** (number, expiry, CVC) are our own components on a plain `<input>`, because they need caret-aware masking and strict data handling. They do not use `useTextField`: labels, descriptions and errors are wired by hand (`aria-invalid`, `aria-describedby`).
 
 ## 5. Styling: Tailwind CSS v4 + tailwind-variants
 
@@ -119,15 +119,17 @@ There are two kinds of state, and each gets the smallest tool that fits (ADR-057
 
 **Considered:** Redux Toolkit (heavier and more boilerplate for per-frame state), Jotai (atom sprawl makes ownership unclear), MobX (implicit reactivity is harder to review), our own store (more code with no benefit).
 
-## 7. Forms: React Hook Form (owner decision, ADR-039)
+## 7. Forms: no form library (owner decision, ADR-058)
 
 Our forms are **built at runtime from server configuration** ([24](./24-form-builder.md)). The framework-neutral part is our own core code, not a library: the provider-neutral form builder (`core/forms`) plans the fields, validates values (`validateForm`) and turns them into request writes, and a field-config provider (Superposition today) supplies the fields (ADR-038). The controller and the headless `validateForm()` use it directly.
 
-- **`react-hook-form`** (`^7.93.0`, pinned in the web catalog; 12.7 kB brotli in its own `form-rhf` chunk that the element and overlay graphs never load) holds form state in the React frames that render forms (the form frame and `address` element from M2 step 3b, the payment element's method forms in step 4). One `useForm` per rendered form, uncontrolled inputs registered through React Aria components, and a small resolver that calls core `validateForm`, so the UI, the headless API and the confirm-time check use the same rules. Dependent fields (country → state) use `watch`.
-- React Native uses `react-hook-form` too, over the same core engine.
-- The card element keeps its own state for now (masking and secure collection); moving it is a separate decision.
+- **One form model** (`apps/sdk/src/shared/form-render/form-model.ts`) holds values, errors and "left" state for every rendered form: seed order server default, merchant default, customer; blur and re-validate timing; collect through core `validateForm`; per-field subscriptions so a field re-renders only when its own value or error changes.
+- **One field renderer** (`field-view.tsx`) is used by the address form and the payment frame's method forms.
+- No form library is used. React Hook Form (ADR-039) was removed; TanStack Form was never added.
+- The card element keeps its own state (masking and secure collection).
+- React Native uses the same model over the same core engine.
 
-**Considered:** TanStack Form (the earlier choice, framework-agnostic core). Not needed now that the framework-neutral form logic is our own core engine; React Hook Form is the most used React form library, small, and well known to contributors and assistants.
+**Considered:** React Hook Form in both frames (about 155 fewer lines, payment frame +13.6 kB); TanStack Form (about the same lines, +14 to 16 kB, dotted paths need casts that ADR-043 bans). The saving comes from merging the two copies of the renderer and store, which works without a library; an adapter around a library would be as long as the model.
 
 ## 8. Validation: Zod v4
 
@@ -217,7 +219,7 @@ Rules arrive from server config as **serializable references** (`{ rule: 'iban' 
 Choosing mainstream libraries is half of it. The repositories also make the conventions explicit:
 
 - **`AGENTS.md`** at each repo root, and in key folders such as `core/forms`, `shared/protocol` and `loader`. It covers the architecture rules, naming, the security rules ([09 §10](./09-security-and-privacy.md#10-pr-security-checklist)), the "normal flow first, `with*` for exceptions" rule, and how to run checks.
-- **One way to do each thing:** lifecycles as transition tables, stores on `createHolder`, forms through the core form engine plus React Hook Form in the frames, schemas in Zod, styling with Tailwind + tailwind-variants. Lint rules stop alternative patterns.
+- **One way to do each thing:** lifecycles as transition tables, stores on `createHolder`, forms through the core form engine plus one shared model and renderer in the frames, schemas in Zod, styling with Tailwind + tailwind-variants. Lint rules stop alternative patterns.
 - **Types as documentation:** spec-checked wire types, Zod-inferred types, typed telemetry catalog, typed message catalog. Mistakes show up as compile errors.
 - **Small files** in feature folders ([03](./03-repository-and-folder-structure.md)), with a reference skeleton for each common task (payment method, next action, field kind, wallet) in `CONTRIBUTING.md`.
 - **Fast feedback:** `pnpm check` runs types, lint, unit tests and package checks in one command.

@@ -1,13 +1,5 @@
-// Form values: the name React Hook Form knows a field by, and the value a field starts with.
+// Form values: the value a field starts with, and the check that a value is one of its options.
 import type { Projection, RenderField } from "./types.js";
-
-/**
- * React Hook Form reads dots and brackets in a name as a path, and field ids contain dots, so a field is known by
- * the hex of its id: one key per id, never a path.
- */
-export function fieldKey(id: string): string {
-  return `f${Array.from(new TextEncoder().encode(id), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
-}
 
 /** A value outside the field's option list would be sent while the select shows nothing, so it counts as blank. */
 export function keepIfOption(field: RenderField, value: string): string {

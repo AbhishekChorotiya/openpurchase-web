@@ -85,13 +85,6 @@ export default defineConfig(({ mode }) => ({
             // with its tokenizer, and the Arabic catalog.
             { name: "ui-theme", test: /@csstools\/css-tokenizer|src\/shared\/theme\// },
             { name: "ui-locale-ar", test: /op-catalog:ar/ },
-            // React Hook Form is for the form frame only, so the element and overlay graphs never reach it. It comes before `ui`, whose pattern also matches this package's name.
-            {
-              name: "form-rhf",
-              test: /node_modules\/react-hook-form\/|\.pnpm\/react-hook-form@[^/]+\/node_modules\/react-hook-form\//,
-              // React is imported by it but belongs to `ui`.
-              includeDependenciesRecursively: false,
-            },
             // The payment frame's React Aria widgets, ahead of `ui` (which also matches these packages) so the element, overlay and form frames never load them. Not recursive: what they import from `ui` stays there.
             {
               name: "payment-aria",

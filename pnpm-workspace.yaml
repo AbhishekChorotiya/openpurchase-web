@@ -54,7 +54,6 @@ catalog:
   react: ^19.3.1
   react-aria-components: ^1.23.0
   react-dom: ^19.3.1
-  react-hook-form: ^7.93.0
   # Guards the Next.js example's server-only module (secret key).
   server-only: 0.0.1
   size-limit: ^14.3.0

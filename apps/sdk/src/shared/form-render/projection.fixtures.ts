@@ -3,7 +3,7 @@ import { markSensitive } from "@openpurchase/core/lib";
 
 import type { ValidationMessages, Projection, ProjectReply, RenderField } from "./types.js";
 
-export const MESSAGES: ValidationMessages = {
+const MESSAGES: ValidationMessages = {
   field_required: "Required",
   field_invalid: "Not valid",
 };

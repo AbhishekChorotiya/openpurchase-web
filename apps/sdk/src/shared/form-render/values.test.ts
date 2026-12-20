@@ -1,17 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { COUNTRY, field, projection } from "./projection.fixtures.js";
-import { fieldKey, keepIfOption, startValue } from "./values.js";
-
-describe("fieldKey", () => {
-  it("is never a path, and differs per id", () => {
-    const keys = ["billing.address.line1", "billing.address", "a[0]", "a'b", "__proto__"].map(
-      fieldKey,
-    );
-    expect(new Set(keys).size).toBe(keys.length);
-    for (const key of keys) expect(key).toMatch(/^f[0-9a-f]+$/);
-  });
-});
+import { keepIfOption, startValue } from "./values.js";
 
 describe("startValue", () => {
   const state = field("state", { kind: "select", options: [{ value: "CA" }, { value: "NY" }] });

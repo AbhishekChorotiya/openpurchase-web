@@ -181,7 +181,7 @@ fonts?: Array<
 | Area | Rule |
 |---|---|
 | Names | Every control has an accessible name (a visible label or `aria-label` when `labels: 'hidden'`) |
-| Errors | `aria-invalid`, `aria-describedby` pointing to the error text; on submit, focus moves to the first invalid field and a polite live region announces the error count |
+| Errors | `aria-invalid`, `aria-describedby` pointing to the error text; a field is checked when it is left and re-checked on every change after an error (address and payment frames alike); on submit, focus moves to the first invalid field and a polite live region announces the error count |
 | Address element | Each field has a visible label (or `aria-label` with `labels: 'hidden'`), the fields sit in a group named from the catalog, Tab follows the visual order, an error moves focus to the first invalid field, the country and state controls are native `select` elements (the `select` part), email and phone keep `dir=ltr` in `ar`. The form frame strings come from the frame catalog (the controller words refusals in the session locale). Covered by the e2e a11y and `ar` tests (doc 18) |
 | Frames | Each iframe has a localized `title`; the controller iframe has `aria-hidden="true"` and `tabindex="-1"` |
 | Keyboard | Fully operable. Controls are built on React Aria Components, which implement the WAI-ARIA Authoring Practices (tabs, disclosure, radio group, combobox, dialog). `Escape` emits `escape`. |

@@ -61,7 +61,7 @@ The browser's only real isolation boundary is the **origin**. So secrets and car
 | **Loader** | host | merchant `<script>` | public API proxies, DOM placement, merchant events, top navigation, headless wallet bridge | hold PAN/CVC, call payment APIs, log PII |
 | **Controller** | SDK | `initPaymentSession` / `initPaymentMethodSession` | session engine, credential, API calls, forms, flows, telemetry batching | render UI |
 | **Element** | SDK | `elements.create()` | UI, secure input, field validation, wallet buttons and sheets (element flows) | call payment APIs directly |
-| **Form** | SDK | `elements.create('address', { mode: 'billing' })` | the address element: schema-driven billing fields (React Hook Form), validation with core `validateForm`; entries leave only on the controller sibling link (ADR-044) | call payment APIs, send a value to the page |
+| **Form** | SDK | `elements.create('address', { mode: 'billing' })` | the address element: schema-driven billing fields (shared form model and renderer, ADR-058), validation with core `validateForm`; entries leave only on the controller sibling link (ADR-044) | call payment APIs, send a value to the page |
 | **Payment** | SDK | `elements.create('payment')` | the payment element: the customer's choice among saved cards and new methods (tabs, accordion or list on React Aria), the card inputs, the selected method's form, consent text; owns the selection; values leave only on the controller sibling link and `change` carries no value (ADR-045) | call payment APIs, send a value, brand or last four digits to the page |
 | **Overlay** | SDK | when a presenter needs it | full-screen next-action views, nested ACS/DDC/redirect frames | decide outcomes |
 
@@ -193,7 +193,7 @@ hyperswitch-client-core  (React Native, existing repo)
 | Frame UI | React 19 + React Compiler + React Aria Components | Mainstream, accessible, shared hooks with React Native |
 | Merchant-page loader | Vanilla TypeScript (no framework) | Never clashes with the merchant's framework |
 | State | Typed transition tables on core `lib/machine.ts` (lifecycles) + async functions (flows); hand-written stores (data) | Framework-agnostic, explicit flows ([06](./06-state-management-and-data-flow.md)) |
-| Forms | Own core form engine (provider-neutral) + React Hook Form in the frames (ADR-038, ADR-039) | Dynamic, server-driven forms on web and RN |
+| Forms | Own core form engine (provider-neutral) + one shared form model and renderer in the frames, no form library (ADR-038, ADR-058) | Dynamic, server-driven forms on web and RN |
 | Runtime validation | Zod v4 | Standard Schema; best-known TS validator |
 | Backend types | Hand-written, checked with openapi-typescript (+ a small own HTTP client over `HttpPort`, ADR-024) | Checked against the backend's OpenAPI spec (ADR-025) |
 | Styling | Tailwind CSS v4 + tailwind-variants on DTCG token variables; cascade layers for merchant `parts` | Static CSS, CSP-friendly |

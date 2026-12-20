@@ -9,7 +9,7 @@
 | Consent rules (`domain/consent.ts`: what to show and what to send for a save or a mandate; the method registry `METHOD_ROWS` and the confirm builder) | ✓ | the payment frame shows what `consentFor` says | RN shows the same decision natively |
 | API client, auth strategies, gateways, request contributors, readers, errors, remote flags | ✓ | | |
 | Session engine (machine, snapshots, events) | ✓ | | |
-| Form engine (provider-neutral builder, field-config providers, rules, request paths) | ✓ | React renderer (React Hook Form) | RN renderer (React Hook Form) |
+| Form engine (provider-neutral builder, field-config providers, rules, request paths) | ✓ | React renderer (shared form model) | RN renderer (the same model over the same core engine) |
 | Confirm / tokenize pipelines | ✓ | | |
 | Next-action resolvers + poll policies | ✓ | Overlay / merchant presenters | Native presenter (+ 3DS SDK) |
 | Wallet token parsing, sheet requests, `sdk_next_action` routing | ✓ | Apple Pay JS / Google Pay JS runtimes | PassKit / Google Pay native runtimes |
