@@ -9,7 +9,7 @@ import { fakeElementLink } from "../fake-element-link.fixtures.js";
 import { fakeTokenizationEngine } from "../fake-engine.fixtures.js";
 import { createFrameRegistry } from "../registry/frame-registry.js";
 import { createSelectionContext } from "../state/selection-context.js";
-import { sendView } from "../registry/sibling-links.js";
+import { sendView } from "../registry/session-views.js";
 import { createCredentialClaim } from "./credential-claim.js";
 import { createSessionInitMethodHandler } from "./session-init-method.js";
 
@@ -18,7 +18,7 @@ vi.mock("@openpurchase/core/session", async (importOriginal) => ({
   createTokenizationEngine: vi.fn(),
 }));
 
-vi.mock("../registry/sibling-links.js", () => ({ sendView: vi.fn() }));
+vi.mock("../registry/session-views.js", () => ({ sendView: vi.fn() }));
 
 const request = {
   publishableKey: "pk_snd_x",

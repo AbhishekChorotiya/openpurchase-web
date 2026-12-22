@@ -15,7 +15,7 @@ import { createErrorMessages } from "../messages/error-messages.js";
 import { createElementSecureInput } from "../providers/element-secure-input.js";
 import type { FrameRegistry } from "../registry/frame-registry.js";
 import type { SelectionContext } from "../state/selection-context.js";
-import { sendView } from "../registry/sibling-links.js";
+import { sendView } from "../registry/session-views.js";
 import { assertAllowedApiOrigin } from "./assert-allowed-api-origin.js";
 
 // The API version segment of a payment-method session's routes. One value for every environment until the sandbox

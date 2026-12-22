@@ -1,7 +1,7 @@
 // Tests for the overlay manager: gating on a confirm in flight, one frame per confirm, cleanup on release and destroy.
 import { describe, expect, it, vi } from "vitest";
 
-import type { OverlayFrame } from "../frames/create-overlay-frame.js";
+import type { OverlayFrame } from "./create-overlay-frame.js";
 import { createOverlayManager } from "./overlay-manager.js";
 
 function fakeFrame(frameId = "ov_a") {

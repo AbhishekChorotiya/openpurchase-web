@@ -1,8 +1,8 @@
 // Compiles merchant `parts` styles into `[data-part]` rules from fixed enums; merchant text never reaches a selector.
 
 import { isVisibleColor, sanitizeValue } from "./css-value.js";
-import { isOneOf, isRecord } from "@openpurchase/core/lib";
-import { field, isUnsafeKey, safeName } from "./record-guards.js";
+import { isOneOf, isRecord, ownProperty } from "@openpurchase/core/lib";
+import { isUnsafeKey, safeName } from "./record-guards.js";
 
 const MAX_SELECTORS = 64;
 // `field` and `brand` are internal and cannot be styled; parts with no component yet match nothing.
@@ -149,7 +149,7 @@ export function compileParts(parts: unknown): CompiledParts {
   const styles = new Map<string, string>();
   for (const key of Object.keys(parts).slice(0, MAX_SELECTORS)) {
     const parsed = parseSelector(key);
-    const style = field(parts, key);
+    const style = ownProperty(parts, key);
     if (!parsed || !isRecord(style)) {
       issues.push(`parts.${safeName(key)}: ${parsed ? "not an object" : "unknown selector"}`);
       continue;
@@ -204,7 +204,7 @@ function compileStyle(style: Record<string, unknown>, selector: string, issues: 
   }
   for (const property of PROPERTIES) {
     if (!Object.hasOwn(style, property)) continue;
-    const text = valueText(property, field(style, property));
+    const text = valueText(property, ownProperty(style, property));
     const result = text === undefined ? undefined : sanitizeValue(text, property === "fontFamily");
     const problem =
       !result || "reason" in result ? "invalid value" : valueProblem(property, result.value);

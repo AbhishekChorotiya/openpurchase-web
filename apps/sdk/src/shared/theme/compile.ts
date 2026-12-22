@@ -1,7 +1,7 @@
 // Compiles an `Appearance` into one stylesheet text plus the token values, with a list of what was dropped.
 import { compileParts } from "./parts.js";
-import { isRecord } from "@openpurchase/core/lib";
-import { field, safeName } from "./record-guards.js";
+import { isRecord, ownProperty } from "@openpurchase/core/lib";
+import { safeName } from "./record-guards.js";
 import { resolveTokens } from "./tokens.js";
 
 /** Declared first in every sheet so the layer order holds even if this sheet loads before the others. */
@@ -30,10 +30,10 @@ export function compileAppearance(input: unknown): CompiledTheme {
     if (!KNOWN_KEYS.has(key)) issues.push(`appearance.${safeName(key)}: unknown option`);
   }
 
-  const theme = field(appearance, "theme");
-  const colorScheme = field(appearance, "colorScheme");
-  const labels = field(appearance, "labels");
-  const density = field(appearance, "density");
+  const theme = ownProperty(appearance, "theme");
+  const colorScheme = ownProperty(appearance, "colorScheme");
+  const labels = ownProperty(appearance, "labels");
+  const density = ownProperty(appearance, "density");
   if (theme === "minimal" || theme === "contrast") {
     issues.push(`appearance.theme: ${theme} is not available yet, using default`);
   } else if (theme !== undefined && theme !== "default" && theme !== "none") {
@@ -53,8 +53,8 @@ export function compileAppearance(input: unknown): CompiledTheme {
   }
 
   const base = density === "compact" && theme !== "none" ? COMPACT_TOKENS : {};
-  const tokens = resolveTokens(field(appearance, "tokens"), base);
-  const parts = compileParts(field(appearance, "parts"));
+  const tokens = resolveTokens(ownProperty(appearance, "tokens"), base);
+  const parts = compileParts(ownProperty(appearance, "parts"));
   issues.push(...tokens.issues, ...parts.issues);
 
   let sheet = LAYER_ORDER;

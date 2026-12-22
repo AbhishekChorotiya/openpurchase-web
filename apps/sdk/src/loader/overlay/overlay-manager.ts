@@ -1,5 +1,5 @@
 // Creates the overlay lazily for `overlay.request`, only while a confirm is in flight, and removes it on release.
-import type { OverlayFrame } from "../frames/create-overlay-frame.js";
+import type { OverlayFrame } from "./create-overlay-frame.js";
 
 export interface OverlayManager {
   /** Creates (or reuses) the overlay and shows it; `accepted: false` when no confirm is in flight or it could not start. */

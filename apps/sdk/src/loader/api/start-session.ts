@@ -7,7 +7,7 @@ import type { ControllerLink } from "./controller-link.js";
 import { createControllerFrame } from "../frames/create-controller-frame.js";
 import { isNavigableUrl, navigatePage } from "../navigation/navigate.js";
 import { createOverlayManager } from "../overlay/overlay-manager.js";
-import { createOverlayFrame } from "../frames/create-overlay-frame.js";
+import { createOverlayFrame } from "../overlay/create-overlay-frame.js";
 import { createPresentationStore } from "../presentation/presentation-store.js";
 import { toPublicError } from "./controller-errors.js";
 import { createEmitter } from "./emitter.js";

@@ -12,7 +12,7 @@
    - `controller/handlers/`: one file per host request, named after the request (`session-confirm.ts`, `form-schema.ts`). The request name is the concern; the folder is the table of what the controller answers.
    - `loader/api/`: the merchant-facing surface the loader builds (`create-op-factory.ts`, the session proxies, `elements.ts`). It is small by the loader budget, and one object graph is spread over these files.
    There is no allow-list script for these three; a new flat folder is a new decision (an ADR), not an exception.
-   Sibling folders inside `controller/` (`registry/`, `state/`, `handlers/`) and inside core `api/` (`http/`, `v2/`, `requests/`) are concerns, not layers, and may import each other; the folder cycles in them are known and deferred (a `controller/links/` folder and an `api/endpoints/` folder would remove them). `session/` has no cycles, and a new one there is a defect.
+   Sibling folders do not import each other in a cycle, tests and fixtures included: in `controller/` it runs `links/` → `handlers/` → `providers/` → `state/` → `registry/`; in core `api/`, `gateway/` → `failures/` → `http/` → `endpoints/`; in `session/wallets/`, `flow/` → `adapters/` → the vendor folders → `sheet/`. A new cycle is a defect. Core `lib/` and `ports/` count as one layer (§2).
 7. Names follow [04](./04-naming-conventions.md): `kebab-case` files, named exports, no `utils` dumping grounds.
 
 ## 2. `openpurchase-core` (shared packages)
@@ -44,13 +44,12 @@ packages/
 │     │  ├─ endpoints.ts                  ENDPOINTS: every endpoint the SDK calls, by id (EndpointId)
 │     │  ├─ credential.ts                 clientSecret | sdkAuthorization → payment id + auth strategy
 │     │  ├─ gateway/                      payments.ts (PaymentsGateway interface + v1 gateway), tokenization.ts (v2 tokenization gateway)
-│     │  ├─ v2/                           endpoints.ts (ENDPOINTS_V2), map-api-failure.ts (v2 failure mapping); readers/v2 and requests/v2 hold the v2 readers and writers
+│     │  ├─ endpoints/                    endpoints.ts (ENDPOINTS, v1), v2/endpoints.ts (ENDPOINTS_V2)
+│     │  ├─ failures/                     map-api-failure.ts (error envelope / transport failure → OpError), failure-outcome.ts (an API failure for a session flow: OpError, open outcome), v2/map-api-failure.ts (the v2 table)
 │     │  ├─ readers/                      <endpoint>.ts: tolerant Zod schema + wire → domain (payment-method-list, saved-methods, sdk-config, session-tokens, payment, next-action, three-ds, intent-prefill, api-error)
 │     │  ├─ tolerant.ts, timestamp.ts     reader helpers (enum fallback, contract issues, timestamps)
 │     │  ├─ requests/confirm/             build-confirm-request.ts, confirm-request-input.ts and contributors/*.ts (strict writer, one rule per file); golden bodies in `__golden__/`
 │     │  ├─ methods/                      registry.ts (CARD_ROW, REDIRECT_ROWS, WALLET_ROWS, keyed by kind; ADR-062): the one typed table the request builder, the payment list reader and the form engine read
-│     │  ├─ map-api-failure.ts            error envelope / transport failure → OpError
-│     │  ├─ failure-outcome.ts            an API failure for a session flow: OpError, open outcome
 │     │  └─ contract.ts                   readers + endpoints for contract-manifest.json
 │     ├─ telemetry/                       logger.ts, catalog.ts, redact.ts, batcher.ts, record.ts, safe-string.ts; entry `index.ts`
 │     └─ session/                         the engine; entry `index.ts`
@@ -64,7 +63,7 @@ packages/
 │           ├─ apple-pay/                 apple-request.ts, apple-authorization.ts, apple-completion.ts
 │           ├─ google-pay/                google-request.ts, google-authorization.ts, google-completion.ts
 │           ├─ paypal/                    paypal-authorization.ts, paypal-completion.ts
-│           ├─ sheet/                     sheet-machine.ts (transition table), sheet-options.ts, charge-total.ts, wallet-contacts.ts, collected-contacts.ts
+│           ├─ sheet/                     sheet-machine.ts (transition table), sheet-options.ts, charge-total.ts, wallet-contacts.ts, collected-contacts.ts, wallet-entries.fixtures.ts (recorded entries and a matching payment update)
 │           ├─ adapters/                  wallet-adapters.ts (one declared entry per wallet), select-entry.ts
 │           └─ flow/                      create-wallets.ts (wiring), wallet-sheet.ts, wallet-sheets.ts (registry), run-wallet-flow.ts, wallet-create-order.ts, wallet-merchant-session.ts, wallet-start-refusal.ts, wallet-tokens-slot.ts, wallets.fixtures.ts
 ├─ assets/                                @openpurchase/assets (private)
@@ -109,8 +108,8 @@ apps/
 │     │  │                                controller-link.ts, controller-errors.ts, emitter.ts, focus-ring.ts, pick-credential.ts, retrieve-payment.ts, wallets-extension.ts
 │     │  ├─ options/                      op-options.ts, publishable-key.ts (merchant option schemas + normalization)
 │     │  ├─ presentation/                 parse-presentation.ts (shape gate), presentation-store.ts (configure / update / overlay.configure)
-│     │  ├─ frames/                       create-controller-frame.ts, create-element-frame.ts, create-overlay-frame.ts, frame-titles.ts, preconnect.ts
-│     │  ├─ overlay/                      overlay-manager.ts, overlay-dialog.ts, scroll-lock.ts
+│     │  ├─ frames/                       create-controller-frame.ts, create-element-frame.ts, frame-titles.ts, preconnect.ts
+│     │  ├─ overlay/                      overlay-manager.ts, create-overlay-frame.ts, overlay-dialog.ts, scroll-lock.ts
 │     │  ├─ wallets/                      install-wallets.ts, express-element.ts, express-options.ts (the express frame; no wallet vendor code in the loader)
 │     │  └─ navigation/                   navigate.ts (URL policy re-check)
 │     ├─ controller/                      SDK origin, hidden
@@ -121,7 +120,8 @@ apps/
 │     │  ├─ messages/                     error-messages.ts, form-labels.ts, payment-labels.ts (localized text for the elements)
 │     │  ├─ ports/                        base-ports.ts (the ports composed), browser-ports.ts (clock, random, device), fetch-http.ts, telemetry-transport.ts, next-action-host.ts, hidden-frame.ts
 │     │  ├─ providers/                    element-secure-input.ts, form-collect.ts, payment-collect.ts, overlay-presenter.ts
-│     │  ├─ registry/                     frame-registry.ts, overlay-registry.ts, sibling-links.ts
+│     │  ├─ registry/                     frame-registry.ts, overlay-registry.ts, session-views.ts (what a linked frame is told about the session)
+│     │  ├─ links/                        sibling-links.ts (accepts the links frames announce and wires them to the handlers)
 │     │  └─ state/                        engine-holder.ts, client-info.ts, cvc-context.ts, selection-context.ts
 │     ├─ element/main.ts                  SDK origin, visible: reads boot params → mounts the card / split-field element (`element.html`)
 │     ├─ form/main.ts                     SDK origin, visible: the schema-driven form frame (`form.html`)
@@ -145,9 +145,9 @@ apps/
 │     │  ├─ form-render/                  the schema renderer and the one form model (`form-model.ts`, ADR-058), shared by `form` and `payment`; no index.ts: address-form.tsx, field-view.tsx, form-model.ts, projection-store.ts, layout-rows.ts, values.ts, enrich.ts, address-catalog.ts, dial-codes.ts, state-options.ts, …
 │     │  ├─ frame/                        frame helpers: deferred.ts, latest-request.ts, observe-height.ts, visible-frame.ts, presentation-apply.ts, presentation-queue.ts
 │     │  ├─ ui/                           design-system components on React Aria + tailwind-variants: text-input-field.tsx, select-field.tsx, field-group.tsx, brand-badge.tsx, guarded-input-ref.ts; no barrel
-│     │  ├─ theme/                        css-value (tokenizer sanitizer), tokens, parts, compile (layers, one sheet), apply (adopted stylesheet or token-only fallback), fonts (FontFace), theme-applier, record-guards (`field`, `safeName`, key and character checks; `isOneOf` and `isRecord` come from `@openpurchase/core/lib`); lazy `ui-theme` chunk, imports packages only
+│     │  ├─ theme/                        css-value (tokenizer sanitizer), tokens, parts, compile (layers, one sheet), apply (adopted stylesheet or token-only fallback), fonts (FontFace), theme-applier, record-guards (`safeName`, key and character checks; `isOneOf`, `isRecord` and `ownProperty` come from `@openpurchase/core/lib`); lazy `ui-theme` chunk, imports packages only
 │     │  ├─ styles/                       tailwind.css: @layer order, Tailwind parts into layers, tokens.css into op.theme, hand-written @theme inline mapping to var(--op-*)
-│     │  ├─ i18n/                         catalogs.ts (`en` bundled, `ar` lazy), intl.ts (`createIntl`, `message(key)`), resolve.ts (locale match, `dir`), presentation.ts (configure/update merge), overrides.ts, field.ts, provider.tsx (`useMessage`, `useLocaleTag`)
+│     │  ├─ i18n/                         catalogs.ts (`en` bundled, `ar` lazy), intl.ts (`createIntl`, `message(key)`), resolve.ts (locale match, `dir`), presentation.ts (configure/update merge), overrides.ts, provider.tsx (`useMessage`, `useLocaleTag`)
 │     │  ├─ a11y/                         live-region.ts (`announce`), focus.ts (`focusFirstInvalid`)
 │     │  ├─ workarounds/                  with-react-aria-pressable-style.ts
 │     │  ├─ random-hex.ts                 randomHex() for nonces and frame ids (Web Crypto)

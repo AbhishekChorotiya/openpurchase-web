@@ -27,8 +27,3 @@ export function hasForbiddenChars(text: string): boolean {
 export function isUnsafeKey(key: string): boolean {
   return key === "__proto__" || key === "constructor" || key === "prototype";
 }
-
-/** An own property of `record`, never one inherited from a prototype. */
-export function field(record: Record<string, unknown>, key: string): unknown {
-  return Object.hasOwn(record, key) ? record[key] : undefined;
-}

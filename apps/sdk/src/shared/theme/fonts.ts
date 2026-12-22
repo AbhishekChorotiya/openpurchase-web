@@ -1,7 +1,7 @@
 // Validates merchant font descriptors and loads them with the FontFace API; never emits @font-face or CSS.
 
-import { isOneOf, isRecord } from "@openpurchase/core/lib";
-import { field, hasForbiddenChars, safeName } from "./record-guards.js";
+import { isOneOf, isRecord, ownProperty } from "@openpurchase/core/lib";
+import { hasForbiddenChars, safeName } from "./record-guards.js";
 
 const MAX_FONTS = 8;
 const MAX_SRC_LENGTH = 2048;
@@ -84,11 +84,11 @@ function validateFont(entry: unknown, allowedOrigins: readonly string[]): ValidF
   if (!isRecord(entry)) return "not an object";
   const unknownKey = Object.keys(entry).find((key) => !KNOWN_KEYS.has(key));
   if (unknownKey !== undefined) return `${safeName(unknownKey)} is not an option`;
-  const family = field(entry, "family");
-  const src = field(entry, "src");
-  const weight = field(entry, "weight") ?? "400";
-  const style = field(entry, "style") ?? "normal";
-  const display = field(entry, "display") ?? "swap";
+  const family = ownProperty(entry, "family");
+  const src = ownProperty(entry, "src");
+  const weight = ownProperty(entry, "weight") ?? "400";
+  const style = ownProperty(entry, "style") ?? "normal";
+  const display = ownProperty(entry, "display") ?? "swap";
   if (typeof family !== "string" || !FAMILY.test(family)) return "invalid family";
   if (RESERVED_FAMILIES.has(family.toLowerCase())) return "reserved family name";
   if (typeof weight !== "string" || !WEIGHT.test(weight) || Number(weight) > 1000) {

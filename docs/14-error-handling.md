@@ -68,7 +68,7 @@ Each code has a docs page (`/sdk/errors#<code>`) and a locale key `error.<code>`
 
 ## 4. Mapping backend errors
 
-`mapApiFailure(responseOrTransportError, messages)` in `core/api/map-api-failure.ts` returns an `ApiFailure`: an `OpError`, an `IntegrationError`, or "reconcile".
+`mapApiFailure(responseOrTransportError, messages)` in `core/api/failures/map-api-failure.ts` returns an `ApiFailure`: an `OpError`, an `IntegrationError`, or "reconcile".
 1. Read only `body.error.code`; the envelope's `type` and `message` are not used.
 2. Map by code:
 

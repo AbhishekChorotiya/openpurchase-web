@@ -6,8 +6,8 @@ import {
   referencedPaths,
   sanitizeValue,
 } from "./css-value.js";
-import { isRecord } from "@openpurchase/core/lib";
-import { field, isUnsafeKey, safeName } from "./record-guards.js";
+import { isRecord, ownProperty } from "@openpurchase/core/lib";
+import { isUnsafeKey, safeName } from "./record-guards.js";
 
 const MAX_TOKENS = 128;
 const MAX_TREE_DEPTH = 8;
@@ -101,7 +101,7 @@ function schemeTokens(input: unknown, issues: string[]): unknown {
   const keys = Object.keys(input);
   if (keys.length === 0 || !keys.every((key) => key === "light" || key === "dark")) return input;
   if ("dark" in input) issues.push("tokens.dark: ignored, only the light scheme exists");
-  return field(input, "light") ?? {};
+  return ownProperty(input, "light") ?? {};
 }
 
 function flatten(root: unknown, issues: string[]): Map<string, unknown> {
@@ -110,7 +110,7 @@ function flatten(root: unknown, issues: string[]): Map<string, unknown> {
     if (leaves.size >= MAX_TOKENS) return;
     if (!isRecord(node) || "$value" in node) {
       if (prefix === "") return;
-      leaves.set(prefix, isRecord(node) ? field(node, "$value") : node);
+      leaves.set(prefix, isRecord(node) ? ownProperty(node, "$value") : node);
       return;
     }
     if (depth > MAX_TREE_DEPTH) {
@@ -127,7 +127,7 @@ function flatten(root: unknown, issues: string[]): Map<string, unknown> {
         issues.push(`tokens.${safeName(key)}: invalid name`);
         continue;
       }
-      walk(prefix === "" ? key : `${prefix}.${key}`, field(node, key), depth + 1);
+      walk(prefix === "" ? key : `${prefix}.${key}`, ownProperty(node, key), depth + 1);
     }
   };
   walk("", root, 0);
@@ -146,25 +146,25 @@ function partToText(value: unknown, type: string): string | undefined {
         : undefined;
   }
   if (!isRecord(value)) return undefined;
-  const hex = field(value, "hex");
+  const hex = ownProperty(value, "hex");
   if (typeof hex === "string") return hex;
-  if (Array.isArray(field(value, "components"))) return srgbText(value);
-  const amount = field(value, "value");
-  const unit = field(value, "unit");
+  if (Array.isArray(ownProperty(value, "components"))) return srgbText(value);
+  const amount = ownProperty(value, "value");
+  const unit = ownProperty(value, "unit");
   if (typeof amount === "number" && typeof unit === "string") {
     return Number.isFinite(amount) ? `${amount}${unit}` : undefined;
   }
   if (type === "shadow") {
-    const parts = SHADOW_PARTS.map((part) => partToText(field(value, part), "shadow"));
+    const parts = SHADOW_PARTS.map((part) => partToText(ownProperty(value, part), "shadow"));
     return parts.every((part) => part !== undefined) ? parts.join(" ") : undefined;
   }
   return undefined;
 }
 
 function srgbText(value: Record<string, unknown>): string | undefined {
-  const components = field(value, "components");
+  const components = ownProperty(value, "components");
   if (
-    field(value, "colorSpace") !== "srgb" ||
+    ownProperty(value, "colorSpace") !== "srgb" ||
     !Array.isArray(components) ||
     components.length !== 3
   ) {
@@ -176,7 +176,7 @@ function srgbText(value: Record<string, unknown>): string | undefined {
       : undefined,
   );
   if (channels.some((channel) => channel === undefined)) return undefined;
-  const given = field(value, "alpha");
+  const given = ownProperty(value, "alpha");
   const alpha = typeof given === "number" && Number.isFinite(given) ? given : 1;
   return `color(srgb ${channels.join(" ")} / ${Math.min(1, Math.max(0, alpha)).toFixed(4)})`;
 }

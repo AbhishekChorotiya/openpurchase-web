@@ -17,7 +17,7 @@ import { createEngineHolder } from "../state/engine-holder.js";
 import { createFormLabels } from "../messages/form-labels.js";
 import { createFrameRegistry } from "../registry/frame-registry.js";
 import { createSelectionContext } from "../state/selection-context.js";
-import { sendFormView, sendPaymentView, sendView } from "../registry/sibling-links.js";
+import { sendFormView, sendPaymentView, sendView } from "../registry/session-views.js";
 import { createCredentialClaim } from "./credential-claim.js";
 import { createSessionInitHandler } from "./session-init.js";
 
@@ -26,7 +26,7 @@ vi.mock("@openpurchase/core/session", async (importOriginal) => ({
   createSessionEngine: vi.fn(),
 }));
 
-vi.mock("../registry/sibling-links.js", () => ({
+vi.mock("../registry/session-views.js", () => ({
   sendView: vi.fn(),
   sendFormView: vi.fn(),
   sendPaymentView: vi.fn(),

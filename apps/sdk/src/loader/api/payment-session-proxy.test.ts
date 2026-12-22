@@ -52,7 +52,7 @@ vi.mock("../frames/create-controller-frame.js", () => ({
 
 const overlayFrames: { frameId: string; show: Mock; remove: Mock }[] = [];
 const overlayPresentations: PresentationStore[] = [];
-vi.mock("../frames/create-overlay-frame.js", () => ({
+vi.mock("../overlay/create-overlay-frame.js", () => ({
   createOverlayFrame: (options: { presentation: PresentationStore }) => {
     overlayPresentations.push(options.presentation);
     const frame = {

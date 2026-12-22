@@ -4,10 +4,10 @@ import { createHostOverlayLink } from "../../shared/protocol/element-links.js";
 import { type FrameBootParams, toFrameUrl } from "../../shared/protocol/boot-params.js";
 import { PROTOCOL_VERSION } from "../../shared/protocol/envelope.js";
 import { randomHex } from "../../shared/random-hex.js";
-import { createOverlayDialog } from "../overlay/overlay-dialog.js";
+import { createOverlayDialog } from "./overlay-dialog.js";
 import type { PresentationStore } from "../presentation/presentation-store.js";
-import { documentHost } from "./document-host.js";
-import { frameTitle } from "./frame-titles.js";
+import { documentHost } from "../frames/document-host.js";
+import { frameTitle } from "../frames/frame-titles.js";
 
 // Time the overlay has to link to the controller after its own handshake with the loader.
 const READY_TIMEOUT_MS = 10_000;

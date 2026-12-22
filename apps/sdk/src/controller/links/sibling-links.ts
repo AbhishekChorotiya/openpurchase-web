@@ -1,17 +1,12 @@
 // The controller's links to its sibling frames: element frames, the address frame, the payment frame and the overlay frame.
-import type { SessionSnapshot } from "@openpurchase/core/session";
 import { type Logger, safe } from "@openpurchase/core/telemetry";
 
 import { acceptSiblingLinks } from "../../shared/protocol/handshake.js";
-import { createFormSiblingLink, type FormSiblingLink } from "../../shared/protocol/form-links.js";
-import {
-  createPaymentSiblingLink,
-  type PaymentSiblingLink,
-} from "../../shared/protocol/payment-links.js";
+import { createFormSiblingLink } from "../../shared/protocol/form-links.js";
+import { createPaymentSiblingLink } from "../../shared/protocol/payment-links.js";
 import {
   createControllerOverlayLink,
   createElementSiblingLink,
-  type ElementSiblingLink,
 } from "../../shared/protocol/element-links.js";
 import { type FrameBootParams } from "../../shared/protocol/boot-params.js";
 import { type RejectedMessage } from "../../shared/protocol/rpc-channel.js";
@@ -20,8 +15,14 @@ import { createFormProjectHandler } from "../handlers/form-project.js";
 import { createMethodProjectHandler } from "../handlers/method-project.js";
 import { createPaymentViewHandler } from "../handlers/payment-view.js";
 import type { CvcContext } from "../state/cvc-context.js";
-import type { FrameRegistry } from "./frame-registry.js";
-import type { OverlayRegistry } from "./overlay-registry.js";
+import type { FrameRegistry } from "../registry/frame-registry.js";
+import type { OverlayRegistry } from "../registry/overlay-registry.js";
+import {
+  sendFormView,
+  sendPaymentStale,
+  sendPaymentView,
+  sendView,
+} from "../registry/session-views.js";
 
 interface SiblingLinkDeps {
   sdkOrigin: string;
@@ -31,31 +32,11 @@ interface SiblingLinkDeps {
   cvcContext: CvcContext;
   engineHolder: EngineHolder;
   reportRejection: (rejection: RejectedMessage) => void;
-  /** Takes the link of one wallet page of an announced express frame (wallet-links.ts). */
+  /** Takes the link of one wallet page of an announced express frame (wallets/start-wallet-links.ts). */
   linkWallet: (frameId: string, wallet: string, port: MessagePort) => void;
 }
 
 const isOverlayFrameId = (frameId: string): boolean => frameId.startsWith("ov_");
-
-export function sendView(
-  link: ElementSiblingLink,
-  snapshot: Pick<SessionSnapshot, "id" | "state">,
-): void {
-  link.emit("session.view", { sessionId: snapshot.id, state: snapshot.state });
-}
-
-export function sendFormView(link: FormSiblingLink, snapshot: SessionSnapshot): void {
-  link.emit("session.view", { sessionId: snapshot.id, state: snapshot.state });
-}
-
-export function sendPaymentView(link: PaymentSiblingLink, snapshot: SessionSnapshot): void {
-  link.emit("session.view", { sessionId: snapshot.id, state: snapshot.state });
-}
-
-/** Tells every payment frame its view or the ids the address element claims changed. */
-export function sendPaymentStale(registry: FrameRegistry): void {
-  for (const { link } of registry.linkedPayments()) link.emit("payment.stale", {});
-}
 
 /** Accepts the links frames announce, and returns the handle that forgets a frame's nonce. */
 export function startSiblingLinks(

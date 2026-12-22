@@ -1,6 +1,5 @@
 // The presentation options a frame receives from the loader, read and merged without trusting their shape.
-import { field } from "./field.js";
-import { isRecord } from "@openpurchase/core/lib";
+import { isRecord, ownProperty } from "@openpurchase/core/lib";
 
 const KEYS = ["appearance", "fonts", "locale", "localeOverrides"] as const;
 
@@ -11,7 +10,7 @@ export type PresentationPayload = Partial<Record<(typeof KEYS)[number], unknown>
 export function readPresentation(payload: unknown): PresentationPayload {
   const result: PresentationPayload = {};
   if (!isRecord(payload)) return result;
-  for (const key of KEYS) if (Object.hasOwn(payload, key)) result[key] = field(payload, key);
+  for (const key of KEYS) if (Object.hasOwn(payload, key)) result[key] = ownProperty(payload, key);
   return result;
 }
 

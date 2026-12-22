@@ -19,7 +19,7 @@ import type { OverlayPresenter } from "../providers/overlay-presenter.js";
 import { createElementSecureInput } from "../providers/element-secure-input.js";
 import type { FrameRegistry } from "../registry/frame-registry.js";
 import type { SelectionContext } from "../state/selection-context.js";
-import { sendFormView, sendPaymentView, sendView } from "../registry/sibling-links.js";
+import { sendFormView, sendPaymentView, sendView } from "../registry/session-views.js";
 import { assertAllowedApiOrigin } from "./assert-allowed-api-origin.js";
 
 interface InitRequest {

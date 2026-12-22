@@ -12,8 +12,8 @@ import { createWalletSiblingLink } from "../../shared/protocol/controller-wallet
 import { fakeEngine, fakeTokenizationEngine } from "../fake-engine.fixtures.js";
 import { createEngineHolder } from "../state/engine-holder.js";
 import { createCvcContext } from "../state/cvc-context.js";
-import { createFrameRegistry } from "./frame-registry.js";
-import { createOverlayRegistry } from "./overlay-registry.js";
+import { createFrameRegistry } from "../registry/frame-registry.js";
+import { createOverlayRegistry } from "../registry/overlay-registry.js";
 import { startSiblingLinks } from "./sibling-links.js";
 import { PROTOCOL_VERSION } from "../../shared/protocol/envelope.js";
 

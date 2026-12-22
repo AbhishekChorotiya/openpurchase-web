@@ -33,7 +33,8 @@ import { createCvcContext } from "./state/cvc-context.js";
 import { createFrameRegistry } from "./registry/frame-registry.js";
 import { createOverlayRegistry } from "./registry/overlay-registry.js";
 import { createSelectionContext } from "./state/selection-context.js";
-import { sendPaymentStale, startSiblingLinks } from "./registry/sibling-links.js";
+import { startSiblingLinks } from "./links/sibling-links.js";
+import { sendPaymentStale } from "./registry/session-views.js";
 import { startWalletLinks } from "./wallets/start-wallet-links.js";
 import { createTelemetryTransport, noTelemetry } from "./ports/telemetry-transport.js";
 

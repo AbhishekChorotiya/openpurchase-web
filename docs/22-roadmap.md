@@ -227,9 +227,10 @@ If T1 or the PayPal framing answer fails, the fallback or the per-merchant walle
 ## Structure follow-ups (structure-review-2, 2026-12-21)
 
 - [x] Loose tests placed: `apps/sdk/src/controller/recorded/` holds the two recorded tests; `sdk-config.fixtures.ts` sits in core `api/readers/` beside its JSON.
-- [x] Folder cycle `confirm` and `next-action` broken (`failure-outcome.ts` moved to `api/`, `handle-next-action.ts` and its harness moved to `confirm/`); the engine fixture split into `form-bridge/e1-e2-bodies.fixtures.ts` and `engine/create-session-engine.fixtures.ts`.
+- [x] Folder cycle `confirm` and `next-action` broken (`failure-outcome.ts` moved to `api/`, now `api/failures/`, `handle-next-action.ts` and its harness moved to `confirm/`); the engine fixture split into `form-bridge/e1-e2-bodies.fixtures.ts` and `engine/create-session-engine.fixtures.ts`.
 - [x] Docs 03, 21, 23, 24 and the AGENTS.md layout lines name the new paths.
-- [ ] Full `check:full` once after all parts (knip, chunks, size, e2e, contract were not run per part).
+- [x] The remaining sibling-folder cycles removed: `controller/links/`, core `api/endpoints/` and `api/failures/`, the wallet fixtures split (`sheet/wallet-entries.fixtures.ts`), `create-overlay-frame.ts` beside the overlay manager. One own-property helper (`ownProperty`, `core/lib`).
+- [x] `check:full` green after all parts.
 
 ## Definition of done (per feature)
 
