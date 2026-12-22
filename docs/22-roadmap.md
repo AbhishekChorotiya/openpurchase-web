@@ -231,6 +231,7 @@ If T1 or the PayPal framing answer fails, the fallback or the per-merchant walle
 - [x] Docs 03, 21, 23, 24 and the AGENTS.md layout lines name the new paths.
 - [x] The remaining sibling-folder cycles removed: `controller/links/`, core `api/endpoints/` and `api/failures/`, the wallet fixtures split (`sheet/wallet-entries.fixtures.ts`), `create-overlay-frame.ts` beside the overlay manager, and two test-only ones (the wallet page fixtures sit in `wallet-page/`, above the vendor folders; the wallet runtimes' boot test sits in `shared/protocol/`). One own-property helper (`ownProperty`, `core/lib`).
 - [x] The controller no longer loads the appearance compiler (10 kB, brought in by the helper dedupe); `check-chunks.js` guards it (doc 15).
+- [x] The last core cycle, `lib/` and `ports/`, removed with a `runtime/` layer (ADR-072).
 
 ## Definition of done (per feature)
 

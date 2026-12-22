@@ -9,7 +9,7 @@
 5. **Sensitive data is local and short-lived.** Card input lives only in the secure field's component state. It is copied into a request during `collect` and dropped after the call.
 6. **Framework-agnostic.** Stores and machines are in `@openpurchase/core`, and UI frameworks only bind to them.
 
-These are the patterns of unidirectional data flow (Flux/Elm architecture) and statecharts (Harel). We use typed **transition tables** for lifecycles (the session and wallet sheets; payment flows are async functions that report into the session, ADR-035, ADR-057) and hand-written stores on `lib/machine.ts` for readable data, both framework-agnostic ([26 §6](./26-tech-stack.md#6-state-transition-tables-for-lifecycles-hand-written-stores-for-data)).
+These are the patterns of unidirectional data flow (Flux/Elm architecture) and statecharts (Harel). We use typed **transition tables** for lifecycles (the session and wallet sheets; payment flows are async functions that report into the session, ADR-035, ADR-057) and hand-written stores on `runtime/machine.ts` for readable data, both framework-agnostic ([26 §6](./26-tech-stack.md#6-state-transition-tables-for-lifecycles-hand-written-stores-for-data)).
 
 ## 2. Ownership
 
@@ -30,7 +30,7 @@ These are the patterns of unidirectional data flow (Flux/Elm architecture) and s
 ## 3. Primitives (core)
 
 ```ts
-// Lifecycles: a pure table plus the lib/machine.ts runtime
+// Lifecycles: a pure table plus the runtime/machine.ts runtime
 // (core/session/state/session-machine.ts)
 export function sessionTable(now: () => number) {
   return { transition(state: SessionState, event: SessionEvent): Moved<SessionState, Refusal> { /* switch on state.type, then event.type */ }, timers };

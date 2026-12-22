@@ -1,7 +1,7 @@
 // Hidden controller frame: owns the credential and the session engine.
 import { retrievePayment } from "@openpurchase/core/session";
 import { createLogger, type Logger, safe } from "@openpurchase/core/telemetry";
-import { createIdGenerator } from "@openpurchase/core/lib";
+import { createIdGenerator } from "@openpurchase/core/runtime";
 
 import { acceptHostLink } from "../shared/protocol/handshake.js";
 import { type FrameBootParams, parseBootParams } from "../shared/protocol/boot-params.js";

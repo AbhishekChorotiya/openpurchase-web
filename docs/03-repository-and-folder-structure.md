@@ -12,7 +12,7 @@
    - `controller/handlers/`: one file per host request, named after the request (`session-confirm.ts`, `form-schema.ts`). The request name is the concern; the folder is the table of what the controller answers.
    - `loader/api/`: the merchant-facing surface the loader builds (`create-op-factory.ts`, the session proxies, `elements.ts`). It is small by the loader budget, and one object graph is spread over these files.
    There is no allow-list script for these three; a new flat folder is a new decision (an ADR), not an exception.
-   Sibling folders do not import each other in a cycle, tests and fixtures included: in `controller/` it runs `links/` → `handlers/` → `providers/` → `state/` → `registry/`; in core `api/`, `gateway/` → `failures/` → `http/` → `endpoints/`; in `session/wallets/`, `flow/` → `adapters/` → the vendor folders → `sheet/`. A new cycle is a defect. Core `lib/` and `ports/` count as one layer (§2).
+   Sibling folders do not import each other in a cycle, tests and fixtures included: in `controller/` it runs `links/` → `handlers/` → `providers/` → `state/` → `registry/`; in core `api/`, `gateway/` → `failures/` → `http/` → `endpoints/`; in `session/wallets/`, `flow/` → `adapters/` → the vendor folders → `sheet/`. A new cycle is a defect.
 7. Names follow [04](./04-naming-conventions.md): `kebab-case` files, named exports, no `utils` dumping grounds.
 
 ## 2. `openpurchase-core` (shared packages)
@@ -27,8 +27,9 @@ packages/
 │  └─ src/
 │     ├─ public/                          public API types (PaymentSession, ConfirmParams, OpError, NextActionView, …), re-exported by js; entry `index.ts`
 │     ├─ errors/                          op-error.ts, integration-error.ts, is-op-error.ts, codes.ts, messages-en.ts; imports nothing
-│     ├─ lib/                             result.ts, async.ts (timeout, retry with AbortSignal), ids.ts (uuid v7 via RandomPort), brand.ts (every brand: Sensitive, SafeString, SecureFieldRef, AppleMerchantSession; and `checked`, the schema-claims-a-public-type helper: the one place where types are claimed), url-policy.ts, base64.ts, machine.ts (transition-table runtime: holder, timers, until); entry `index.ts`
+│     ├─ lib/                             pure helpers, imports only errors: result.ts, narrow.ts (guards and own-property reads), brand.ts (every brand: Sensitive, SafeString, SecureFieldRef, AppleMerchantSession; and `checked`, the schema-claims-a-public-type helper: the one place where types are claimed), url-policy.ts, base64.ts; entry `index.ts`
 │     ├─ ports/                           platform interfaces: http.ts, clock.ts, random.ts, device.ts, telemetry-transport.ts, next-action-host.ts, next-action-presenter.ts, secure-input.ts; entry `index.ts`
+│     ├─ runtime/                         what runs on a port: async.ts (timeout, retry with AbortSignal, on ClockPort), ids.ts (uuid v7, on ClockPort and RandomPort), machine.ts (transition tables: holder, timers, until); entry `index.ts`
 │     ├─ domain/                          pure rules; imports only errors and lib; entry `index.ts`
 │     │  ├─ payment.ts                    PaymentSummary, AvailablePaymentMethod (domain only; wire mapping lives in api/readers)
 │     │  ├─ payment-status.ts             status classification
@@ -83,9 +84,9 @@ AGENTS.md · CONTRIBUTING.md · SECURITY.md
 
 The SDK repos include this repo as a git submodule at `core/` (ADR-026); its packages are workspace packages there, imported as `@openpurchase/core/…`.
 
-`exports` subpaths: `@openpurchase/core/{public,domain,ports,lib,api,session,forms,telemetry}`, each an `index.ts` entry, and `@openpurchase/core/api/wire/*` for the wire types (used by `@openpurchase/hyperswitch-wire` only). Each symbol is exported from one entry only, except the `public` types, which are re-exports of `domain` and `errors` types. `sideEffects: false`.
+`exports` subpaths: `@openpurchase/core/{public,domain,ports,lib,runtime,api,session,forms,telemetry}`, each an `index.ts` entry, and `@openpurchase/core/api/wire/*` for the wire types (used by `@openpurchase/hyperswitch-wire` only). Each symbol is exported from one entry only, except the `public` types, which are re-exports of `domain` and `errors` types. `sideEffects: false`.
 
-Layers (lint-enforced in `packages/core/eslint.config.js`): `errors` imports nothing; `lib` and `ports` use each other's leaf modules and `errors`; `domain` imports `errors` and `lib`; `public` imports `errors` and `domain`; `forms` imports the lower layers; `field-config` also `forms`; `api` also all of them; `telemetry` imports `lib`, `ports` and `errors`; `session` imports everything above. A layer never imports one above it, so `domain` cannot import `public`.
+Layers (lint-enforced in `packages/core/eslint.config.js`): `errors` imports nothing; `lib` imports `errors`; `ports` imports `lib` and `errors`; `runtime` imports `ports`; `domain` imports `errors` and `lib`; `public` imports `errors` and `domain`; `forms` imports the lower layers; `field-config` also `forms`; `api` also all of them; `telemetry` imports `lib`, `ports` and `errors`; `session` imports everything above. A layer never imports one above it, so `domain` cannot import `public`.
 
 Test data: a file named `*.fixtures.*` holds data or builders for tests (`sdk-config.fixtures.ts`, `session-tokens.fixtures.json`). Only `*.test.*`, `*.stories.*` and other `*.fixtures.*` files may import one (`openpurchase/no-fixture-import`). Tests are `foo.test.ts` next to `foo.ts`; a test of two modules together is named `<module>.<feature>.test.ts` (`create-session-engine.refresh.test.ts`). The `tooling/` presets are consumed by the web repo too, so a change there is a change for both.
 
@@ -200,7 +201,7 @@ Also enforced:
 - **No exceptions:** no `eslint-disable`, boundaries `policies`, per-file overrides or `as unknown as` to get past a rule. If a boundary blocks you, change the structure (a new area, a moved module) as in [30](./30-structure-over-exceptions.md) (ADR-043).
 - No default exports (`no-restricted-syntax`).
 - `*.fixtures.*` files are test data: only `*.test.*`, `*.stories.*` and other `*.fixtures.*` files import them (`openpurchase/no-fixture-import`).
-- Core's lower layers form no cycle: `errors`, `lib`/`ports`, `domain`, `public` (§2). `domain` cannot import `public`.
+- Core's lower layers form no cycle: `errors`, `lib`, `ports`, `runtime`, and `domain` and `public` above `lib` (§2). `domain` cannot import `public`.
 - No cycles (planned: `dependency-cruiser`).
 - `index.ts` only as a package entry (a file a `package.json` `exports` entry points at). Another folder is imported through the module that defines the symbol (`../lib/result.js`), never through a folder `index.ts` and never through the package's own entry; a folder barrel adds an import edge that decides chunk placement. Files inside a folder import each other directly. `boundaries/dependencies` restricts who may import whom, and a lint guard rejects relative `/index.js` imports (ADR-042).
 - `shared/locales` (the supported locale list and locale matching) is a leaf area that imports nothing; `loader`, `controller`, `i18n` and `shared` may import it.

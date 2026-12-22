@@ -30,7 +30,7 @@ This SDK will be maintained for years, by many contributors and with AI coding a
 | Accessible UI components | **React Aria Components** (Adobe) | ~9M | Frames |
 | Styling | **Tailwind CSS v4** + **tailwind-variants** | ~195M / ~7.6M | Frames |
 | Design-token build | **Style Dictionary v5** (DTCG) | ~3.5M | Build |
-| Lifecycle state (session, wallet sheets; ADR-057) | transition tables on `lib/machine.ts` | n/a | Core |
+| Lifecycle state (session, wallet sheets; ADR-057) | transition tables on `runtime/machine.ts` | n/a | Core |
 | App / UI state | hand-written stores on `createHolder` | n/a | Core, frames |
 | Forms | **No form library**: one shared form model and renderer in the frames; the form engine itself is our own core code (ADR-038, ADR-058) | ~20M | Frames, RN |
 | Schema validation | **Zod v4** (`zod/mini` in the loader, which has a hard size limit) | ~470M | Core, loader, frames |
@@ -109,7 +109,7 @@ There are two kinds of state, and each gets the smallest tool that fits (ADR-057
 
 | Kind | Example | Tool |
 |---|---|---|
-| **Lifecycle**: states, events, timers | session lifecycle (refresh, flows, expiry), wallet sheets | typed **transition tables** on core `lib/machine.ts` (doc 04 §13) |
+| **Lifecycle**: states, events, timers | session lifecycle (refresh, flows, expiry), wallet sheets | typed **transition tables** on core `runtime/machine.ts` (doc 04 §13) |
 | **Flows**: steps, async effects, timeouts, cancellation | confirm, next action, polling | async functions with `Result`, `AbortSignal` and a deadline, reporting events into the session table (ADR-035, kept) |
 | **Data that components read** | snapshot projections in frames, selected payment method, layout state | hand-written stores on `createHolder` (frames: small stores of their own); no Zustand |
 | **Local component state** | input focus, open/closed | React `useState` |

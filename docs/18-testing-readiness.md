@@ -6,7 +6,7 @@ The unit layer is running in core (lib, readers, credential parsing, failure map
 
 1. **Pure core.** Validation, mapping, request building, form compilation, next-action resolution and state transitions are pure functions.
 2. **Effects through ports.** No direct `fetch`, timers, `Date.now()` or `Math.random()` in core (lint-enforced).
-3. **Machines take their effects as input.** Transition tables are pure functions with no effects, and the runtime (`lib/machine.ts`) takes the clock as input; tests drive the table directly and use a fake clock. Actors use the injected clock.
+3. **Machines take their effects as input.** Transition tables are pure functions with no effects, and the runtime (`runtime/machine.ts`) takes the clock as input; tests drive the table directly and use a fake clock. Actors use the injected clock.
 4. **Factories, no singletons.** Every service is created per instance.
 5. **Protocol handlers are separate from transport.** Handlers are plain functions; the link factories in `shared/protocol/*-links.ts` only wire them.
 6. **Stable DOM hooks.** Prefer accessible queries (role + name), which React Aria makes reliable. `data-testid="op-<element>-<part>"` only where no accessible query fits.

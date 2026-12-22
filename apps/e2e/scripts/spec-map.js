@@ -107,6 +107,7 @@ export const specMap = {
   "core/packages/core/src/lib/": FULL,
   "core/packages/core/src/ports/": FULL,
   "core/packages/core/src/public/": FULL,
+  "core/packages/core/src/runtime/": FULL,
   "core/packages/core/src/session/": FULL,
   "core/packages/core/src/telemetry/": FULL,
   "core/packages/wire/": FULL,
