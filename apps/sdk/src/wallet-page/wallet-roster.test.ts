@@ -12,7 +12,7 @@ import {
   walletTypeSchema,
 } from "../shared/protocol/messages/express-options.js";
 import { WALLET_PAGES } from "../shared/wallets/wallet-pages.js";
-import { WALLET_PAGE_CASES } from "./runtime/wallet-pages.fixtures.js";
+import { WALLET_PAGE_CASES } from "./wallet-pages.fixtures.js";
 
 const app = join(import.meta.dirname, "../..");
 const wallets = WALLET_PAGES.map(({ wallet }) => wallet);

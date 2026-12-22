@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { type FrameBootParams, parseBootParams, toFrameUrl } from "./boot-params.js";
 import { PROTOCOL_VERSION } from "./envelope.js";
+import { WALLET_PAGES } from "../wallets/wallet-pages.js";
 
 const boot: FrameBootParams = {
   protocol: PROTOCOL_VERSION,
@@ -41,6 +42,19 @@ describe("toFrameUrl / parseBootParams", () => {
       expect(parseBootParams(new URL(url).hash)).toMatchObject({ runtime, title: "Pay" });
     }
     expect(parseBootParams(fragmentOf({ ...boot, title: "x".repeat(65) }))).toBeUndefined();
+  });
+
+  it.each(WALLET_PAGES)("boots the $wallet page from its runtime", ({ runtime }) => {
+    const url = toFrameUrl("https://wallet.example", "1.0.0", {
+      protocol: PROTOCOL_VERSION,
+      runtime,
+      frameId: `el_${"a".repeat(16)}`,
+      controllerId: `ctl_${"b".repeat(16)}`,
+      hostOrigin: "https://sdk.example",
+      bootNonce: "c".repeat(32),
+    });
+    expect(url).toContain(`/v1.0.0/${runtime}.html#`);
+    expect(parseBootParams(new URL(url).hash)?.runtime).toBe(runtime);
   });
 
   it("accepts an http host origin (localhost development)", () => {

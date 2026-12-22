@@ -1,4 +1,4 @@
-// Link H, between the loader and a wallet page, with the express frame in the middle relaying it. Apart from wallet-links.ts so the
+// Link H, between the loader and a wallet page, with the express frame in the middle relaying it. Apart from controller-wallet-links.ts so the
 // express frame holds only these public schemas (options, height), never the sheet or authorization ones of link C.
 import { hostToWallet, walletToHost } from "./messages/host-wallet.js";
 import { createRpcChannel, type RejectedMessage } from "./rpc-channel.js";

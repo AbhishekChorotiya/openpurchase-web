@@ -41,14 +41,13 @@ packages/
 │     ├─ api/                             the ONLY code that knows the backend wire format (doc 28); entry `index.ts` (no wire types); the wire types are the `@openpurchase/core/api/wire/*` subpath
 │     │  ├─ wire/                         hand-written wire types (only fields we use) + `…NotInSpec` lists (doc 28 §3.1)
 │     │  ├─ http/                         api-client.ts (own client over HttpPort)
-│     │  ├─ endpoints.ts                  ENDPOINTS: every endpoint the SDK calls, by id (EndpointId)
 │     │  ├─ credential.ts                 clientSecret | sdkAuthorization → payment id + auth strategy
 │     │  ├─ gateway/                      payments.ts (PaymentsGateway interface + v1 gateway), tokenization.ts (v2 tokenization gateway)
-│     │  ├─ endpoints/                    endpoints.ts (ENDPOINTS, v1), v2/endpoints.ts (ENDPOINTS_V2)
+│     │  ├─ endpoints/                    endpoints.ts (ENDPOINTS: every v1 endpoint the SDK calls, by EndpointId), v2/endpoints.ts (ENDPOINTS_V2)
 │     │  ├─ failures/                     map-api-failure.ts (error envelope / transport failure → OpError), failure-outcome.ts (an API failure for a session flow: OpError, open outcome), v2/map-api-failure.ts (the v2 table)
-│     │  ├─ readers/                      <endpoint>.ts: tolerant Zod schema + wire → domain (payment-method-list, saved-methods, sdk-config, session-tokens, payment, next-action, three-ds, intent-prefill, api-error)
+│     │  ├─ readers/                      <endpoint>.ts: tolerant Zod schema + wire → domain (payment-method-list, saved-methods, sdk-config, session-tokens, payment, next-action, three-ds, intent-prefill, api-error); the v2 readers in `v2/`
 │     │  ├─ tolerant.ts, timestamp.ts     reader helpers (enum fallback, contract issues, timestamps)
-│     │  ├─ requests/confirm/             build-confirm-request.ts, confirm-request-input.ts and contributors/*.ts (strict writer, one rule per file); golden bodies in `__golden__/`
+│     │  ├─ requests/confirm/             build-confirm-request.ts, confirm-request-input.ts and contributors/*.ts (strict writer, one rule per file); golden bodies in `__golden__/`; the v2 tokenize body in `requests/v2/`
 │     │  ├─ methods/                      registry.ts (CARD_ROW, REDIRECT_ROWS, WALLET_ROWS, keyed by kind; ADR-062): the one typed table the request builder, the payment list reader and the form engine read
 │     │  └─ contract.ts                   readers + endpoints for contract-manifest.json
 │     ├─ telemetry/                       logger.ts, catalog.ts, redact.ts, batcher.ts, record.ts, safe-string.ts; entry `index.ts`

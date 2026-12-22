@@ -59,10 +59,11 @@ const SESSION_ONLY = [
   "navigate.request",
 ];
 const CREDENTIALS = ["clientSecret", "publishableKey"];
-const CARD_ONLY = ["secure_input.collect", "react-dom"];
 // React and the appearance compiler (the `ui` and `ui-theme` chunk groups in vite.frames.config.js): the visible frames' only. The controller
 // renders nothing, so a helper it shares with one of those chunks must not make it load the chunk.
 const VISIBLE_FRAME_ONLY = ["react-dom", "op.theme"];
+// What a frame with card inputs or an appearance holds: the express frame and the wallet pages have neither.
+const CARD_ONLY = ["secure_input.collect", ...VISIBLE_FRAME_ONLY];
 
 // The strings each frame page's graph must not contain.
 export const PAGE_SENTINELS = {
