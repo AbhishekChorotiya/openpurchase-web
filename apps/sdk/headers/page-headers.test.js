@@ -281,10 +281,8 @@ describe("the page list", () => {
     expect(Object.keys(walletBudgets).sort()).toEqual(walletPages);
   });
 
-  it("has chunk sentinels for every page but the controller, which carries the controller-only code", () => {
-    expect(Object.keys(PAGE_SENTINELS).sort()).toEqual(
-      sdkPages.filter((page) => page !== "controller").map((page) => `${page}.html`),
-    );
+  it("has chunk sentinels for every page", () => {
+    expect(Object.keys(PAGE_SENTINELS).sort()).toEqual(sdkPages.map((page) => `${page}.html`));
     expect(Object.keys(WALLET_PAGE_SENTINELS).sort()).toEqual(
       walletPages.map((page) => `${page}.html`),
     );

@@ -1,10 +1,10 @@
 // Build check: code stays in its place. The headless forms code and catalog live in the controller only, so the frame runtimes must not carry
 // them; the form frame's messages stay out of the card and overlay frames; the payment frame's messages and React Aria widgets stay out of the
-// card, overlay and form frames; the express frame holds no card, controller, credential or link C code; and the wallet vendor strings
+// card, overlay and form frames; React and the appearance compiler stay out of the controller, which renders nothing; the express frame holds no card, controller, credential or link C code; and the wallet vendor strings
 // (Google Pay, Apple Pay) appear on their own wallet page only, never on the other wallet page, a frame page or the loader.
 // Usage: node scripts/check-chunks.js [dist-dir [wallet-dist-dir]] (default: every dist/v* and dist-wallet/v*). Run after `build`, from `pnpm check:chunks`.
-// The scan follows the module graph of each frame page (see frame-graph.js), lazy chunks included. The loader (not in
-// assets/) and the controller carry these strings by design and are not reachable from a frame page.
+// The scan follows the module graph of each page (see frame-graph.js), lazy chunks included. The loader (not in assets/) and
+// the controller carry the controller-only strings by design and are not reachable from a frame page.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 

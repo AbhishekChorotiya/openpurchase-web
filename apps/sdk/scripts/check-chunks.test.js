@@ -67,6 +67,20 @@ describe("check-chunks", () => {
     expect(result.status).toBe(0);
   });
 
+  it("fails when the controller loads React or the appearance compiler through a chunk it shares", () => {
+    const runController = (text) =>
+      run(
+        { "controller-a.js": 'import{a}from"./shared-a.js";', "shared-a.js": text, "el.js": "x()" },
+        ["el.js"],
+        { "controller.html": ["controller-a.js"] },
+      );
+    const theme = runController('css("@layer op.theme")');
+    expect(theme.status).toBe(1);
+    expect(theme.stderr).toContain("controller.html shared-a.js: op.theme");
+    expect(runController('x("react-dom")').status).toBe(1);
+    expect(runController("isRecord()").status).toBe(0);
+  });
+
   it("fails when a chunk a frame imports carries an RPC type or a catalog key", () => {
     const rpc = run(
       { "element-a.js": 'import{a}from"./shared-a.js";', "shared-a.js": 'send("form.validate")' },

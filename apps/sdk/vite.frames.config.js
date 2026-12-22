@@ -81,6 +81,9 @@ export default defineConfig(({ mode }) => ({
         // React, React Aria and the shared visible-frame code (ui, i18n, a11y, the presentation applier) are for the visible frames only (element, overlay, form, payment); a stable name keeps the controller's size bucket honest.
         advancedChunks: {
           groups: [
+            // Core's narrowing helpers, used by the controller and by `ui-theme` and `ui`. Those groups take what they import with
+            // them, so without a chunk of its own this file lands in one of them and the controller loads that whole chunk.
+            { name: "narrow", test: /packages\/core\/(src|dist)\/lib\/narrow\.[jt]s/ },
             // Lazy chunks, named `ui-*` so the controller's size bucket leaves them out: the appearance compiler
             // with its tokenizer, and the Arabic catalog.
             { name: "ui-theme", test: /@csstools\/css-tokenizer|src\/shared\/theme\// },
