@@ -1,30 +1,22 @@
-// Build check: the brotli size of each frame page's JavaScript graph against its budget.
-// Usage: node scripts/check-sizes.js [dist-dir [wallet-dist-dir [package-json]]] (default: every dist/v* and dist-wallet/v*, and this app's package.json).
+// Build check: the brotli size of each frame page's JavaScript graph against its budget, and of every page and the
+// loader against `size-baseline.json` beside package.json (doc 15 §3).
+// Usage: node scripts/check-sizes.js [--update] [dist-dir [wallet-dist-dir [package-json]]] (default: every dist/v* and
+// dist-wallet/v*, and this app's package.json). `--update` rewrites the baseline from what was built.
 // A page's size is the brotli q11 total of every script it loads, lazy chunks included (see frame-graph.js), in kB
 // of 1000 bytes. Budgets come from `frameBudgets` (SDK origin pages) and `walletBudgets` (wallet pages) in package.json.
-// Stylesheets are reported, not budgeted.
+// The loader's hard limit is size-limit's. Stylesheets are reported, not budgeted.
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { brotliCompressSync, constants } from "node:zlib";
+import { dirname, join } from "node:path";
 
+import { brotliSize, checkBaseline, kb } from "../../../scripts/size-baseline.js";
 import { distFolders } from "./dist-dirs.js";
 import { frameGraph } from "./frame-graph.js";
 
-const brotliSize = (bytes) =>
-  brotliCompressSync(bytes, {
-    params: {
-      [constants.BROTLI_PARAM_QUALITY]: constants.BROTLI_MAX_QUALITY,
-      [constants.BROTLI_PARAM_SIZE_HINT]: bytes.length,
-    },
-  }).length;
-
-const kb = (bytes) => (bytes / 1000).toFixed(2);
-
-const args = process.argv.slice(2);
+const update = process.argv.includes("--update");
+const args = process.argv.slice(2).filter((arg) => arg !== "--update");
 const { dirs, walletDirs } = distFolders(args);
-const { frameBudgets, walletBudgets } = JSON.parse(
-  readFileSync(args[2] ?? join(import.meta.dirname, "..", "package.json"), "utf8"),
-);
+const manifest = args[2] ?? join(import.meta.dirname, "..", "package.json");
+const { frameBudgets, walletBudgets } = JSON.parse(readFileSync(manifest, "utf8"));
 
 // Brotli size by file name for the files of one page, split into scripts and stylesheets.
 function measure(dir, page) {
@@ -38,6 +30,8 @@ function measure(dir, page) {
 }
 
 const failures = [];
+// [artifact, brotli bytes] of everything measured, for the baseline.
+const sizes = [];
 
 // Measures every budgeted page of one version folder and records the ones over budget.
 function checkBudgets(dir, budgets) {
@@ -45,6 +39,7 @@ function checkBudgets(dir, budgets) {
   for (const [frame, limit] of Object.entries(budgets)) {
     pages[frame] = measure(dir, `${frame}.html`);
     const { js, css } = pages[frame];
+    sizes.push([frame, js]);
     console.log(
       `check-sizes: ${frame} ${kb(js)} kB of ${limit} kB (stylesheets ${kb(css)} kB, not counted)`,
     );
@@ -55,6 +50,7 @@ function checkBudgets(dir, budgets) {
 
 for (const dir of walletDirs) checkBudgets(dir, walletBudgets);
 for (const dir of dirs) {
+  sizes.push(["loader", brotliSize(readFileSync(join(dir, "openpurchase.js")))]);
   const pages = checkBudgets(dir, frameBudgets);
   // What a visitor who already has the card element's files still downloads for the form and payment frames.
   const { element } = pages;
@@ -69,7 +65,9 @@ for (const dir of dirs) {
   }
 }
 
-if (failures.length > 0) {
-  console.error(`check-sizes: over budget:\n${failures.join("\n")}`);
-  process.exit(1);
-}
+// No build folder means no measurement: a page with a budget must not pass by being absent.
+const measured = new Set(sizes.map(([name]) => name));
+for (const name of ["loader", ...Object.keys({ ...frameBudgets, ...walletBudgets })])
+  if (!measured.has(name)) failures.push(`${name}: measured nothing`);
+
+checkBaseline({ sizes, file: join(dirname(manifest), "size-baseline.json"), failures, update });

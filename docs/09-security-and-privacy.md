@@ -26,7 +26,7 @@ Security is the top priority. The code is open source, so we assume attackers re
 | T6 | XSS in SDK frames | No HTML sinks (lint, incl. `dangerouslySetInnerHTML`); React escaping; Trusted Types; strict CSP; token/part sanitizer; schema strings rendered as text |
 | T7 | Malicious or broken server config (Superposition) | Request-path denylist in the provider-neutral builder (any provider); regex safety (guarded subset); options rendered as text ([24 §7–8](./24-form-builder.md#7-writing-values-to-the-request)) |
 | T8 | Client overriding server-owned payment facts | Confirm builder allowlist; form write-path denylist; server-owned fields never sent ([10 §E4](./10-backend-api-contracts.md#e4--post-paymentspayment_idconfirm)) |
-| T9 | Supply chain | Only maintained, widely used dependencies (doc 26 §1); Renovate with a 3-day release delay; lockfile; audit and Socket in CI; npm provenance; SRI; immutable versioned assets |
+| T9 | Supply chain | Only maintained, widely used dependencies (doc 26 §1); Renovate with a 3-day release delay; lockfile; `pnpm audit` weekly in CI (Socket planned); npm provenance; SRI; immutable versioned assets |
 | T10 | Compromised wallet vendor script | Loaded only where needed; exact CSP allowlist; SRI where the vendor allows it |
 | T11 | Telemetry leakage | Three-layer redaction ([08 §6](./08-observability.md#6-pii-protection-three-layers)) |
 | T12 | Credential replay | Server session expiry; credential kept out of URLs, storage and telemetry |

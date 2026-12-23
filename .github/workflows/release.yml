@@ -31,12 +31,23 @@ jobs:
           cache: pnpm
           registry-url: https://registry.npmjs.org
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build
+      # What ci.yml's `check` job proves, before anything can be published; the browser suite is its `e2e` job's alone.
+      - name: Check
+        run: |
+          pnpm check:catalog
+          pnpm format:check
+          pnpm exec eslint . --max-warnings 0
+          pnpm check
+          pnpm knip
+          pnpm check:ssr
       - uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         # v2 input names (v1's `version` / `publish` are ignored by v2). The token input defaults to github.token;
         # the env var is for @changesets/changelog-github.
         with:
           version-script: pnpm exec changeset version
           publish-script: pnpm exec changeset publish
+          # The default, "Version Packages", is not a Conventional Commit and would fail commitlint in CI.
+          commit-message: "chore(release): version packages"
+          pr-title: "chore(release): version packages"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

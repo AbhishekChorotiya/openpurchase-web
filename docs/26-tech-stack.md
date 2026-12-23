@@ -211,7 +211,7 @@ Rules arrive from server config as **serializable references** (`{ rule: 'iban' 
 | Versioning | Changesets |
 | Dependency updates | Renovate (pnpm catalogs, 3-day release delay) |
 | Git hooks | Lefthook |
-| Supply chain | `pnpm audit`, Socket, gitleaks, npm provenance |
+| Supply chain | `pnpm audit`, gitleaks, npm provenance; Socket planned |
 | Local HTTPS | mkcert |
 
 ## 13. Writing code with AI assistants

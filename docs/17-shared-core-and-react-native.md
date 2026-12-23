@@ -55,7 +55,7 @@ On RN the public `PaymentSession` binds directly to the engine. On web the loade
 ## 3. Rules for core compatibility
 
 - `tsconfig` `lib: ["ES2022"]`, with no DOM types. DOM usage is a compile error. (RN's Babel preset handles syntax Hermes lacks.)
-- Lint (the `platformNeutral` preset) bans `window`, `document`, `navigator`, `location`, `fetch`, `localStorage`, `sessionStorage`, timers, `crypto`, `performance`, `console`, `Date.now`, `new Date()` and `Math.random` in core. Use the ports.
+- Lint (the `platformNeutral` preset) bans `window`, `self`, `document`, `navigator`, `location`, `fetch`, `localStorage`, `sessionStorage`, timers, `crypto`, `performance`, `console`, `Date.now`, `new Date()` and `Math.random` in core, also when a global is reached through `globalThis`. Use the ports.
 - No Node built-ins.
 - Avoid APIs that Hermes lacks or only partly supports. They are listed in the lint config.
 - Shipped as TypeScript source: `exports` subpaths point at `src/<module>/index.ts` and each SDK's bundler compiles it (Vite on web, Metro on RN). `sideEffects: false`.

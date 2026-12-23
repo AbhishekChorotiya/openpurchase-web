@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Imports every published package's built ESM and CJS entry in plain Node, and checks it stays SSR-safe.
+// Imports every published package's built ESM and CJS entry in plain Node, checks it stays SSR-safe, and runs the package's own
+// `scripts/ssr-check.js` against it.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
@@ -7,7 +8,6 @@ import { pathToFileURL } from "node:url";
 
 const root = resolve(import.meta.dirname, "..");
 const browserGlobals = ["window", "document", "navigator", "location"];
-const publishableKey = `pk_snd_${"a".repeat(32)}`;
 
 const packageDirs = readdirSync(join(root, "packages"))
   .map((dir) => join(root, "packages", dir))
@@ -75,19 +75,9 @@ async function withoutBrowserGlobals(load) {
 }
 
 async function checkPackage(name, dir, module) {
-  if (name === "@openpurchase/js") return checkJs(module);
-  if (name === "@openpurchase/react") {
-    // Resolve react and react-dom from the react package dir, so the root needs no react dependency.
-    const { check } = await import(pathToFileURL(join(dir, "scripts", "ssr-check.js")).href);
-    return check(module, { require: createRequire(join(dir, "package.json")) });
-  }
-  throw new Error(`no SSR check is defined for ${name}; add one to scripts/ssr-smoke.js`);
-}
-
-async function checkJs(module) {
-  for (const name of ["loadOpenPurchase", "IntegrationError", "isOpError"]) {
-    if (typeof module[name] !== "function") throw new Error(`\`${name}\` is not exported`);
-  }
-  const op = await module.loadOpenPurchase(publishableKey);
-  if (op !== null) throw new Error(`loadOpenPurchase() resolved to ${String(op)}, expected null`);
+  const checkFile = join(dir, "scripts", "ssr-check.js");
+  if (!existsSync(checkFile)) throw new Error(`${name} has no scripts/ssr-check.js; add one`);
+  const { check } = await import(pathToFileURL(checkFile).href);
+  // A check resolves its peers (react) from the package's own dir, so the root needs no such dependency.
+  return check(module, { require: createRequire(join(dir, "package.json")) });
 }

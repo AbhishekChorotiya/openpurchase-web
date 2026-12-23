@@ -7,10 +7,25 @@ import { fileURLToPath } from "node:url";
 
 import { afterEach, describe, expect, it } from "vitest";
 
+import { PAGE_SENTINELS, WALLET_PAGE_SENTINELS, WALLET_VENDOR_ONLY } from "./chunk-sentinels.js";
+
 const script = fileURLToPath(new URL("check-chunks.js", import.meta.url));
 const dirs = [];
 
 const LOADER = "x()";
+const SENTINELS = [
+  ...new Set(
+    [
+      ...Object.values(PAGE_SENTINELS),
+      ...Object.values(WALLET_PAGE_SENTINELS),
+      WALLET_VENDOR_ONLY,
+    ].flat(),
+  ),
+];
+const EMPTY_WALLET = {
+  files: {},
+  pages: { "google-pay.html": [], "apple-pay.html": [], "paypal.html": [] },
+};
 
 // `entries` are the chunks every frame page loads; `pages` overrides that for single pages. Chunks they import follow by the graph.
 // `built` replaces the loader file, which sits beside the pages in a real build.
@@ -18,36 +33,36 @@ function run(files, entries = [], pages = {}, built = {}) {
   return runBoth(files, entries, pages, built).result;
 }
 
-// `wallet` is the wallet build's chunks and pages ({ page: [chunk, ...] }), when the test needs one.
-function runBoth(files, entries = [], pages = {}, built = {}, wallet = undefined) {
+// `wallet` is the wallet build's chunks and pages ({ page: [chunk, ...] }). Each page also loads a control chunk with every
+// sentinel it may carry, except those in `without`, so the positive control passes; `without: null` writes no control chunk.
+function runBoth(files, entries = [], pages = {}, built = {}, wallet = EMPTY_WALLET, without = []) {
   const dist = mkdtempSync(join(tmpdir(), "check-chunks-"));
-  dirs.push(dist);
-  mkdirSync(join(dist, "assets"));
-  for (const [name, text] of Object.entries(files)) writeFileSync(join(dist, "assets", name), text);
-  const scriptTags = (names) =>
-    names.map((name) => `<script type="module" src="/v1/assets/${name}"></script>`).join("\n");
-  for (const page of [
-    "controller.html",
-    "element.html",
-    "overlay.html",
-    "form.html",
-    "payment.html",
-    "express.html",
-  ])
-    writeFileSync(join(dist, page), scriptTags(pages[page] ?? entries));
+  const walletDist = mkdtempSync(join(tmpdir(), "check-chunks-wallet-"));
+  dirs.push(dist, walletDist);
+  const writeAssets = (dir, chunks) => {
+    mkdirSync(join(dir, "assets"));
+    for (const [name, text] of Object.entries(chunks))
+      writeFileSync(join(dir, "assets", name), text);
+  };
+  const writePage = (dir, page, names, banned) => {
+    const chunks = [...names];
+    if (without !== null) {
+      const allowed = SENTINELS.filter((one) => !banned.includes(one) && !without.includes(one));
+      writeFileSync(join(dir, "assets", `control-${page}.js`), `x(${JSON.stringify(allowed)})`);
+      chunks.push(`control-${page}.js`);
+    }
+    const tags = chunks.map((name) => `<script type="module" src="/v1/assets/${name}"></script>`);
+    writeFileSync(join(dir, page), tags.join("\n"));
+  };
+  writeAssets(dist, files);
+  for (const [page, banned] of Object.entries(PAGE_SENTINELS))
+    writePage(dist, page, pages[page] ?? entries, [...banned, ...WALLET_VENDOR_ONLY]);
   writeFileSync(join(dist, "openpurchase.js"), built.loader ?? LOADER);
-  const args = [dist];
-  if (wallet) {
-    const walletDist = mkdtempSync(join(tmpdir(), "check-chunks-wallet-"));
-    dirs.push(walletDist);
-    mkdirSync(join(walletDist, "assets"));
-    for (const [name, text] of Object.entries(wallet.files))
-      writeFileSync(join(walletDist, "assets", name), text);
-    for (const [page, names] of Object.entries(wallet.pages))
-      writeFileSync(join(walletDist, page), scriptTags(names));
-    args.push(walletDist);
-  }
-  return { result: spawnSync(process.execPath, [script, ...args], { encoding: "utf8" }), dist };
+  writeAssets(walletDist, wallet.files);
+  for (const [page, names] of Object.entries(wallet.pages))
+    writePage(walletDist, page, names, WALLET_PAGE_SENTINELS[page] ?? []);
+  const args = [script, dist, walletDist];
+  return { result: spawnSync(process.execPath, args, { encoding: "utf8" }), dist };
 }
 
 afterEach(() => {
@@ -167,10 +182,10 @@ describe("check-chunks", () => {
       { "other-a.js": "x()" },
       ["other-a.js"],
       {},
-      { loader: `${LOADER};google.payments.api` },
+      { loader: `${LOADER};PaymentsClient` },
     );
     expect(inLoader.status).toBe(1);
-    expect(inLoader.stderr).toContain("openpurchase.js: google.payments.api");
+    expect(inLoader.stderr).toContain("openpurchase.js: PaymentsClient");
   });
 
   describe("the express frame and the wallet pages", () => {
@@ -311,9 +326,9 @@ describe("check-chunks", () => {
       const apple = both('x("ApplePaySession")', "x()");
       expect(apple.status).toBe(1);
       expect(apple.stderr).toContain("google-pay.html gp-a.js: ApplePaySession");
-      const google = both("x()", 'x("google.payments.api")');
+      const google = both("x()", 'x("PaymentsClient")');
       expect(google.status).toBe(1);
-      expect(google.stderr).toContain("apple-pay.html ap-a.js: google.payments.api");
+      expect(google.stderr).toContain("apple-pay.html ap-a.js: PaymentsClient");
       const sdk = run({ "page-a.js": "new ApplePaySession(3,{})" }, ["page-a.js"]);
       expect(sdk.status).toBe(1);
       expect(sdk.stderr).toContain("element.html page-a.js: ApplePaySession");
@@ -351,7 +366,19 @@ describe("check-chunks", () => {
     });
   });
 
+  it("fails when a sentinel occurs on no page that may carry it", () => {
+    for (const sentinel of ["form.validate", "PaymentsClient", "secure_input.collect"]) {
+      const { result } = runBoth({}, [], {}, {}, undefined, [sentinel]);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(
+        `their ban proves nothing (chunk-sentinels.js):\n${sentinel}`,
+      );
+    }
+  });
+
   it("fails when there is nothing to scan", () => {
-    expect(run({ "controller-a.js": "x()" }).status).toBe(1);
+    const { result } = runBoth({ "controller-a.js": "x()" }, [], {}, {}, undefined, null);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("no frame chunks found");
   });
 });

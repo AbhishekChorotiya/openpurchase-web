@@ -15,7 +15,8 @@ pnpm check      # typecheck + lint + tests + package checks (publint, attw, API 
 pnpm check:ssr  # import every built package in plain Node (after pnpm build)
 pnpm check:affected [--base <ref>]  # the round command: all static checks, unit tests and e2e specs only where the change reaches (default base origin/main); prints why
 pnpm check:full  # everything CI runs plus the whole e2e suite; run it before a merge to main
-pnpm check:catalog  # the web and core dependency catalogs agree
+pnpm check:catalog  # the web and core dependency catalogs and lockfile versions agree
+pnpm check:core  # core's own `pnpm check`, as its CI runs it (needs `pnpm install` done in core/ once)
 
 git submodule update --remote core   # move core/ to the latest core main, then commit `core`
 
@@ -52,7 +53,7 @@ pnpm example <name>   # run an example app (next-app-router, nuxt, sveltekit, �
 | Repo tooling (pnpm, Turborepo, Vite, TypeScript, Changesets, Lefthook, CI) | decided in [29](./29-repository-build-and-toolchain.md) |
 | TypeScript strict (+ `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, `isolatedDeclarations` for packages) | correctness, fast declaration emit |
 | ESLint flat + typescript-eslint `strict-type-checked` + `@typescript-eslint/naming-convention` | style ([04](./04-naming-conventions.md)) |
-| `eslint-plugin-boundaries` (`dependency-cruiser` planned) | architecture rules |
+| `eslint-plugin-boundaries` | architecture rules |
 | `@repo/eslint-plugin` (ours, rules prefixed `openpurchase/`) | security and architecture rules below |
 | Prettier | formatting |
 | size-limit | size tracking (hard limit for `openpurchase.js`) |
@@ -61,8 +62,8 @@ pnpm example <name>   # run an example app (next-app-router, nuxt, sveltekit, �
 | Renovate | dependency updates |
 | API Extractor | public API report and docs |
 | Changesets | versioning |
-| knip | unused code |
-| gitleaks, pnpm audit, Socket | supply chain |
+| knip | unused code and import cycles |
+| gitleaks, pnpm audit (weekly); Socket planned | supply chain |
 | commitlint (Conventional Commits) | history and changelogs |
 
 **Custom lint rules** (`tooling/eslint-plugin`):
@@ -70,13 +71,20 @@ pnpm example <name>   # run an example app (next-app-router, nuxt, sveltekit, �
 | Rule | What it does | Status |
 |---|---|---|
 | `no-wildcard-target-origin` | bans `postMessage(…, '*')` | on in every package |
-| `no-html-sinks` | bans `innerHTML`, `insertAdjacentHTML`, `document.write`, `dangerouslySetInnerHTML`, `eval`, `new Function` | on in every package |
+| `no-html-sinks` | bans `innerHTML`, `outerHTML`, `srcdoc` (also set through `setAttribute`, `Reflect.set` or `Object.assign`), `insertAdjacentHTML`, `createContextualFragment`, `parseFromString` as `text/html`, `setHTMLUnsafe`, `parseHTMLUnsafe`, `document.write`, `dangerouslySetInnerHTML`, `eval`, `new Function` | on in every package |
 | `message-listener-requires-helper` | `addEventListener('message')` only inside the protocol helpers (`allowedFiles` per package) | on in every package |
 | `workaround-requires-docs` | `with*` functions in `workarounds/` need JSDoc with `@remarks` (removal condition) | on in every package |
+| `no-bare-todo` | a `TODO` names its issue (`TODO(#123): …`); `FIXME`, `XXX` and `HACK` are not used ([04 §11](./04-naming-conventions.md#11-comments-and-docs)) | on in every package |
 | `navigation-only-in-loader` | `location.assign`, `location.href =` and `window.open` only in `loader/navigation` and overlay popup views | on in `apps/sdk` |
-| `no-server-owned-fields` | request builders may not set denylisted wire fields | planned, with the first request builders (M1) |
+| `core-entries` | only the listed `@openpurchase/core/…` entries, so a new one is banned until listed; `lib` and `public` in the loader, express and wallet pages | on in every package |
+| `no-wire-type-leak` | wire types stay in core's readers, request builders and registries ([28 §2](./28-contract-evolution-and-changeability.md#2-architecture-an-anti-corruption-layer)) | on in `packages/core` |
+| `no-relative-index-import` | no relative `/index.js` import and no import of the package's own name (option `allowOwnName` for tests) | on in every package |
+| `no-eslint-directives` | no comment that switches a check off: eslint directives, `prettier-ignore`, `c8`/`v8`/`istanbul ignore` ([30 §6](./30-structure-over-exceptions.md#6-enforcement)) | on in every package |
+| `no-fixture-import` | only tests, stories and fixtures import `*.fixtures.*` | on in every package |
+| `no-double-assertion`, `no-type-assertion` | no `as T`, `<T>x` or double assertion (ADR-053) | on in every package |
+| `no-brand-outside-module` | brands are minted only in `lib/brand.ts` | on in every package |
 
-`createConfig` (in `tooling/eslint-config`) turns on the plugin's `recommended` set. Two planned rules are covered another way: platform globals in core by the `platformNeutral` preset ([17 §3](./17-shared-core-and-react-native.md#3-rules-for-core-compatibility)), and sensitive values in telemetry by the `Sensitive` / `SafeAttributes` types ([08 §6](./08-observability.md#6-pii-protection-three-layers)).
+`createConfig` (in `tooling/eslint-config`) turns on the plugin's `recommended` set and `core-entries`; `navigation-only-in-loader` and `no-wire-type-leak` are turned on by the package that needs them. Platform globals in core are banned by the `platformNeutral` preset, not by a plugin rule ([17 §3](./17-shared-core-and-react-native.md#3-rules-for-core-compatibility)). Sensitive values in telemetry are kept out by the `Sensitive` / `SafeAttributes` types, not by lint ([08 §6](./08-observability.md#6-pii-protection-three-layers)). No lint rule checks server-owned wire fields in request builders.
 
 **Layer rules** (`boundaries()` helper in `tooling/eslint-config`):
 - In `apps/sdk/src`, `loader`, `controller`, `element`, `form` and `overlay` import only `shared`.

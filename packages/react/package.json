@@ -35,9 +35,10 @@
   "scripts": {
     "build": "vite build && tsc -b tsconfig.build.json && node scripts/api-extractor.js && node scripts/check-directives.js",
     "typecheck": "tsc -p tsconfig.json",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
-    "size": "node scripts/check-sizes.js",
+    "size": "node ../../scripts/check-library-size.js",
+    "size:update": "node ../../scripts/check-library-size.js --update",
     "check:package": "publint --strict && attw --pack --profile node16 && pnpm api:check",
     "api:check": "node scripts/api-extractor.js --check",
     "api:update": "node scripts/api-extractor.js --update"

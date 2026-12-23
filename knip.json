@@ -1,9 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
+  "rules": { "cycles": "error" },
   "workspaces": {
-    ".": {
-      "entry": ["scripts/cac-differential.js"]
-    },
     "apps/playground": {
       "entry": ["server/generate-mock-lists.ts"]
     },
@@ -26,9 +24,11 @@
       ],
       "vite": false
     },
+    "packages/js": {
+      "entry": ["scripts/ssr-check.js"]
+    },
     "packages/react": {
-      "entry": ["src/index.ts", "scripts/*.js", "*.config.js"],
-      "vite": false
+      "entry": ["scripts/*.js", "*.config.js"]
     },
     "examples/nextjs": {
       "entry": ["scripts/*.js", "*.config.js"]

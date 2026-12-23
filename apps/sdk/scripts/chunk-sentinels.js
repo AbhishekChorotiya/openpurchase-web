@@ -1,4 +1,5 @@
 // The strings each built page's JavaScript graph must not contain (read by check-chunks.js; tests compare its page names with the page table).
+// Each one must also be built into a page that may carry it, or check-chunks.js fails: a ban on a string no build holds proves nothing.
 
 // Message types of the forms RPC, and keys of the forms catalog (en.forms.json); none may reach a frame runtime.
 const CONTROLLER_ONLY = [
@@ -30,7 +31,7 @@ const PAYMENT_ONLY = [...PAYMENT_LINK_ONLY, ...PAYMENT_ARIA_ONLY];
 // the controller or any frame of the SDK origin) and the link C requests only that wallet makes. A page may carry its own row and
 // no other page's. A wallet page is added here once; every list below derives from it.
 const WALLETS = {
-  "google-pay": { vendor: ["google.payments.api", "pay.google.com"], link: [] },
+  "google-pay": { vendor: ["PaymentsClient", "pay.google.com"], link: [] },
   "apple-pay": { vendor: ["ApplePaySession"], link: ["wallet.validate"] },
   paypal: {
     vendor: ["paypal.com", "paypal-button", "createPayPalOneTimePaymentSession"],

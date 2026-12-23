@@ -13,10 +13,11 @@
     "dev:https": "node ../../scripts/dev-https.js node scripts/dev.js",
     "dev:sdk": "node scripts/dev.js sdk",
     "dev:wallet": "node scripts/dev.js wallet",
-    "typecheck": "tsc -p tsconfig.json",
-    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json && tsc -p .storybook",
+    "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
     "size": "size-limit && node scripts/check-sizes.js",
+    "size:update": "size-limit && node scripts/check-sizes.js --update",
     "check:chunks": "node scripts/check-chunks.js",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build --quiet"

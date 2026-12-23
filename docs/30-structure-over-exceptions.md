@@ -10,7 +10,7 @@ Every exception we removed so far (ADR-042 and the exception audit) existed beca
 
 ## 2. What counts as an exception
 
-- **Inline directives:** `eslint-disable*`, `eslint-enable`, `/* eslint rule: ... */`, `/* global */`, `@ts-ignore`, `@ts-nocheck`, `@ts-expect-error` in non-test code.
+- **Inline directives:** `eslint-disable*`, `eslint-enable`, `/* eslint rule: ... */`, `/* global */`, `prettier-ignore`, `c8`/`v8`/`istanbul ignore`, `@ts-ignore`, `@ts-nocheck`, `@ts-expect-error` in non-test code.
 - **Lint config for one place:** boundaries `policies`; `files: ["src/foo.ts"]` overrides; `allowedFiles` naming one file outside the capability's home area; `ignores` for hand-written source.
 - **Type escapes:** `as unknown as X`, `as any as X`, `any` used to get past a type.
 - **Tool ignores for hand-written code:** knip `ignore` / `ignoreIssues`, tsconfig `exclude` of source, vitest or size-limit carve-outs.
@@ -50,8 +50,14 @@ These are not exceptions, because they apply to a file **category** in the share
 - test files (`**/*.test.{ts,tsx}`, `**/*.fixtures.{ts,tsx}`) and type tests (`**/*.test-d.ts`; `@ts-expect-error` with a description is allowed there, since negative type tests are their purpose);
 - generated code (`**/generated/**`);
 - framework-mandated files (Next.js app router files, Storybook stories and config: default exports);
-- build, config and scripts (`*.config.js`, `scripts/**`) and declaration files (`**/*.d.ts`);
-- a rule scoped to the area that owns the capability (message listeners in `shared/protocol/**`, navigation in `loader/navigation/**`);
+- build, config and scripts (`*.config.{js,ts}`, `scripts/**`) and declaration files (`**/*.d.ts`); of these only a `*.config.{js,ts}` may add a default export;
+- the size limit (`max-lines`) covers code, not tests: the test files above, e2e specs (`**/*.spec.ts`) and script tests (`**/*.test.js`) are outside it (ADR-073);
+- `no-console` (`console.warn` stays) covers source trees (`**/src/**`); scripts and demo servers print (ADR-073);
+- a rule scoped to the area that owns the capability (message listeners in `shared/protocol/**`, navigation in `loader/navigation/**`, wire types imported only in core's `api/{wire,readers,requests,methods}` and exported only by `api/wire`);
+- code that also renders on a server (the `ssrSafe` preset, used by `packages/react`): no browser global and no `react-dom`, in every file but the test files above (ADR-073);
+- the core entries a package or area may import (`openpurchase/core-entries`): the preset's list, narrowed to `lib` and `public` for the loader, express and wallet pages, and `api` and `api/wire/*` for the spec check's package;
+- a test importing its own package by name (`no-relative-index-import`, option `allowOwnName`, set by the preset's test block);
+- a test assigning `innerHTML` to hydrate server output (`no-html-sinks`, option `allowedSinks: ["htmlProperty"]`, set by the preset's test block; every other sink stays banned there);
 - code owned by another repository (the `core/` submodule): core's own CI lints and checks it, so web tooling scopes it out (knip `ignoreWorkspaces` and `ignore` for `core/**`, and `ignoreIssues` for the catalog entries only core packages use);
 - a global rule option that encodes a codebase-wide decision, with an ADR.
 
@@ -59,16 +65,17 @@ If you want to change this list, that is an ADR, not a PR comment.
 
 ## 6. Enforcement
 
-- `openpurchase/no-eslint-directives` reports every eslint directive comment.
+- `openpurchase/no-eslint-directives` reports every eslint directive comment, `prettier-ignore` and `c8`/`v8`/`istanbul ignore`.
 - `@typescript-eslint/ban-ts-comment` bans `ts-ignore`, `ts-nocheck` and `ts-check` everywhere; `ts-expect-error` only in tests and type tests, with a description.
 - `openpurchase/no-double-assertion` reports `as unknown as T` and the same through `any`, `never`, `object`, `{}` and `satisfies`, and `<T><unknown>x`. No allowlist. It is syntactic: a generic `cast<T>(value: unknown): T` helper is not detected, so review any new function that returns a type parameter it did not receive.
 - `openpurchase/no-type-assertion` reports every `x as T` and `<T>x` except `as const`, in every TypeScript file including tests, fixtures, stories and scripts (ADR-053). `@typescript-eslint/no-non-null-assertion` bans `x!`. Parse the value with a schema, narrow it with a type guard over the declared list (`isOneOf`), use `instanceof` for DOM nodes, mint a brand through the one brand module (`lib/brand.ts`), or type a test value with a typed helper or `satisfies`. A brand that cannot be minted without an assertion is an open question, not an exception.
   Where a type cannot be proven, the code says so in one named place: a brand is minted by its own function in `lib/brand.ts`, the single place (`markSensitive`, `toSecureFieldRef`, `mintSafeString` behind `safe`, `mintMerchantSession` behind the Apple Pay reader: the public overload names the brand, the implementation returns `unknown`); a test double is a complete typed fake or factory, and a deliberately wrong input is passed as `unknown` to the parser entry point (`callUntyped`, `applyUntyped` in `matchers.fixtures.ts`), which only `*.test.*` files may import (`no-fixture-import`).
 - `boundaries()` takes no `policies`; areas and their allowed targets are the only model.
+- A restriction that stops firing fails the build: each repo's config test (`core/eslint.config.test.js`, `scripts/eslint-config.test.js`) lints a bad snippet for every restriction its ESLint configs declare, and each rule of our plugin has a `RuleTester` test.
 
 ## 7. Reviewer checklist
 
-Run in both repos; each must return nothing except generated code, the rule implementations and their tests, docs, and the `core/` submodule scoping in web's `knip.json`:
+Run in both repos; each must return nothing except generated code, the rule implementations and their tests (the config tests included), docs, and the `core/` submodule scoping in web's `knip.json`:
 
 ```sh
 git grep -nE "eslint-disable|eslint-enable|@ts-ignore|@ts-nocheck| as unknown as | as any as | as never as " -- '*.ts' '*.tsx' '*.js'

@@ -36,6 +36,8 @@ export default defineConfig({
   fullyParallel: true,
   workers,
   retries: isCi ? 1 : 0,
+  // The retry only records the trace: a test that needs it still fails the run.
+  failOnFlakyTests: isCi,
   forbidOnly: isCi,
   reporter: isCi ? [["github"], ["list"]] : "list",
   timeout: 60_000,

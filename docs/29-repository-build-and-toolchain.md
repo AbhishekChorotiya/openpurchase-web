@@ -23,7 +23,7 @@ This doc decides how the code is organized into repositories and packages, and w
 | Runtime | **Node.js 26 LTS** for development and CI; published packages support Node ≥ 22.12 | Current Active LTS; 22.12 is the first 22.x with stable `require()` of ES modules |
 | Task orchestration | **Turborepo** | Simple config, task graph, local + remote caching, `--affected` |
 | Bundler (SDK runtimes and libraries) | **Vite 8** (Rolldown) everywhere | One build tool, one plugin system, one mental model |
-| Type checking and declarations | **TypeScript 6.0** (`tsc -b`, project references, `isolatedDeclarations`) + **API Extractor** for the public API report (§8) | The compiler API that typescript-eslint and API Extractor need; TS 7-ready configs |
+| Type checking and declarations | **TypeScript 6.0** (`tsc -p` per package, `isolatedDeclarations`) + **API Extractor** for the public API report (§8) | The compiler API that typescript-eslint and API Extractor need; TS 7-ready configs |
 | Tests | **Vitest** (shares the Vite config) + **Playwright** | Same transforms in tests and builds |
 | Lint / format | **ESLint** (flat) + **typescript-eslint** + **Prettier** | Type-aware rules and our custom security plugin |
 | Versioning and publishing | **Changesets** + npm **trusted publishing** (OIDC, provenance) for the merchant packages in the web repo. Core is not published | Standard for multi-package repos; no long-lived npm tokens |
@@ -91,8 +91,8 @@ Most backend contract changes touch core (a reader or contributor) and sometimes
 |---|---|
 | Dependencies between workspace packages use `workspace:*` | pnpm |
 | Every third-party version is defined once per repo, in the **catalog**. The web catalog also covers everything core's packages use (they are workspace packages there) | `catalog:` in each `package.json`; `catalogMode: strict` makes pnpm refuse a raw version |
-| The two catalogs agree: core builds against the same versions standalone and as the submodule. Renovate updates each repo on its own, so a bump lands in both before it merges here | `pnpm check:catalog` (`scripts/check-catalog-sync.js`) in web CI compares shared catalog entries, supply-chain settings and `.node-version` |
-| Packages depend on each other only in the allowed direction (`core` ← `core-react`; core packages ← `apps/sdk`; `js` ← bindings) | `eslint-plugin-boundaries` + TS project references |
+| The two catalogs agree: core builds against the same versions standalone and as the submodule. Renovate updates each repo on its own, so a bump lands in both before it merges here | `pnpm check:catalog` (`scripts/check-catalog-sync.js`) in web CI compares shared catalog entries, the versions both lockfiles resolved for them, supply-chain settings and `.node-version`, and reports a web-only catalog entry that no workspace uses |
+| Packages depend on each other only in the allowed direction (core packages ← `apps/sdk`; `js` ← bindings) | `package.json` dependencies; `openpurchase/core-entries` limits the core entries. No lint rule or project reference checks the direction between packages |
 | Published packages: ESM + CJS, `exports` map, `sideEffects: false`, `types` first in each condition | publint + Are The Types Wrong in CI |
 | Private packages have `"private": true`: every core package, and the web apps | Changesets versions only the published web packages |
 
@@ -161,26 +161,12 @@ allowBuilds:                       # the only packages allowed to run install sc
 **Why Turborepo:**
 - One small `turbo.json` describes the task graph. It is easy to read for humans and assistants.
 - Caches task outputs by input hash, locally and remotely, so unchanged packages are not rebuilt or retested.
-- `turbo run … --affected` runs tasks only for packages changed in the PR and their dependents (R5).
+- `turbo run … --affected` can run tasks only for changed packages and their dependents (R5). CI does not use it: it runs everything, and `pnpm check:affected` plans the local run (ADR-060).
 - Single binary, no runtime dependencies, widely used.
 
-```jsonc
-// turbo.json (target, abridged; `gen` and `e2e` are added with the first generator and E2E tests in M1)
-{
-  "tasks": {
-    "gen":        { "outputs": ["src/generated/**"] },                    // tokens, i18n catalogs
-    "build":      { "dependsOn": ["^build", "gen"], "outputs": ["dist/**"] },
-    "typecheck":  { "dependsOn": ["^build", "gen"] },
-    "lint":       { "dependsOn": ["^build", "gen"] },
-    "test":       { "dependsOn": ["^build", "gen"] },
-    "check:package": { "dependsOn": ["build"] },                         // publint + attw + API report
-    "size":       { "dependsOn": ["build"] },                            // web repo only
-    "e2e":        { "dependsOn": ["build"], "cache": false }
-  }
-}
-```
+The `turbo.json` files are the source. In the web repo `typecheck`, `lint` and `test` run after `^build`, and `check:package`, `check:chunks` and `size` after `build`. Core has no build step: its `typecheck`, `lint` and `test` depend on `transit`, which puts the dependencies' files into each cache key. `.node-version` is a global input in both repos, and a package whose tests read files outside it and its dependencies lists them as `test` inputs in its own `turbo.json` (`apps/sdk`, `core/packages/assets`).
 
-- `pnpm check` = `turbo run typecheck lint test check:package size` plus core's `test` in the web repo (§3.1), and `turbo run typecheck lint test` in the core repo.
+- `pnpm check` = `turbo run typecheck lint test check:package size` plus core's `test` in the web repo (§3.1), and in the core repo everything its CI runs: Prettier, the root ESLint, `turbo run typecheck lint test`, knip and `pnpm contract:check`. In the web repo `check:full` and `check:affected` also run that core check (`pnpm check:core`); web CI does not, core CI does.
 - **Remote cache** (M1): self-hosted (an S3-backed cache server through `TURBO_API`), read-write for `main` and maintainers, read-only for forks. No dependency on a vendor account, which suits an open-source project.
 
 **Considered:** Nx. It is more powerful (generators, project graph rules, distributed execution), but has more configuration and plugin behaviour to learn. We get boundary rules from `eslint-plugin-boundaries` and do not need generators. **Revisit trigger:** CI time above ~15 minutes with caching, which is when distributed task execution would pay off.
@@ -225,12 +211,12 @@ Generated files are committed when they are reviewed as part of a change (spec t
 ### 7.3 Reproducible builds
 
 - Frozen lockfile (`pnpm install --frozen-lockfile`), pinned Node and pnpm, `SOURCE_DATE_EPOCH` from the commit time.
-- CI builds the same commit twice and compares manifests; a difference fails the release ([19 §2](./19-versioning-release-deployment.md#2-release-process)).
+- Planned: CI builds the same commit twice and compares manifests, and a difference fails the release ([19 §2](./19-versioning-release-deployment.md#2-release-process)). No workflow does this yet.
 
 ## 8. TypeScript
 
 - **TypeScript 6.0** is the compiler for now: typescript-eslint (peer range `<6.1.0`) and API Extractor (bundles 6.0.3) both need the compiler API that TypeScript 7.0 does not ship yet.
-- `tsc -b` with **project references** checks the whole repo incrementally and emits declarations. `isolatedDeclarations: true` in packages keeps declarations fast to produce and readable.
+- Each package type-checks with `tsc -p` (the `typecheck` task); there are no project references. `isolatedDeclarations: true` in packages keeps declarations fast to produce and readable.
 - **API Extractor** writes the committed API report of each public package (`js`, `react`, …) to `etc/<name>.api.md` ([07 §11](./07-merchant-api.md#11-governance)):
   - `js` reads the built `dist/index.d.ts` with `bundledPackages: ["@openpurchase/core"]`, so the report shows the real shapes of the core types, not re-export lines.
   - The same run writes the `.d.ts` roll-up `dist/openpurchase.d.ts` (and a `.d.cts` copy) with those types inlined. `exports` points at it, because core is not on npm (§3.1).
@@ -245,26 +231,27 @@ Generated files are committed when they are reviewed as part of a change (spec t
 | Area | Tool | Notes |
 |---|---|---|
 | Lint | ESLint flat config + typescript-eslint `strict-type-checked` + react-hooks + boundaries + our plugin (`tooling/eslint-plugin`) | Shared config in `tooling/eslint-config` |
-| Format | Prettier (+ Tailwind class sorting) | Runs in the pre-commit hook on staged files |
+| Format | Prettier | Runs in the pre-commit hook on staged files |
 | Unit / component tests | Vitest + Testing Library + axe | Per package through turbo; web `pnpm test` runs core's too (§3.1) |
 | E2E | Playwright | Against the playground and examples |
 | Package checks | publint, Are The Types Wrong, API Extractor | `check:package` task |
-| SSR import smoke test | `scripts/ssr-smoke.js` (`pnpm check:ssr`) | Imports each published package's built ESM and CJS entry in plain Node with throwing `window` / `document` / `navigator` / `location` getters; `loadOpenPurchase()` must resolve to `null` ([27 §9](./27-frameworks-ssr-ssg.md#9-verification-in-ci)) |
+| SSR import smoke test | `scripts/ssr-smoke.js` (`pnpm check:ssr`) | Imports each published package's built ESM and CJS entry in plain Node with throwing `window` / `document` / `navigator` / `location` getters; then runs the package's own `scripts/ssr-check.js` (for `js`, `loadOpenPurchase()` must resolve to `null`); a published package without one fails ([27 §9](./27-frameworks-ssr-ssg.md#9-verification-in-ci)) |
 | Size | size-limit | [15 §3](./15-performance-and-bundle.md#3-size-tracking-guardrails) |
 | Dead code / unused dependencies | knip | Workspace-aware |
 | Git hooks | Lefthook | pre-commit: Prettier + ESLint on staged files; commit-msg: commitlint. In web, `pnpm install` runs `scripts/setup-hooks.js`, which installs them for web and for the `core/` submodule (setting `core.hooksPath` to each repo's git folder, because a submodule's `.git` is a file). Skipped in CI |
-| Secrets / supply chain | gitleaks, `pnpm audit`, Socket, `pnpm sbom` | CI and release |
+| Secrets / supply chain | gitleaks, `pnpm audit` | gitleaks in both CIs; `pnpm audit` on a weekly schedule, not as a PR gate. Socket and `pnpm sbom` are planned; no workflow runs them |
 
 ## 10. CI (GitHub Actions)
 
 | Workflow | Repo | Trigger | Runs |
 |---|---|---|---|
-| `ci` | both | every PR | `pnpm install --frozen-lockfile` → Prettier, ESLint, typecheck, tests, package checks and knip. Core: `turbo … --affected` + `pnpm contract:check`. Web: checks out the `core` submodule at the pinned commit, then `pnpm check` (includes size-limit) and the SSR import smoke test on Node 26 and 22.12. Later: Playwright for affected apps (web) |
+| `ci` | both | every PR and push to `main` | Both: `pnpm install --frozen-lockfile`, `commitlint` over the pull request's or the push's commits, and a gitleaks job. Core: `pnpm check` (Prettier, ESLint, config test, typecheck, lint, tests, knip, contract check; no `--affected`). Web: checks out the `core` submodule at the pinned commit, then `check:catalog`, Prettier, the root ESLint, `pnpm check` (includes the size checks), knip and the SSR import smoke test on Node 26 and 22.12; a second job runs the whole Playwright suite. **Web CI does not lint or format `core/`** (nor run `check:core`); core's own CI does |
+| `audit` | both | weekly, or by hand | `pnpm audit`. Not a PR gate: an advisory with no released fix would block every change |
 | `bump-consumers` | core | every push to `main` | Open or update a PR in each consumer repo that moves its `core` submodule to the new commit. Skipped until the `CONSUMERS_TOKEN` secret is set |
-| `wire-sync` | core | nightly + backend release tags | Pin the latest backend release, regenerate the spec types, open a PR with the check result ([28 §7](./28-contract-evolution-and-changeability.md#7-detecting-backend-changes-early)) |
-| `release` | web | merge of the Changesets release PR (publishing is off until `NPM_PUBLISH_ENABLED`, M1) | Build per environment, verify reproducibility, publish the merchant npm packages with OIDC trusted publishing and provenance, upload the CDN artifact, start the staged rollout |
-| `examples` | web | PR touching `packages/**` or `apps/sdk/**`; nightly | Build and test every example app ([27 §9](./27-frameworks-ssr-ssg.md#9-verification-in-ci)) |
-| `compat` | web | nightly | Compatibility matrix against supported backend versions, with core `main` |
+| `wire-sync` | core | nightly, or by hand with a backend tag | Pin the backend release, regenerate the spec types, open a PR with the check result ([28 §7](./28-contract-evolution-and-changeability.md#7-detecting-backend-changes-early)) |
+| `release` | web | every push to `main` (off until `NPM_PUBLISH_ENABLED`, M1) | `check:catalog`, Prettier, the root ESLint, `pnpm check`, knip and the SSR import smoke test, then Changesets opens the version PR or publishes the npm packages with OIDC trusted publishing and provenance. Planned: build per environment, reproducibility check, CDN upload, staged rollout |
+| `examples` | web | planned | No separate workflow: `pnpm check` in `ci` type-checks, lints and builds the example apps ([27 §9](./27-frameworks-ssr-ssg.md#9-verification-in-ci)) |
+| `compat` | web | planned | Compatibility matrix against supported backend versions, with core `main` |
 
 All third-party GitHub Actions are pinned by commit SHA (Renovate updates them).
 

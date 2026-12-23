@@ -1,6 +1,5 @@
 // One minimal fake vendor and one sheet for each wallet page, so a test can run the same lifecycle against every page. The
 // per-wallet test files hold the deep cases (the vendor's own flow); this holds only what every page shares.
-import type { GooglePayRequest } from "@openpurchase/core/session";
 import { vi } from "vitest";
 import type * as z from "zod/mini";
 
@@ -11,7 +10,10 @@ import {
 } from "../shared/protocol/host-wallet-links.js";
 import type { controllerToWallet } from "../shared/protocol/messages/controller-wallet.js";
 import { createAppleWalletLink } from "../shared/protocol/messages/apple-wallet.js";
-import { createGoogleWalletLink } from "../shared/protocol/messages/google-wallet.js";
+import {
+  createGoogleWalletLink,
+  type SheetRequest,
+} from "../shared/protocol/messages/google-wallet.js";
 import { createPaypalWalletLink } from "../shared/protocol/messages/paypal-wallet.js";
 import { mountApplePay } from "./apple-pay/mount-apple-pay.js";
 import { mountGooglePay } from "./google-pay/mount-google-pay.js";
@@ -39,7 +41,7 @@ export interface WalletPageCase {
   readonly mount: Mount;
 }
 
-const googleRequest: GooglePayRequest = {
+const googleRequest: SheetRequest = {
   apiVersion: 2,
   apiVersionMinor: 0,
   allowedPaymentMethods: [{ type: "CARD" }],

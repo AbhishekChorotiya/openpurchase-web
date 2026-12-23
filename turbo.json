@@ -1,5 +1,6 @@
 {
   "$schema": "https://turborepo.com/schema.json",
+  "globalDependencies": [".node-version"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
@@ -19,7 +20,8 @@
       "dependsOn": ["^build"]
     },
     "test": {
-      "dependsOn": ["^build"]
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/scripts/size-baseline.js"]
     },
     "check:package": {
       "dependsOn": ["build"]
@@ -28,7 +30,16 @@
       "dependsOn": ["build"]
     },
     "size": {
-      "dependsOn": ["build"]
+      "dependsOn": ["build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/size-baseline.js",
+        "$TURBO_ROOT$/scripts/check-library-size.js"
+      ]
+    },
+    "size:update": {
+      "dependsOn": ["build"],
+      "cache": false
     },
     "build-storybook": {
       "dependsOn": ["^build"],

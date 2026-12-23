@@ -3,8 +3,6 @@ import { allowDefaultExport, boundaries, createConfig, reactConfig } from "@repo
 import reactHooks from "eslint-plugin-react-hooks";
 
 export default [
-  // Build output: Storybook's and the wallet pages' (the shared preset ignores `dist/` only).
-  { ignores: ["storybook-static/", "dist-wallet/"] },
   ...createConfig({ tsconfigRootDir: import.meta.dirname }),
   {
     files: ["src/**/*.{ts,tsx}"],
@@ -22,52 +20,50 @@ export default [
     },
   },
   {
-    // The express frame and the wallet pages hold no card, controller or engine code: core's engine and data layers stay out of
-    // their bundles, so one pattern keeps both areas to the same core entries.
-    files: ["src/express/**/*.ts", "src/wallet-page/**/*.ts"],
-    rules: {
-      "no-restricted-imports": [
-        "error",
-        {
-          patterns: [
-            {
-              group: ["@openpurchase/core/{api,session,domain,forms,telemetry,ports}"],
-              message: "The express frame and the wallet pages hold no engine code.",
-            },
-          ],
-        },
-      ],
-    },
+    // The loader runs on the merchant's page, and the express frame and the wallet pages hold no card, controller or engine
+    // code: they take core's public types and pure helpers only, so its engine and data layers stay out of their bundles.
+    files: ["src/{loader,express,wallet-page}/**/*.{ts,tsx}"],
+    rules: { "openpurchase/core-entries": ["error", { entries: ["lib", "public"] }] },
   },
   {
     // Each vendor runtime (one folder per wallet page) gets its window and its links from the page runtime and touches nothing else of the page.
     files: ["src/wallet-page/*/**/*.ts"],
+    // `checkGlobalObject` sees `window.x` and `self.x` only where ESLint knows the two names.
+    languageOptions: { globals: { window: "readonly", self: "readonly" } },
     rules: {
       "no-restricted-globals": [
         "error",
-        ...[
-          "parent",
-          "top",
-          "opener",
-          "frames",
-          "location",
-          "history",
-          "name",
-          "localStorage",
-          "sessionStorage",
-          "indexedDB",
-          "fetch",
-          "XMLHttpRequest",
-          "WebSocket",
-        ].map((name) => ({
-          name,
-          message: "The vendor runtime reaches the page only through its window and its links.",
-        })),
+        {
+          // `self.location` and `globalThis.fetch` are the same globals.
+          checkGlobalObject: true,
+          globals: [
+            "parent",
+            "top",
+            "opener",
+            "frames",
+            "location",
+            "history",
+            "name",
+            "localStorage",
+            "sessionStorage",
+            "indexedDB",
+            "fetch",
+            "XMLHttpRequest",
+            "WebSocket",
+          ].map((name) => ({
+            name,
+            message: "The vendor runtime reaches the page only through its window and its links.",
+          })),
+        },
       ],
     },
   },
-  // React components are PascalCase functions.
-  ...reactConfig({ files: ["src/**/*.tsx"], reactHooks }),
+  // Hooks rules on .ts and .tsx; React components are PascalCase functions in .tsx.
+  ...reactConfig({
+    files: ["src/**/*.{ts,tsx}"],
+    namingFiles: ["src/**/*.tsx"],
+    reactHooks,
+  }),
   {
     // Storybook's story format and config use default exports.
     files: ["src/**/*.stories.tsx", ".storybook/**"],
@@ -110,6 +106,10 @@ export default [
       i18n: "src/shared/i18n",
       a11y: "src/shared/a11y",
       shared: "src/shared",
+      // Declaration files for build-time defines and frame names; nothing imports them.
+      ambient: "src/ambient",
+      // The HTML pages and the test that reads them.
+      html: "src/html",
     },
     rules: {
       loaderEntry: ["loader", "loaderWallets", "shared", "hostLink", "locales"],
@@ -132,6 +132,8 @@ export default [
       i18n: ["locales"],
       a11y: [],
       shared: ["locales"],
+      ambient: [],
+      html: [],
     },
   }),
 ];

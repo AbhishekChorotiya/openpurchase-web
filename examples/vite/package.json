@@ -8,7 +8,7 @@
     "build": "vite build && node scripts/check-client-secrets.js",
     "dev": "vite",
     "typecheck": "tsc -p tsconfig.json && tsc -p server",
-    "lint": "eslint ."
+    "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {
     "@openpurchase/js": "workspace:*",

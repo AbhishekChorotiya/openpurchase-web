@@ -15,6 +15,8 @@ AI assistants: load the `pragmatic-implementation` skill before any coding work.
 | `pnpm dev:wallet`             | Only the wallet origin (started by `pnpm dev` too); `pnpm --filter @openpurchase/sdk dev:sdk` the rest                            |
 | `pnpm check`                  | Typecheck, lint, tests, package checks, size limits and builds                                                                    |
 | `pnpm check:affected`         | Static checks in full, unit tests and e2e specs only where the change reaches (`--base <ref>`); `pnpm check:full` runs everything |
+| `pnpm check:core`             | Core's own check, as its CI runs it (part of `check:full` and `check:affected`)                                                   |
+| `pnpm size:update`            | Build, then rewrite the `size-baseline.json` files for intended growth (doc 15 §3); commit the diff                               |
 | `pnpm format`                 | Prettier                                                                                                                          |
 | `pnpm changeset`              | Describe a change to `@openpurchase/js` for the changelog and version bump                                                        |
 | `pnpm core:pin <ref>`         | Pin `core/` to a core commit, branch or tag (`main`) and stage the pointer                                                        |

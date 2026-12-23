@@ -11,7 +11,7 @@
     "start": "node server/server.ts --prod",
     "capture": "node server/capture.ts",
     "typecheck": "tsc -p tsconfig.json && tsc -p server",
-    "lint": "eslint ."
+    "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {
     "@openpurchase/js": "workspace:*",

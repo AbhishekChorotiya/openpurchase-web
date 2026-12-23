@@ -79,7 +79,7 @@ export default defineConfig(({ mode }) => ({
       ),
       output: {
         // React, React Aria and the shared visible-frame code (ui, i18n, a11y, the presentation applier) are for the visible frames only (element, overlay, form, payment): the controller's module graph must not reach them, whatever the chunks are called (check-chunks.js and check-sizes.js follow the graph).
-        advancedChunks: {
+        codeSplitting: {
           groups: [
             // Core's narrowing helpers, used by the controller and by `ui-theme` and `ui`. Those groups take what they import with
             // them, so without a chunk of its own this file lands in one of them and the controller loads that whole chunk.

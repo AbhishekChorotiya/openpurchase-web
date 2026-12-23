@@ -1,7 +1,7 @@
 // Runs check-sizes.js against fixture dists and budgets.
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,7 +14,8 @@ const dirs = [];
 // Incompressible bytes, so the brotli size is close to the byte count: 1000 bytes is about 1 kB.
 const chunk = (bytes) => randomBytes(bytes);
 
-function run(budgets, walletBudgets = {}) {
+// A built dist, a wallet dist and a package.json with its size baseline; `check` runs the script on them.
+function fixture(budgets, walletBudgets = {}) {
   const dist = mkdtempSync(join(tmpdir(), "check-sizes-"));
   dirs.push(dist);
   mkdirSync(join(dist, "assets"));
@@ -28,6 +29,7 @@ function run(budgets, walletBudgets = {}) {
   write("lazy.js", chunk(2000));
   write("payment.js", Buffer.concat([Buffer.from('import"./shared.js";'), chunk(4000)]));
   write("style.css", "body{}");
+  writeFileSync(join(dist, "openpurchase.js"), chunk(1000));
   const page = (...scripts) =>
     [
       ...scripts.map((name) => `<script type="module" src="/v1/assets/${name}"></script>`),
@@ -47,8 +49,29 @@ function run(budgets, walletBudgets = {}) {
   );
   const manifest = join(dist, "package.json");
   writeFileSync(manifest, JSON.stringify({ frameBudgets: budgets, walletBudgets }));
-  return spawnSync(process.execPath, [script, dist, walletDist, manifest], { encoding: "utf8" });
+  const baselineFile = join(dist, "size-baseline.json");
+  const writeBaseline = (baseline) => writeFileSync(baselineFile, JSON.stringify(baseline));
+  // Far above anything built here, so only the tests that set their own baseline depend on it.
+  writeBaseline(
+    Object.fromEntries(
+      ["loader", ...Object.keys({ ...budgets, ...walletBudgets })].map((name) => [name, 1e6]),
+    ),
+  );
+  const check = (args = [dist, walletDist, manifest]) =>
+    spawnSync(process.execPath, [script, ...args], { encoding: "utf8" });
+  return {
+    dist,
+    walletDist,
+    manifest,
+    baselineFile,
+    writeBaseline,
+    check,
+    update: () => check(["--update", dist, walletDist, manifest]),
+    baseline: () => JSON.parse(readFileSync(baselineFile, "utf8")),
+  };
 }
+
+const run = (budgets, walletBudgets) => fixture(budgets, walletBudgets).check();
 
 afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
@@ -102,5 +125,115 @@ describe("check-sizes", () => {
     expect(over.status).toBe(1);
     expect(over.stderr).toContain("google-pay:");
     expect(over.stderr).not.toContain("element:");
+  });
+});
+
+describe("check-sizes baseline", () => {
+  const budgets = { element: 10, form: 10 };
+  const wallets = { "google-pay": 8 };
+  const names = ["google-pay", "loader", "element", "form"];
+
+  // A fixture whose baseline is exactly what was built.
+  function recorded() {
+    const built = fixture(budgets, wallets);
+    expect(built.update().status).toBe(0);
+    return built;
+  }
+
+  it("rewrites the baseline with every artifact's brotli bytes on --update", () => {
+    const built = fixture(budgets, wallets);
+    built.writeBaseline({ removed: 1 });
+    expect(built.update().status).toBe(0);
+    const baseline = built.baseline();
+    expect(Object.keys(baseline)).toEqual(names);
+    expect(baseline.loader).toBeGreaterThan(1000);
+    expect(baseline.loader).toBeLessThan(1100);
+    expect(built.check().status).toBe(0);
+  });
+
+  it("prints every artifact's delta", () => {
+    const { stdout } = recorded().check();
+    for (const name of names)
+      expect(stdout).toMatch(
+        new RegExp(
+          `check-sizes: ${name} [\\d.]+ kB, baseline [\\d.]+ kB, \\+0\\.00 kB \\(\\+0\\.0%\\)`,
+        ),
+      );
+  });
+
+  it("allows 10% of growth over the baseline and no more", () => {
+    const built = recorded();
+    const baseline = built.baseline();
+    built.writeBaseline({ ...baseline, element: Math.ceil(baseline.element / 1.05) });
+    expect(built.check().status).toBe(0);
+    built.writeBaseline({ ...baseline, element: Math.floor(baseline.element / 1.2) });
+    const over = built.check();
+    expect(over.status).toBe(1);
+    expect(over.stdout).toContain("(+20.");
+    expect(over.stderr).toContain("element:");
+    expect(over.stderr).toContain("more than 10% over");
+    expect(over.stderr).not.toContain("form:");
+  });
+
+  it("fails when an artifact has no baseline", () => {
+    const built = recorded();
+    const { loader, ...rest } = built.baseline();
+    built.writeBaseline(rest);
+    const result = built.check();
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("loader: no baseline");
+    rmSync(built.baselineFile);
+    expect(built.check().stderr).toContain("element: no baseline");
+    built.writeBaseline({ ...rest, loader });
+    expect(built.check().status).toBe(0);
+  });
+
+  it("fails when a baseline entry was not measured", () => {
+    const built = recorded();
+    built.writeBaseline({ ...built.baseline(), overlay: 1 });
+    const result = built.check();
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("overlay: in the baseline, but measured nothing");
+  });
+
+  it("fails when a page loads no script, and leaves the baseline alone", () => {
+    const built = recorded();
+    const before = built.baseline();
+    writeFileSync(join(built.dist, "element.html"), "<p></p>");
+    for (const result of [built.check(), built.update()]) {
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain("element: measured nothing");
+    }
+    expect(built.baseline()).toEqual(before);
+  });
+
+  it("fails when the wallet build was not measured", () => {
+    const built = recorded();
+    // An empty wallet folder argument: no wallet build to scan.
+    const result = built.check([built.dist, "", built.manifest]);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("google-pay: measured nothing");
+  });
+
+  it("fails when there is no build folder at all", () => {
+    const empty = mkdtempSync(join(tmpdir(), "check-sizes-empty-"));
+    dirs.push(empty);
+    mkdirSync(join(empty, "dist"));
+    mkdirSync(join(empty, "dist-wallet"));
+    // No arguments: the script scans `dist/v*` and `dist-wallet/v*`, against the app's own budgets.
+    const result = spawnSync(process.execPath, [script], { cwd: empty, encoding: "utf8" });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("loader: measured nothing");
+    expect(result.stderr).toContain("controller: measured nothing");
+    expect(result.stderr).toContain("google-pay: measured nothing");
+  });
+
+  it("keeps the hard limit on --update and writes nothing over it", () => {
+    const built = fixture({ element: 10, form: 4 });
+    rmSync(built.baselineFile);
+    const result = built.update();
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("form:");
+    expect(existsSync(built.baselineFile)).toBe(false);
   });
 });

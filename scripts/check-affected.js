@@ -12,7 +12,7 @@ console.log(plan.full ? "Plan: FULL run, because:" : "Plan: affected run, becaus
 for (const reason of plan.reasons) console.log(`  - ${reason}`);
 
 const web = ["--filter=./apps/*", "--filter=./packages/*", "--filter=./examples/*"];
-const unitFilters = [...web, "--filter=./core/packages/*"];
+const unitFilters = [...web, "--filter=./core/packages/*", "--filter=./core/tooling/*"];
 const run = (label, command) => ({ label, command });
 
 /** Unit tests: a changed package runs vitest on the files that import a changed file; its dependents run whole. */
@@ -78,10 +78,11 @@ function e2eSteps() {
 
 const steps = [
   run("catalogs agree", ["pnpm", "check:catalog"]),
+  run("core check", ["pnpm", "check:core"]),
   run("coverage matrix", ["pnpm", "check:matrix"]),
   run("script tests", ["pnpm", "test:scripts"]),
   run("format", ["pnpm", "format:check"]),
-  run("eslint (root)", ["pnpm", "exec", "eslint", "."]),
+  run("eslint (root)", ["pnpm", "exec", "eslint", ".", "--max-warnings", "0"]),
   run("contract manifest", ["pnpm", "contract:check"]),
   run("typecheck, lint, package and API checks, chunks, size, build, storybook", [
     "pnpm",

@@ -28,11 +28,17 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The commit-msg hook can be skipped, so CI lints the same range: the pull request's commits, or the pushed ones.
+      - name: Commit messages
+        env:
+          FROM: ${{ github.event.pull_request.base.sha || github.event.before }}
+          TO: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: pnpm exec commitlint --from "$FROM" --to "$TO"
       - name: Check
         run: |
           pnpm check:catalog
           pnpm format:check
-          pnpm exec eslint .
+          pnpm exec eslint . --max-warnings 0
           pnpm check
           pnpm knip
       - name: SSR import smoke test

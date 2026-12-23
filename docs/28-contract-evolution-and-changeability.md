@@ -28,7 +28,10 @@ The backend changes often, in small and large ways. The SDK also needs to change
 
 This is the **anti-corruption layer** pattern (Domain-Driven Design). The rest of the SDK depends on the `PaymentsGateway` interface and domain types, which change only when the product changes.
 
-**Enforced by lint** (`no-restricted-imports`): only `core/api/**` may import `core/api/wire`.
+**Enforced by lint:**
+
+- `openpurchase/no-wire-type-leak` (core's config): only `api/{wire,readers,requests,methods}` may import a module of `api/wire`, by any path or through `import()`, or import a `*Wire` name, and only `api/wire` may export or re-export one. Elsewhere a star import or re-export of core's own modules is reported too, since it takes every name. The rest of `api` takes the SDK's own types.
+- `openpurchase/core-entries` (the shared preset): `@openpurchase/core/api/wire/*` is not an entry a package may import; the spec check's package (§3.1) lists it.
 
 ## 3. Reading responses: tolerant reader
 

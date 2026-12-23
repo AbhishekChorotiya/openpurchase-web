@@ -36,7 +36,7 @@
 
 - The values are validated with Zod in `apps/sdk/build-config.js` and injected with Vite `define`. A missing or invalid value fails the build.
 - `pnpm build` uses development defaults (SDK origin `http://localhost:9050`). `pnpm --filter @openpurchase/sdk build:release` (and `build:release:wallet`) have no defaults: `OP_SDK_ORIGIN`, `OP_WALLET_ORIGIN` and `OP_API_ORIGINS` must be set.
-- The SDK origin differs per environment, so we build **once per origin from the same commit**. The builds are reproducible and verified by matching manifests.
+- The SDK origin differs per environment, so we build **once per origin from the same commit**. Planned: a check that the builds are reproducible, by matching manifests.
 
 **Runtime:** `OpenPurchase()` options ([07 §4](./07-merchant-api.md#4-openpurchasepublishablekey-options)).
 
