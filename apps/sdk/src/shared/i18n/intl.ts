@@ -60,7 +60,10 @@ export interface LocaleOptions {
 }
 
 /** Switches the frame to `options.locale`, loading its catalog first. Returns names of dropped items. */
-export async function configureLocale(doc: Document, options: LocaleOptions): Promise<string[]> {
+export async function configureLocale(
+  targetDocument: Document,
+  options: LocaleOptions,
+): Promise<string[]> {
   const issues: string[] = [];
   const nextTag = isLocaleTag(options.locale) ? options.locale : "en";
   const nextCatalogLocale = resolveCatalogLocale(nextTag);
@@ -72,7 +75,7 @@ export async function configureLocale(doc: Document, options: LocaleOptions): Pr
   catalogLocale = nextCatalogLocale;
   intl = makeIntl(nextCatalogLocale, catalog);
   overrides = parseOverrides(options.localeOverrides, issues);
-  setDocumentLocale(doc, nextTag);
+  setDocumentLocale(targetDocument, nextTag);
   version += 1;
   for (const listener of [...listeners]) listener();
   return issues;

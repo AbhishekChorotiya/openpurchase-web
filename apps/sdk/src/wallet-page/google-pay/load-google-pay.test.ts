@@ -2,7 +2,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { loadGooglePay } from "./load-script.js";
+import { loadGooglePay } from "./load-google-pay.js";
 
 afterEach(() => {
   document.head.replaceChildren();

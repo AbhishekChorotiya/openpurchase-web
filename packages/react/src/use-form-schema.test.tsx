@@ -56,8 +56,8 @@ function setup(fake = createFakeOp(), initial: Props = { type: "card" }) {
   };
 }
 
-async function withSchema(session: { getFormSchema(type: string): Promise<FormSchema> }) {
-  return { ...(await session.getFormSchema("card")), fields: [] };
+async function withSchema(session: { fetchFormSchema(type: string): Promise<FormSchema> }) {
+  return { ...(await session.fetchFormSchema("card")), fields: [] };
 }
 
 describe("useFormSchema", () => {
@@ -136,7 +136,7 @@ describe("useFormSchema", () => {
     expect(view.last()).toMatchObject({ schema: null, isPending: true });
     await flush();
     expect(fake.sessions).toHaveLength(2);
-    expect(fake.sessions[1]?.getFormSchema).toHaveBeenCalledTimes(1);
+    expect(fake.sessions[1]?.fetchFormSchema).toHaveBeenCalledTimes(1);
     expect(view.last().schema?.paymentMethodType).toBe("card");
     expect(view.last().isPending).toBe(false);
   });
@@ -147,7 +147,7 @@ describe("useFormSchema", () => {
     await flush();
     const session = fake.sessions[0];
     if (!session) throw new Error("no session");
-    const calls = (): number => session.getFormSchema.mock.calls.length;
+    const calls = (): number => session.fetchFormSchema.mock.calls.length;
     const before = calls();
     view.rerender({ type: "card", options: { billingCountry: "US" } });
     act(() => {
@@ -167,12 +167,12 @@ describe("useFormSchema", () => {
     await flush();
     const session = fake.sessions[0];
     if (!session) throw new Error("no session");
-    const before = session.getFormSchema.mock.calls.length;
+    const before = session.fetchFormSchema.mock.calls.length;
     act(() => {
       session.setMethods({ paymentMethods: [CARD_METHOD, KLARNA_METHOD], savedPaymentMethods: [] });
     });
     await flush();
-    expect(session.getFormSchema).toHaveBeenCalledTimes(before + 1);
+    expect(session.fetchFormSchema).toHaveBeenCalledTimes(before + 1);
   });
 
   it("asks again after a change while the schema is incomplete, and stops once complete", async () => {
@@ -195,18 +195,18 @@ describe("useFormSchema", () => {
     });
     await flush();
     expect(view.last().schema?.complete).toBe(false);
-    const before = session.getFormSchema.mock.calls.length;
+    const before = session.fetchFormSchema.mock.calls.length;
     act(() => {
       session.setMethods({ paymentMethods: [CARD_METHOD, KLARNA_METHOD], savedPaymentMethods: [] });
     });
     await flush();
-    expect(session.getFormSchema).toHaveBeenCalledTimes(before + 1);
+    expect(session.fetchFormSchema).toHaveBeenCalledTimes(before + 1);
     expect(view.last().schema?.complete).toBe(true);
     act(() => {
       session.setMethods({ paymentMethods: [CARD_METHOD, KLARNA_METHOD], savedPaymentMethods: [] });
     });
     await flush();
-    expect(session.getFormSchema).toHaveBeenCalledTimes(before + 1);
+    expect(session.fetchFormSchema).toHaveBeenCalledTimes(before + 1);
   });
 
   it("reports an error, keeps no other form's schema, and clears the error on the next request", async () => {

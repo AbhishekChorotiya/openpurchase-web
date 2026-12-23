@@ -1,8 +1,7 @@
 // Tests for session.confirm with a payment element: the selection comes from the payment frame, is revalidated, and races end retryably.
 import { markSensitive, revealSensitive } from "@openpurchase/core/lib";
 import type { ConfirmResult } from "@openpurchase/core/public";
-import type { ConfirmOptions, SessionEngine } from "@openpurchase/core/session";
-import type { SessionSnapshot } from "@openpurchase/core/session";
+import type { ConfirmOptions, SessionEngine, SessionSnapshot } from "@openpurchase/core/session";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {

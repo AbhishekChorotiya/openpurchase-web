@@ -18,7 +18,7 @@ import { decodeSdkAuthorization, encodeSdkAuthorization } from "./mock-sdk-autho
 const STORAGES = ["persistent", "volatile"] as const;
 type StorageKind = (typeof STORAGES)[number];
 
-const DEFAULT_EXPIRES_IN_SECS = 900;
+const DEFAULT_EXPIRES_IN_SECONDS = 900;
 const REDACTED = "CLIENT_SECRET_REDACTED";
 
 interface CardSummary {
@@ -45,7 +45,7 @@ interface PmSession {
 
 const sessions = new Map<string, PmSession>();
 
-const createBody = z.looseObject({
+const sessionCreateBody = z.looseObject({
   storage_type: z.enum(STORAGES),
   customer_id: z.optional(z.string()),
   expires_in: z.optional(z.number()),
@@ -170,7 +170,7 @@ export function registerPmSessionRoutes(router: Router): void {
       invalidApiKey(res);
       return;
     }
-    const body = readBody(res, createBody, req.body);
+    const body = readBody(res, sessionCreateBody, req.body);
     if (body === undefined) return;
     const id = `mock_pms_${randomBytes(10).toString("hex")}`;
     const session: PmSession = {
@@ -179,7 +179,7 @@ export function registerPmSessionRoutes(router: Router): void {
       storageType: body.storage_type,
       storage: body.storage_type,
       customerId: body.customer_id,
-      expiresAt: Date.now() + (body.expires_in ?? DEFAULT_EXPIRES_IN_SECS) * 1000,
+      expiresAt: Date.now() + (body.expires_in ?? DEFAULT_EXPIRES_IN_SECONDS) * 1000,
       tokens: [],
     };
     sessions.set(id, session);

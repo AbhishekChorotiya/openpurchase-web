@@ -13,7 +13,11 @@ import {
   SAVED_OTHER,
   view as makeView,
 } from "../selection/selection.fixtures.js";
-import { FREEZE_SAFETY_MS, createPaymentStore, type PaymentStoreDeps } from "./payment-store.js";
+import {
+  FREEZE_SAFETY_MS,
+  createPaymentStore,
+  type PaymentStoreDependencies,
+} from "./payment-store.js";
 
 const EMAIL = field("billing.email", { kind: "email", label: "Email" });
 const NAME = field("billing.first_name", { kind: "name", label: "First name" });
@@ -35,7 +39,7 @@ function setup(initial: PaymentView = makeView()) {
   const cvcCollect = vi.fn(() => ({ parts: markSensitive({}) }));
   const clearCard = vi.fn();
   const clearCvc = vi.fn();
-  const deps: PaymentStoreDeps = {
+  const dependencies: PaymentStoreDependencies = {
     requestView: () =>
       new Promise((resolve) => {
         viewCalls.push(resolve);
@@ -59,7 +63,7 @@ function setup(initial: PaymentView = makeView()) {
       },
     },
   };
-  const model = createPaymentStore(deps);
+  const model = createPaymentStore(dependencies);
   const settle = () => vi.advanceTimersByTimeAsync(0);
   const loadView = async (value = initial): Promise<void> => {
     model.refresh();
@@ -262,14 +266,14 @@ describe("payment.collect", () => {
     const { model, loadView } = setup();
     await loadView();
     model.dispatch({ type: "select.method", method: ref(IDEAL) });
-    let reply: unknown;
+    let collected: unknown;
     void model.collect().then((value) => {
-      reply = value;
+      collected = value;
     });
     await vi.advanceTimersByTimeAsync(2999);
-    expect(reply).toBeUndefined();
+    expect(collected).toBeUndefined();
     await vi.advanceTimersByTimeAsync(1);
-    expect(reply).toEqual({ notReady: true });
+    expect(collected).toEqual({ notReady: true });
   });
 
   it("carries the tick only while the consent shown is a checkbox", async () => {

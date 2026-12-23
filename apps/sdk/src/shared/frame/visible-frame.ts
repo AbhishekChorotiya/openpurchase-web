@@ -59,11 +59,11 @@ export interface VisibleFrame {
   /** Logs and sends the names of dropped or invalid items. */
   readonly report: (issues: string[]) => void;
   /**
-   * Once the first presentation and `hasOptions` are in: `prepare` (catalogs), `mount` (render and first requests), the
+   * Once the first presentation and `optionsReceived` are in: `prepare` (catalogs), `mount` (render and first requests), the
    * pending focus, then the height reports and `element.ready`. A second call does nothing.
    */
   readonly start: (
-    hasOptions: Promise<void>,
+    optionsReceived: Promise<void>,
     prepare: () => Promise<void>,
     mount: () => void,
   ) => void;
@@ -84,7 +84,7 @@ export function createVisibleFrame(options: VisibleFrameOptions): VisibleFrame {
     host.emit("element.warnings", { warnings });
   }
 
-  const { schedule, hasFirstApplied } = createPresentationQueue({
+  const { schedule, firstApplied } = createPresentationQueue({
     createTheme: options.createTheme,
     onIssues: report,
     onApplied: () => {
@@ -115,11 +115,11 @@ export function createVisibleFrame(options: VisibleFrameOptions): VisibleFrame {
 
   return {
     report,
-    start(hasOptions, prepare, mount) {
+    start(optionsReceived, prepare, mount) {
       if (isStarting) return;
       isStarting = true;
       // Rendering waits for the first presentation and the options, so the element never shows unthemed, in the wrong language or without defaults.
-      void Promise.all([waitForFirstPresentation(hasFirstApplied), hasOptions]).then(async () => {
+      void Promise.all([waitForFirstPresentation(firstApplied), optionsReceived]).then(async () => {
         await prepare();
         mount();
         if (isFocusPending) {

@@ -59,7 +59,7 @@ export const backendPaths = [
   /^\/v\d+\/payment-method-sessions(?:\/.*)?$/,
 ];
 
-const createPaymentBody = z.looseObject({
+const paymentCreateBody = z.looseObject({
   amount: z.optional(z.number()),
   currency: z.optional(z.string()),
   customer_id: z.optional(z.string()),
@@ -284,7 +284,7 @@ export function registerApiRoutes(router: Router): void {
       invalidApiKey(res);
       return;
     }
-    const body = readBody(res, createPaymentBody, req.body);
+    const body = readBody(res, paymentCreateBody, req.body);
     if (body === undefined) return;
     const {
       amount,
@@ -341,8 +341,8 @@ export function registerApiRoutes(router: Router): void {
       missingParam(res, "wallets");
       return;
     }
-    send(res, payment, "sessionTokens", (body) =>
-      withAppleSession(withWalletFlags(filterWallets(body, wallets), payment), payment),
+    send(res, payment, "sessionTokens", (responseBody) =>
+      withAppleSession(withWalletFlags(filterWallets(responseBody, wallets), payment), payment),
     );
   });
 

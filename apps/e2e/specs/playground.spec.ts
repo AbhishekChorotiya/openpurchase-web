@@ -1,6 +1,6 @@
 // The playground page against the mock backend: every next-action scenario, split fields, saved
 // cards, and the locale and appearance options.
-import { type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { expect, test } from "../support/csp-guard.js";
 

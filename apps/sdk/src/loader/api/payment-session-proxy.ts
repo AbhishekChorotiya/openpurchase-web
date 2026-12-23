@@ -64,12 +64,12 @@ export async function initPaymentSession(
     locale: string;
     requestedLocale?: string | undefined;
   },
-  options: PaymentSessionOptions,
+  sessionOptions: PaymentSessionOptions,
   wallets: WalletsExtension,
 ): Promise<PaymentSession> {
   // Also checked by core; failing here saves creating a frame for an obvious mistake.
-  const credential = pickCredential("initPaymentSession", options);
-  const base = await startSession(page, credential, options.signal, {
+  const credential = pickCredential("initPaymentSession", sessionOptions);
+  const base = await startSession(page, credential, sessionOptions.signal, {
     init: (controller, payload, options) => controller.request("session.init", payload, options),
     listen: (controller, listener) => controller.on("session.snapshot", listener),
   });
@@ -189,10 +189,10 @@ export async function initPaymentSession(
       ? ignored.join(", ")
       : `${String(ignored.length)} ids`;
     console.warn(
-      `OpenPurchase: confirm() ignores fields that are not in getFormSchema(): ${shown}.`,
+      `OpenPurchase: confirm() ignores fields that are not in fetchFormSchema(): ${shown}.`,
     );
   };
-  const onEvent = <K extends keyof SessionEvents>(
+  const subscribe = <K extends keyof SessionEvents>(
     type: K,
     listener: (data: SessionEvents[K]) => void,
   ): (() => void) => {
@@ -245,11 +245,11 @@ export async function initPaymentSession(
         listener();
       }),
     getSnapshot: snapshot,
-    on: onEvent,
-    getFormSchema: async (paymentMethodType, options) => {
-      const schema: FormSchema = await formCall("getFormSchema", "form.schema", {
+    on: subscribe,
+    fetchFormSchema: async (paymentMethodType, options) => {
+      const schema: FormSchema = await formCall("fetchFormSchema", "form.schema", {
         paymentMethodType,
-        ...pickOptions("getFormSchema", options, ["billingCountry", "savedPaymentMethodId"]),
+        ...pickOptions("fetchFormSchema", options, ["billingCountry", "savedPaymentMethodId"]),
       });
       if (__OP_ALLOW_LOCAL_API__) for (const { id } of schema.fields) knownFieldIds.add(id);
       return schema;

@@ -26,8 +26,8 @@ function delay(ms: number): Promise<void> {
 }
 
 /** Waits for the first applied presentation, but never longer than {@link FIRST_CONFIGURE_TIMEOUT_MS}. */
-export function waitForFirstPresentation(hasFirstApplied: Promise<void>): Promise<void> {
-  return Promise.race([hasFirstApplied, delay(FIRST_CONFIGURE_TIMEOUT_MS)]);
+export function waitForFirstPresentation(firstApplied: Promise<void>): Promise<void> {
+  return Promise.race([firstApplied, delay(FIRST_CONFIGURE_TIMEOUT_MS)]);
 }
 
 /** Caps the issue list and each issue the way the wire schema does. */

@@ -67,18 +67,20 @@ describe("compileParts", () => {
   });
 
   it("emits rules in a canonical order, whatever the key order", () => {
-    const a = compileParts({
+    const firstCompiled = compileParts({
       "input:hover": { color: "red" },
       input: { color: "blue" },
       label: { color: "red" },
     });
-    const b = compileParts({
+    const secondCompiled = compileParts({
       label: { color: "red" },
       input: { color: "blue" },
       "input:hover": { color: "red" },
     });
-    expect(a.css).toBe(b.css);
-    expect(a.css.indexOf('"input"]{')).toBeLessThan(a.css.indexOf("[data-hovered]"));
+    expect(firstCompiled.css).toBe(secondCompiled.css);
+    expect(firstCompiled.css.indexOf('"input"]{')).toBeLessThan(
+      firstCompiled.css.indexOf("[data-hovered]"),
+    );
   });
 
   it("never emits an attribute selector on the value", () => {

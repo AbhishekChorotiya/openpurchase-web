@@ -37,7 +37,7 @@ interface FakeWindow {
 
 function createFakeWindow() {
   const listeners = new Set<MessageListener>();
-  const win: FakeWindow = {
+  const fakeWindow: FakeWindow = {
     addEventListener(type: string, listener: MessageListener) {
       listeners.add(listener);
     },
@@ -47,7 +47,7 @@ function createFakeWindow() {
     parent: undefined,
   };
   return {
-    win,
+    target: fakeWindow,
     dispatch(event: {
       origin: string;
       source?: unknown;
@@ -104,7 +104,7 @@ describe("connectFrame", () => {
 
   it("hands the port only to this frame, on the SDK origin, with the loader's nonce", async () => {
     const windowFake = createFakeWindow();
-    vi.stubGlobal("window", windowFake.win);
+    vi.stubGlobal("window", windowFake.target);
     const { iframe, contentWindow, postMessage } = createFakeFrame();
     const linked = connectFrame(iframe, { frameOrigin: sdkOrigin, boot, signal: undefined });
 
@@ -136,7 +136,7 @@ describe("connectFrame", () => {
 
   it("ignores a hello while the iframe has no content window", () => {
     const windowFake = createFakeWindow();
-    vi.stubGlobal("window", windowFake.win);
+    vi.stubGlobal("window", windowFake.target);
     const { iframe } = createFakeFrame();
     iframe.remove();
     const linked = connectFrame(iframe, { frameOrigin: sdkOrigin, boot, signal: undefined });
@@ -148,7 +148,7 @@ describe("connectFrame", () => {
   it("times out when the frame never says hello", async () => {
     vi.useFakeTimers();
     const windowFake = createFakeWindow();
-    vi.stubGlobal("window", windowFake.win);
+    vi.stubGlobal("window", windowFake.target);
     const { iframe } = createFakeFrame();
     const linked = connectFrame(iframe, { frameOrigin: sdkOrigin, boot, signal: undefined });
     const assertion = expect(linked).rejects.toMatchObject({
@@ -162,7 +162,7 @@ describe("connectFrame", () => {
 
   it("rejects with the abort reason and unhooks", async () => {
     const windowFake = createFakeWindow();
-    vi.stubGlobal("window", windowFake.win);
+    vi.stubGlobal("window", windowFake.target);
     const { iframe } = createFakeFrame();
     const controller = new AbortController();
     const linked = connectFrame(iframe, {
@@ -183,16 +183,16 @@ function controllerAbortNoop(promise: Promise<unknown>): void {
 describe("acceptHostLink", () => {
   it("rejects when the frame is not embedded", async () => {
     const windowFake = createFakeWindow();
-    windowFake.win.parent = windowFake.win;
-    vi.stubGlobal("window", windowFake.win);
+    windowFake.target.parent = windowFake.target;
+    vi.stubGlobal("window", windowFake.target);
     vi.stubGlobal("location", {});
     await expect(acceptHostLink(boot)).rejects.toThrow("security.host_origin_mismatch");
   });
 
   it("rejects when the real embedder origin differs from the claimed one", async () => {
     const windowFake = createFakeWindow();
-    windowFake.win.parent = { postMessage: vi.fn() };
-    vi.stubGlobal("window", windowFake.win);
+    windowFake.target.parent = { postMessage: vi.fn() };
+    vi.stubGlobal("window", windowFake.target);
     vi.stubGlobal("location", { ancestorOrigins: ["https://attacker.example"] });
     await expect(acceptHostLink(boot)).rejects.toThrow("security.host_origin_mismatch");
   });
@@ -201,8 +201,8 @@ describe("acceptHostLink", () => {
     const windowFake = createFakeWindow();
     const parentPost = vi.fn<(data: unknown, origin: string) => void>();
     const parent = { postMessage: parentPost };
-    windowFake.win.parent = parent;
-    vi.stubGlobal("window", windowFake.win);
+    windowFake.target.parent = parent;
+    vi.stubGlobal("window", windowFake.target);
     vi.stubGlobal("location", { ancestorOrigins: [boot.hostOrigin] });
 
     const linked = acceptHostLink(boot);
@@ -248,7 +248,7 @@ describe("acceptSiblingLinks", () => {
 
   function createController() {
     const windowFake = createFakeWindow();
-    vi.stubGlobal("window", windowFake.win);
+    vi.stubGlobal("window", windowFake.target);
     const links: { frameId: string; port: MessagePort }[] = [];
     const accepted = acceptSiblingLinks(pageBoot, {
       sdkOrigin,
@@ -296,7 +296,7 @@ describe("acceptSiblingLinks", () => {
 
   it("keeps a nonce for each wallet page of a frame, and forgets them all with the frame", () => {
     const windowFake = createFakeWindow();
-    vi.stubGlobal("window", windowFake.win);
+    vi.stubGlobal("window", windowFake.target);
     const links: { frameId: string; wallet: string | undefined }[] = [];
     const isExpected = vi.fn((frameId: string, wallet: string | undefined) => {
       return frameId === elementId && wallet !== undefined;
@@ -371,8 +371,8 @@ describe("connectToController", () => {
     const windowFake = createFakeWindow();
     const postMessage =
       vi.fn<(data: unknown, origin: string, transfer?: readonly MessagePort[]) => void>();
-    windowFake.win.parent = { [`op-ctl-${boot.controllerId}`]: { postMessage } };
-    vi.stubGlobal("window", windowFake.win);
+    windowFake.target.parent = { [`op-ctl-${boot.controllerId}`]: { postMessage } };
+    vi.stubGlobal("window", windowFake.target);
     return { postMessage };
   }
 
@@ -428,9 +428,9 @@ describe("connectToController", () => {
     peerOfSecond?.postMessage({ protocol: PROTOCOL_VERSION, type: "link.ready", linkNonce: nonce });
     const port = await linked;
     expect(port).toBeInstanceOf(MessagePort);
-    const callsAtWin = postMessage.mock.calls.length;
+    const callsAtLink = postMessage.mock.calls.length;
     vi.advanceTimersByTime(5000);
-    expect(postMessage).toHaveBeenCalledTimes(callsAtWin);
+    expect(postMessage).toHaveBeenCalledTimes(callsAtLink);
     port.close();
     peerOfFirst?.close();
     peerOfSecond?.close();
@@ -458,8 +458,8 @@ describe("acceptWalletLinks", () => {
 
   function createPage(isExpected: (frameId: string) => boolean = () => true) {
     const windowFake = createFakeWindow();
-    windowFake.win.parent = parent;
-    vi.stubGlobal("window", windowFake.win);
+    windowFake.target.parent = parent;
+    vi.stubGlobal("window", windowFake.target);
     const links: { frameId: string; port: MessagePort }[] = [];
     acceptWalletLinks(pageBoot, { isExpected, onLink: (link) => links.push(link) });
     return { windowFake, links };
@@ -513,7 +513,7 @@ describe("a wallet page frame", () => {
 
   it("takes the page's hello only from the wallet origin and answers it there", async () => {
     const windowFake = createFakeWindow();
-    vi.stubGlobal("window", windowFake.win);
+    vi.stubGlobal("window", windowFake.target);
     const { iframe, contentWindow, postMessage } = createFakeFrame();
     const linked = connectFrame(iframe, {
       frameOrigin: walletOrigin,
@@ -543,7 +543,7 @@ describe("a wallet page frame", () => {
   describe("watchFrameReload", () => {
     function watch() {
       const windowFake = createFakeWindow();
-      vi.stubGlobal("window", windowFake.win);
+      vi.stubGlobal("window", windowFake.target);
       const { iframe, contentWindow } = createFakeFrame();
       const onReload = vi.fn();
       const stop = watchFrameReload(

@@ -1,6 +1,6 @@
 // Tokenizing a card in a v2 payment-method session on the playground (mock backend): the happy path, the merchant's consent and what
 // it stores, what the merchant page can see, an expiring session, and a credential made for something else (doc 07 §5, ADR-066).
-import { type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { expect, test } from "../support/csp-guard.js";
 

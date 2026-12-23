@@ -60,10 +60,10 @@ function lockedVersions(path) {
 
 /** Every dependency name that the root or a workspace package takes from the catalog. */
 function catalogUsers(root) {
-  const dirs = [".", ...readWorkspace(root).map((one) => one.dir)];
+  const directories = [".", ...readWorkspace(root).map((one) => one.dir)];
   return new Set(
-    dirs.flatMap((dir) => {
-      const manifest = JSON.parse(readFileSync(resolve(root, dir, "package.json"), "utf8"));
+    directories.flatMap((directory) => {
+      const manifest = JSON.parse(readFileSync(resolve(root, directory, "package.json"), "utf8"));
       return DEPENDENCY_FIELDS.flatMap((field) => Object.entries(manifest[field] ?? {}))
         .filter(([, version]) => version.startsWith("catalog:"))
         .map(([name]) => name);

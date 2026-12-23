@@ -189,14 +189,14 @@ describe("form host link", () => {
     expect(options).toEqual([{ mode: "billing", defaultValues: { a: "x" } }]);
     expect(changes).toEqual([{ complete: false, empty: true }]);
     // A frame that tries the card message is reported, not delivered.
-    const { port1: a, port2: b } = new MessageChannel();
+    const { port1: firstPort, port2: secondPort } = new MessageChannel();
     const sent: unknown[] = [];
-    const strangerLoader = createHostFormLink(a, (rejection) => sent.push(rejection));
+    const strangerLoader = createHostFormLink(firstPort, (rejection) => sent.push(rejection));
     cleanups.push(() => {
       strangerLoader.close();
-      b.close();
+      secondPort.close();
     });
-    b.postMessage({
+    secondPort.postMessage({
       protocol: 1,
       type: "element.changed",
       id: 1,

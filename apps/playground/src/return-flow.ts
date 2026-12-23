@@ -1,5 +1,5 @@
 import { elements, showIn } from "./dom.js";
-import { getBackends } from "./merchant-api.js";
+import { fetchBackends } from "./merchant-api.js";
 import { loadSdk, readStoredConnection } from "./session.js";
 
 // Back from a redirect: the backend appends the client secret, so a session reads the final status.
@@ -10,7 +10,7 @@ const showReturnedPayment = async (clientSecret: string): Promise<void> => {
   showIn(returnStatus, "Returned from the redirect, reading the payment…");
   const connection = readStoredConnection();
   try {
-    const mock = (await getBackends()).mock;
+    const mock = (await fetchBackends()).mock;
     const publishableKey = connection.publishableKey ?? mock?.publishableKey ?? "";
     const apiBaseUrl = connection.apiBaseUrl ?? mock?.apiBaseUrl;
     const op = await loadSdk(publishableKey, apiBaseUrl);

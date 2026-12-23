@@ -27,8 +27,8 @@ export function KlarnaPanel() {
               paymentMethod: { type: "klarna" },
             });
             setOutcome(confirmOutcome(result));
-          } catch (thrown) {
-            setOutcome({ message: `Integration error: ${String(thrown)}` });
+          } catch (error) {
+            setOutcome({ message: `Integration error: ${String(error)}` });
           }
         }}
       />

@@ -30,7 +30,7 @@ const PHONE = field("phone", {
 async function setup(
   first: ProjectReply,
   options: AddressFormProps["options"] = {},
-  delayFirst = false,
+  shouldDelayFirst = false,
 ) {
   const requests: { payload: ProjectRequest; resolve: (answer: ProjectReply) => void }[] = [];
   const store = createProjectionStore({
@@ -53,7 +53,7 @@ async function setup(
       await store.settle();
     });
   };
-  if (!delayFirst) await answer(0, first);
+  if (!shouldDelayFirst) await answer(0, first);
   return { store, handle, onChange, requests, answer };
 }
 

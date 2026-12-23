@@ -468,7 +468,7 @@ export interface PaymentSession {
     confirm(params?: ConfirmParams): Promise<ConfirmResult>;
     destroy(): void;
     elements(options?: ElementsOptions): Elements;
-    getFormSchema(paymentMethodType: PaymentMethodType, options?: GetFormSchemaOptions): Promise<FormSchema>;
+    fetchFormSchema(paymentMethodType: PaymentMethodType, options?: GetFormSchemaOptions): Promise<FormSchema>;
     getSnapshot(): PaymentSessionSnapshot;
     handleNextAction(options?: HandleNextActionOptions): Promise<ConfirmResult>;
     readonly id: string;

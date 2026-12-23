@@ -14,7 +14,7 @@ import type { CreateElementFrame } from "../frames/create-element-frame.js";
 import type { ControllerLink } from "./controller-link.js";
 import type { PresentationStore } from "../presentation/presentation-store.js";
 
-export interface ExpressDeps {
+export interface ExpressDependencies {
   readonly controller: ControllerLink;
   readonly presentation: PresentationStore;
   readonly controllerId: string;
@@ -35,7 +35,7 @@ type PaymentBase = OpElement<PaymentElementChangeEvent, PaymentElementUpdateOpti
   strip(hint: StripHint): void;
 };
 
-export interface PaymentDeps extends Omit<ExpressDeps, "onDestroyed" | "onEnd"> {
+export interface PaymentDependencies extends Omit<ExpressDependencies, "onDestroyed" | "onEnd"> {
   /** The payment's methods as the session mirror has them now. */
   paymentMethods(): readonly AvailablePaymentMethod[];
   /** The payment frame's element, which claims the payment slot. @throws IntegrationError `element_conflict`, `invalid_option` */
@@ -44,7 +44,7 @@ export interface PaymentDeps extends Omit<ExpressDeps, "onDestroyed" | "onEnd"> 
 
 export interface WalletsExtension {
   /** @throws IntegrationError `invalid_option` when `options` do not fit the element. */
-  createExpress(deps: ExpressDeps, options: unknown): ExpressCheckoutElement;
+  createExpress(dependencies: ExpressDependencies, options: unknown): ExpressCheckoutElement;
   /** The payment element: the payment frame, and above it the wallet strip when the payment offers a wallet. @throws IntegrationError `invalid_option` */
-  createPayment(deps: PaymentDeps, options: unknown): PaymentElement;
+  createPayment(dependencies: PaymentDependencies, options: unknown): PaymentElement;
 }

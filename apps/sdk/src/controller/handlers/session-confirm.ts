@@ -9,12 +9,8 @@ import {
   toSecureFieldRef,
 } from "@openpurchase/core/lib";
 import { type ConfirmResult, IntegrationError, type OpErrorCode } from "@openpurchase/core/public";
-import {
-  type ConfirmOptions,
-  type SessionEngine,
-  type SessionSnapshot,
-} from "@openpurchase/core/session";
-import { type FormError } from "@openpurchase/core/forms";
+import type { ConfirmOptions, SessionEngine, SessionSnapshot } from "@openpurchase/core/session";
+import type { FormError } from "@openpurchase/core/forms";
 import { type Logger, safe } from "@openpurchase/core/telemetry";
 
 import type { SelectionKey } from "../../shared/protocol/messages/controller-payment.js";
@@ -33,7 +29,7 @@ interface ConfirmRequest {
   fields?: Record<string, string> | undefined;
 }
 
-interface SessionConfirmDeps {
+interface SessionConfirmDependencies {
   getEngine: () => SessionEngine | undefined;
   registry: FrameRegistry;
   forms: FormCollect;
@@ -81,10 +77,10 @@ const listsOf = ({ paymentMethods, savedPaymentMethods }: SessionSnapshot): List
 });
 
 export function createSessionConfirmHandler(
-  deps: SessionConfirmDeps,
+  dependencies: SessionConfirmDependencies,
 ): (request: ConfirmRequest) => Promise<ConfirmResult> {
-  const { getEngine, registry, forms, payments, selections, logger } = deps;
-  const { messages, formMessages, focusFrame, onSettled, onCollecting } = deps;
+  const { getEngine, registry, forms, payments, selections, logger } = dependencies;
+  const { messages, formMessages, focusFrame, onSettled, onCollecting } = dependencies;
   let isRunning = false;
   return async (request) => {
     const engine = requireEngine(getEngine, "session.confirm");
@@ -401,14 +397,14 @@ function mergeEntries(
   const present = new Set(entries.map(([id]) => id));
   const edited = new Set(collected.edited.filter((id) => present.has(id)));
   const taken = own.filter(([id]) => !edited.has(id));
-  const fromFrame = entries.filter(
+  const frameEntries = entries.filter(
     ([id]) => edited.has(id) || !taken.some(([takenId]) => takenId === id),
   );
-  const cleared = fromFrame
+  const cleared = frameEntries
     .filter(([id, value]) => edited.has(id) && value.trim().length === 0)
     .map(([id]) => id);
   // `fromEntries` keeps an own `__proto__` key as data.
-  return { merged: Object.fromEntries([...taken, ...fromFrame]), cleared };
+  return { merged: Object.fromEntries([...taken, ...frameEntries]), cleared };
 }
 
 function unavailable(

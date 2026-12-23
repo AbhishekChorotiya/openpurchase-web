@@ -29,7 +29,7 @@ interface InitMethodRequest {
   locale: string;
 }
 
-interface SessionInitMethodDeps {
+interface SessionInitMethodDependencies {
   host: Pick<ReturnType<typeof createHostLink>, "emit">;
   registry: FrameRegistry;
   /** Nothing is selected in a payment-method session; the secure input provider reads it all the same. */
@@ -42,9 +42,10 @@ interface SessionInitMethodDeps {
 }
 
 export function createSessionInitMethodHandler(
-  deps: SessionInitMethodDeps,
+  dependencies: SessionInitMethodDependencies,
 ): (request: InitMethodRequest) => Promise<PaymentMethodSessionSnapshot> {
-  const { host, registry, selections, engineHolder, claimCredential, nextId, logger } = deps;
+  const { host, registry, selections, engineHolder, claimCredential, nextId, logger } =
+    dependencies;
   return async (request) => {
     // One engine per frame: a second engine would leak and mix its snapshots with the first.
     claimCredential(

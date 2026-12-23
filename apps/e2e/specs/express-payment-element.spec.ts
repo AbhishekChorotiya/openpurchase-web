@@ -2,7 +2,7 @@
 // offers a wallet. The strip is the express element unchanged, so these specs prove what is new: where it sits, how the payment frame
 // reacts to it (the "or" divider, the PayPal row), what a card-only merchant gets, and that the strip and the payment frame stay apart.
 // The file is named `express-*` so the WebKit and Firefox projects run it; Apple Pay is WebKit only, as for the express element.
-import { type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { expect, test } from "../support/csp-guard.js";
 

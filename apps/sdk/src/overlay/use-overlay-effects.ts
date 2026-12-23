@@ -15,15 +15,15 @@ export function useDismissOnEscape(
   subscribeEscape: (listener: () => void) => () => void,
 ): void {
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent): void => {
+    const handleKeyDown = (event: KeyboardEvent): void => {
       if (event.key === "Escape") settle(ESCAPE_OUTCOME);
     };
-    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("keydown", handleKeyDown);
     const off = subscribeEscape(() => {
       settle(ESCAPE_OUTCOME);
     });
     return () => {
-      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("keydown", handleKeyDown);
       off();
     };
   }, [settle, subscribeEscape]);

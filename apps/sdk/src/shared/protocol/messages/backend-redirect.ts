@@ -36,8 +36,8 @@ export const backendWireMessageSchema = z.pipe(
   z.union([pollStatusWire, openUrlWire, redirectWireSchema]),
   z.transform((wire): BackendMessage => {
     if ("poll_status" in wire) {
-      const { poll_id: pollId, frequency, delay_in_secs: delaySecs } = wire.poll_status;
-      return { kind: "poll_status", pollId, frequency, delaySecs };
+      const { poll_id: pollId, frequency, delay_in_secs: delaySeconds } = wire.poll_status;
+      return { kind: "poll_status", pollId, frequency, delaySecs: delaySeconds };
     }
     if ("openurl_if_required" in wire) return { kind: "openurl_if_required" };
     const { url, redirect_mode: redirectMode } = wire.next_action;

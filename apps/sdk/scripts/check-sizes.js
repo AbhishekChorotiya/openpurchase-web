@@ -14,13 +14,13 @@ import { frameGraph } from "./frame-graph.js";
 
 const update = process.argv.includes("--update");
 const args = process.argv.slice(2).filter((arg) => arg !== "--update");
-const { dirs, walletDirs } = distFolders(args);
+const { directories, walletDirectories } = distFolders(args);
 const manifest = args[2] ?? join(import.meta.dirname, "..", "package.json");
 const { frameBudgets, walletBudgets } = JSON.parse(readFileSync(manifest, "utf8"));
 
 // Brotli size by file name for the files of one page, split into scripts and stylesheets.
-function measure(dir, page) {
-  const files = frameGraph(dir, page);
+function measure(directory, page) {
+  const files = frameGraph(directory, page);
   const sizes = new Map(Array.from(files, ([name, bytes]) => [name, brotliSize(bytes)]));
   const sum = (extension) =>
     Array.from(sizes)
@@ -34,10 +34,10 @@ const failures = [];
 const sizes = [];
 
 // Measures every budgeted page of one version folder and records the ones over budget.
-function checkBudgets(dir, budgets) {
+function checkBudgets(directory, budgets) {
   const pages = {};
   for (const [frame, limit] of Object.entries(budgets)) {
-    pages[frame] = measure(dir, `${frame}.html`);
+    pages[frame] = measure(directory, `${frame}.html`);
     const { js, css } = pages[frame];
     sizes.push([frame, js]);
     console.log(
@@ -48,10 +48,10 @@ function checkBudgets(dir, budgets) {
   return pages;
 }
 
-for (const dir of walletDirs) checkBudgets(dir, walletBudgets);
-for (const dir of dirs) {
-  sizes.push(["loader", brotliSize(readFileSync(join(dir, "openpurchase.js")))]);
-  const pages = checkBudgets(dir, frameBudgets);
+for (const directory of walletDirectories) checkBudgets(directory, walletBudgets);
+for (const directory of directories) {
+  sizes.push(["loader", brotliSize(readFileSync(join(directory, "openpurchase.js")))]);
+  const pages = checkBudgets(directory, frameBudgets);
   // What a visitor who already has the card element's files still downloads for the form and payment frames.
   const { element } = pages;
   for (const frame of ["form", "payment"]) {

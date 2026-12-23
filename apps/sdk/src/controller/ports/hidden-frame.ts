@@ -110,10 +110,10 @@ function armLoadCompletion(iframe: HTMLIFrameElement, onCompleted: () => void): 
 }
 
 export function runHiddenFrame<S extends z.ZodMiniType>(
-  deps: { clock: ClockPort; logger: Logger; sdkOrigin: string },
+  dependencies: { clock: ClockPort; logger: Logger; sdkOrigin: string },
   options: HiddenFrameOptions<S>,
 ): Promise<HiddenFrameOutcome<z.output<S>>> {
-  const { clock, logger, sdkOrigin } = deps;
+  const { clock, logger, sdkOrigin } = dependencies;
   const { url, form: formData, completion, channel, timeoutMs, signal } = options;
   type Outcome = HiddenFrameOutcome<z.output<S>>;
   if (signal.aborted) return Promise.resolve<Outcome>({ kind: "aborted" });
@@ -139,12 +139,12 @@ export function runHiddenFrame<S extends z.ZodMiniType>(
       if (run.signal.aborted) return;
       run.abort();
       clock.clearTimeout(timer);
-      signal.removeEventListener("abort", onAbort);
+      signal.removeEventListener("abort", handleAbort);
       form?.remove();
       iframe.remove();
       resolve(outcome);
     };
-    const onAbort = (): void => {
+    const handleAbort = (): void => {
       finish({ kind: "aborted" });
     };
 
@@ -152,7 +152,7 @@ export function runHiddenFrame<S extends z.ZodMiniType>(
     iframe.addEventListener("error", () => {
       finish({ kind: "frame_error" });
     });
-    signal.addEventListener("abort", onAbort);
+    signal.addEventListener("abort", handleAbort);
     const timer = clock.setTimeout(() => {
       finish({ kind: "timeout" });
     }, timeoutMs);

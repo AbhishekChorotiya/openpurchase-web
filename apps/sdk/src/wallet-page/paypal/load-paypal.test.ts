@@ -2,7 +2,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { loadPaypal } from "./load-script.js";
+import { loadPaypal } from "./load-paypal.js";
 import { PAYPAL_SDK_URL } from "./paypal-api.js";
 
 afterEach(() => {

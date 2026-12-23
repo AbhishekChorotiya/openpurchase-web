@@ -11,7 +11,7 @@ import type {
 import * as z from "zod/mini";
 
 import { checked } from "@openpurchase/core/lib";
-import { type RpcMessages } from "../protocol/messages/rpc-specs.js";
+import type { RpcMessages } from "../protocol/messages/rpc-specs.js";
 import { opErrorSchema } from "../protocol/envelope.js";
 import { collectSchema, walletIntentSchema } from "../protocol/messages/express-intent.js";
 import { walletListSchema, walletTypeSchema } from "../protocol/messages/express-options.js";

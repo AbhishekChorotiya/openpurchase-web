@@ -9,7 +9,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-import { OUT_DIR, VERSION, sdkDefines } from "./build-config.js";
+import { OUT_DIRECTORY, VERSION, sdkDefines } from "./build-config.js";
 import { pagesOf, SDK_SITE } from "./headers/page-headers.js";
 
 const require = createRequire(import.meta.url);
@@ -66,7 +66,7 @@ export default defineConfig(({ mode }) => ({
   // React and Tailwind are for the SDK-origin frames only; the loader build never sees them.
   plugins: [precompiledCatalogs(), react(), tailwindcss()],
   build: {
-    outDir: resolve(import.meta.dirname, OUT_DIR),
+    outDir: resolve(import.meta.dirname, OUT_DIRECTORY),
     emptyOutDir: true,
     sourcemap: true,
     // One build for all the entries, so they share hashed chunks.

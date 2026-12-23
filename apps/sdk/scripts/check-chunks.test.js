@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { PAGE_SENTINELS, WALLET_PAGE_SENTINELS, WALLET_VENDOR_ONLY } from "./chunk-sentinels.js";
 
 const script = fileURLToPath(new URL("check-chunks.js", import.meta.url));
-const dirs = [];
+const directories = [];
 
 const LOADER = "x()";
 const SENTINELS = [
@@ -38,21 +38,24 @@ function run(files, entries = [], pages = {}, built = {}) {
 function runBoth(files, entries = [], pages = {}, built = {}, wallet = EMPTY_WALLET, without = []) {
   const dist = mkdtempSync(join(tmpdir(), "check-chunks-"));
   const walletDist = mkdtempSync(join(tmpdir(), "check-chunks-wallet-"));
-  dirs.push(dist, walletDist);
-  const writeAssets = (dir, chunks) => {
-    mkdirSync(join(dir, "assets"));
+  directories.push(dist, walletDist);
+  const writeAssets = (directory, chunks) => {
+    mkdirSync(join(directory, "assets"));
     for (const [name, text] of Object.entries(chunks))
-      writeFileSync(join(dir, "assets", name), text);
+      writeFileSync(join(directory, "assets", name), text);
   };
-  const writePage = (dir, page, names, banned) => {
+  const writePage = (directory, page, names, banned) => {
     const chunks = [...names];
     if (without !== null) {
       const allowed = SENTINELS.filter((one) => !banned.includes(one) && !without.includes(one));
-      writeFileSync(join(dir, "assets", `control-${page}.js`), `x(${JSON.stringify(allowed)})`);
+      writeFileSync(
+        join(directory, "assets", `control-${page}.js`),
+        `x(${JSON.stringify(allowed)})`,
+      );
       chunks.push(`control-${page}.js`);
     }
     const tags = chunks.map((name) => `<script type="module" src="/v1/assets/${name}"></script>`);
-    writeFileSync(join(dir, page), tags.join("\n"));
+    writeFileSync(join(directory, page), tags.join("\n"));
   };
   writeAssets(dist, files);
   for (const [page, banned] of Object.entries(PAGE_SENTINELS))
@@ -66,7 +69,8 @@ function runBoth(files, entries = [], pages = {}, built = {}, wallet = EMPTY_WAL
 }
 
 afterEach(() => {
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const directory of directories.splice(0))
+    rmSync(directory, { recursive: true, force: true });
 });
 
 describe("check-chunks", () => {

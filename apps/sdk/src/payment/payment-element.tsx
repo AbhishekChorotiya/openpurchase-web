@@ -81,7 +81,7 @@ export function PaymentElement({ ref, model, cardInputs }: PaymentElementProps) 
   const isDisabled = snapshot.isFrozen || options.readOnly === true;
   const selected = effective.kind === "method" ? effective.method : undefined;
   const selectedSavedId = effective.kind === "saved" ? effective.saved.id : undefined;
-  const onSelect = (method: ViewMethod): void => {
+  const handleSelect = (method: ViewMethod): void => {
     model.dispatch({ type: "select.method", method });
   };
   const panelFor = (method: ViewMethod) => (
@@ -91,7 +91,7 @@ export function PaymentElement({ ref, model, cardInputs }: PaymentElementProps) 
     methods,
     selected,
     isDisabled,
-    onSelect,
+    onSelect: handleSelect,
     onCollapse: () => {
       model.collapse();
     },

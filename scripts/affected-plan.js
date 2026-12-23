@@ -2,7 +2,7 @@
 // Pure functions; scripts/affected.js reads git and the workspace and calls them.
 import { FULL } from "../apps/e2e/scripts/spec-map.js";
 
-const DOC_DIRS = ["docs/", "research/", ".changeset/", ".vscode/", "core/docs/"];
+const DOCUMENTATION_DIRECTORIES = ["docs/", "research/", ".changeset/", ".vscode/", "core/docs/"];
 const CONFIG_NAME =
   /^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|turbo\.json|knip\.json|api-extractor\.json|tsdoc\.json|tsconfig[^/]*\.json|eslint\.config\.[cm]?js|(vite|vitest|playwright)(\.[a-z]+)?\.config\.[cm]?[jt]s)$/;
 const TEST_ONLY = /\.(test|stories|fixtures)\.[cm]?[jt]sx?$/;
@@ -15,7 +15,11 @@ const SPEC_FILE = /^apps\/e2e\/specs\/([^/]+\.spec\.ts)$/;
  * @returns {{ kind: "none" } | { kind: "full", reason: string } | { kind: "area", key: string, specs: string[] }}
  */
 export function classify(file, { specMap, allSpecs }) {
-  if (file.endsWith(".md") || DOC_DIRS.some((dir) => file.startsWith(dir))) return { kind: "none" };
+  if (
+    file.endsWith(".md") ||
+    DOCUMENTATION_DIRECTORIES.some((directory) => file.startsWith(directory))
+  )
+    return { kind: "none" };
   const name = file.slice(file.lastIndexOf("/") + 1);
   if (CONFIG_NAME.test(name)) return { kind: "full", reason: "config shared by every package" };
   if (!file.replace(/^core\//, "").includes("/"))
@@ -51,7 +55,7 @@ function withDependents(names, packages) {
   for (let grew = true; grew;) {
     grew = false;
     for (const one of packages) {
-      if (!result.has(one.name) && one.deps.some((dep) => result.has(dep))) {
+      if (!result.has(one.name) && one.deps.some((dependency) => result.has(dependency))) {
         result.add(one.name);
         grew = true;
       }

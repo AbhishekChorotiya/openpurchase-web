@@ -10,7 +10,7 @@ import type { createWalletPageHostLink } from "../../shared/protocol/host-wallet
 import { isRecord } from "../runtime/is-record.js";
 import { createWalletPageShell } from "../runtime/wallet-page-shell.js";
 import { type GooglePaymentsApi, isStyleViolation, type PaymentsClient } from "./google-api.js";
-import { loadGooglePay } from "./load-script.js";
+import { loadGooglePay } from "./load-google-pay.js";
 
 const WALLET = "google_pay";
 // Below Google's own limit for the authorization reply; the controller's deadline is shorter and decides first.
@@ -35,14 +35,14 @@ const statusCodeOf = (error: unknown): unknown =>
   isRecord(error) ? error["statusCode"] : undefined;
 
 export function mountGooglePay({
-  win,
+  pageWindow,
   wrapper,
   controller,
   host,
   locale,
 }: {
   /** The window of the container's document, the only door to the page's globals. */
-  win: Window;
+  pageWindow: Window;
   wrapper: HTMLElement;
   controller: ReturnType<typeof createGoogleWalletLink>;
   host: ReturnType<typeof createWalletPageHostLink>;
@@ -56,13 +56,13 @@ export function mountGooglePay({
 
   const shell = createWalletPageShell<Sheet, PaymentsClient, GooglePaymentsApi>({
     wallet: WALLET,
-    win,
+    pageWindow,
     wrapper,
     controller,
     host,
     vendor: () => client,
     start,
-    script: { load: (signal) => loadGooglePay(win, { signal }), connect },
+    script: { load: (signal) => loadGooglePay(pageWindow, { signal }), connect },
     // The page's CSP blocked the button's styles: Google's button would be 18 px tall and dead, so none is shown. The page's header
     // allows inline styles, so this only guards against a header regression (doc 12).
     onViolation: (event, button) =>
@@ -72,7 +72,7 @@ export function mountGooglePay({
       const { type, theme = "auto" } = options.buttons ?? {};
       return client.createButton({
         onClick,
-        buttonRootNode: win.document,
+        buttonRootNode: pageWindow.document,
         buttonSizeMode: "fill",
         allowedPaymentMethods: allowedMethods,
         buttonLocale: locale.split("-")[0] ?? "en",
@@ -102,7 +102,7 @@ export function mountGooglePay({
         // Manual confirmation: the sheet is closed and the token goes to the controller, which holds it. The button stays off
         // until the controller reports the approval over, unless the hold was never made.
         shell.freeze();
-        void onPaymentAuthorized(data).then((reply) => {
+        void handlePaymentAuthorized(data).then((reply) => {
           if (reply.transactionState === "ERROR") shell.release();
         });
       },
@@ -118,7 +118,7 @@ export function mountGooglePay({
   }
 
   // SECURITY: the authorization is read, sent and forgotten; it is held by no variable of the host.
-  const onPaymentAuthorized = async (data: unknown): Promise<WalletCompletion> => {
+  const handlePaymentAuthorized = async (data: unknown): Promise<WalletCompletion> => {
     const authorization = authorizationSchema.safeParse(data);
     if (opened === undefined) return hostError("");
     const { id, failed, unknown } = opened;
@@ -140,7 +140,7 @@ export function mountGooglePay({
       environment: next.environment,
       // The mode is fixed at creation, so the first sheet decides it: no callback intent means manual confirmation.
       ...(next.request.callbackIntents.length > 0 && {
-        paymentDataCallbacks: { onPaymentAuthorized },
+        paymentDataCallbacks: { onPaymentAuthorized: handlePaymentAuthorized },
       }),
     });
     allowedMethods = next.request.allowedPaymentMethods;

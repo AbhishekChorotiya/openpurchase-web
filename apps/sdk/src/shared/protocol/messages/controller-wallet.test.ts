@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { controllerToWallet, walletToController } from "./controller-wallet.js";
 
-const authorization = {
+const googleAuthorization = {
   paymentMethodData: {
     type: "CARD",
     description: "Visa 1111",
@@ -19,7 +19,7 @@ describe("wallet.authorize", () => {
     const parsed = request.safeParse({
       wallet: "google_pay",
       sheetId: "s",
-      authorization: { ...authorization, apiVersion: 2, extra: { x: 1 } },
+      authorization: { ...googleAuthorization, apiVersion: 2, extra: { x: 1 } },
     });
     expect(parsed.success).toBe(true);
     expect(JSON.stringify(parsed.data)).not.toContain("apiVersion");
@@ -30,11 +30,11 @@ describe("wallet.authorize", () => {
       wallet: "google_pay",
       sheetId: "s",
       authorization: {
-        ...authorization,
+        ...googleAuthorization,
         paymentMethodData: {
-          ...authorization.paymentMethodData,
+          ...googleAuthorization.paymentMethodData,
           tokenizationData: { type: "PAYMENT_GATEWAY", token: "tok" },
-          info: { ...authorization.paymentMethodData.info, cardFundingSource },
+          info: { ...googleAuthorization.paymentMethodData.info, cardFundingSource },
         },
       },
     });
@@ -46,23 +46,25 @@ describe("wallet.authorize", () => {
   });
 
   it("rejects an authorization without a token", () => {
-    const { type, description, info } = authorization.paymentMethodData;
+    const { type, description, info } = googleAuthorization.paymentMethodData;
     expect(
       request.safeParse({
         wallet: "google_pay",
         sheetId: "s",
-        authorization: { ...authorization, paymentMethodData: { type, description, info } },
+        authorization: { ...googleAuthorization, paymentMethodData: { type, description, info } },
       }).success,
     ).toBe(false);
   });
 
   it("rejects an unknown wallet, and a wallet's tag with the other wallet's authorization", () => {
-    expect(request.safeParse({ wallet: "paypal", sheetId: "s", authorization }).success).toBe(
-      false,
-    );
-    expect(request.safeParse({ wallet: "apple_pay", sheetId: "s", authorization }).success).toBe(
-      false,
-    );
+    expect(
+      request.safeParse({ wallet: "paypal", sheetId: "s", authorization: googleAuthorization })
+        .success,
+    ).toBe(false);
+    expect(
+      request.safeParse({ wallet: "apple_pay", sheetId: "s", authorization: googleAuthorization })
+        .success,
+    ).toBe(false);
   });
 
   describe("for Apple Pay", () => {

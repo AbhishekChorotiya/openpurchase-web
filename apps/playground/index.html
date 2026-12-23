@@ -211,7 +211,7 @@
           <label>
             Billing UI
             <select id="billing-ui">
-              <option value="headless">headless form (getFormSchema)</option>
+              <option value="headless">headless form (fetchFormSchema)</option>
               <option value="address">address element</option>
             </select>
           </label>
@@ -262,7 +262,7 @@
       <section id="pay-section" hidden>
         <h2 id="pay-heading">3. Pay</h2>
         <section id="billing-section">
-          <h3>Billing details (session.getFormSchema())</h3>
+          <h3>Billing details (session.fetchFormSchema())</h3>
           <p>
             <button type="button" id="billing-validate">Validate (session.validateForm)</button>
             <output id="billing-requests"></output>

@@ -1,6 +1,6 @@
 // The payment element next to the address element: the address element owns the ids it renders, the payment element
 // renders the rest of the selected method's form, and the address is validated only for a new card.
-import { type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { expect, test } from "../support/csp-guard.js";
 

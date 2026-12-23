@@ -24,7 +24,7 @@ interface Backend {
   readonly profileId: string;
 }
 
-const createPaymentRequest = z.looseObject({
+const paymentCreateSchema = z.looseObject({
   backend: z.optional(z.string()),
   scenario: z.optional(z.string()),
   amount: z.optional(z.number()),
@@ -35,9 +35,9 @@ const createPaymentRequest = z.looseObject({
   // Mock only: the merchant's server confirms the payment before the session opens (for `handleNextAction`).
   serverConfirm: z.optional(z.boolean()),
 });
-type CreatePaymentRequest = z.output<typeof createPaymentRequest>;
+type CreatePaymentRequest = z.output<typeof paymentCreateSchema>;
 
-const createSessionRequest = z.looseObject({
+const sessionCreateSchema = z.looseObject({
   backend: z.optional(z.string()),
   storageType: z.optional(z.enum(["persistent", "volatile"])),
   expiresIn: z.optional(z.number()),
@@ -180,7 +180,7 @@ app.get("/api/backends", (req, res) => {
 });
 
 app.post("/api/payments", express.json(), async (req, res) => {
-  const parsedInput = createPaymentRequest.safeParse(req.body ?? {});
+  const parsedInput = paymentCreateSchema.safeParse(req.body ?? {});
   if (!parsedInput.success) {
     jsonError(res, 400, "the request body has the wrong shape");
     return;
@@ -226,7 +226,7 @@ app.post("/api/payments", express.json(), async (req, res) => {
 // A v2 payment-method session, created with the secret key: the merchant page gets its `sdkAuthorization` and nothing else
 // (the session's own client secret stays here, as the token carries it to the SDK).
 app.post("/api/payment-method-sessions", express.json(), async (req, res) => {
-  const parsedInput = createSessionRequest.safeParse(req.body ?? {});
+  const parsedInput = sessionCreateSchema.safeParse(req.body ?? {});
   if (!parsedInput.success) {
     jsonError(res, 400, "the request body has the wrong shape");
     return;

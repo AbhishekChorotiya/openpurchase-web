@@ -51,7 +51,7 @@ interface TelemetryRecord {
 
 ## 5. Event catalog
 
-Names are `<domain>.<object>.<action>` ([04 §8](./04-naming-conventions.md#8-telemetry-names-opentelemetry-semantic-conventions)). The catalog is a typed map, so you cannot emit an unknown event or the wrong attributes.
+Names have two or three segments, `<domain>.<action>` or `<domain>.<object>.<action>` ([04 §8](./04-naming-conventions.md#8-telemetry-names-opentelemetry-semantic-conventions)). The catalog is a typed map, so you cannot emit an unknown event or the wrong attributes.
 
 ```ts
 interface TelemetryCatalog {
@@ -85,6 +85,8 @@ interface TelemetryCatalog {
   'three_ds.challenge.completed':     { duration_ms: number };
   'poll.completed':                   { kind: string; attempts: number; outcome: string };
   'wallet.availability':              { 'openpurchase.wallet.type': string; available: boolean; reason?: string };
+  'wallet.merchant_session':          { 'openpurchase.wallet.type': string; outcome: 'ok' | 'failed' };   // the merchant validation a wallet sheet asks for when it opens (Apple Pay); never the session
+  'wallet.order':                     { 'openpurchase.wallet.type': string; outcome: string };   // the order a wallet button asked for (PayPal): `ok` or the refusal's error code; never the order id
   'wallet.sheet.opened' | 'wallet.sheet.cancelled' | 'wallet.sheet.authorized': { 'openpurchase.wallet.type': string };
   'wallet.hold.started' | 'wallet.hold.expired':           { 'openpurchase.wallet.type': string };
   'wallet.hold.resumed':              { 'openpurchase.wallet.type': string; duration_ms: number };
@@ -94,10 +96,10 @@ interface TelemetryCatalog {
   'forms.schema_compiled':            { 'openpurchase.payment_method.type': string; field_count: number; duration_ms: number; sources: string[] };
   'forms.config_loaded':              { 'openpurchase.sdk_config.context_count': number; 'openpurchase.sdk_config.connector_count': number; 'openpurchase.sdk_config.vaulting_action': string; duration_ms: number };  // INFO; counts and an enum only
   'forms.config_unavailable':         { 'error.type': string };   // WARN; emitted since M1 when E2 fails or is skipped (`no_payment_id`)
+  'forms.compile_failed':             { 'exception.type': string };   // the compile threw and the form is empty; the exception type only, never its message
   'forms.required_unmet':             { count: number; enforced: boolean; saved?: boolean };   // a confirm with required visible fields still missing (M2 step 1); counts only. `saved: true` for a saved card, which is never refused (ADR-041)
-  'forms.writes_dropped':             { policy: number; outsideMethod: number; blank: number; clash: number };   // a confirm left writes out of its body, by reason (write-path policy, outside the selected method, blank after normalising, shape clash); emitted only when the total is above zero; counts only, never values or field ids
-  'forms.api_called':                 { method: 'get_schema' | 'validate'; 'openpurchase.payment_method.type': string; field_count: number; error_count?: number; complete?: boolean; country_override_ignored?: boolean };   // headless form API (M2 step 3a); counts and flags only
-  'forms.fields_ignored':             { count: number };   // ids in `confirm({ fields })` outside the compiled schema; a count, never the ids
+  'forms.writes_dropped':             { policy: number; outside_method: number; blank: number; clash: number };   // a confirm left writes out of its body, by reason (write-path policy, outside the selected method, blank after normalising, shape clash); emitted only when the total is above zero; counts only, never values or field ids
+  'forms.api_called':                 { method: string; field_count: number; error_count: number; is_complete: boolean; is_country_override_ignored: boolean };   // the headless and frame form calls (`method`: `schema`, `validate` or `projection`); counts and flags only
   'forms.cac_diagnostics':            { unsupported_conditions: number; non_regular_dimensions: number; options_conflicts: number; dropped_countries: number; dropped_regexes: number; rejected_targets: number };  // once per compiled form; counts only
   'forms.rule_unknown' | 'forms.kind_unknown' | 'forms.target_rejected': { id: string };   // rule id / kind / target root
   'forms.field_error_shown':          { 'openpurchase.field.id': string; 'error.type': string };  // sampled; never the value
@@ -110,9 +112,8 @@ interface TelemetryCatalog {
   'workaround.applied':               { name: string };
   'contract.unknown_value':           { location: string; value: string };     // enum values only, never data
   'contract.schema_mismatch':         { endpoint: string; path: string };      // endpoint id (`paymentMethodList`), issue path
-  'contract.request_conflict':        { contributors: string[]; key: string };
   'telemetry.dropped':                { counts: Record<string, number> };
-  'exception':                        { 'exception.type': string; 'exception.message_hash': string; 'exception.stacktrace_top'?: string };
+  'exception':                        { 'exception.type': string; 'exception.message_hash'?: string; 'exception.stacktrace_top'?: string };
 }
 ```
 

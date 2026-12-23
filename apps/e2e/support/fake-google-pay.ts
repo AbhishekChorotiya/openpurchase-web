@@ -1,7 +1,7 @@
 // A fake Google `pay.js` served for the real URL (no allowlist special case in the SDK), so a spec can see how the SDK calls Google:
 // whether `loadPaymentData` ran inside the click handler (`inHandler`; `userActivation` only shows the click was a real one), and what the wallet page answered to the authorization.
 // The script runs inside the wallet page (the wallet origin, nested two frames under the merchant page), so the helpers below reach its frame.
-import { type Frame, type FrameLocator, type Page } from "@playwright/test";
+import type { Frame, FrameLocator, Page } from "@playwright/test";
 
 /** The wallet origin the dev servers use: another site than the SDK origin (`localhost`) and the merchant page. */
 export const WALLET_ORIGIN = "http://127.0.0.1:9051";

@@ -24,11 +24,11 @@ import { createEscapeBus } from "./escape-bus.js";
 import { OverlayView } from "./overlay-view.jsx";
 import { withReactAriaPressableStyle } from "../shared/workarounds/with-react-aria-pressable-style.js";
 
-const boot = parseBootParams(location.hash);
-const rootNode = document.getElementById("root");
+const bootParams = parseBootParams(location.hash);
+const mountNode = document.getElementById("root");
 
-if (boot?.runtime === "overlay" && rootNode) {
-  void startOverlay(boot, rootNode);
+if (bootParams?.runtime === "overlay" && mountNode) {
+  void startOverlay(bootParams, mountNode);
 }
 
 async function startOverlay(boot: FrameBootParams, rootNode: HTMLElement): Promise<void> {
@@ -72,7 +72,7 @@ async function startOverlay(boot: FrameBootParams, rootNode: HTMLElement): Promi
   let shown = 0;
   controller.on("view.show", (view) => {
     shown += 1;
-    const onOutcome = (outcome: PresenterOutcome): void => {
+    const handleOutcome = (outcome: PresenterOutcome): void => {
       controller.emit("view.outcome", outcome);
     };
     flushSync(() => {
@@ -83,7 +83,7 @@ async function startOverlay(boot: FrameBootParams, rootNode: HTMLElement): Promi
           createElement(OverlayView, {
             key: shown,
             view,
-            onOutcome,
+            onOutcome: handleOutcome,
             subscribeEscape: escapeBus.subscribe,
           }),
         ),

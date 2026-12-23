@@ -334,14 +334,14 @@ describe("auto-advance and focus requests", () => {
     types: readonly ("cardNumber" | "cardExpiry" | "cardCvc" | "cardholderName")[],
     options: Record<string, object> = {},
   ) {
-    const setUp = setup();
+    const harness = setup();
     types.forEach((type, index) => {
-      createField(setUp.elements, type, options[type]).mount(`#f${index}`);
+      createField(harness.elements, type, options[type]).mount(`#f${index}`);
     });
     await vi.waitFor(() => {
-      expect(setUp.frames).toHaveLength(types.length);
+      expect(harness.frames).toHaveLength(types.length);
     });
-    return setUp;
+    return harness;
   }
   const focusedFrames = (frames: { focused: number; focusMessages: number }[]) =>
     frames.map((frame) => `${frame.focused}/${frame.focusMessages}`);
@@ -376,38 +376,38 @@ describe("auto-advance and focus requests", () => {
   });
 
   it("never advances into, or out of, a saved-card cvc field", async () => {
-    const setUp = setup();
-    setUp.elements.create("cardNumber").mount("#a");
-    setUp.elements.create("cardCvc", { brand: "visa" }).mount("#b");
-    setUp.elements.create("cardExpiry").mount("#c");
+    const harness = setup();
+    harness.elements.create("cardNumber").mount("#a");
+    harness.elements.create("cardCvc", { brand: "visa" }).mount("#b");
+    harness.elements.create("cardExpiry").mount("#c");
     await vi.waitFor(() => {
-      expect(setUp.frames).toHaveLength(3);
+      expect(harness.frames).toHaveLength(3);
     });
-    const [number, saved] = setUp.frames;
+    const [number, saved] = harness.frames;
     number?.elementEnd.emit("element.advance", {});
     await vi.waitFor(() => {
-      expect(focusedFrames(setUp.frames)).toEqual(["0/0", "0/0", "1/1"]);
+      expect(focusedFrames(harness.frames)).toEqual(["0/0", "0/0", "1/1"]);
     });
     saved?.elementEnd.emit("element.advance", {});
     await settle();
-    expect(focusedFrames(setUp.frames)).toEqual(["0/0", "0/0", "1/1"]);
+    expect(focusedFrames(harness.frames)).toEqual(["0/0", "0/0", "1/1"]);
   });
 
   it("stops routing from an unmounted frame", async () => {
-    const setUp = await mountSet(["cardNumber", "cardExpiry"]);
-    const [first, second] = setUp.frames;
-    setUp.elements.destroy();
+    const harness = await mountSet(["cardNumber", "cardExpiry"]);
+    const [first, second] = harness.frames;
+    harness.elements.destroy();
     first?.elementEnd.emit("element.advance", {});
     await settle();
     expect(second?.focused).toBe(0);
   });
 
   it("focuses the frame the controller names, and ignores one it does not know", async () => {
-    const setUp = await mountSet(["cardNumber", "cardExpiry"]);
-    const target = setUp.frames[1];
-    setUp.elements.focusFrame(target?.frameId ?? "");
-    setUp.elements.focusFrame("el_unknown");
-    expect(focusedFrames(setUp.frames)).toEqual(["0/0", "1/0"]);
+    const harness = await mountSet(["cardNumber", "cardExpiry"]);
+    const target = harness.frames[1];
+    harness.elements.focusFrame(target?.frameId ?? "");
+    harness.elements.focusFrame("el_unknown");
+    expect(focusedFrames(harness.frames)).toEqual(["0/0", "1/0"]);
     await vi.waitFor(() => {
       expect(target?.focusMessages).toBe(1);
     });
@@ -495,18 +495,18 @@ describe("auto-advance and focus requests", () => {
 
 describe("element update, focus, blur and clear", () => {
   async function mounted(type: "card" | "cardNumber" | "cardCvc" = "cardNumber", options?: object) {
-    const setUp = setup();
+    const harness = setup();
     const element: CardFieldElement & {
       update(options: object): void;
       focus(): void;
       blur(): void;
       clear(): void;
-    } = createField(setUp.elements, type, options);
+    } = createField(harness.elements, type, options);
     element.mount("#f");
     await vi.waitFor(() => {
-      expect(setUp.frames[0]?.presented).toHaveLength(1);
+      expect(harness.frames[0]?.presented).toHaveLength(1);
     });
-    return { ...setUp, element };
+    return { ...harness, element };
   }
 
   it("sends the full effective options without brand, and deletes a key set to undefined", async () => {
@@ -570,52 +570,52 @@ describe("element update, focus, blur and clear", () => {
 
   it("keeps an update made before mount, and sends one made while the frame links right after configure", async () => {
     let isCreating = false;
-    const setUp = setup(() => {
+    const harness = setup(() => {
       // The frame exists but is not linked yet: its boot options are already fixed.
       if (isCreating) element.update({ placeholder: "B", disabled: true });
     });
-    const element = setUp.elements.create("cardNumber");
+    const element = harness.elements.create("cardNumber");
     element.update({ placeholder: "A" });
     isCreating = true;
     element.mount("#f");
     await vi.waitFor(() => {
-      expect(setUp.frames[0]?.messages).toHaveLength(1);
+      expect(harness.frames[0]?.messages).toHaveLength(1);
     });
-    expect(setUp.frames[0]?.options).toEqual({ placeholder: "A" });
-    expect(setUp.frames[0]?.messages[0]?.payload).toEqual({ placeholder: "B", disabled: true });
-    expect(setUp.frames[0]?.presented[0]?.type).toBe("element.configure");
+    expect(harness.frames[0]?.options).toEqual({ placeholder: "A" });
+    expect(harness.frames[0]?.messages[0]?.payload).toEqual({ placeholder: "B", disabled: true });
+    expect(harness.frames[0]?.presented[0]?.type).toBe("element.configure");
   });
 
   it("focus reaches the iframe and the element, and does nothing while disabled", async () => {
-    const setUp = setup();
-    const element = setUp.elements.create("cardNumber");
+    const harness = setup();
+    const element = harness.elements.create("cardNumber");
     element.mount("#f");
     await vi.waitFor(() => {
-      expect(setUp.frames[0]?.presented).toHaveLength(1);
+      expect(harness.frames[0]?.presented).toHaveLength(1);
     });
     element.focus();
     await vi.waitFor(() => {
-      expect(setUp.frames[0]?.focusMessages).toBe(1);
+      expect(harness.frames[0]?.focusMessages).toBe(1);
     });
-    expect(setUp.frames[0]?.focused).toBe(1);
+    expect(harness.frames[0]?.focused).toBe(1);
     element.update({ disabled: true });
     element.focus();
     await settle();
-    expect(setUp.frames[0]?.focused).toBe(1);
-    expect(setUp.frames[0]?.focusMessages).toBe(1);
+    expect(harness.frames[0]?.focused).toBe(1);
+    expect(harness.frames[0]?.focusMessages).toBe(1);
   });
 
   it("keeps a focus() made before linking and applies it once, after configure and options", async () => {
-    const setUp = setup();
-    const element = setUp.elements.create("cardNumber");
+    const harness = setup();
+    const element = harness.elements.create("cardNumber");
     element.focus();
     element.focus();
     element.mount("#f");
     await vi.waitFor(() => {
-      expect(setUp.frames[0]?.focusMessages).toBe(1);
+      expect(harness.frames[0]?.focusMessages).toBe(1);
     });
-    expect(setUp.frames[0]?.focused).toBe(1);
-    expect(setUp.frames[0]?.presented[0]?.type).toBe("element.configure");
+    expect(harness.frames[0]?.focused).toBe(1);
+    expect(harness.frames[0]?.presented[0]?.type).toBe("element.configure");
   });
 
   it("drops a pending focus when disabled, destroyed or unmounted before linking", async () => {
@@ -627,14 +627,14 @@ describe("element update, focus, blur and clear", () => {
         e.destroy();
       },
     ]) {
-      const setUp = setup();
-      const element = setUp.elements.create("cardNumber");
+      const harness = setup();
+      const element = harness.elements.create("cardNumber");
       element.mount("#f");
       element.focus();
       cancel(element);
       await settle();
-      expect(setUp.frames[0]?.focused ?? 0).toBe(0);
-      expect(setUp.frames[0]?.focusMessages ?? 0).toBe(0);
+      expect(harness.frames[0]?.focused ?? 0).toBe(0);
+      expect(harness.frames[0]?.focusMessages ?? 0).toBe(0);
     }
   });
 
@@ -679,26 +679,26 @@ describe("element update, focus, blur and clear", () => {
   });
 
   it("skips an element that update disabled when auto-advancing", async () => {
-    const setUp = setup();
-    const a = setUp.elements.create("cardNumber");
-    const b = setUp.elements.create("cardExpiry");
-    const c = setUp.elements.create("cardCvc");
+    const harness = setup();
+    const numberElement = harness.elements.create("cardNumber");
+    const expiryElement = harness.elements.create("cardExpiry");
+    const cvcElement = harness.elements.create("cardCvc");
     for (const [element, target] of [
-      [a, "#a"],
-      [b, "#b"],
-      [c, "#c"],
+      [numberElement, "#a"],
+      [expiryElement, "#b"],
+      [cvcElement, "#c"],
     ] as const) {
       element.mount(target);
     }
     await vi.waitFor(() => {
-      expect(setUp.frames.map((frame) => frame.presented.length)).toEqual([1, 1, 1]);
+      expect(harness.frames.map((frame) => frame.presented.length)).toEqual([1, 1, 1]);
     });
-    b.update({ disabled: true });
-    setUp.frames[0]?.elementEnd.emit("element.advance", {});
+    expiryElement.update({ disabled: true });
+    harness.frames[0]?.elementEnd.emit("element.advance", {});
     await vi.waitFor(() => {
-      expect(setUp.frames[2]?.focusMessages).toBe(1);
+      expect(harness.frames[2]?.focusMessages).toBe(1);
     });
-    expect(setUp.frames[1]?.focused).toBe(0);
+    expect(harness.frames[1]?.focused).toBe(0);
   });
 });
 
@@ -709,13 +709,13 @@ describe("the express checkout element's slot", () => {
     const wallets: WalletsExtension = {
       ...noWallets,
       // The payment element is the base with its `on` replaced: this test is about the slot.
-      createPayment: (deps, options) => ({
-        ...deps.createBase(options ?? {}),
+      createPayment: (dependencies, options) => ({
+        ...dependencies.createBase(options ?? {}),
         on: vi.fn(() => vi.fn()),
       }),
-      createExpress: (deps, options) => {
+      createExpress: (dependencies, options) => {
         const destroy = vi.fn(() => {
-          deps.onDestroyed();
+          dependencies.onDestroyed();
         });
         created.push({ options, destroy });
         return fakeExpressElement({ destroy });

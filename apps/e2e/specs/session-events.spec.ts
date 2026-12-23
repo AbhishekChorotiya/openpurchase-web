@@ -1,6 +1,6 @@
 // Session reactivity on the playground: subscribe(), getSnapshot(), statuschange, expire,
 // paymentmethodschange and destroy().
-import { type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { expect, test } from "../support/csp-guard.js";
 

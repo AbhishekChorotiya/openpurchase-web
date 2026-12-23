@@ -18,7 +18,7 @@ export async function fillBilling(
   for (const [id, text] of Object.entries(values)) {
     const field = scope.locator(`[data-field="${id}"]`);
     await expect(field).toBeVisible();
-    const tag = await field.evaluate((el) => el.tagName);
+    const tag = await field.evaluate((element) => element.tagName);
     if (tag === "SELECT") await field.selectOption(text);
     else await field.fill(text);
   }
@@ -35,7 +35,7 @@ export async function fillAddress(
   for (const [id, text] of Object.entries(values)) {
     const field = frame.locator(`[name="${id}"]`);
     await expect(field).toBeVisible();
-    const tag = await field.evaluate((el) => el.tagName);
+    const tag = await field.evaluate((element) => element.tagName);
     if (tag === "SELECT") {
       await field.selectOption(text);
     } else {

@@ -1,5 +1,5 @@
 // The consent of the selection: the "save for later" checkbox (text per locale), and what the request carries.
-import { type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { expect, test } from "../support/csp-guard.js";
 

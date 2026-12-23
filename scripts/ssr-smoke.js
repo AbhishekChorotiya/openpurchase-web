@@ -9,14 +9,17 @@ import { pathToFileURL } from "node:url";
 const root = resolve(import.meta.dirname, "..");
 const browserGlobals = ["window", "document", "navigator", "location"];
 
-const packageDirs = readdirSync(join(root, "packages"))
-  .map((dir) => join(root, "packages", dir))
-  .filter((dir) => existsSync(join(dir, "package.json")))
-  .filter((dir) => JSON.parse(readFileSync(join(dir, "package.json"), "utf8")).private !== true);
+const packageDirectories = readdirSync(join(root, "packages"))
+  .map((directory) => join(root, "packages", directory))
+  .filter((directory) => existsSync(join(directory, "package.json")))
+  .filter(
+    (directory) =>
+      JSON.parse(readFileSync(join(directory, "package.json"), "utf8")).private !== true,
+  );
 
 const failures = [];
-for (const dir of packageDirs) {
-  const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+for (const directory of packageDirectories) {
+  const pkg = JSON.parse(readFileSync(join(directory, "package.json"), "utf8"));
   const entry = pkg.exports?.["."];
   const builds = [
     ["esm", entry?.import?.default, (file) => import(pathToFileURL(file).href)],
@@ -26,10 +29,10 @@ for (const dir of packageDirs) {
     const label = `${pkg.name} (${format})`;
     try {
       if (typeof relativePath !== "string") throw new Error(`no ${format} entry in "exports"`);
-      const file = join(dir, relativePath);
+      const file = join(directory, relativePath);
       if (!existsSync(file)) throw new Error(`${relativePath} is missing; run \`pnpm build\``);
       const module = await withoutBrowserGlobals(() => load(file));
-      await checkPackage(pkg.name, dir, module);
+      await checkPackage(pkg.name, directory, module);
       console.log(`ok   ${label}`);
     } catch (error) {
       failures.push(label);
@@ -38,7 +41,7 @@ for (const dir of packageDirs) {
   }
 }
 
-if (packageDirs.length === 0) {
+if (packageDirectories.length === 0) {
   console.error("No published packages found under packages/.");
   process.exitCode = 1;
 } else if (failures.length > 0) {
@@ -74,10 +77,10 @@ async function withoutBrowserGlobals(load) {
   }
 }
 
-async function checkPackage(name, dir, module) {
-  const checkFile = join(dir, "scripts", "ssr-check.js");
+async function checkPackage(name, directory, module) {
+  const checkFile = join(directory, "scripts", "ssr-check.js");
   if (!existsSync(checkFile)) throw new Error(`${name} has no scripts/ssr-check.js; add one`);
   const { check } = await import(pathToFileURL(checkFile).href);
-  // A check resolves its peers (react) from the package's own dir, so the root needs no such dependency.
-  return check(module, { require: createRequire(join(dir, "package.json")) });
+  // A check resolves its peers (react) from the package's own directory, so the root needs no such dependency.
+  return check(module, { require: createRequire(join(directory, "package.json")) });
 }

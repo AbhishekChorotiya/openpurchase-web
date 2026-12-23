@@ -33,7 +33,7 @@ export type CreatedPayment = z.output<typeof createdPaymentSchema>;
 
 const errorSchema = z.object({ error: z.unknown() });
 
-export async function getBackends(): Promise<Backends> {
+export async function fetchBackends(): Promise<Backends> {
   const response = await fetch("/api/backends");
   return backendsSchema.parse(await response.json());
 }

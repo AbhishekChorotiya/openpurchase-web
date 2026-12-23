@@ -174,8 +174,8 @@ export function startWalletLinks({
       intents.set(frameId, { ...intent, collect });
       for (const { resend } of lives.get(frameId)?.values() ?? []) resend();
     },
-    setCollecting(next) {
-      isCollecting = next;
+    setCollecting(isNextCollecting) {
+      isCollecting = isNextCollecting;
       for (const live of lives.values()) {
         for (const { syncBusy } of live.values()) syncBusy();
       }

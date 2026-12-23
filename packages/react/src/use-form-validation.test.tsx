@@ -223,7 +223,7 @@ describe("useFormValidation", () => {
     const error = await view
       .last()
       .validate({})
-      .catch((caught: unknown) => caught);
+      .catch((caughtError: unknown) => caughtError);
     expect(error).toBeInstanceOf(Error);
     if (!(error instanceof Error)) throw new Error("expected an Error");
     expect(error.message).toBe("validate() was called before the session was ready");

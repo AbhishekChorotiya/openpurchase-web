@@ -101,8 +101,8 @@ const alpha2 = body
   .filter((name) => name !== "");
 if (alpha2.some((name) => !/^[A-Z]{2}$/.test(name))) throw new Error("unexpected variant name");
 
-const list = (name: string, values: readonly string[], doc: string): string =>
-  `${doc}\nexport const ${name}: readonly string[] = [\n${values.map((value) => `  "${value}",`).join("\n")}\n];\n`;
+const list = (name: string, values: readonly string[], comment: string): string =>
+  `${comment}\nexport const ${name}: readonly string[] = [\n${values.map((value) => `  "${value}",`).join("\n")}\n];\n`;
 
 writeFileSync(
   output,

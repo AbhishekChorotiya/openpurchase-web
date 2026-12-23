@@ -1,7 +1,7 @@
 // Tests for the loader's last-gate URL check and the single location.assign call.
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { isNavigableUrl, navigatePage } from "./navigate.js";
+import { parseNavigableUrl, navigatePage } from "./navigate.js";
 
 const strict = { isLocalHttpAllowed: false };
 const dev = { isLocalHttpAllowed: true };
@@ -10,9 +10,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("isNavigableUrl", () => {
+describe("parseNavigableUrl", () => {
   it("accepts https and returns the parsed URL", () => {
-    expect(isNavigableUrl("https://bank.example/a?b=1", strict)?.href).toBe(
+    expect(parseNavigableUrl("https://bank.example/a?b=1", strict)?.href).toBe(
       "https://bank.example/a?b=1",
     );
   });
@@ -27,22 +27,22 @@ describe("isNavigableUrl", () => {
       "not a url",
       `https://bank.example/${"a".repeat(8192)}`,
     ]) {
-      expect(isNavigableUrl(raw, dev)).toBeUndefined();
+      expect(parseNavigableUrl(raw, dev)).toBeUndefined();
     }
   });
 
   it("allows http localhost only when the build allows local APIs", () => {
-    expect(isNavigableUrl("http://localhost:5252/x", strict)).toBeUndefined();
-    expect(isNavigableUrl("http://localhost:5252/x", dev)).toBeDefined();
-    expect(isNavigableUrl("http://127.0.0.1/x", dev)).toBeDefined();
-    expect(isNavigableUrl("http://localhost.evil.example/x", dev)).toBeUndefined();
+    expect(parseNavigableUrl("http://localhost:5252/x", strict)).toBeUndefined();
+    expect(parseNavigableUrl("http://localhost:5252/x", dev)).toBeDefined();
+    expect(parseNavigableUrl("http://127.0.0.1/x", dev)).toBeDefined();
+    expect(parseNavigableUrl("http://localhost.evil.example/x", dev)).toBeUndefined();
   });
 });
 
-describe("isNavigableUrl on the SDK origin", () => {
+describe("parseNavigableUrl on the SDK origin", () => {
   it("rejects the SDK's own origin even when local http is allowed", () => {
     expect(
-      isNavigableUrl(`${__OP_SDK_ORIGIN__}/v1/element.html`, { isLocalHttpAllowed: true }),
+      parseNavigableUrl(`${__OP_SDK_ORIGIN__}/v1/element.html`, { isLocalHttpAllowed: true }),
     ).toBe(undefined);
   });
 });

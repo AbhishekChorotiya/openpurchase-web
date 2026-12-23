@@ -11,7 +11,7 @@ const storedConnectionSchema = z.object({
 });
 type StoredConnection = z.output<typeof storedConnectionSchema>;
 
-// The locale also localizes the labels of getFormSchema(), which are fixed when the session starts.
+// The locale also localizes the labels of fetchFormSchema(), which are fixed when the session starts.
 export const loadSdk = (publishableKey: string, apiBaseUrl?: string, locale?: string) =>
   loadOpenPurchase(publishableKey, {
     script: {

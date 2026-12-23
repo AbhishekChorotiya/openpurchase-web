@@ -3,7 +3,7 @@
 // validation goes to the controller, `completePayment` follows the controller's result) and what it sends. They do NOT prove Safari's
 // own user gesture rules, domain validation or a real sheet: those are the owner's device tests (doc 22). The mock's confirm checks
 // the wire shape only.
-import { type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { expect, test } from "../support/csp-guard.js";
 

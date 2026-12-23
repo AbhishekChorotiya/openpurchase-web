@@ -30,7 +30,7 @@ interface Loaded {
 }
 
 /**
- * The fields to render for a payment method, from `session.getFormSchema()`; the first render is
+ * The fields to render for a payment method, from `session.fetchFormSchema()`; the first render is
  * `{ schema: null, isPending: true }`. A country or saved-card change keeps the schema while the next
  * loads; a `type` or session change never shows the previous one. While `schema.complete` is `false`
  * it asks again after every `paymentmethodschange`.
@@ -74,7 +74,7 @@ export function useFormSchema(
       ...(billingCountry !== undefined && { billingCountry }),
       ...(savedPaymentMethodId !== undefined && { savedPaymentMethodId }),
     };
-    session.getFormSchema(type, callOptions).then(
+    session.fetchFormSchema(type, callOptions).then(
       (schema) => {
         if (isCurrent) setLoaded({ ...request, schema, error: undefined });
       },

@@ -42,8 +42,8 @@ export function PayPanel() {
                   await session.confirm({ returnUrl: `${location.origin}/return`, fields }),
                 ),
               );
-            } catch (thrown) {
-              setOutcome({ message: `Integration error: ${String(thrown)}` });
+            } catch (confirmError) {
+              setOutcome({ message: `Integration error: ${String(confirmError)}` });
             }
           }}
         >

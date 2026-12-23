@@ -51,8 +51,11 @@ export function loadOpenPurchase(
 async function createInstance(publishableKey: string, options: LoadOptions): Promise<OpenPurchase> {
   const { script, ...opOptions } = options;
   // Inside the async function, so option errors reject like every other failure.
-  const src = getSdkScriptUrl(script);
-  const factory = await loadScript(src, { integrity: script?.integrity, nonce: script?.nonce });
+  const scriptUrl = getSdkScriptUrl(script);
+  const factory = await loadScript(scriptUrl, {
+    integrity: script?.integrity,
+    nonce: script?.nonce,
+  });
   return factory(publishableKey, opOptions);
 }
 
@@ -111,19 +114,19 @@ function assertScriptOrigin(scriptOrigin: string): string {
 }
 
 function loadScript(
-  src: string,
+  scriptUrl: string,
   scriptOptions: { integrity: string | undefined; nonce: string | undefined },
 ): Promise<OpFactory> {
-  return memoize(scriptLoads, src, () => injectScript(src, scriptOptions));
+  return memoize(scriptLoads, scriptUrl, () => injectScript(scriptUrl, scriptOptions));
 }
 
 function injectScript(
-  src: string,
+  scriptUrl: string,
   { integrity, nonce }: { integrity: string | undefined; nonce: string | undefined },
 ): Promise<OpFactory> {
   return new Promise<OpFactory>((resolve, reject) => {
     const script = document.createElement("script");
-    script.src = src;
+    script.src = scriptUrl;
     script.async = true;
     script.crossOrigin = SDK_SCRIPT_CROSS_ORIGIN;
     if (integrity) script.integrity = integrity;
@@ -132,12 +135,14 @@ function injectScript(
       if (window.OpenPurchase) resolve(window.OpenPurchase);
       else
         reject(
-          new Error(`openpurchase.js loaded from ${src} but did not define window.OpenPurchase`),
+          new Error(
+            `openpurchase.js loaded from ${scriptUrl} but did not define window.OpenPurchase`,
+          ),
         );
     });
     script.addEventListener("error", () => {
       script.remove();
-      reject(new Error(`Failed to load ${src}`));
+      reject(new Error(`Failed to load ${scriptUrl}`));
     });
     document.head.append(script);
   });

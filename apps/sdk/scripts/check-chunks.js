@@ -18,16 +18,17 @@ import { frameGraph, scriptsOf } from "./frame-graph.js";
 // Every page the SDK origin serves, for the wallet strings.
 const PAGES = pagesOf(SDK_SITE).map((page) => `${page}.html`);
 const WALLET_PAGES = pagesOf(WALLET_SITE).map((page) => `${page}.html`);
-const { dirs, walletDirs } = distFolders(process.argv.slice(2));
+const { directories, walletDirectories } = distFolders(process.argv.slice(2));
 
 const hits = [];
 let scanned = 0;
 
 // A folder holds exactly its declared pages: a wallet page on the SDK origin's side (or the reverse) would be published there.
-function checkPageSet(dir, pages) {
-  const found = readdirSync(dir).filter((name) => name.endsWith(".html"));
-  for (const page of pages) if (!found.includes(page)) hits.push(`${dir}: missing ${page}`);
-  for (const page of found) if (!pages.includes(page)) hits.push(`${dir}: unexpected ${page}`);
+function checkPageSet(directory, pages) {
+  const found = readdirSync(directory).filter((name) => name.endsWith(".html"));
+  for (const page of pages) if (!found.includes(page)) hits.push(`${directory}: missing ${page}`);
+  for (const page of found)
+    if (!pages.includes(page)) hits.push(`${directory}: unexpected ${page}`);
   return found;
 }
 
@@ -46,10 +47,10 @@ const SDK_PAGE_SENTINELS = Object.fromEntries(
 );
 
 // Scans the scripts of each page in `found`: a string its entry lists is a hit, any other sentinel is carried where it may be.
-function scanPages(dir, found, bannedByPage) {
+function scanPages(directory, found, bannedByPage) {
   for (const [page, banned] of Object.entries(bannedByPage)) {
     if (!found.includes(page)) continue;
-    for (const [name, bytes] of scriptsOf(frameGraph(dir, page))) {
+    for (const [name, bytes] of scriptsOf(frameGraph(directory, page))) {
       scanned += 1;
       const text = bytes.toString("utf8");
       for (const sentinel of SENTINELS) {
@@ -61,11 +62,11 @@ function scanPages(dir, found, bannedByPage) {
   }
 }
 
-for (const dir of walletDirs)
-  scanPages(dir, checkPageSet(dir, WALLET_PAGES), WALLET_PAGE_SENTINELS);
-for (const dir of dirs) {
-  scanPages(dir, checkPageSet(dir, PAGES), SDK_PAGE_SENTINELS);
-  const loader = readFileSync(join(dir, "openpurchase.js"), "utf8");
+for (const directory of walletDirectories)
+  scanPages(directory, checkPageSet(directory, WALLET_PAGES), WALLET_PAGE_SENTINELS);
+for (const directory of directories) {
+  scanPages(directory, checkPageSet(directory, PAGES), SDK_PAGE_SENTINELS);
+  const loader = readFileSync(join(directory, "openpurchase.js"), "utf8");
   for (const sentinel of WALLET_VENDOR_ONLY)
     if (loader.includes(sentinel)) hits.push(`openpurchase.js: ${sentinel}`);
 }

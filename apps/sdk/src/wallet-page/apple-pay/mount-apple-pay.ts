@@ -44,24 +44,26 @@ const failure = (message: string): AppleWalletCompletion => ({
 });
 
 export function mountApplePay({
-  win,
+  pageWindow,
   wrapper,
   controller,
   host,
 }: {
   /** The window of the container's document, the only door to the page's globals. */
-  win: Window;
+  pageWindow: Window;
   wrapper: HTMLElement;
   controller: ReturnType<typeof createAppleWalletLink>;
   host: ReturnType<typeof createWalletPageHostLink>;
   locale: string;
 }): { destroy: () => void } {
   // Safari 17 or later with a device that can pay; anything else shows nothing and never costs the backend an Apple call.
-  const api = isSupportedSafari(win.navigator.userAgent) ? readApplePay(win) : undefined;
+  const api = isSupportedSafari(pageWindow.navigator.userAgent)
+    ? readApplePay(pageWindow)
+    : undefined;
 
   const shell = createWalletPageShell<Sheet, ApplePayApi>({
     wallet: WALLET,
-    win,
+    pageWindow,
     wrapper,
     controller,
     host,
@@ -69,7 +71,7 @@ export function mountApplePay({
     vendor: () => api,
     start,
     createButton({ options, onClick }) {
-      const created = win.document.createElement("button");
+      const created = pageWindow.document.createElement("button");
       created.type = "button";
       created.className = "apple-pay-button";
       created.ariaLabel = "Apple Pay";
@@ -166,7 +168,7 @@ export function mountApplePay({
               : {
                   status: vendor.STATUS_FAILURE,
                   errors: completion.errors.flatMap(
-                    ({ message }) => toApplePayError(win, message) ?? [],
+                    ({ message }) => toApplePayError(pageWindow, message) ?? [],
                   ),
                 },
           );

@@ -13,7 +13,7 @@ const POLICY_SITES = {
   expressFrame: SDK_SITE,
   googlePay: WALLET_SITE,
   applePay: WALLET_SITE,
-  payPal: WALLET_SITE,
+  paypal: WALLET_SITE,
 };
 
 // Every page the two origins serve, and the header policy each gets. This is the one list of pages: the Vite builds, the size and chunk
@@ -27,7 +27,7 @@ const PAGE_POLICIES = {
   express: "expressFrame",
   "google-pay": "googlePay",
   "apple-pay": "applePay",
-  paypal: "payPal",
+  paypal: "paypal",
 };
 
 /** The page names (without `.html`) served from `site`. */
@@ -39,7 +39,7 @@ export const pagesOf = (site) =>
 export function pageHeaders(defines) {
   const walletOrigin = JSON.parse(defines.__OP_WALLET_ORIGIN__);
   // SECURITY: PayPal's host is the build's: a sandbox build lists the sandbox host only, a live build the live host only.
-  const payPalHost =
+  const paypalHost =
     JSON.parse(defines.__OP_WALLET_ENVIRONMENT__) === "production"
       ? "https://www.paypal.com"
       : "https://www.sandbox.paypal.com";
@@ -144,8 +144,8 @@ export function pageHeaders(defines) {
   // PayPal's v6 script needs no inline script or style and works under Trusted Types, so the policy is the strict one plus: its web-sdk path
   // (the path only: any other script PayPal's host serves stays blocked), its host for the frames and requests the SDK makes, and the two
   // policy names its script creates (named permissions, not restrictions on what its code may do). FraudNet's host (`c.paypal.com`) is not allowed.
-  const payPal = {
-    site: POLICY_SITES.payPal,
+  const paypal = {
+    site: POLICY_SITES.paypal,
     headers: {
       ...common,
       "Origin-Agent-Cluster": "?1",
@@ -153,19 +153,19 @@ export function pageHeaders(defines) {
         strictPolicy(
           [
             "img-src 'self' data:",
-            `connect-src ${payPalHost}`,
-            `frame-src ${payPalHost}`,
+            `connect-src ${paypalHost}`,
+            `frame-src ${paypalHost}`,
             "form-action 'none'",
             `frame-ancestors ${["https:", ...local].join(" ")}`,
           ],
-          { scripts: [`${payPalHost}/web-sdk/`], policies: ["lit-html", "paypal-web-sdk"] },
+          { scripts: [`${paypalHost}/web-sdk/`], policies: ["lit-html", "paypal-web-sdk"] },
         ),
       ),
       "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(self)",
     },
   };
 
-  const byPolicy = { cardFrame, expressFrame, googlePay, applePay, payPal };
+  const byPolicy = { cardFrame, expressFrame, googlePay, applePay, paypal };
   return Object.fromEntries(
     Object.entries(PAGE_POLICIES).map(([name, policy]) => [`${name}.html`, byPolicy[policy]]),
   );

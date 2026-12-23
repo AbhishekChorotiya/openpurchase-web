@@ -5,8 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createScriptLoader } from "./load-vendor-script.js";
 
 const URL_OF_VENDOR = "https://vendor.example/sdk.js";
-const read = (win: Window): object | undefined => {
-  const api: unknown = Reflect.get(win, "vendorApi");
+const read = (pageWindow: Window): object | undefined => {
+  const api: unknown = Reflect.get(pageWindow, "vendorApi");
   return typeof api === "object" && api !== null ? api : undefined;
 };
 

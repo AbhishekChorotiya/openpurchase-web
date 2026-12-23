@@ -85,9 +85,9 @@ export function AddressForm({ ref, store, options, onChange }: AddressFormProps)
   const { defaultValues } = options;
   useEffect(() => {
     model.setDefaults(defaultValues);
-    return store.onApply((projection) => {
-      model.dropGone(projection);
-      model.seed(projection);
+    return store.onApply((appliedProjection) => {
+      model.dropGone(appliedProjection);
+      model.seed(appliedProjection);
     });
   }, [model, store, defaultValues]);
 

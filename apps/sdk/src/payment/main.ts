@@ -27,12 +27,12 @@ import { withReactAriaPressableStyle } from "../shared/workarounds/with-react-ar
 const PROJECT_TIMEOUT_MS = 15_000;
 const VIEW_TIMEOUT_MS = 5000;
 
-const boot = parseBootParams(location.hash);
-const rootNode = document.getElementById("root");
+const bootParams = parseBootParams(location.hash);
+const mountNode = document.getElementById("root");
 
 // SECURITY: the page chooses the fragment, so only a boot that names the payment runtime renders the payment element.
-if (boot?.runtime === "payment" && rootNode) {
-  void startPayment(boot, rootNode);
+if (bootParams?.runtime === "payment" && mountNode) {
+  void startPayment(bootParams, mountNode);
 }
 
 async function startPayment(boot: FrameBootParams, rootNode: HTMLElement): Promise<void> {
@@ -40,7 +40,7 @@ async function startPayment(boot: FrameBootParams, rootNode: HTMLElement): Promi
   const host = createPaymentHostLink(hostPort);
   const controller = createControllerPaymentLink(controllerPort);
   // The frame renders after the loader's options, so merchant defaults are in the first render.
-  const hasOptions = createDeferred();
+  const optionsReceived = createDeferred();
   const handle = createRef<PaymentElementHandle>();
   const cardInputs = { card: createRef<CardElementHandle>(), cvc: createRef<SplitFieldHandle>() };
 
@@ -104,7 +104,7 @@ async function startPayment(boot: FrameBootParams, rootNode: HTMLElement): Promi
   // The full effective options; before the first render this only stores them.
   host.on("element.options", (payload) => {
     model.setOptions(payload);
-    hasOptions.resolve();
+    optionsReceived.resolve();
   });
 
   host.on("element.strip", (hint) => {
@@ -114,7 +114,7 @@ async function startPayment(boot: FrameBootParams, rootNode: HTMLElement): Promi
   controller.on("session.view", (view) => {
     // SECURITY: the entries clear after a successful payment (doc 09 §4).
     if (view.state === "completed") model.completed();
-    frame.start(hasOptions.promise, loadCatalogs, () => {
+    frame.start(optionsReceived.promise, loadCatalogs, () => {
       withReactAriaPressableStyle(document);
       const root = createRoot(rootNode);
       flushSync(() => {

@@ -4,7 +4,7 @@ import {
   deriveSessionEvents,
   type SessionEngine,
 } from "@openpurchase/core/session";
-import { type PaymentSessionSnapshot } from "@openpurchase/core/public";
+import type { PaymentSessionSnapshot } from "@openpurchase/core/public";
 import type { Logger } from "@openpurchase/core/telemetry";
 
 import { OpFailure } from "../../shared/protocol/rpc-handler.js";
@@ -30,7 +30,7 @@ interface InitRequest {
   locale: string;
 }
 
-interface SessionInitDeps {
+interface SessionInitDependencies {
   host: Pick<ReturnType<typeof createHostLink>, "emit" | "request">;
   presenter: OverlayPresenter;
   registry: FrameRegistry;
@@ -49,7 +49,7 @@ interface SessionInitDeps {
 }
 
 export function createSessionInitHandler(
-  deps: SessionInitDeps,
+  dependencies: SessionInitDependencies,
 ): (request: InitRequest) => Promise<PaymentSessionSnapshot> {
   const {
     host,
@@ -63,7 +63,7 @@ export function createSessionInitHandler(
     sdkOrigin,
     hostOrigin,
     formMessages,
-  } = deps;
+  } = dependencies;
   return async (request) => {
     // One engine per frame: a second engine would leak and mix its snapshots with the first.
     claimCredential("session.init was already called, or this frame retrieved a payment.");

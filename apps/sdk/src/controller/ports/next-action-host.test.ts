@@ -142,17 +142,17 @@ describe("runDdc", () => {
   it("ignores other windows silently, and logs a wrong origin or schema once each", async () => {
     const { host, log, fireAll } = setup();
     const outcome = host.runDdc(DDC_URL, { timeoutMs: 1000, signal: signal() });
-    const win = frame()?.contentWindow;
+    const frameWindow = frame()?.contentWindow;
     post(redirect("required"), {});
     post(redirect("required"), {});
-    post(redirect("required"), win, "https://evil.example");
-    post({ nope: 1 }, win);
-    post({ nope: 2 }, win);
+    post(redirect("required"), frameWindow, "https://evil.example");
+    post({ nope: 1 }, frameWindow);
+    post({ nope: 2 }, frameWindow);
     expect(
       log.mock.calls.map((call): unknown[] => {
         const name: unknown = call[0];
-        const attrs: unknown = call[1];
-        return [name, isRecord(attrs) ? attrs["reason"] : undefined];
+        const attributes: unknown = call[1];
+        return [name, isRecord(attributes) ? attributes["reason"] : undefined];
       }),
     ).toEqual([
       ["security.message_rejected", "origin"],

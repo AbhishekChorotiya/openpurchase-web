@@ -29,11 +29,11 @@ import { observeHeight } from "../shared/frame/observe-height.js";
 import { createPresentationQueue } from "../shared/frame/presentation-queue.js";
 import { withReactAriaPressableStyle } from "../shared/workarounds/with-react-aria-pressable-style.js";
 
-const boot = parseBootParams(location.hash);
-const rootNode = document.getElementById("root");
+const bootParams = parseBootParams(location.hash);
+const mountNode = document.getElementById("root");
 
-if (boot?.runtime === "element" && boot.elementType && rootNode) {
-  void startElement(boot, boot.elementType, rootNode);
+if (bootParams?.runtime === "element" && bootParams.elementType && mountNode) {
+  void startElement(bootParams, bootParams.elementType, mountNode);
 }
 
 async function startElement(
@@ -55,7 +55,7 @@ async function startElement(
   // SECURITY: the brand fixes the security code length and the saved-card mode, so no later message changes it.
   const pinnedBrand = boot.options?.brand;
   let remeasure: (() => void) | undefined;
-  const { schedule, hasFirstApplied } = createPresentationQueue({
+  const { schedule, firstApplied } = createPresentationQueue({
     createTheme: async () => (await themeModule).createThemeApplier(document, __OP_FONT_ORIGINS__),
     onIssues: report,
     onApplied: () => remeasure?.(),
@@ -116,7 +116,7 @@ async function startElement(
   }
 
   // The brand only matters from a number field; the controller drops it from any other frame.
-  const onChange = (change: CardChange): void => {
+  const handleChange = (change: CardChange): void => {
     host.emit("element.changed", change);
     const state = {
       field: elementType === "card" ? ("cardNumber" as const) : elementType,
@@ -135,7 +135,7 @@ async function startElement(
       elementType === "card"
         ? createElement(CardElement, {
             ref: card,
-            onChange,
+            onChange: handleChange,
             disabled: options.disabled === true,
             showBrandIcon: options.showBrandIcon !== false,
           })
@@ -144,7 +144,7 @@ async function startElement(
             part: elementType,
             options,
             context,
-            onChange,
+            onChange: handleChange,
             onAdvance: () => {
               host.emit("element.advance", {});
             },
@@ -166,7 +166,7 @@ async function startElement(
     if (root || isStarting) return;
     isStarting = true;
     // Rendering waits for the first presentation, so the element never shows unthemed or in the wrong language.
-    void waitForFirstPresentation(hasFirstApplied).then(() => {
+    void waitForFirstPresentation(firstApplied).then(() => {
       withReactAriaPressableStyle(document);
       root = createRoot(rootNode);
       render();

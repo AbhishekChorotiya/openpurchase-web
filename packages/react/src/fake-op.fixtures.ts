@@ -95,7 +95,7 @@ interface FakeSession {
   readonly elementsCall: ReturnType<typeof vi.fn<PaymentSession["elements"]>>;
   readonly destroy: ReturnType<typeof vi.fn<() => void>>;
   readonly confirm: ReturnType<typeof vi.fn<PaymentSession["confirm"]>>;
-  readonly getFormSchema: ReturnType<typeof vi.fn<PaymentSession["getFormSchema"]>>;
+  readonly fetchFormSchema: ReturnType<typeof vi.fn<PaymentSession["fetchFormSchema"]>>;
   readonly validateForm: ReturnType<typeof vi.fn<PaymentSession["validateForm"]>>;
   readonly unsubscribeMethods: ReturnType<typeof vi.fn<() => void>>;
   /** Calls to the unsubscribe function `session.subscribe` returned. */
@@ -110,7 +110,7 @@ interface FakeSession {
   setState(state: SessionState): void;
   /** Publishes a new snapshot with the current fields (a refresh with equal content included). */
   publish(): void;
-  /** The next `getFormSchema` call stays pending until the returned handle settles it (a call after it is unaffected). */
+  /** The next `fetchFormSchema` call stays pending until the returned handle settles it (a call after it is unaffected). */
   holdSchema(): { resolve(schema?: FormSchema): void; reject(error: Error): void };
 }
 
@@ -361,7 +361,7 @@ function createFakeSession(): FakeSession {
     }
   };
   const confirm = vi.fn<PaymentSession["confirm"]>();
-  const getFormSchema = vi.fn<PaymentSession["getFormSchema"]>(async (paymentMethodType) => {
+  const fetchFormSchema = vi.fn<PaymentSession["fetchFormSchema"]>(async (paymentMethodType) => {
     assertUsable(paymentMethodType);
     const schema = fakeSchemaOf(paymentMethodType);
     const hold = schemaHolds.shift();
@@ -387,7 +387,7 @@ function createFakeSession(): FakeSession {
     elementsCall,
     destroy,
     confirm,
-    getFormSchema,
+    fetchFormSchema,
     validateForm,
     unsubscribeMethods,
     unsubscribeSnapshot,
@@ -405,7 +405,7 @@ function createFakeSession(): FakeSession {
       elements: elementsCall,
       confirm,
       handleNextAction: vi.fn(() => confirm()),
-      getFormSchema,
+      fetchFormSchema,
       validateForm,
       refresh: vi.fn(() => Promise.resolve({})),
       // A plain function: React passes it unbound, like the real session's.

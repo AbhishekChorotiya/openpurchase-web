@@ -307,9 +307,10 @@ describe("overlay announcements and requests", () => {
   });
 
   it("frame.expect still refuses an overlay id", () => {
-    const expectFrame = hostToController.requests["frame.expect"].request;
+    const expectFrameSchema = hostToController.requests["frame.expect"].request;
     expect(
-      expectFrame.safeParse({ frameId: ovId, elementType: "card", isSavedCvc: false }).success,
+      expectFrameSchema.safeParse({ frameId: ovId, elementType: "card", isSavedCvc: false })
+        .success,
     ).toBe(false);
   });
 
@@ -334,9 +335,9 @@ describe("overlay announcements and requests", () => {
 
 // Boundary tests for the frame id patterns and length limits of the host-controller schemas.
 describe("frame id patterns and limits", () => {
-  const expectFrame = hostToController.requests["frame.expect"].request;
+  const expectFrameSchema = hostToController.requests["frame.expect"].request;
   const expectOverlay = hostToController.requests["overlay.expect"].request;
-  const confirm = hostToController.requests["session.confirm"].request;
+  const confirmSchema = hostToController.requests["session.confirm"].request;
   const frameGone = hostToController.events["frame.gone"];
   const frameFocus = controllerToHost.events["frame.focus"];
   const navigate = controllerToHost.requests["navigate.request"].request;
@@ -349,14 +350,14 @@ describe("frame id patterns and limits", () => {
   describe("frame id patterns", () => {
     it("element ids need the el_ prefix and 16 to 32 lowercase hex characters", () => {
       const base = { elementType: "card", isSavedCvc: false };
-      expect(ok(expectFrame, { ...base, frameId: `el_${hex(16)}` })).toBe(true);
-      expect(ok(expectFrame, { ...base, frameId: `el_${hex(32)}` })).toBe(true);
-      expect(ok(expectFrame, { ...base, frameId: `el_${hex(15)}` })).toBe(false);
-      expect(ok(expectFrame, { ...base, frameId: `el_${hex(33)}` })).toBe(false);
-      expect(ok(expectFrame, { ...base, frameId: `el_${"A".repeat(16)}` })).toBe(false);
-      expect(ok(expectFrame, { ...base, frameId: `el_${"g".repeat(16)}` })).toBe(false);
-      expect(ok(expectFrame, { ...base, frameId: `xel_${hex(16)}` })).toBe(false);
-      expect(ok(expectFrame, { ...base, frameId: `el_${hex(16)}\n` })).toBe(false);
+      expect(ok(expectFrameSchema, { ...base, frameId: `el_${hex(16)}` })).toBe(true);
+      expect(ok(expectFrameSchema, { ...base, frameId: `el_${hex(32)}` })).toBe(true);
+      expect(ok(expectFrameSchema, { ...base, frameId: `el_${hex(15)}` })).toBe(false);
+      expect(ok(expectFrameSchema, { ...base, frameId: `el_${hex(33)}` })).toBe(false);
+      expect(ok(expectFrameSchema, { ...base, frameId: `el_${"A".repeat(16)}` })).toBe(false);
+      expect(ok(expectFrameSchema, { ...base, frameId: `el_${"g".repeat(16)}` })).toBe(false);
+      expect(ok(expectFrameSchema, { ...base, frameId: `xel_${hex(16)}` })).toBe(false);
+      expect(ok(expectFrameSchema, { ...base, frameId: `el_${hex(16)}\n` })).toBe(false);
     });
 
     it("overlay ids need the ov_ prefix and 16 to 32 lowercase hex characters", () => {
@@ -382,15 +383,15 @@ describe("frame id patterns and limits", () => {
       const paymentMethod = (cvcFrameId: string) => ({
         paymentMethod: { savedPaymentMethodId: "tok_1", cvcFrameId },
       });
-      expect(ok(confirm, paymentMethod(`el_${hex(16)}`))).toBe(true);
-      expect(ok(confirm, paymentMethod(`el_${hex(33)}`))).toBe(false);
-      expect(ok(confirm, paymentMethod(`ov_${hex(16)}`))).toBe(false);
+      expect(ok(confirmSchema, paymentMethod(`el_${hex(16)}`))).toBe(true);
+      expect(ok(confirmSchema, paymentMethod(`el_${hex(33)}`))).toBe(false);
+      expect(ok(confirmSchema, paymentMethod(`ov_${hex(16)}`))).toBe(false);
     });
   });
 
   describe("length limits", () => {
-    const payment = { id: "pay_1", status: "succeeded", amount: 100, kind: "payment" };
-    const base = { id: "pay_1", state: "ready", payment, paymentMethods: [] };
+    const snapshotPayment = { id: "pay_1", status: "succeeded", amount: 100, kind: "payment" };
+    const base = { id: "pay_1", state: "ready", payment: snapshotPayment, paymentMethods: [] };
     const saved = {
       id: "tok_1",
       type: "card",
@@ -406,8 +407,8 @@ describe("frame id patterns and limits", () => {
       const confirmWith = (savedPaymentMethodId: string) => ({
         paymentMethod: { savedPaymentMethodId },
       });
-      expect(ok(confirm, confirmWith("t".repeat(200)))).toBe(true);
-      expect(ok(confirm, confirmWith("t".repeat(201)))).toBe(false);
+      expect(ok(confirmSchema, confirmWith("t".repeat(200)))).toBe(true);
+      expect(ok(confirmSchema, confirmWith("t".repeat(201)))).toBe(false);
     });
 
     it("caps the card holder name and nickname at 128", () => {
@@ -434,8 +435,8 @@ describe("frame id patterns and limits", () => {
     });
 
     it("caps the return url at 2048 and the navigate url at 8192", () => {
-      expect(ok(confirm, { returnUrl: "x".repeat(2048) })).toBe(true);
-      expect(ok(confirm, { returnUrl: "x".repeat(2049) })).toBe(false);
+      expect(ok(confirmSchema, { returnUrl: "x".repeat(2048) })).toBe(true);
+      expect(ok(confirmSchema, { returnUrl: "x".repeat(2049) })).toBe(false);
       const navigateTo = (url: string) => ({ url, reason: "ddc_redirect" });
       expect(ok(navigate, navigateTo("x".repeat(8192)))).toBe(true);
       expect(ok(navigate, navigateTo("x".repeat(8193)))).toBe(false);

@@ -10,12 +10,12 @@ const CHUNK_IMPORT = /(?:from|import)\s*\(?\s*["'`]\.\/([^"'`/]+\.js)["'`]/g;
 const matches = (text, pattern) => Array.from(text.matchAll(pattern), (match) => match[1]);
 
 /** Returns the files a page loads (scripts, lazy chunks and stylesheets) as a map from file name to its bytes. */
-export function frameGraph(dir, page) {
-  const pending = matches(readFileSync(join(dir, page), "utf8"), PAGE_ASSET);
+export function frameGraph(directory, page) {
+  const pending = matches(readFileSync(join(directory, page), "utf8"), PAGE_ASSET);
   const files = new Map();
   for (const name of pending) {
     if (files.has(name)) continue;
-    const bytes = readFileSync(join(dir, "assets", name));
+    const bytes = readFileSync(join(directory, "assets", name));
     files.set(name, bytes);
     if (name.endsWith(".js")) pending.push(...matches(bytes.toString("utf8"), CHUNK_IMPORT));
   }

@@ -10,12 +10,12 @@ export interface OverlayManager {
   destroy(): void;
 }
 
-export function createOverlayManager(deps: {
+export function createOverlayManager(dependencies: {
   isConfirmInFlight: () => boolean;
   createFrame: () => Promise<OverlayFrame>;
   onRemoved: (frameId: string) => void;
 }): OverlayManager {
-  const { isConfirmInFlight, createFrame, onRemoved } = deps;
+  const { isConfirmInFlight, createFrame, onRemoved } = dependencies;
   const refused = { accepted: false };
   let pending: Promise<OverlayFrame> | undefined;
   let frame: OverlayFrame | undefined;

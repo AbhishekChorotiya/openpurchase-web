@@ -1,5 +1,5 @@
 // The express checkout element's events, manual confirmation and `collect` with a fake Google (the mock's confirm checks the wire shape only).
-import { type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { expect, test } from "../support/csp-guard.js";
 

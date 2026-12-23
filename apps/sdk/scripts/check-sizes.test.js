@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 
 const script = fileURLToPath(new URL("check-sizes.js", import.meta.url));
-const dirs = [];
+const directories = [];
 
 // Incompressible bytes, so the brotli size is close to the byte count: 1000 bytes is about 1 kB.
 const chunk = (bytes) => randomBytes(bytes);
@@ -17,7 +17,7 @@ const chunk = (bytes) => randomBytes(bytes);
 // A built dist, a wallet dist and a package.json with its size baseline; `check` runs the script on them.
 function fixture(budgets, walletBudgets = {}) {
   const dist = mkdtempSync(join(tmpdir(), "check-sizes-"));
-  dirs.push(dist);
+  directories.push(dist);
   mkdirSync(join(dist, "assets"));
   const write = (name, bytes) => writeFileSync(join(dist, "assets", name), bytes);
   write("shared.js", chunk(3000));
@@ -40,7 +40,7 @@ function fixture(budgets, walletBudgets = {}) {
   writeFileSync(join(dist, "payment.html"), page("payment.js"));
   // The wallet build is another folder with its own pages and budgets.
   const walletDist = mkdtempSync(join(tmpdir(), "check-sizes-wallet-"));
-  dirs.push(walletDist);
+  directories.push(walletDist);
   mkdirSync(join(walletDist, "assets"));
   writeFileSync(join(walletDist, "assets", "google-pay.js"), chunk(5000));
   writeFileSync(
@@ -74,7 +74,8 @@ function fixture(budgets, walletBudgets = {}) {
 const run = (budgets, walletBudgets) => fixture(budgets, walletBudgets).check();
 
 afterEach(() => {
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const directory of directories.splice(0))
+    rmSync(directory, { recursive: true, force: true });
 });
 
 // The kB figure printed after `label`.
@@ -217,7 +218,7 @@ describe("check-sizes baseline", () => {
 
   it("fails when there is no build folder at all", () => {
     const empty = mkdtempSync(join(tmpdir(), "check-sizes-empty-"));
-    dirs.push(empty);
+    directories.push(empty);
     mkdirSync(join(empty, "dist"));
     mkdirSync(join(empty, "dist-wallet"));
     // No arguments: the script scans `dist/v*` and `dist-wallet/v*`, against the app's own budgets.

@@ -40,18 +40,22 @@ const FULL = {
 describe("compileAppearance", () => {
   it("returns just the layer order for nothing", () => {
     for (const input of [undefined, {}]) {
-      expect(compileAppearance(input)).toEqual({ sheet: LAYER_ORDER, vars: new Map(), issues: [] });
+      expect(compileAppearance(input)).toEqual({
+        sheet: LAYER_ORDER,
+        variables: new Map(),
+        issues: [],
+      });
     }
   });
 
   it("puts token overrides in op.theme and parts in op.merchant, and nothing outside a layer", () => {
-    const { sheet, vars, issues } = compileAppearance(FULL);
+    const { sheet, variables, issues } = compileAppearance(FULL);
     expect(issues).toEqual([]);
     expect(sheet.startsWith(LAYER_ORDER)).toBe(true);
     expect(sheet).toContain("@layer op.theme{:root{");
     expect(sheet).toContain("--op-color-action-primary:#0a5;");
     expect(sheet).toContain("@layer op.merchant{");
-    expect(vars.get("--op-size-control-height")).toBe("36px");
+    expect(variables.get("--op-size-control-height")).toBe("36px");
     expect(withoutLayers(sheet)).toBe("");
   });
 
@@ -74,8 +78,8 @@ describe("compileAppearance", () => {
       density: "compact",
       tokens: { "size.control.height": "48px" },
     });
-    expect(merchant.vars.get("--op-size-control-height")).toBe("48px");
-    expect(compileAppearance({ theme: "none", density: "compact" }).vars.size).toBe(0);
+    expect(merchant.variables.get("--op-size-control-height")).toBe("48px");
+    expect(compileAppearance({ theme: "none", density: "compact" }).variables.size).toBe(0);
   });
 
   it("hides labels visually without removing them", () => {

@@ -19,7 +19,7 @@ import {
 } from "./card-field-rules.js";
 import { INPUT_NAMES, inputOf } from "./field-dom.js";
 import { maskPart } from "./mask-field.js";
-import { onNumberBackspace, onNumberPaste } from "./number-key-handlers.js";
+import { handleNumberBackspace, handleNumberPaste } from "./number-key-handlers.js";
 import {
   type CvcContext,
   isPartFull,
@@ -128,14 +128,14 @@ export function SplitFieldElement({
     [part, value, cvcLength, message],
   );
 
-  function update(raw: string, caret: number, mayAdvance = true): void {
+  function update(raw: string, caret: number, isAdvanceAllowed = true): void {
     const masked = maskPart(part, raw, caret, brand, maxCvcLength(cvcLength));
     const now = readClock();
     const code = validatePart(part, masked.value, cvcLength, now);
     setCaretRequest(masked.caret);
     setTyped(masked.value);
     setError(isPartFull(part, masked.value, cvcLength) ? code : undefined);
-    if (canAdvance && mayAdvance && isAdvanceTrigger(masked, code, now)) onAdvance();
+    if (canAdvance && isAdvanceAllowed && isAdvanceTrigger(masked, code, now)) onAdvance();
   }
 
   // Advance only when typing at the end just made the field valid, never on a paste or a mid-field edit.
@@ -151,7 +151,7 @@ export function SplitFieldElement({
     return hasLength && hasJustBecomeValid && isTypedAtEnd;
   }
 
-  function onBlur(): void {
+  function handleBlur(): void {
     if (value === "") return;
     setError(validatePart(part, value, cvcLength, readClock()));
   }
@@ -173,17 +173,17 @@ export function SplitFieldElement({
       inputProps={{
         dir: part === "cardholderName" ? "auto" : "ltr",
         placeholder: options.placeholder ?? message(label.placeholder),
-        onBlur,
+        onBlur: handleBlur,
         ...(part === "cardCvc" && { maxLength: maxCvcLength(cvcLength) }),
         ...(part === "cardholderName" && { maxLength: NAME_MAX_LENGTH }),
         ...(part === "cardNumber" && {
           onKeyDown: (event) => {
-            onNumberBackspace(event, (raw, caret) => {
+            handleNumberBackspace(event, (raw, caret) => {
               update(raw, caret);
             });
           },
           onPaste: (event) => {
-            onNumberPaste(event, (raw, caret) => {
+            handleNumberPaste(event, (raw, caret) => {
               update(raw, caret, false);
             });
           },

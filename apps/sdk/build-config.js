@@ -30,11 +30,11 @@ const buildConfigSchema = z
     OP_WALLET_ORIGIN: httpsOrigin,
     OP_API_ORIGINS: z
       .string()
-      .transform((value, ctx) => {
+      .transform((value, context) => {
         try {
           return JSON.parse(value);
         } catch {
-          ctx.addIssue({ code: "custom", message: "must be JSON" });
+          context.addIssue({ code: "custom", message: "must be JSON" });
           return z.NEVER;
         }
       })
@@ -49,11 +49,11 @@ const buildConfigSchema = z
     // A full URL: OTLP collectors take logs on a path such as `/v1/logs`.
     OP_FONT_ORIGINS: z
       .string()
-      .transform((value, ctx) => {
+      .transform((value, context) => {
         try {
           return JSON.parse(value);
         } catch {
-          ctx.addIssue({ code: "custom", message: "must be a JSON array of https origins" });
+          context.addIssue({ code: "custom", message: "must be a JSON array of https origins" });
           return z.NEVER;
         }
       })
@@ -87,9 +87,9 @@ const DEVELOPMENT_DEFAULTS = {
 
 // The `@openpurchase/js` release version; this package itself is never published or bumped.
 export const VERSION = jsPkg.version;
-export const OUT_DIR = `dist/v${VERSION}`;
+export const OUT_DIRECTORY = `dist/v${VERSION}`;
 // The wallet pages are served from the wallet origin; a release sync of `dist/` must never publish them on the SDK origin.
-export const WALLET_OUT_DIR = `dist-wallet/v${VERSION}`;
+export const WALLET_OUT_DIRECTORY = `dist-wallet/v${VERSION}`;
 
 export function sdkDefines(mode) {
   const input = {

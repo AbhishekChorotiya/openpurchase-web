@@ -1,6 +1,6 @@
 // Tests for the SecureInputProvider that fans collect out to the element frames over their sibling links.
 import { isRecord, markSensitive, revealSensitive, toSecureFieldRef } from "@openpurchase/core/lib";
-import { type OpErrorCode, type CardFieldType } from "@openpurchase/core/public";
+import type { OpErrorCode, CardFieldType } from "@openpurchase/core/public";
 import { ERROR_MESSAGES_EN } from "@openpurchase/core/session";
 import { afterEach, describe, expect, it, vi } from "vitest";
 

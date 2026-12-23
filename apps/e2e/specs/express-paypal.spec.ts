@@ -1,7 +1,7 @@
 // The express checkout element with PayPal on the wallet page (M3 step 4). PayPal's script is the fake v6 one, served on the real pinned
 // URL; the mock backend's E9 makes the order and its confirm checks the wire shape and that the order is the one it made. So these specs
 // prove how the SDK drives PayPal and what it sends, not that PayPal's real popup, button or eligibility work (the owner's sandbox run does).
-import { type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { expect, test } from "../support/csp-guard.js";
 

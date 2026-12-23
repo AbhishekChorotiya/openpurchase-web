@@ -29,13 +29,13 @@ function originOf(url: string): string | undefined {
   }
 }
 
-export function createNextActionHost(deps: {
+export function createNextActionHost(dependencies: {
   link: Pick<ReturnType<typeof createHostLink>, "request">;
   clock: ClockPort;
   logger: Logger;
   sdkOrigin: string;
 }): NextActionHost {
-  const { link, clock, logger, sdkOrigin } = deps;
+  const { link, clock, logger, sdkOrigin } = dependencies;
 
   return {
     async navigate(url: string, reason: NavigationReason) {
@@ -73,18 +73,18 @@ export function createNextActionHost(deps: {
           if (run.signal.aborted) return;
           run.abort();
           clock.clearTimeout(timer);
-          signal.removeEventListener("abort", onAbort);
+          signal.removeEventListener("abort", handleAbort);
           iframe.remove();
           resolve(outcome);
         };
-        const onAbort = (): void => {
+        const handleAbort = (): void => {
           finish({ kind: "aborted" });
         };
 
         iframe.addEventListener("error", () => {
           finish({ kind: "frame_error" });
         });
-        signal.addEventListener("abort", onAbort);
+        signal.addEventListener("abort", handleAbort);
         const timer = clock.setTimeout(() => {
           finish({ kind: "timeout" });
         }, timeoutMs);

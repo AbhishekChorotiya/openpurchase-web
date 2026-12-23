@@ -53,12 +53,12 @@ function setup() {
   const controller = channel();
   const walletReady = deferred<MessagePort>();
   const controllerReady = deferred<MessagePort>();
-  let onReload: () => void = () => undefined;
+  let handleReload: () => void = () => undefined;
   vi.mocked(handshake.acceptHostLink).mockResolvedValue(loader.port2);
   vi.mocked(handshake.connectFrame).mockReturnValue(walletReady.promise);
   vi.mocked(handshake.connectToController).mockReturnValue(controllerReady.promise);
   vi.mocked(handshake.watchFrameReload).mockImplementation((iframe, options, callback) => {
-    onReload = callback;
+    handleReload = callback;
     return vi.fn();
   });
   const loaderLink = createHostWalletLink(loader.port1);
@@ -74,7 +74,7 @@ function setup() {
     walletReady,
     controllerReady,
     reload: () => {
-      onReload();
+      handleReload();
     },
   };
 }

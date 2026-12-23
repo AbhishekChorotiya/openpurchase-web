@@ -44,8 +44,8 @@ interface Page {
   stopWatching?: () => void;
 }
 
-const boot = parseBootParams(location.hash);
-if (boot?.runtime === "express") void startExpress(boot);
+const bootParams = parseBootParams(location.hash);
+if (bootParams?.runtime === "express") void startExpress(bootParams);
 
 export async function startExpress(boot: FrameBootParams): Promise<void> {
   document.body.style.margin = "0";

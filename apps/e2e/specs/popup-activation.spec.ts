@@ -3,7 +3,7 @@
 // wallet page nested two cross-origin frames below it, so a click the merchant page relayed cannot open a wallet's sheet or popup:
 // the button has to be clicked inside the wallet page, which is why the wallet buttons live there (doc 12 §6). The page under test is
 // the real Google Pay wallet page of the payment element's strip; a test-only script in it opens a window on a click and on a message.
-import { type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { expect, test } from "../support/csp-guard.js";
 

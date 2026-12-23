@@ -33,14 +33,14 @@ export function createLabelsByLocale(): (locale: string) => FormMessages {
 // Before session.init the frame gets an incomplete, empty form and retries on its own schedule.
 export function emptyReply(
   paymentMethodType: string,
-  requiresCardFields: boolean,
+  hasCardFields: boolean,
   messages: FormProjectReply["messages"],
 ): FormProjectReply {
   return {
     schema: {
       version: 1,
       paymentMethodType,
-      requiresCardFields,
+      requiresCardFields: hasCardFields,
       complete: false,
       fields: [],
     },

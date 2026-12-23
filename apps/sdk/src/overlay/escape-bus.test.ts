@@ -5,15 +5,15 @@ import { createEscapeBus } from "./escape-bus.js";
 describe("createEscapeBus", () => {
   it("calls every listener, and stops calling one after it unsubscribes", () => {
     const bus = createEscapeBus();
-    const a = vi.fn();
-    const b = vi.fn();
-    const stopA = bus.subscribe(a);
-    bus.subscribe(b);
+    const first = vi.fn();
+    const second = vi.fn();
+    const stopFirst = bus.subscribe(first);
+    bus.subscribe(second);
     bus.emit();
-    stopA();
+    stopFirst();
     bus.emit();
-    expect(a).toHaveBeenCalledTimes(1);
-    expect(b).toHaveBeenCalledTimes(2);
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(second).toHaveBeenCalledTimes(2);
   });
 
   it("tolerates a listener that unsubscribes while being called", () => {

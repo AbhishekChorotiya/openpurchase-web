@@ -1,6 +1,6 @@
 // Typing card data into the SDK frames. The fields mask per keystroke, so each one gets a real
 // click and then keystrokes; `fill()` would bypass the masking.
-import { type FrameLocator } from "@playwright/test";
+import type { FrameLocator } from "@playwright/test";
 
 const TEST_CARD = { number: "4242424242424242", expiry: "1230", cvc: "123" } as const;
 

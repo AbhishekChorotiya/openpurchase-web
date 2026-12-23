@@ -19,7 +19,7 @@ const SAFARI_17 =
 const CHROME =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
 
-const request: AppleSheetRequest = {
+const sheetRequest: AppleSheetRequest = {
   countryCode: "US",
   currencyCode: "USD",
   merchantCapabilities: ["supports3DS"],
@@ -30,7 +30,7 @@ const request: AppleSheetRequest = {
 const sheet = {
   id: "sheet_1",
   wallet: "apple_pay",
-  request,
+  request: sheetRequest,
   failed: "Failed text",
   unknown: "Unknown text",
 } as const;
@@ -137,10 +137,10 @@ function installFakeApple(userAgent = SAFARI_17): Fake {
 
 function mount() {
   const wrapper = document.body.appendChild(document.createElement("div"));
-  const c = new MessageChannel();
-  const h = new MessageChannel();
-  const controller = createWalletSiblingLink(c.port1);
-  const loader = createHostWalletLink(h.port1);
+  const controllerChannel = new MessageChannel();
+  const hostChannel = new MessageChannel();
+  const controller = createWalletSiblingLink(controllerChannel.port1);
+  const loader = createHostWalletLink(hostChannel.port1);
   const events: string[] = [];
   const heights: number[] = [];
   const ready: unknown[] = [];
@@ -166,10 +166,10 @@ function mount() {
   loader.on("element.resize", ({ height }) => {
     heights.push(height);
   });
-  const controllerEnd = createAppleWalletLink(c.port2);
-  const walletEnd = createWalletPageHostLink(h.port2);
+  const controllerEnd = createAppleWalletLink(controllerChannel.port2);
+  const walletEnd = createWalletPageHostLink(hostChannel.port2);
   const apple = mountApplePay({
-    win: window,
+    pageWindow: window,
     wrapper,
     controller: controllerEnd,
     host: walletEnd,
@@ -358,7 +358,7 @@ describe("the Apple Pay runtime", () => {
       // Nothing was awaited: the session had begun when `click()` returned.
       expect(fake.sessions).toHaveLength(1);
       expect(fake.sessions[0]?.begun).toBe(true);
-      expect(fake.sessions[0]?.request).toEqual(request);
+      expect(fake.sessions[0]?.request).toEqual(sheetRequest);
       await vi.waitFor(() => {
         expect(events).toContain("click");
       });

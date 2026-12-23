@@ -5,15 +5,15 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
-const specsDir = resolve(root, "apps/e2e/specs");
-const doc = readFileSync(resolve(root, "docs/23-feature-coverage.md"), "utf8");
+const specsDirectory = resolve(root, "apps/e2e/specs");
+const documentText = readFileSync(resolve(root, "docs/23-feature-coverage.md"), "utf8");
 
-const heading = /^## 4\. Verification matrix.*$/m.exec(doc);
+const heading = /^## 4\. Verification matrix.*$/m.exec(documentText);
 if (!heading) {
   console.error("docs/23-feature-coverage.md has no '## 4. Verification matrix' section");
   process.exit(1);
 }
-const rest = doc.slice(heading.index + heading[0].length);
+const rest = documentText.slice(heading.index + heading[0].length);
 const next = /^## /m.exec(rest);
 const section = next ? rest.slice(0, next.index) : rest;
 
@@ -21,11 +21,11 @@ const section = next ? rest.slice(0, next.index) : rest;
 const named = new Set(
   section.match(/`[^`\s]+\.(?:spec|test)\.tsx?`/g)?.map((item) => item.slice(1, -1)),
 );
-const specs = readdirSync(specsDir).filter((file) => file.endsWith(".spec.ts"));
+const specs = readdirSync(specsDirectory).filter((file) => file.endsWith(".spec.ts"));
 
 const problems = [];
 for (const name of named) {
-  const path = name.includes("/") ? resolve(root, name) : resolve(specsDir, name);
+  const path = name.includes("/") ? resolve(root, name) : resolve(specsDirectory, name);
   if (!existsSync(path)) problems.push(`${name} is named in the matrix but does not exist`);
 }
 for (const spec of specs) {

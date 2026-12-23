@@ -17,7 +17,7 @@ const SAFE_SHEET = /^[\w\s#%.,()+*/"@:;{}[\]=-]*$/;
 export interface CompiledTheme {
   readonly sheet: string;
   /** CSS variable name to value: the same tokens as in the sheet, for the no-constructable-stylesheet fallback. */
-  readonly vars: ReadonlyMap<string, string>;
+  readonly variables: ReadonlyMap<string, string>;
   /** Names of dropped items and the reason, never merchant values. */
   readonly issues: readonly string[];
 }
@@ -58,15 +58,19 @@ export function compileAppearance(input: unknown): CompiledTheme {
   issues.push(...tokens.issues, ...parts.issues);
 
   let sheet = LAYER_ORDER;
-  if (tokens.vars.size > 0) {
-    const declarations = [...tokens.vars].map(([name, value]) => `${name}:${value};`).join("");
+  if (tokens.variables.size > 0) {
+    const declarations = [...tokens.variables].map(([name, value]) => `${name}:${value};`).join("");
     sheet += `@layer op.theme{:root{${declarations}}}`;
   }
   if (labels === "hidden") sheet += HIDDEN_LABELS;
   if (parts.css !== "") sheet += `@layer op.merchant{${parts.css}}`;
   // SECURITY: a last check on the finished text; anything outside this character set is a bug, so nothing is applied.
   if (!SAFE_SHEET.test(sheet)) {
-    return { sheet: LAYER_ORDER, vars: new Map(), issues: [...issues, "appearance: not applied"] };
+    return {
+      sheet: LAYER_ORDER,
+      variables: new Map(),
+      issues: [...issues, "appearance: not applied"],
+    };
   }
-  return { sheet, vars: tokens.vars, issues };
+  return { sheet, variables: tokens.variables, issues };
 }

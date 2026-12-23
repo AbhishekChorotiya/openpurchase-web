@@ -1,6 +1,6 @@
 // Element methods against the mock backend: update() without a remount, disabled, showBrandIcon,
 // clear(), focus(), blur(), and the invalid_option errors.
-import { type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { expect, test } from "../support/csp-guard.js";
 
@@ -29,8 +29,8 @@ test.describe("element methods", () => {
     await startSession(page, { scenario: "cards", mode: "split" });
     await typeInto(numberFrame(page), "cardnumber", "4242");
     // A marker on the iframe element survives only if the element is not replaced.
-    await page.locator("#split-number iframe").evaluate((el) => {
-      el.setAttribute("data-kept", "1");
+    await page.locator("#split-number iframe").evaluate((element) => {
+      element.setAttribute("data-kept", "1");
     });
     const frameCount = page.frames().length;
 

@@ -1,6 +1,6 @@
 // The address element as the billing UI of the playground: the SDK shows the billing fields in its own frame,
 // collects them and sends them at confirm; the merchant page sees only completeness and an error code.
-import { type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { expect, test } from "../support/csp-guard.js";
 
@@ -275,9 +275,9 @@ test.describe("accessibility", () => {
     const count = await controls.count();
     expect(count).toBeGreaterThan(5);
     const names = await controls.evaluateAll((all) =>
-      all.map((el) =>
-        el instanceof HTMLInputElement || el instanceof HTMLSelectElement
-          ? (el.labels?.[0]?.textContent ?? "")
+      all.map((element) =>
+        element instanceof HTMLInputElement || element instanceof HTMLSelectElement
+          ? (element.labels?.[0]?.textContent ?? "")
           : "",
       ),
     );
@@ -285,7 +285,7 @@ test.describe("accessibility", () => {
     for (const name of names) await expect(frame.getByLabel(name, { exact: true })).toHaveCount(1);
     // Tab goes through the controls in document order, then leaves the frame.
     const order = await controls.evaluateAll((all) =>
-      all.map((el) => el.getAttribute("name") ?? ""),
+      all.map((element) => element.getAttribute("name") ?? ""),
     );
     await controls.first().focus();
     for (const name of order.slice(1)) {
@@ -322,9 +322,9 @@ test.describe("accessibility", () => {
     await expect(html).toHaveAttribute("lang", "ar");
     await expect(frame.getByRole("group", { name: "العنوان" })).toBeVisible();
     await expect(field(page, "email", title)).toHaveAttribute("dir", "ltr");
-    const label = await field(page, "billing.address.first_name", title).evaluate((el) =>
-      el instanceof HTMLInputElement || el instanceof HTMLSelectElement
-        ? (el.labels?.[0]?.textContent ?? "")
+    const label = await field(page, "billing.address.first_name", title).evaluate((element) =>
+      element instanceof HTMLInputElement || element instanceof HTMLSelectElement
+        ? (element.labels?.[0]?.textContent ?? "")
         : "",
     );
     expect(label).not.toBe("First name");

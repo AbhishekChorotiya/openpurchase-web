@@ -18,7 +18,7 @@ The browser's only real isolation boundary is the **origin**. So secrets and car
 └──────────────────────────────────────────┬─────────────────────────────────────────┘
                                            ▼
 ┌──────────────────────────────── Session API (public) ──────────────────────────────┐
-│ payment · paymentMethods · savedPaymentMethods · getFormSchema · confirm · wallets  │
+│ payment · paymentMethods · savedPaymentMethods · fetchFormSchema · confirm · wallets  │
 │ handleNextAction · refresh · events                                                 │
 └──────────────────────────────────────────┬─────────────────────────────────────────┘
                                            ▼

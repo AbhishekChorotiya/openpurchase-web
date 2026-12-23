@@ -85,17 +85,17 @@ describe("runThreeDsMethod", () => {
       signal: signal(),
     });
     const iframe = frame();
-    const el = form();
+    const submittedForm = form();
     expect(isAttachedAtSubmit).toBe(true);
     expect(iframe?.getAttribute("sandbox")).toBe("allow-scripts allow-same-origin allow-forms");
     expect(iframe?.getAttribute("referrerpolicy")).toBe("no-referrer");
     expect(iframe?.getAttribute("aria-hidden")).toBe("true");
     expect(iframe?.getAttribute("src")).toBeNull();
-    expect(el?.method).toBe("post");
-    expect(el?.getAttribute("action")).toBe(METHOD_URL);
-    expect(el?.target).toBe(iframe?.name);
+    expect(submittedForm?.method).toBe("post");
+    expect(submittedForm?.getAttribute("action")).toBe(METHOD_URL);
+    expect(submittedForm?.target).toBe(iframe?.name);
     expect(iframe?.name).toMatch(/^op-hf-[0-9a-f]+$/);
-    const input = el?.querySelector("input");
+    const input = submittedForm?.querySelector("input");
     expect(input?.type).toBe("hidden");
     expect(input?.name).toBe("threeDSMethodData");
     expect(input?.value).toBe("eyJhIjoxfQ");
@@ -121,11 +121,11 @@ describe("runThreeDsMethod", () => {
       timeoutMs: 10_000,
       signal: signal(),
     });
-    const win = frame()?.contentWindow;
-    post("3ds_method_complete", win, "https://evil.example");
+    const frameWindow = frame()?.contentWindow;
+    post("3ds_method_complete", frameWindow, "https://evil.example");
     post("3ds_method_complete", {}, ACS_ORIGIN);
-    post(42, win, ACS_ORIGIN);
-    post("x".repeat(65), win, ACS_ORIGIN);
+    post(42, frameWindow, ACS_ORIGIN);
+    post("x".repeat(65), frameWindow, ACS_ORIGIN);
     expect(frame()).not.toBeNull();
     fireAll();
     await expect(outcome).resolves.toEqual({ kind: "timeout" });

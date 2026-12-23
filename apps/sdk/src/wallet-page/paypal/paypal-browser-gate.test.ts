@@ -72,16 +72,21 @@ describe("the PayPal browser gate", () => {
   });
 
   describe("reading the window", () => {
-    const win = (matches: boolean, navigator: { standalone?: boolean }) => ({
+    const fakeWindow = (isStandaloneDisplay: boolean, navigator: { standalone?: boolean }) => ({
       navigator: { userAgent: "UA", ...navigator },
-      matchMedia: (query: string) => ({ matches: matches && query.includes("standalone") }),
+      matchMedia: (query: string) => ({
+        matches: isStandaloneDisplay && query.includes("standalone"),
+      }),
     });
 
     it("is standalone by the display mode or by navigator.standalone", () => {
-      expect(readPaypalBrowser(win(false, {}))).toEqual({ userAgent: "UA", isStandalone: false });
-      expect(readPaypalBrowser(win(true, {})).isStandalone).toBe(true);
-      expect(readPaypalBrowser(win(false, { standalone: true })).isStandalone).toBe(true);
-      expect(readPaypalBrowser(win(false, { standalone: false })).isStandalone).toBe(false);
+      expect(readPaypalBrowser(fakeWindow(false, {}))).toEqual({
+        userAgent: "UA",
+        isStandalone: false,
+      });
+      expect(readPaypalBrowser(fakeWindow(true, {})).isStandalone).toBe(true);
+      expect(readPaypalBrowser(fakeWindow(false, { standalone: true })).isStandalone).toBe(true);
+      expect(readPaypalBrowser(fakeWindow(false, { standalone: false })).isStandalone).toBe(false);
     });
   });
 });

@@ -21,7 +21,7 @@ import { createHostWalletLink } from "../../shared/protocol/host-wallet-links.js
 import { inOrder, WALLET_PAGES } from "../../shared/wallets/wallet-pages.js";
 import { createEmitter, type Emitters, listen } from "../api/emitter.js";
 import { applyPatch } from "../api/option-patch.js";
-import type { ExpressDeps } from "../api/wallets-extension.js";
+import type { ExpressDependencies } from "../api/wallets-extension.js";
 
 const UPDATABLE = ["wallets", "order", "buttons", "collect"];
 
@@ -33,10 +33,10 @@ interface ExpressEvents {
 }
 
 export function createExpressElement(
-  deps: ExpressDeps,
+  dependencies: ExpressDependencies,
   initialOptions: ExpressOptions,
 ): ExpressCheckoutElement {
-  const { controller, presentation, controllerId, createFrame } = deps;
+  const { controller, presentation, controllerId, createFrame } = dependencies;
   const emitters: Emitters<ExpressEvents> = {
     ready: createEmitter(),
     click: createEmitter(),
@@ -56,7 +56,7 @@ export function createExpressElement(
     teardown = undefined;
   };
 
-  const onEvent = <K extends keyof ExpressEvents>(
+  const subscribe = <K extends keyof ExpressEvents>(
     type: K,
     listener: (event: ExpressEvents[K]) => void,
   ): (() => void) => listen(emitters, type, listener);
@@ -97,9 +97,9 @@ export function createExpressElement(
       isDestroyed = true;
       unmount();
       for (const emitter of Object.values(emitters)) emitter.clear();
-      deps.onDestroyed();
+      dependencies.onDestroyed();
     },
-    on: onEvent,
+    on: subscribe,
   };
   return element;
 
@@ -139,7 +139,7 @@ export function createExpressElement(
       controller.on("wallet.approve", ({ frameId: approvedId, wallet, holdId, requested }) => {
         if (approvedId !== frameId) return;
         // `holdId` stays in this closure: the page learns only what the merchant may know.
-        emitters.approve.emit({ wallet, requested, confirm: () => deps.resume(holdId) });
+        emitters.approve.emit({ wallet, requested, confirm: () => dependencies.resume(holdId) });
       }),
     ];
     const stopReady = (): void => {
@@ -153,7 +153,7 @@ export function createExpressElement(
       abort.abort();
       stop();
       controller.emit("frame.gone", { frameId });
-      deps.onEnd?.();
+      dependencies.onEnd?.();
     };
     teardown = end;
     try {

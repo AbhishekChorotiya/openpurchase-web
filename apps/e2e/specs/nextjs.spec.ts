@@ -1,5 +1,5 @@
 // The Next.js example in production mode (the real CSP, no 'unsafe-eval') against the mock backend.
-import { type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { expect, test } from "../support/csp-guard.js";
 
@@ -105,12 +105,12 @@ test("a layout switch replaces the payment frame only and pays in the list layou
   const address = page.locator('[data-op-element="address"] iframe');
   await expect(examplePayment(page).getByRole("tab", { name: "Card" })).toBeVisible();
   // A marker survives only on an element that is not replaced.
-  await address.evaluate((el) => {
-    el.setAttribute("data-kept", "1");
+  await address.evaluate((element) => {
+    element.setAttribute("data-kept", "1");
   });
   for (const layout of LAYOUT_WALK.slice(0, 2)) {
-    await payment.evaluate((el) => {
-      el.setAttribute("data-kept", "1");
+    await payment.evaluate((element) => {
+      element.setAttribute("data-kept", "1");
     });
     await chooseLayout(page, layout);
     await expect(payment).toHaveCount(1);

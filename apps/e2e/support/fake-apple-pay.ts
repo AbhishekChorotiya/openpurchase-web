@@ -3,7 +3,7 @@
 // What it proves: `begin()` ran synchronously inside the click handler (`beganInHandler`), the sheet's request, what the page
 // answered to each Apple event. What it does NOT prove: Safari's own user gesture rules, domain validation or a real sheet; the
 // device tests of the owner's plan do. `userActivation` only shows the click was a real one.
-import { type Frame, type FrameLocator, type Page } from "@playwright/test";
+import type { Frame, FrameLocator, Page } from "@playwright/test";
 
 import { EXPRESS_IFRAME, SENTINEL, WALLET_ORIGIN } from "./fake-google-pay.js";
 

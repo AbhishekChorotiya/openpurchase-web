@@ -36,8 +36,8 @@ function isApplePayApi(value: unknown): value is ApplePayApi {
 }
 
 /** `ApplePaySession` of the window, or undefined where the browser has none. */
-export function readApplePay(win: Window): ApplePayApi | undefined {
-  const api: unknown = Reflect.get(win, "ApplePaySession");
+export function readApplePay(pageWindow: Window): ApplePayApi | undefined {
+  const api: unknown = Reflect.get(pageWindow, "ApplePaySession");
   return isApplePayApi(api) ? api : undefined;
 }
 
@@ -63,8 +63,8 @@ export function pickVersion(api: ApplePayApi): number | undefined {
 }
 
 /** An `ApplePayError` of the unknown kind with the controller's text, where Safari has the class; the sheet then shows the text. */
-export function toApplePayError(win: Window, message: string): unknown {
-  const errorClass: unknown = Reflect.get(win, "ApplePayError");
+export function toApplePayError(pageWindow: Window, message: string): unknown {
+  const errorClass: unknown = Reflect.get(pageWindow, "ApplePayError");
   return isErrorClass(errorClass) ? new errorClass("unknown", undefined, message) : undefined;
 }
 

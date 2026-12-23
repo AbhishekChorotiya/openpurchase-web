@@ -13,7 +13,7 @@
 
 | Identifier | Style | Example |
 |---|---|---|
-| Classes, interfaces, types, enums, type parameters, decorators | `UpperCamelCase` | `PaymentSession`, `NextAction`, `TResult` → prefer `T` / descriptive `Result` |
+| Classes, interfaces, types, enums, type parameters, decorators | `UpperCamelCase` | `PaymentSession`, `NextAction`; a type parameter is `T`, a word (`Result`) or `TResult` |
 | Variables, parameters, functions, methods, properties, module aliases | `lowerCamelCase` | `confirm`, `nextAction` |
 | Global constants and enum members | `CONSTANT_CASE` | `MAX_POLL_ATTEMPTS`, `DEFAULT_TIMEOUT_MS` |
 | Files | `kebab-case.ts`, components `kebab-case.tsx` | `next-action-resolver.ts` |
@@ -21,10 +21,30 @@
 
 Rules taken directly from the guide:
 - **Acronyms are treated as words**: `loadHttpUrl`, `cardCvc`, `apiKey`, `threeDsMethodUrl` (not `loadHTTPURL`, `threeDSMethodURL`).
-- **No Hungarian notation**, no `I` prefix for interfaces, no `T` prefix for types other than type parameters.
-- **No abbreviations** unless they are universal in the domain (`id`, `url`, `api`, `cvc`, `pan`, `bin`, `iin`, `otp`, `qr`, `upi`, `3ds` → `threeDs`).
+- **No Hungarian notation**, no `I` prefix for interfaces, no `T` prefix for type aliases. Type parameters are free: `TResult` stays allowed.
+- **No abbreviations** unless they are universal in the domain (`id`, `url`, `api`, `cvc`, `pan`, `bin`, `iin`, `otp`, `qr`, `upi`, `3ds` → `threeDs`). The ones below are a **closed list** that no declared name or file name uses, as a whole name or as a word of one (`deps`, `FlowDeps`). Lint checks exactly this list (`unicorn/name-replacements`; that rule skips an all-caps name, so `naming-convention` holds the words of a `CONSTANT_CASE` name to it):
+
+  | Do not write | Write |
+  |---|---|
+  | `acc` | `accumulator`, `account` |
+  | `arr`, `obj`, `str`, `val` | `array`, `object`, `text`, `value` |
+  | `attrs`, `vars` | `attributes`, `variables` |
+  | `btn`, `el`, `elem`, `evt`, `msg` | `button`, `element`, `event`, `message` |
+  | `cb`, `fn` | `callback`, `task` (`fn` only) |
+  | `cfg`, `ctx`, `opt`, `opts` | `config`, `context`, `option`, `options` |
+  | `curr`, `prev`, `idx` | `current`, `previous`, `index` |
+  | `dep`, `deps` | `dependency`, `dependencies` |
+  | `dir` | `direction`, `directory` |
+  | `doc` | `targetDocument`, `documentText` |
+  | `num` | `number`, `count` |
+  | `ret`, `secs`, `src` | `result`, `seconds`, `source` |
+  | `temp`, `tmp` | `temporary` |
+  | `win` | `pageWindow`, `targetWindow` |
+
+  **Allowed**, because the ecosystem reads them as words: `args`, `env`, `err`, `params`, `props`, `ref`, `refs`, `req`, `res` (a caught error is still `error`, not `err`, §12). The list judges each word of a name, so the English word "win" must be said another way too.
 - **Brand short form `Op`** (ADR-028). Brand entry points spell the name out: `window.OpenPurchase`, `OpenPurchase()`, the `OpenPurchase` type and `loadOpenPurchase()`. Every name derived from the brand uses `Op` / `op`: `OpOptions`, `OpError`, `OpErrorCode`, `isOpError`, `OpProvider`, `<op-payment-element>`, and `op` for the instance in examples (`const op = await loadOpenPurchase(pk)`). Package names, the script file and telemetry keep `openpurchase` (`@openpurchase/js`, `openpurchase.js`, `openpurchase.*`).
-- **Descriptive names scale with scope**: a one-letter name is fine inside a three-line lambda, never at module scope.
+- **Descriptive names scale with scope**: a one-letter name is allowed only when the scope that declares it is **at most 10 lines** long, and never at module scope (`openpurchase/short-names`). Imported names (zod's `z`), type parameters and property names are free.
+- The abbreviation list, the one-letter limit and the boolean prefixes (§2) judge **bindings** (variables, parameters, functions, classes and types), not properties: a property keeps the spelling of its wire object, header, platform API or public option.
 - `CONSTANT_CASE` is **only** for values that are deeply immutable and module-level. A `const` that holds a mutable object is `lowerCamelCase`.
 - **Named exports only.** No `default export` (Google TS §Exports).
 - **No `namespace`**, no `const enum`. Real `enum`s are not allowed either (house rule, stricter than Google): we use **string-literal unions**, because they are erased at build time, tree-shake cleanly, and map 1:1 to backend JSON.
@@ -37,8 +57,9 @@ Rules taken directly from the guide:
 ## 2. Booleans
 
 Follow the common TS / React ecosystem convention (React docs, typescript-eslint `naming-convention` recipes):
-- Prefix with `is`, `has`, `can`, `should`, `did`, `will`: `isComplete`, `hasSavedMethods`, `canMakePayments`.
-- No negated names: `isEnabled`, not `isNotDisabled`.
+- Prefix with `is`, `has`, `can`, `should`, `did`, `will`: `isComplete`, `hasSavedMethods`, `canMakePayments`. This holds for **variables and parameters** (constructor parameter properties too). A parameter destructured under its property's name (`({ disabled }) => …`) is free. A renamed one (`({ disabled: isDisabled })`) and a destructured variable (`const { disabled: isDisabled } = options`) take the prefix.
+- Lint reads the type, so it checks TypeScript only: not `.js` files or declaration files.
+- No negated names: `isEnabled`, not `isNotDisabled`. No `isNot*` or `hasNo*`, on bindings, class members and type members (`openpurchase/no-negated-names`).
 - **Public options are the exception.** They follow HTML attribute and DOM naming (`disabled`, `readOnly`, `required`, `hidden`), as Stripe and DOM APIs do, so they feel native to web developers.
 
 ## 3. Functions and methods
@@ -61,6 +82,13 @@ There is no prefix dictionary. A function name is a **verb phrase that describes
 
 Async functions return `Promise<…>` and **do not** get an `Async` suffix (that is a .NET convention, not a JS one).
 
+What lint checks (`openpurchase/function-naming`):
+- `on*`: a function declaration, or a variable initialised with a function, is not named `on*`; name it `handle*`. Props, methods, parameters and spies (`const onReady = vi.fn()`) stand for someone's callback and keep `on*`.
+- `get*`: a function, method or signature named `get*` (a parameter or variable typed as a function counts) must not be `async` or declare a `Promise` or `PromiseLike` return type (alone or in a union). **This covers only part of the rule.** Lint does not infer types, so `const getUser = () => client.fetch()` or a function made by a call (`const getUser = withRetry(…)`) is not reported. Review catches those.
+- `Async`: no function, method or signature ends in it.
+
+A name that starts with a verb such as `create` or `get` is a function (`unicorn/no-non-function-verb-prefix`, TypeScript only): a request body is `requestBody`, not `createBody`.
+
 ## 4. Types
 
 | Kind | Convention | Example |
@@ -72,7 +100,7 @@ Async functions return `Promise<…>` and **do not** get an `Async` suffix (that
 | Wire format (backend JSON) | Lives in `core/api/wire` (hand-written, checked against OpenAPI, [28 §3.1](./28-contract-evolution-and-changeability.md#31-wire-types-hand-written-checked-against-the-spec)), named after the backend struct, suffix `Wire`. Fields not in the spec yet go in the type's `…NotInSpec` list | `PaymentsResponseWire`, `ClientPaymentMethodsListNotInSpec` |
 | Events | `<Name>Event` (DOM convention) | `ChangeEvent`, `ShippingAddressChangeEvent` |
 | Error classes | `<Name>Error` extends `Error` | `IntegrationError` |
-| Discriminated unions | discriminant property `type` (matching backend tagging and DOM `event.type`) | `{ type: 'redirect'; url: URL }` |
+| Discriminated unions | the discriminant is `type` in public, event and state-machine unions (as in backend tagging and DOM `event.type`), `kind` in internal ones | `{ type: 'redirect'; url: URL }`, `{ kind: 'savedCard' }` |
 | Branded ids | `Brand<string, 'PaymentId'>` | `PaymentId` |
 
 - Prefer `interface` for object shapes and `type` for unions (Google TS "Prefer interfaces over type literal aliases").
@@ -111,9 +139,10 @@ The merchant API follows **web platform conventions** first (they are what every
 
 ## 8. Telemetry names (OpenTelemetry semantic conventions)
 
-- Event names: `<domain>.<object>.<action>`, lowercase with dots and underscores. Examples: `payment.confirm.started`, `http.client.request`, `three_ds.challenge.completed`. The full list is the typed catalog in [08 §5](./08-observability.md#5-event-catalog).
+- Event names: two or three segments, `<domain>.<action>` or `<domain>.<object>.<action>`, lowercase with dots and underscores. Examples: `session.expired`, `payment.confirm.started`, `three_ds.challenge.completed`. `exception` is OpenTelemetry's own event name. The full list is the typed catalog in [08 §5](./08-observability.md#5-event-catalog). A type test (core `telemetry/catalog.test.ts`) rejects an event name or an attribute key of another shape.
 - Attribute keys use OTel registry names where one exists: `http.request.method`, `http.response.status_code`, `url.template` (the route template, never the URL), `error.type`, `user_agent.original` (**never sent**, see doc 08), `browser.brands`, `browser.platform`, `session.id`.
-- SDK-specific attributes are namespaced `openpurchase.*`: `openpurchase.payment.id`, `openpurchase.element.type`, `openpurchase.flow.id`.
+- An attribute that belongs to its event is a **bare** `snake_case` key: `duration_ms`, `reason`, `field_count`. It means what it means only under that event name.
+- The `openpurchase.*` namespace is for identifiers shared across events: `openpurchase.payment.id`, `openpurchase.element.type`, `openpurchase.wallet.type`. Some keys emitted today carry it although one event has them (`openpurchase.session.from`, `openpurchase.backend.code`); a telemetry name changes only by decision, so they stay.
 - Metric names: `openpurchase.<thing>.<unit-suffix>`, e.g. `openpurchase.element.ready.duration` (unit `ms` in metadata, per OTel).
 
 ## 9. HTTP headers we create
@@ -171,14 +200,31 @@ A **capability gate** is a product rule: the browsers or devices where a wallet 
   { selector: 'default', format: ['camelCase'], leadingUnderscore: 'forbid', trailingUnderscore: 'forbid' },
   { selector: 'import', format: null },
   { selector: 'typeLike', format: ['PascalCase'] },
-  { selector: 'variable', modifiers: ['const', 'global'], format: ['camelCase', 'UPPER_CASE'] },
+  { selector: 'variable', modifiers: ['const', 'global'], format: ['camelCase', 'UPPER_CASE'], custom: { regex: '(^|_)(DIR|SRC|…)(_|$)', match: false } },
   { selector: 'variable', types: ['boolean'], format: ['PascalCase'], prefix: ['is', 'has', 'can', 'should', 'did', 'will'] },
+  { selector: ['parameter', 'parameterProperty'], types: ['boolean'], format: ['PascalCase'], prefix: ['is', 'has', 'can', 'should', 'did', 'will'] },
+  { selector: 'parameter', modifiers: ['destructured'], types: ['boolean'], format: null },
   { selector: ['objectLiteralProperty', 'typeProperty'], format: null },  // wire objects, headers, code maps
 ]
 ```
 
 Also `no-restricted-syntax` (bans `enum` and `export default`), `unicorn/filename-case: kebabCase`, and `@typescript-eslint/no-namespace` (in `strict-type-checked`).
 
+The other naming rules, on in every package of both repos, tests included:
+
+| Rule | What it checks |
+|---|---|
+| `unicorn/name-replacements` | the closed abbreviation list (§1), in declared names and file names |
+| `openpurchase/short-names` | one-letter names at module scope and in scopes over 10 lines |
+| `openpurchase/function-naming` | `on*`, `get*` that returns a promise, `*Async` (§3) |
+| `openpurchase/type-naming` | no `I`-prefixed interface, no `T`-prefixed type alias |
+| `openpurchase/no-negated-names` | no `isNot*`, `hasNo*` (§2) |
+| `unicorn/no-non-function-verb-prefix` | a verb-prefixed name is a function (§3) |
+| `unicorn/catch-error-name` | a caught error is `error`, or ends in `Error` |
+| `unicorn/consistent-compound-words` | `paypal` is one word: `Paypal`, not `PayPal` (a vendor's own member names are properties, so they keep theirs) |
+| `@typescript-eslint/no-shadow` | one name is one value in a function |
+| `@typescript-eslint/no-import-type-side-effects`, `no-duplicate-imports` | an import of types only is `import type`; one module is imported once, apart from a separate `import type` |
+
 ## 13. State machines
 
-A lifecycle with more than two states and timers is a **transition table**, not flags: a pure `transition(state, event)` in its own file (a `switch` over `state.type`, an inner `switch` over `event.type`; the discriminant is `type`, §3), returning `Moved<State, Refusal>` (`{ to }` or `{ refused }`; a refused event names why, an ignored one the state's own `type`), and an optional pure `timers(state)`. The runtime is `@openpurchase/core/lib` `machine.ts`: `createHolder` (state, `dispatch`, `subscribe`; notifications queue in order, a listener that throws goes to `onError` and never stops the others or escapes `dispatch`), `armTimers` (elapsed time on the injected clock, never `now()`; a timer with the same key and `after` keeps running, so one cap spans several states) and `until`. Effects (aborts, logs, promises) are done by the caller from what it observes, never by the table. Tests are hand-written: one grid of every state against every event, plus properties; there is no second implementation to compare against. Sensitive values (an order id, a merchant's resume input) are `Sensitive` fields of the state or the event and are never logged. The tables are the wallet sheet (ADR-055) and the session lifecycle (`session-machine.ts`, ADR-057); XState and Zustand are gone.
+A lifecycle with more than two states and timers is a **transition table**, not flags: a pure `transition(state, event)` in its own file (a `switch` over `state.type`, an inner `switch` over `event.type`; the discriminant is `type`, §4), returning `Moved<State, Refusal>` (`{ to }` or `{ refused }`; a refused event names why, an ignored one the state's own `type`), and an optional pure `timers(state)`. The runtime is `@openpurchase/core/lib` `machine.ts`: `createHolder` (state, `dispatch`, `subscribe`; notifications queue in order, a listener that throws goes to `onError` and never stops the others or escapes `dispatch`), `armTimers` (elapsed time on the injected clock, never `now()`; a timer with the same key and `after` keeps running, so one cap spans several states) and `until`. Effects (aborts, logs, promises) are done by the caller from what it observes, never by the table. Tests are hand-written: one grid of every state against every event, plus properties; there is no second implementation to compare against. Sensitive values (an order id, a merchant's resume input) are `Sensitive` fields of the state or the event and are never logged. The tables are the wallet sheet (ADR-055) and the session lifecycle (`session-machine.ts`, ADR-057); XState and Zustand are gone.

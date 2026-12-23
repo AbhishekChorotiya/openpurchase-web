@@ -98,7 +98,7 @@ interface FieldConfigProvider {
 │ SuperpositionSrc  │──►│ 1. evaluate (CAC)  →  flat key map per connector      │   │ Web renderer (React)    │
 │ (sdk_config.json) │   │ 2. decode          →  FieldSpec[] (typed IR)          │──►│ RN renderer             │
 ├───────────────────┤   │ 3. merge           →  across eligible connectors      │   │ Headless: merchant UI   │
-│ RequiredFieldsSrc │──►│ 4. enrich          →  semantics registry (§5)         │   │  via session.getFormSchema│
+│ RequiredFieldsSrc │──►│ 4. enrich          →  semantics registry (§5)         │   │  via session.fetchFormSchema│
 │ (v2 PM list)      │   │ 5. plan            →  prefill + visibility (§6)       │   └─────────────────────────┘
 └───────────────────┘   │ 6. → FormSchema (serializable, versioned)             │
                         │ runtime: validate(values) · toRequestPatch(values)    │
@@ -280,7 +280,7 @@ The value sources are listed from lowest to highest precedence:
 
 **Enforcement.** Enforcement is always on for a **new card** since M2 step 3a (no merchant switch and no flag) and decides what happens when a required visible field has no value at confirm. For a **new card**, the confirm resolves `requires_payment_method` with a `validation_error` (`field_required` / `field_invalid`) naming the first failing field in schema order, as a result and not an exception, with **zero** E4 requests, and before the secure card fields are read (`runConfirm` compiles and validates first, so a refusal never costs a card collect). A **saved card** is not refused: the confirm writes the supplied `fields` and logs `forms.required_unmet { saved: true, count }` (ADR-041 exit criterion: a sandbox run decides whether this turns on). A server default satisfies `required` only; type and regex rules are not applied to a default. The cardholder name and the billing name stay independent in 3a (doc 13), so a split-field card form shows three name inputs until step 3b. The address element passes the ids the customer emptied as `forms.cleared`: for those, `toFormWrites` and `validateForm` do not fall back to a default (ADR-044); without it a blank value still falls back, as the headless API documents.
 
-**Merchant field policy** (element option, also accepted by headless `getFormSchema`):
+**Merchant field policy** (element option, also accepted by headless `fetchFormSchema`):
 
 ```ts
 type FieldPolicy = {
@@ -329,7 +329,7 @@ A method's form is compiled by the same provider for `(category, type)` instead 
 | `ali_pay` | none (the recorded config has no context for it, so the panel only explains the redirect) |
 | `knet`, `benefit` | names, `billing.email`, `billing.phone.*` |
 
-**Headless (M2 step 6, ADR-047).** `session.getFormSchema(type)` and `session.validateForm(type, values)` accept every listed method, not only `card`: they run the same compile as the payment frame for `(category, type)`, so the field ids, labels, catalog placeholders and the country rule are the ones of §7.1 and of the card form. The schema holds every field of the method that is not prefilled, billing, shipping and other scopes included, because a merchant who renders it has no other UI for them; a merchant that also mounts an address element renders only the ids that element does not own (ids are stable, §5). A type the session does not list throws `unknown_payment_method`. React: `useFormSchema` and `useFormValidation` ([07 §6](./07-merchant-api.md#6-elements-ui-layer)). Pay with `confirm({ paymentMethod: { type }, fields })`.
+**Headless (M2 step 6, ADR-047).** `session.fetchFormSchema(type)` and `session.validateForm(type, values)` accept every listed method, not only `card`: they run the same compile as the payment frame for `(category, type)`, so the field ids, labels, catalog placeholders and the country rule are the ones of §7.1 and of the card form. The schema holds every field of the method that is not prefilled, billing, shipping and other scopes included, because a merchant who renders it has no other UI for them; a merchant that also mounts an address element renders only the ids that element does not own (ids are stable, §5). A type the session does not list throws `unknown_payment_method`. React: `useFormSchema` and `useFormValidation` ([07 §6](./07-merchant-api.md#6-elements-ui-layer)). Pay with `confirm({ paymentMethod: { type }, fields })`.
 
 The skeleton of each body is the registry row's (doc 10 §4.1). A mounted address element owns the ids it renders; the payment frame's schema leaves them out (ADR-045).
 

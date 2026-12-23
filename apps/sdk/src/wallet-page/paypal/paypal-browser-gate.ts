@@ -21,14 +21,15 @@ export interface PaypalBrowser {
 }
 
 /** What the page's window says about the browser (`navigator.standalone` is Safari's own, so it is not in the DOM typings). */
-export function readPaypalBrowser(win: {
+export function readPaypalBrowser(pageWindow: {
   readonly navigator: { readonly userAgent: string; readonly standalone?: unknown };
   matchMedia(query: string): { readonly matches: boolean };
 }): PaypalBrowser {
   return {
-    userAgent: win.navigator.userAgent,
+    userAgent: pageWindow.navigator.userAgent,
     isStandalone:
-      win.matchMedia("(display-mode: standalone)").matches || win.navigator.standalone === true,
+      pageWindow.matchMedia("(display-mode: standalone)").matches ||
+      pageWindow.navigator.standalone === true,
   };
 }
 

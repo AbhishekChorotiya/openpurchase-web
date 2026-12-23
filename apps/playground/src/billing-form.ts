@@ -1,4 +1,4 @@
-// The billing form of the pay section: rendered from session.getFormSchema('card'), its values go to confirm({ fields }).
+// The billing form of the pay section: rendered from session.fetchFormSchema('card'), its values go to confirm({ fields }).
 import type { FormField, FormSchema, PaymentSession } from "@openpurchase/js";
 
 import { elements, showIn } from "./dom.js";
@@ -111,7 +111,7 @@ const load = (): void => {
   countryOfRequest = keptCountry();
   if (elements.billingRequests) elements.billingRequests.textContent = `request ${String(request)}`;
   pending = current
-    .getFormSchema("card", {
+    .fetchFormSchema("card", {
       ...(savedCardId !== undefined && { savedPaymentMethodId: savedCardId }),
       ...(countryOfRequest !== undefined && { billingCountry: countryOfRequest }),
     })

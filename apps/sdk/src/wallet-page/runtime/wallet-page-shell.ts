@@ -57,7 +57,7 @@ export interface WalletPageShell<Sheet> {
 
 export function createWalletPageShell<Sheet, Vendor, Api = never>({
   wallet,
-  win,
+  pageWindow,
   wrapper,
   controller,
   host,
@@ -71,7 +71,7 @@ export function createWalletPageShell<Sheet, Vendor, Api = never>({
 }: {
   wallet: WalletType;
   /** The window of the container's document, the only door to the page's globals. */
-  win: Window;
+  pageWindow: Window;
   wrapper: HTMLElement;
   controller: ShellLink;
   host: ReturnType<typeof createWalletPageHostLink>;
@@ -108,7 +108,7 @@ export function createWalletPageShell<Sheet, Vendor, Api = never>({
   }) => HTMLElement | undefined;
 }): WalletPageShell<Sheet> {
   const abort = new AbortController();
-  const slot = win.document.createElement("div");
+  const slot = pageWindow.document.createElement("div");
   wrapper.append(slot);
   let options: Options = {};
   let isWanted: boolean | undefined;
@@ -142,7 +142,7 @@ export function createWalletPageShell<Sheet, Vendor, Api = never>({
     button = undefined;
     const height = options.buttons?.height ?? DEFAULT_HEIGHT;
     if (isWanted && shell.isReady && !isLate) {
-      button = createButton({ options, height, onClick });
+      button = createButton({ options, height, onClick: handleClick });
       if (button !== undefined) slot.append(button);
     }
     const isShown = button !== undefined;
@@ -155,7 +155,7 @@ export function createWalletPageShell<Sheet, Vendor, Api = never>({
   }
 
   // One sheet at a time; a click with no sheet or no vendor opens nothing and says so.
-  function onClick(): void {
+  function handleClick(): void {
     if (isBusy) return;
     const current = shell.sheet;
     const ready = vendor();
@@ -222,7 +222,7 @@ export function createWalletPageShell<Sheet, Vendor, Api = never>({
     },
     destroy() {
       abort.abort();
-      win.clearTimeout(lateTimer);
+      pageWindow.clearTimeout(lateTimer);
       generation += 1;
       button?.remove();
       slot.remove();
@@ -231,7 +231,7 @@ export function createWalletPageShell<Sheet, Vendor, Api = never>({
 
   // The page was not decided within the wallet answer limit: the element has gone on without this wallet, so no button shows later
   // (a button the element did not announce in time would jump the layout). A page that decided in time is not affected.
-  const lateTimer = win.setTimeout(() => {
+  const lateTimer = pageWindow.setTimeout(() => {
     if (shell.isDecided) return;
     report("timeout");
     isLate = true;
@@ -258,7 +258,7 @@ export function createWalletPageShell<Sheet, Vendor, Api = never>({
   });
   // The violation is reported after the vendor acts (from an element it made, in the document); it bubbles to the document.
   if (onViolation !== undefined)
-    win.document.addEventListener(
+    pageWindow.document.addEventListener(
       "securitypolicyviolation",
       (event) => {
         const reason = onViolation(event, button);

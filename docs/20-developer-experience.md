@@ -52,7 +52,7 @@ pnpm example <name>   # run an example app (next-app-router, nuxt, sveltekit, �
 |---|---|
 | Repo tooling (pnpm, Turborepo, Vite, TypeScript, Changesets, Lefthook, CI) | decided in [29](./29-repository-build-and-toolchain.md) |
 | TypeScript strict (+ `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, `isolatedDeclarations` for packages) | correctness, fast declaration emit |
-| ESLint flat + typescript-eslint `strict-type-checked` + `@typescript-eslint/naming-convention` | style ([04](./04-naming-conventions.md)) |
+| ESLint flat + typescript-eslint `strict-type-checked` + `@typescript-eslint/naming-convention` + listed `unicorn` rules | style and naming ([04 §12](./04-naming-conventions.md#12-lint-enforcement)) |
 | `eslint-plugin-boundaries` | architecture rules |
 | `@repo/eslint-plugin` (ours, rules prefixed `openpurchase/`) | security and architecture rules below |
 | Prettier | formatting |
@@ -75,6 +75,10 @@ pnpm example <name>   # run an example app (next-app-router, nuxt, sveltekit, �
 | `message-listener-requires-helper` | `addEventListener('message')` only inside the protocol helpers (`allowedFiles` per package) | on in every package |
 | `workaround-requires-docs` | `with*` functions in `workarounds/` need JSDoc with `@remarks` (removal condition) | on in every package |
 | `no-bare-todo` | a `TODO` names its issue (`TODO(#123): …`); `FIXME`, `XXX` and `HACK` are not used ([04 §11](./04-naming-conventions.md#11-comments-and-docs)) | on in every package |
+| `function-naming` | local `on*`, promise-returning `get*` and `*Async` functions ([04 §3](./04-naming-conventions.md#3-functions-and-methods)) | on in every package |
+| `type-naming` | no `I`-prefixed interface, no `T`-prefixed type alias | on in every package |
+| `short-names` | no one-letter name at module scope or in a scope over 10 lines; imports are free | on in every package |
+| `no-negated-names` | no `isNot*` or `hasNo*` | on in every package |
 | `navigation-only-in-loader` | `location.assign`, `location.href =` and `window.open` only in `loader/navigation` and overlay popup views | on in `apps/sdk` |
 | `core-entries` | only the listed `@openpurchase/core/…` entries, so a new one is banned until listed; `lib` and `public` in the loader, express and wallet pages | on in every package |
 | `no-wire-type-leak` | wire types stay in core's readers, request builders and registries ([28 §2](./28-contract-evolution-and-changeability.md#2-architecture-an-anti-corruption-layer)) | on in `packages/core` |

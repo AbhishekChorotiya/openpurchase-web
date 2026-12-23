@@ -42,7 +42,7 @@ export function FieldView({ field, model, messages, isDisabled, bank }: FieldVie
   useSyncExternalStore(subscribe, () => model.fieldVersion(id));
   const code = model.errorOf(id);
   const errorMessage = code === undefined ? undefined : messages[code];
-  const dir = LTR_KINDS.has(field.kind) ? ("ltr" as const) : undefined;
+  const direction = LTR_KINDS.has(field.kind) ? ("ltr" as const) : undefined;
   const shared = {
     label: field.label,
     value: model.valueOf(id),
@@ -55,7 +55,7 @@ export function FieldView({ field, model, messages, isDisabled, bank }: FieldVie
     kind: field.kind,
     ...(field.autocomplete !== undefined && { autoComplete: field.autocomplete }),
   };
-  const onBlur = (): void => {
+  const handleBlur = (): void => {
     model.blur(field);
   };
   const isBank = bank !== undefined && field.kind === "bank";
@@ -64,7 +64,7 @@ export function FieldView({ field, model, messages, isDisabled, bank }: FieldVie
     return (
       <SelectField
         {...shared}
-        onBlur={onBlur}
+        onBlur={handleBlur}
         options={
           isBank
             ? options.map((option) => ({
@@ -74,7 +74,7 @@ export function FieldView({ field, model, messages, isDisabled, bank }: FieldVie
             : options
         }
         placeholder={isBank ? bank.placeholder : addressMessage("address.select.placeholder")}
-        {...(dir !== undefined && { dir })}
+        {...(direction !== undefined && { dir: direction })}
         {...(field.isEnglish && { isEnglish: true })}
       />
     );
@@ -85,8 +85,8 @@ export function FieldView({ field, model, messages, isDisabled, bank }: FieldVie
       {...shared}
       isInvalid={code !== undefined}
       inputProps={{
-        onBlur,
-        ...(dir !== undefined && { dir }),
+        onBlur: handleBlur,
+        ...(direction !== undefined && { dir: direction }),
         ...(inputMode !== undefined && { inputMode }),
         ...(field.placeholder !== undefined && { placeholder: field.placeholder }),
         ...(field.maxLength !== undefined && { maxLength: field.maxLength }),

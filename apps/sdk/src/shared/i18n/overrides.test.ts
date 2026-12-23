@@ -37,9 +37,9 @@ describe("forbidden characters", () => {
     [0xfefe, false],
     [0xfeff, true],
   ];
-  it.each(cases)("code point %i forbidden=%s", async (code, forbidden) => {
+  it.each(cases)("code point %i forbidden=%s", async (code, isForbidden) => {
     const { isApplied } = await overrideWith(`a${String.fromCharCode(code)}b`);
-    expect(isApplied).toBe(!forbidden);
+    expect(isApplied).toBe(!isForbidden);
   });
 });
 

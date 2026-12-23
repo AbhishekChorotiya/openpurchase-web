@@ -5,6 +5,7 @@ import { expect, test } from "../support/csp-guard.js";
 import { typeInto } from "../support/card.js";
 import { paymentFrame } from "../support/playground.js";
 import { startPayment } from "../support/payment-element.js";
+import { walletEvents } from "../support/payment-strip.js";
 
 const TWO = { include: ["ideal", "paypal"], order: ["ideal"] };
 
@@ -116,6 +117,8 @@ test.describe("the keyboard", () => {
     const code = frame.getByRole("textbox", { name: "Security code" });
     await expect(code).toBeVisible();
     await expect(frame.locator('[aria-busy="true"]')).toHaveCount(0);
+    // Chromium can give the focus back to the page while the wallet strip's cross-site pages load.
+    await expect(walletEvents(page)).toContainText("walletsready");
     const saved = frame.getByRole("radio", { name: /Visa ending 4242/ });
     await saved.focus();
     await expect(saved).toBeFocused();

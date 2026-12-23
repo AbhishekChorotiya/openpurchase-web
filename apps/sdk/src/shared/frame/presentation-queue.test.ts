@@ -3,7 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 
 import { changedAreas, createPresentationQueue } from "./presentation-queue.js";
 
-const configureLocale = vi.hoisted(() => vi.fn<(doc: Document, p: unknown) => Promise<string[]>>());
+const configureLocale = vi.hoisted(() =>
+  vi.fn<(targetDocument: Document, p: unknown) => Promise<string[]>>(),
+);
 vi.mock("../i18n/intl.js", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   configureLocale,
@@ -49,7 +51,7 @@ describe("createPresentationQueue", () => {
       onApplied,
     });
     let hasFirst = false;
-    void queue.hasFirstApplied.then(() => {
+    void queue.firstApplied.then(() => {
       hasFirst = true;
     });
     queue.schedule({ locale: "fr" }, true);

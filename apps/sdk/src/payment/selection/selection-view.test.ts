@@ -210,11 +210,11 @@ describe("consentView", () => {
 });
 
 describe("changeEvent", () => {
-  const v = view({ saved: [SAVED_DEFAULT, saved("pm_free")] });
-  const lists = availableFor(v, {});
+  const savedView = view({ saved: [SAVED_DEFAULT, saved("pm_free")] });
+  const lists = availableFor(savedView, {});
   const start = stateWith(lists);
   const change = (state: State, error?: Parameters<typeof changeEvent>[4]) =>
-    changeEvent(state, effectiveSelection(state, v, {}), v, {}, error);
+    changeEvent(state, effectiveSelection(state, savedView, {}), savedView, {}, error);
 
   it("nothing selected: not complete, empty, no selection", () => {
     const state = { ...start, intent: { tag: "none" as const } };
@@ -307,8 +307,8 @@ describe("isCollapsible", () => {
     ["accordion", true],
     ["list", true],
     [undefined, true],
-  ] as const)("%s: %s", (layout, expected) => {
-    expect(isCollapsible(layout)).toBe(expected);
+  ] as const)("%s: %s", (layout, isExpectedCollapsible) => {
+    expect(isCollapsible(layout)).toBe(isExpectedCollapsible);
   });
 });
 

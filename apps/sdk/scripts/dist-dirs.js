@@ -12,8 +12,8 @@ const versionDirs = (root) =>
 export function distFolders(args) {
   const [dist, walletDist] = args;
   return {
-    dirs: dist ? [resolve(dist)] : versionDirs(resolve("dist")),
-    walletDirs: dist
+    directories: dist ? [resolve(dist)] : versionDirs(resolve("dist")),
+    walletDirectories: dist
       ? walletDist
         ? [resolve(walletDist)]
         : []

@@ -82,7 +82,7 @@ export interface PaymentSnapshot {
   readonly issue: "select" | "summary" | undefined;
 }
 
-export interface PaymentStoreDeps {
+export interface PaymentStoreDependencies {
   requestView: (signal: AbortSignal) => Promise<PaymentView>;
   requestProject: (payload: ProjectRequest, signal: AbortSignal) => Promise<ProjectReply>;
   enrich: (
@@ -141,7 +141,7 @@ const EMPTY_CHANGE: PaymentChange = {
 
 const NOT_READY = { notReady: true as const };
 
-export function createPaymentStore(deps: PaymentStoreDeps): PaymentStore {
+export function createPaymentStore(dependencies: PaymentStoreDependencies): PaymentStore {
   const values = createFormModel();
   const listeners = new Set<() => void>();
   let given: PaymentOptions = {};
@@ -155,18 +155,18 @@ export function createPaymentStore(deps: PaymentStoreDeps): PaymentStore {
   let isDisposed = false;
 
   const views = createViewStore({
-    request: deps.requestView,
-    locale: deps.locale,
+    request: dependencies.requestView,
+    locale: dependencies.locale,
     onUnavailable: () => {
-      deps.report(["payment: methods unavailable"]);
+      dependencies.report(["payment: methods unavailable"]);
     },
   });
   const projections = createMethodProjections({
-    request: deps.requestProject,
-    enrich: deps.enrich,
-    locale: deps.locale,
+    request: dependencies.requestProject,
+    enrich: dependencies.enrich,
+    locale: dependencies.locale,
     onUnavailable: () => {
-      deps.report(["payment: schema unavailable"]);
+      dependencies.report(["payment: schema unavailable"]);
     },
     onApply: (projection) => {
       values.seed(projection);
@@ -230,7 +230,7 @@ export function createPaymentStore(deps: PaymentStoreDeps): PaymentStore {
     const key = JSON.stringify(change);
     if (key === lastChange) return;
     lastChange = key;
-    deps.emitChange(change);
+    dependencies.emitChange(change);
   }
 
   function refreshSnapshot(): void {
@@ -249,13 +249,13 @@ export function createPaymentStore(deps: PaymentStoreDeps): PaymentStore {
   function announceSelected(): void {
     const { effective } = snapshot;
     if (effective.kind === "method") {
-      deps.announce(
+      dependencies.announce(
         paymentMessage("payment.method.selected", {
           method: methodLabel(paymentMessage, effective.method.type),
         }),
       );
     } else if (effective.kind === "saved") {
-      deps.announce(
+      dependencies.announce(
         paymentMessage("payment.method.selected", {
           method: savedLabel(paymentMessage, effective.saved),
         }),
@@ -265,8 +265,8 @@ export function createPaymentStore(deps: PaymentStoreDeps): PaymentStore {
 
   function clearTyped(): void {
     values.clear();
-    deps.cardInputs.card.current?.clear();
-    deps.cardInputs.cvc.current?.clear();
+    dependencies.cardInputs.card.current?.clear();
+    dependencies.cardInputs.cvc.current?.clear();
   }
 
   function dispatchEvent(event: Event): void {
@@ -290,7 +290,7 @@ export function createPaymentStore(deps: PaymentStoreDeps): PaymentStore {
           break;
         case "announce":
           if (effect.what === "selected") announceSelected();
-          else deps.announce(paymentMessage("payment.select.required"));
+          else dependencies.announce(paymentMessage("payment.select.required"));
           break;
         case "clear":
           clearTyped();
@@ -353,7 +353,7 @@ export function createPaymentStore(deps: PaymentStoreDeps): PaymentStore {
       issue = "select";
       refreshSnapshot();
       publish();
-      deps.announce(paymentMessage("payment.select.required"));
+      dependencies.announce(paymentMessage("payment.select.required"));
       return { errors: [{ code: "field_required" }] };
     }
     freezeFor(key);
@@ -376,7 +376,7 @@ export function createPaymentStore(deps: PaymentStoreDeps): PaymentStore {
     // A read-only element is not held to its rules; core still refuses what the method needs.
     const found = options.readOnly ? [] : values.validate(fields);
     if (found.length > 0) {
-      deps.announce(paymentMessage("payment.errors.summary"));
+      dependencies.announce(paymentMessage("payment.errors.summary"));
       settled();
       return { errors: [...found] };
     }
@@ -427,10 +427,11 @@ export function createPaymentStore(deps: PaymentStoreDeps): PaymentStore {
       // SECURITY: the card or the code is released only for the selection the frame froze at `payment.collect`.
       // The input on screen must also be the frozen selection's: a list that arrived while frozen may have moved the effective selection to another row.
       if (!sameKey(state.frozen, selection) || !sameKey(snapshot.key, selection)) return NOT_READY;
-      if (selection.kind === "saved") return deps.cardInputs.cvc.current?.collect() ?? NOT_READY;
+      if (selection.kind === "saved")
+        return dependencies.cardInputs.cvc.current?.collect() ?? NOT_READY;
       // Only a new card has inputs here; a redirect method has no card inputs to collect.
       return snapshot.effective.kind === "method" && snapshot.effective.method.kind === "card"
-        ? (deps.cardInputs.card.current?.collect() ?? NOT_READY)
+        ? (dependencies.cardInputs.card.current?.collect() ?? NOT_READY)
         : NOT_READY;
     },
     showErrors(errors) {
@@ -455,7 +456,7 @@ export function createPaymentStore(deps: PaymentStoreDeps): PaymentStore {
         refreshSnapshot();
         publish();
       }
-      if (errors.length > 0) deps.announce(paymentMessage("payment.errors.summary"));
+      if (errors.length > 0) dependencies.announce(paymentMessage("payment.errors.summary"));
     },
     settled,
     dispose() {

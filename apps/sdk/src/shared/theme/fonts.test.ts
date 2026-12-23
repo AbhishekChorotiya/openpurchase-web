@@ -82,8 +82,8 @@ describe("loadFonts", () => {
   it("reports a font that fails to load and keeps the others", async () => {
     const added: unknown[] = [];
     const deleted: unknown[] = [];
-    const doc = document.implementation.createHTMLDocument("");
-    Object.defineProperty(doc, "fonts", {
+    const targetDocument = document.implementation.createHTMLDocument("");
+    Object.defineProperty(targetDocument, "fonts", {
       value: {
         add: (face: FontFace) => added.push(face),
         delete: (face: FontFace) => deleted.push(face),
@@ -102,7 +102,7 @@ describe("loadFonts", () => {
     );
     const fonts = validateFonts([GOOD, { ...GOOD, family: "Broken" }], ORIGINS).fonts;
     const previous = [new FontFace("Old", "url(old.woff2)")];
-    const result = await loadFonts(doc, fonts, previous);
+    const result = await loadFonts(targetDocument, fonts, previous);
     vi.unstubAllGlobals();
     expect(deleted).toEqual(previous);
     expect(added).toHaveLength(1);

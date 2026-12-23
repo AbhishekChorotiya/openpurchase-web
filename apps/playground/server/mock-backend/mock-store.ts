@@ -126,7 +126,7 @@ interface NewPayment {
   readonly returnUrl?: string | undefined;
 }
 
-const DEFAULT_SESSION_EXPIRY_SECS = 15 * 60;
+const DEFAULT_SESSION_EXPIRY_SECONDS = 15 * 60;
 
 const readJson = (path: string): unknown =>
   JSON.parse(readFileSync(new URL(path, fixtures), "utf8"));
@@ -181,7 +181,7 @@ function addPayment(input: NewPayment): Payment {
     amount: input.amount ?? recorded.amount ?? 0,
     currency: input.currency ?? recorded.currency ?? "USD",
     customerId: input.customerId ?? recorded.customer_id ?? null,
-    expiresAt: Date.now() + (input.sessionExpiry ?? DEFAULT_SESSION_EXPIRY_SECS) * 1000,
+    expiresAt: Date.now() + (input.sessionExpiry ?? DEFAULT_SESSION_EXPIRY_SECONDS) * 1000,
     unlisted: new Set(paymentElementScenarios.get(input.scenario)?.unlisted),
     appleSessionCalls: 0,
   };

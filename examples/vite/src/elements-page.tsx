@@ -37,8 +37,8 @@ function ElementsCheckout() {
     try {
       // No `paymentMethod`: the payment element's selection decides. The address is checked for a new card only.
       setOutcome(confirmOutcome(await session.confirm({ returnUrl: `${location.origin}/return` })));
-    } catch (thrown) {
-      setOutcome({ message: `Integration error: ${String(thrown)}` });
+    } catch (error) {
+      setOutcome({ message: `Integration error: ${String(error)}` });
     }
   };
 

@@ -86,8 +86,8 @@ describe("the express element's resume of a held approval", () => {
     let resume: ((holdId: string) => Promise<unknown>) | undefined;
     const wallets: WalletsExtension = {
       ...noWallets,
-      createExpress: (deps) => {
-        resume = (holdId) => deps.resume(holdId);
+      createExpress: (dependencies) => {
+        resume = (holdId) => dependencies.resume(holdId);
         throw new Error("only the deps are read");
       },
     };
@@ -879,7 +879,7 @@ const schema: FormSchema = {
 };
 const SENTINEL = "sentinel-value-7731";
 
-describe("session.getFormSchema()", () => {
+describe("session.fetchFormSchema()", () => {
   it("sends only the options that were given", async () => {
     const session = await open();
     const seen: unknown[] = [];
@@ -887,9 +887,9 @@ describe("session.getFormSchema()", () => {
       seen.push(request);
       return schema;
     });
-    await session.getFormSchema("card");
-    await callUntyped(session, "getFormSchema", "card", { billingCountry: undefined });
-    await session.getFormSchema("card", { billingCountry: "DE", savedPaymentMethodId: "tok_1" });
+    await session.fetchFormSchema("card");
+    await callUntyped(session, "fetchFormSchema", "card", { billingCountry: undefined });
+    await session.fetchFormSchema("card", { billingCountry: "DE", savedPaymentMethodId: "tok_1" });
     expect(seen).toEqual([
       { paymentMethodType: "card" },
       { paymentMethodType: "card" },
@@ -910,12 +910,12 @@ describe("session.getFormSchema()", () => {
     ];
     for (const options of calls) {
       const error: unknown = await Promise.resolve(
-        callUntyped(session, "getFormSchema", "card", options),
-      ).catch((e: unknown) => e);
+        callUntyped(session, "fetchFormSchema", "card", options),
+      ).catch((caughtError: unknown) => caughtError);
       expect(error).toMatchObject({ code: "invalid_option" });
       expect(errorMessage(error)).not.toContain(SENTINEL);
     }
-    await expect(session.getFormSchema("card", { billingCountry: "" })).rejects.toThrow(
+    await expect(session.fetchFormSchema("card", { billingCountry: "" })).rejects.toThrow(
       "billingCountry",
     );
     expect(handler).not.toHaveBeenCalled();
@@ -924,7 +924,7 @@ describe("session.getFormSchema()", () => {
   it("throws session_destroyed after destroy()", async () => {
     const session = await open();
     session.destroy();
-    await expect(session.getFormSchema("card")).rejects.toMatchObject({
+    await expect(session.fetchFormSchema("card")).rejects.toMatchObject({
       code: "session_destroyed",
     });
   });
@@ -932,7 +932,7 @@ describe("session.getFormSchema()", () => {
   it("throws session_destroyed, not a retryable error, when destroy() runs during the wait", async () => {
     const session = await open();
     end().handle("form.schema", () => new Promise<never>(() => undefined));
-    const pending = session.getFormSchema("card");
+    const pending = session.fetchFormSchema("card");
     session.destroy();
     await expect(pending).rejects.toMatchObject({ code: "session_destroyed" });
   });
@@ -940,16 +940,18 @@ describe("session.getFormSchema()", () => {
   it("maps a too_large reply to invalid_option", async () => {
     const session = await open();
     // Over the 64 KiB cap of form.schema, so the controller link answers `too_large`.
-    await expect(callUntyped(session, "getFormSchema", "x".repeat(70_000))).rejects.toMatchObject({
-      code: "invalid_option",
-    });
+    await expect(callUntyped(session, "fetchFormSchema", "x".repeat(70_000))).rejects.toMatchObject(
+      {
+        code: "invalid_option",
+      },
+    );
   });
 
   it("gives up after FORM_TIMEOUT_MS as a retryable internal error", async () => {
     vi.useFakeTimers();
     const session = await open();
     end().handle("form.schema", () => new Promise(() => undefined));
-    const pending = session.getFormSchema("card");
+    const pending = session.fetchFormSchema("card");
     const outcome = expect(pending).rejects.toMatchObject({
       code: "internal_error",
       isRetryable: true,
@@ -998,7 +1000,7 @@ describe("session.validateForm()", () => {
     for (const values of bad) {
       const error: unknown = await Promise.resolve(
         callUntyped(session, "validateForm", "card", values),
-      ).catch((e: unknown) => e);
+      ).catch((caughtError: unknown) => caughtError);
       expect(error).toBeInstanceOf(IntegrationError);
       expect(error).toMatchObject({ code: "invalid_option" });
       expect(errorMessage(error)).not.toContain(SENTINEL);
@@ -1080,7 +1082,7 @@ describe("session.confirm({ fields })", () => {
       try {
         await session.confirm({ fields: { email: "a", nope: "b" } });
         expect(warn).not.toHaveBeenCalled(); // nothing rendered yet: nothing to compare with
-        await session.getFormSchema("card");
+        await session.fetchFormSchema("card");
         await session.confirm({ fields: { email: "a", "billing.zip": "b" } });
         expect(warn).toHaveBeenCalledTimes(1);
         expect(String(warn.mock.calls[0]?.[0])).toContain("billing.zip");

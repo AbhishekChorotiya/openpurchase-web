@@ -1,5 +1,5 @@
 // Page-level watchers shared by the example specs.
-import { type Page, type Request } from "@playwright/test";
+import type { Page, Request } from "@playwright/test";
 
 import { WALLET_ORIGIN } from "./fake-google-pay.js";
 

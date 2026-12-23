@@ -8,8 +8,8 @@ import {
   createControllerOverlayLink,
   createElementSiblingLink,
 } from "../../shared/protocol/element-links.js";
-import { type FrameBootParams } from "../../shared/protocol/boot-params.js";
-import { type RejectedMessage } from "../../shared/protocol/rpc-channel.js";
+import type { FrameBootParams } from "../../shared/protocol/boot-params.js";
+import type { RejectedMessage } from "../../shared/protocol/rpc-channel.js";
 import type { EngineHolder } from "../state/engine-holder.js";
 import { createFormProjectHandler } from "../handlers/form-project.js";
 import { createMethodProjectHandler } from "../handlers/method-project.js";
@@ -24,7 +24,7 @@ import {
   sendView,
 } from "../registry/session-views.js";
 
-interface SiblingLinkDeps {
+interface SiblingLinkDependencies {
   sdkOrigin: string;
   logger: Logger;
   registry: FrameRegistry;
@@ -41,18 +41,18 @@ const isOverlayFrameId = (frameId: string): boolean => frameId.startsWith("ov_")
 /** Accepts the links frames announce, and returns the handle that forgets a frame's nonce. */
 export function startSiblingLinks(
   boot: FrameBootParams,
-  deps: SiblingLinkDeps,
+  dependencies: SiblingLinkDependencies,
 ): ReturnType<typeof acceptSiblingLinks> {
   return acceptSiblingLinks(boot, {
-    sdkOrigin: deps.sdkOrigin,
-    isExpected: (frameId, wallet) => isExpectedFrame(frameId, wallet, deps),
+    sdkOrigin: dependencies.sdkOrigin,
+    isExpected: (frameId, wallet) => isExpectedFrame(frameId, wallet, dependencies),
     onLink: ({ frameId, wallet, port }) => {
       // Only a wallet frame's hello can name a wallet (`isExpectedFrame`).
-      if (wallet !== undefined) deps.linkWallet(frameId, wallet, port);
-      else if (isOverlayFrameId(frameId)) linkOverlay(frameId, port, deps);
-      else if (deps.registry.isForm(frameId)) linkForm(frameId, port, deps);
-      else if (deps.registry.isPayment(frameId)) linkPayment(frameId, port, deps);
-      else linkElement(frameId, port, deps);
+      if (wallet !== undefined) dependencies.linkWallet(frameId, wallet, port);
+      else if (isOverlayFrameId(frameId)) linkOverlay(frameId, port, dependencies);
+      else if (dependencies.registry.isForm(frameId)) linkForm(frameId, port, dependencies);
+      else if (dependencies.registry.isPayment(frameId)) linkPayment(frameId, port, dependencies);
+      else linkElement(frameId, port, dependencies);
     },
   });
 }
@@ -60,7 +60,7 @@ export function startSiblingLinks(
 function isExpectedFrame(
   frameId: string,
   wallet: string | undefined,
-  { registry, overlayRegistry, logger }: SiblingLinkDeps,
+  { registry, overlayRegistry, logger }: SiblingLinkDependencies,
 ): boolean {
   // SECURITY: one link per announced wallet page; a second hello never replaces the first, and no other frame names a wallet.
   if (registry.isWallet(frameId)) {
@@ -90,7 +90,7 @@ function logUnexpectedOverlayHello(logger: Logger): void {
 function linkOverlay(
   frameId: string,
   port: MessagePort,
-  { overlayRegistry, reportRejection }: SiblingLinkDeps,
+  { overlayRegistry, reportRejection }: SiblingLinkDependencies,
 ): void {
   overlayRegistry.link(frameId, createControllerOverlayLink(port, reportRejection));
 }
@@ -98,7 +98,7 @@ function linkOverlay(
 function linkElement(
   frameId: string,
   port: MessagePort,
-  { registry, cvcContext, engineHolder, reportRejection }: SiblingLinkDeps,
+  { registry, cvcContext, engineHolder, reportRejection }: SiblingLinkDependencies,
 ): void {
   const link = createElementSiblingLink(port, reportRejection);
   // A new link for a known frame means it reloaded: the registry closes the dead one.
@@ -115,7 +115,7 @@ function linkElement(
 function linkForm(
   frameId: string,
   port: MessagePort,
-  { registry, engineHolder, reportRejection }: SiblingLinkDeps,
+  { registry, engineHolder, reportRejection }: SiblingLinkDependencies,
 ): void {
   const link = createFormSiblingLink(port, reportRejection);
   registry.linkForm(frameId, link);
@@ -133,7 +133,7 @@ function linkForm(
 function linkPayment(
   frameId: string,
   port: MessagePort,
-  { registry, engineHolder, logger, reportRejection }: SiblingLinkDeps,
+  { registry, engineHolder, logger, reportRejection }: SiblingLinkDependencies,
 ): void {
   const link = createPaymentSiblingLink(port, reportRejection);
   registry.linkPayment(frameId, link);

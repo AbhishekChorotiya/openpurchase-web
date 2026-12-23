@@ -1,7 +1,7 @@
 // The express checkout element with Google Pay on the wallet page (M3, wallet domain move). The mock's confirm checks the wire shape
 // only, so these specs prove how the SDK drives Google (a fake pay.js on the real URL, routed for the nested wallet frame) and what it
 // sends, not that a connector accepts a token.
-import { type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { expect, test } from "../support/csp-guard.js";
 

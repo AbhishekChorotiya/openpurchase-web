@@ -151,7 +151,7 @@ export function createRpcChannel<
     }
   };
 
-  const onMessage = (event: MessageEvent): void => {
+  const handleMessage = (event: MessageEvent): void => {
     const type = typeOf(event.data);
     if (isTooLarge(event.data, lookup(maxBytesByType, type) ?? MAX_MESSAGE_BYTES)) {
       report(type, "too_large");
@@ -175,7 +175,7 @@ export function createRpcChannel<
     else report(message.type, "unknown_type");
   };
 
-  port.addEventListener("message", onMessage);
+  port.addEventListener("message", handleMessage);
   port.start();
 
   // A named generic function, so the request type is in scope to type the schema's output.
@@ -199,7 +199,7 @@ export function createRpcChannel<
           rejectRequest(new RpcError("rpc_timeout", `${type} timed out after ${timeoutMs} ms`));
         });
       }, timeoutMs);
-      const onAbort = (): void => {
+      const handleAbort = (): void => {
         settle(() => {
           // Like fetch: an aborted request rejects with the signal's reason, whatever it is.
           const reason: unknown = signal?.reason;
@@ -208,15 +208,15 @@ export function createRpcChannel<
       };
       const settle = (done: () => void): void => {
         clearTimeout(timer);
-        signal?.removeEventListener("abort", onAbort);
+        signal?.removeEventListener("abort", handleAbort);
         pending.delete(id);
         done();
       };
       if (signal?.aborted) {
-        onAbort();
+        handleAbort();
         return;
       }
-      signal?.addEventListener("abort", onAbort, { once: true });
+      signal?.addEventListener("abort", handleAbort, { once: true });
       pending.set(id, {
         type,
         resolve: (replyPayload) => {
@@ -267,7 +267,7 @@ export function createRpcChannel<
     close() {
       if (isClosed) return;
       isClosed = true;
-      port.removeEventListener("message", onMessage);
+      port.removeEventListener("message", handleMessage);
       port.close();
       for (const call of pending.values())
         call.reject(new RpcError("rpc_closed", `Channel ${name} closed`));

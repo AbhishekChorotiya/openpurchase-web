@@ -56,13 +56,13 @@ const describeSavedMethod = (method: SavedPaymentMethod): string => {
 const savedMethodRow = (
   next: PaymentSession,
   method: SavedPaymentMethod,
-  checked: boolean,
+  isChecked: boolean,
 ): HTMLDivElement => {
   const label = document.createElement("label");
   const radio = document.createElement("input");
   radio.type = "radio";
   radio.name = "saved";
-  radio.checked = checked;
+  radio.checked = isChecked;
   radio.addEventListener("change", () => {
     selectSaved(next, method);
   });

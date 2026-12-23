@@ -102,7 +102,9 @@ describe("createRpcChannel", () => {
     responder.handle("math.add", () => {
       throw new IntegrationError("invalid_option", "bad call");
     });
-    const rejection = await caller.request("math.add", { a: 1, b: 2 }).catch((e: unknown) => e);
+    const rejection = await caller
+      .request("math.add", { a: 1, b: 2 })
+      .catch((caughtError: unknown) => caughtError);
     expect(rejection).toBeInstanceOf(IntegrationError);
     expect(rejection).toMatchObject({ code: "invalid_option" });
     expect(rejection).toMatchObject({ message: "bad call" });
@@ -136,7 +138,9 @@ describe("createRpcChannel", () => {
       responder.handle("math.add", () => {
         throw new IntegrationError(code, "bad call");
       });
-      const rejection = await caller.request("math.add", { a: 1, b: 2 }).catch((e: unknown) => e);
+      const rejection = await caller
+        .request("math.add", { a: 1, b: 2 })
+        .catch((caughtError: unknown) => caughtError);
       expect(rejection).toBeInstanceOf(IntegrationError);
       expect(rejection).toMatchObject({ code });
     },
@@ -154,7 +158,9 @@ describe("createRpcChannel", () => {
     responder.handle("math.add", () => {
       throw thrown;
     });
-    const rejection = await caller.request("math.add", { a: 1, b: 2 }).catch((e: unknown) => e);
+    const rejection = await caller
+      .request("math.add", { a: 1, b: 2 })
+      .catch((caughtError: unknown) => caughtError);
     expect(rejection).not.toBeInstanceOf(Error);
     expect(rejection).toEqual(opError);
   });
@@ -178,7 +184,9 @@ describe("createRpcChannel", () => {
     responder.handle("math.add", () => {
       throw new IntegrationError("invalid_option", "bad call");
     });
-    const rejection = await caller.request("math.add", { a: 1, b: 2 }).catch((e: unknown) => e);
+    const rejection = await caller
+      .request("math.add", { a: 1, b: 2 })
+      .catch((caughtError: unknown) => caughtError);
     expect(rejection).toBeInstanceOf(RpcError);
     expect(rejection).toMatchObject({ code: "invalid_option", message: "bad call" });
   });
@@ -212,7 +220,9 @@ describe("createRpcChannel", () => {
     responder.handle("math.add", () => {
       throw new Error("secret: sk_live_123");
     });
-    const rejection = await caller.request("math.add", { a: 1, b: 2 }).catch((e: unknown) => e);
+    const rejection = await caller
+      .request("math.add", { a: 1, b: 2 })
+      .catch((caughtError: unknown) => caughtError);
     expect(rejection).toBeInstanceOf(RpcError);
     expect(rejection).toMatchObject({ code: "internal_error" });
     expect(rejection).toMatchObject({ message: "Internal error" });
@@ -223,7 +233,7 @@ describe("createRpcChannel", () => {
     responder.handle("math.add", ({ a, b }) => ({ sum: a + b }));
     const rejection = await Promise.resolve(
       callUntyped(caller, "request", "math.add", { a: "nope" }),
-    ).catch((e: unknown) => e);
+    ).catch((caughtError: unknown) => caughtError);
     expect(rejection).toBeInstanceOf(RpcError);
     expect(rejection).toMatchObject({ code: "invalid_request" });
     expect(responderRejections).toContainEqual({
@@ -235,7 +245,9 @@ describe("createRpcChannel", () => {
 
   it("answers a request without a handler with `unsupported`", async () => {
     const { caller } = createPair();
-    const rejection = await caller.request("math.add", { a: 1, b: 2 }).catch((e: unknown) => e);
+    const rejection = await caller
+      .request("math.add", { a: 1, b: 2 })
+      .catch((caughtError: unknown) => caughtError);
     expect(rejection).toMatchObject({ code: "unsupported" });
   });
 
@@ -329,7 +341,9 @@ describe("createRpcChannel", () => {
         payload: { sum: "NaN" },
       });
     };
-    const rejection = await channel.request("math.add", { a: 1, b: 2 }).catch((e: unknown) => e);
+    const rejection = await channel
+      .request("math.add", { a: 1, b: 2 })
+      .catch((caughtError: unknown) => caughtError);
     expect(rejection).toBeInstanceOf(RpcError);
     expect(rejection).toMatchObject({ code: "rpc_invalid_response" });
     expect(rejections).toContainEqual({ channel: "raw-peer", type: "math.add", reason: "schema" });
@@ -339,7 +353,7 @@ describe("createRpcChannel", () => {
     const { channel } = createRawPair();
     const rejection = await channel
       .request("math.add", { a: 1, b: 2 }, { timeoutMs: 30 })
-      .catch((e: unknown) => e);
+      .catch((caughtError: unknown) => caughtError);
     expect(rejection).toBeInstanceOf(RpcError);
     expect(rejection).toMatchObject({ code: "rpc_timeout" });
   });
@@ -393,7 +407,7 @@ describe("createRpcChannel", () => {
     const started = Date.now();
     const rejection = await caller
       .request("math.add", { a: 1, b: 2 }, { timeoutMs: 60_000 })
-      .catch((e: unknown) => e);
+      .catch((caughtError: unknown) => caughtError);
     expect(rejection).toBeInstanceOf(RpcError);
     expect(rejection).toMatchObject({ code: "too_large" });
     expect(Date.now() - started).toBeLessThan(1000);
@@ -452,7 +466,7 @@ describe("createRpcChannel", () => {
     const controller = new AbortController();
     const timedOut = channel
       .request("math.add", { a: 1, b: 2 }, { timeoutMs: 20, signal: controller.signal })
-      .catch((e: unknown) => e);
+      .catch((caughtError: unknown) => caughtError);
     expect(await timedOut).toMatchObject({
       code: "rpc_timeout",
       message: "math.add timed out after 20 ms",
@@ -487,7 +501,9 @@ describe("createRpcChannel", () => {
         payload: { nope: 1 },
       });
     };
-    const rejection = await channel.request("math.add", { a: 1, b: 2 }).catch((e: unknown) => e);
+    const rejection = await channel
+      .request("math.add", { a: 1, b: 2 })
+      .catch((caughtError: unknown) => caughtError);
     expect(rejection).toMatchObject({
       code: "rpc_invalid_response",
       message: "Invalid error for math.add",

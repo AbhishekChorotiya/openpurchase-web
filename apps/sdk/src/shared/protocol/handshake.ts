@@ -73,21 +73,21 @@ export function connectFrame(
 
     const cleanup = (): void => {
       clearTimeout(timer);
-      window.removeEventListener("message", onMessage);
-      iframe.removeEventListener("load", onLoad);
-      signal?.removeEventListener("abort", onAbort);
+      window.removeEventListener("message", handleMessage);
+      iframe.removeEventListener("load", handleLoad);
+      signal?.removeEventListener("abort", handleAbort);
     };
-    const onLoad = (): void => {
+    const handleLoad = (): void => {
       clearTimeout(timer);
       timer = startTimer(HANDSHAKE_TIMEOUT_MS);
     };
-    const onAbort = (): void => {
+    const handleAbort = (): void => {
       cleanup();
       // Like fetch: an aborted call rejects with the signal's reason, whatever it is.
       const reason: unknown = signal?.reason;
       reject(reason);
     };
-    const onMessage = (event: MessageEvent): void => {
+    const handleMessage = (event: MessageEvent): void => {
       // Extracting this guard into a named function costs loader bytes, so it stays inline.
       const target = iframe.contentWindow;
       if (event.origin !== frameOrigin || target === null || event.source !== target) return;
@@ -110,12 +110,12 @@ export function connectFrame(
     };
 
     if (signal?.aborted) {
-      onAbort();
+      handleAbort();
       return;
     }
-    window.addEventListener("message", onMessage);
-    iframe.addEventListener("load", onLoad);
-    signal?.addEventListener("abort", onAbort, { once: true });
+    window.addEventListener("message", handleMessage);
+    iframe.addEventListener("load", handleLoad);
+    signal?.addEventListener("abort", handleAbort, { once: true });
   });
 }
 
@@ -132,15 +132,15 @@ export function acceptHostLink(boot: FrameBootParams): Promise<MessagePort> {
       return;
     }
 
-    const onMessage = (event: MessageEvent): void => {
+    const handleMessage = (event: MessageEvent): void => {
       if (event.origin !== boot.hostOrigin || event.source !== window.parent) return;
       const init = frameInit.safeParse(event.data);
       const port = event.ports[0];
       if (!init.success || init.data.frameId !== boot.frameId || port === undefined) return;
-      window.removeEventListener("message", onMessage);
+      window.removeEventListener("message", handleMessage);
       resolve(port);
     };
-    window.addEventListener("message", onMessage);
+    window.addEventListener("message", handleMessage);
     window.parent.postMessage(
       {
         protocol: PROTOCOL_VERSION,
@@ -234,7 +234,7 @@ export function acceptSiblingLinks(
   // By frame id, and by wallet too for a wallet page: each of an express frame's pages has its own nonce.
   const nonceByLink = new Map<string, string>();
 
-  const onMessage = (event: MessageEvent): void => {
+  const handleMessage = (event: MessageEvent): void => {
     if (event.origin !== sdkOrigin) return;
     const hello = linkHello.safeParse(event.data);
     const port = event.ports[0];
@@ -254,7 +254,7 @@ export function acceptSiblingLinks(
     onLink({ frameId, wallet, port });
   };
 
-  window.addEventListener("message", onMessage);
+  window.addEventListener("message", handleMessage);
   return {
     forget: (frameId) => {
       for (const key of nonceByLink.keys()) {
@@ -309,14 +309,14 @@ export function watchFrameReload(
   { frameOrigin, boot }: { frameOrigin: string; boot: FrameBootParams },
   onReload: () => void,
 ): () => void {
-  const onMessage = (event: MessageEvent): void => {
+  const handleMessage = (event: MessageEvent): void => {
     const target = iframe.contentWindow;
     if (event.origin !== frameOrigin || target === null || event.source !== target) return;
     const hello = frameHello.safeParse(event.data);
     if (hello.success && hello.data.frameId === boot.frameId) onReload();
   };
-  window.addEventListener("message", onMessage);
+  window.addEventListener("message", handleMessage);
   return () => {
-    window.removeEventListener("message", onMessage);
+    window.removeEventListener("message", handleMessage);
   };
 }

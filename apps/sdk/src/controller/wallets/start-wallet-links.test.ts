@@ -920,10 +920,10 @@ describe("startWalletLinks", () => {
           };
         },
       };
-      const set = (next: boolean): void => {
+      const set = (isNextBusy: boolean): void => {
         const isBefore = isBusy;
-        isBusy = next;
-        for (const listener of [...listeners]) listener(next, isBefore);
+        isBusy = isNextBusy;
+        for (const listener of [...listeners]) listener(isNextBusy, isBefore);
       };
       return { busy, set, listeners };
     }

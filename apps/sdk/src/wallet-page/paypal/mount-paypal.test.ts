@@ -64,8 +64,8 @@ function installFakePaypal(): Fake {
       fake.supportChecks += 1;
       return fake.isSupported;
     },
-    createInstance(options: object) {
-      fake.instanceCalls.push(options);
+    createInstance(instanceOptions: object) {
+      fake.instanceCalls.push(instanceOptions);
       return Promise.resolve({
         findEligibleMethods(request: object) {
           fake.eligibilityCalls.push(request);
@@ -104,10 +104,10 @@ function installFakePaypal(): Fake {
 
 function mount() {
   const wrapper = document.body.appendChild(document.createElement("div"));
-  const c = new MessageChannel();
-  const h = new MessageChannel();
-  const controller = createWalletSiblingLink(c.port1);
-  const loader = createHostWalletLink(h.port1);
+  const controllerChannel = new MessageChannel();
+  const hostChannel = new MessageChannel();
+  const controller = createWalletSiblingLink(controllerChannel.port1);
+  const loader = createHostWalletLink(hostChannel.port1);
   const events: string[] = [];
   const heights: number[] = [];
   const ready: unknown[] = [];
@@ -133,10 +133,10 @@ function mount() {
   loader.on("element.resize", ({ height }) => {
     heights.push(height);
   });
-  const controllerEnd = createPaypalWalletLink(c.port2);
-  const walletEnd = createWalletPageHostLink(h.port2);
+  const controllerEnd = createPaypalWalletLink(controllerChannel.port2);
+  const walletEnd = createWalletPageHostLink(hostChannel.port2);
   const paypal = mountPaypal({
-    win: window,
+    pageWindow: window,
     wrapper,
     controller: controllerEnd,
     host: walletEnd,

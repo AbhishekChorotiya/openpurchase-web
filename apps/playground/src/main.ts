@@ -7,7 +7,7 @@ import { billingValues, ready, resetBilling, startBilling } from "./billing-form
 import { wireElementMethods } from "./element-methods.js";
 import { destroyExpress, mountExpress } from "./express.js";
 import { elements, input, setValue, show, showIn, value } from "./dom.js";
-import { createPayment, getBackends, seedSavedCard } from "./merchant-api.js";
+import { createPayment, fetchBackends, seedSavedCard } from "./merchant-api.js";
 import type { BackendName, Backends } from "./merchant-api.js";
 import { destroyNewCard, mountNewCard } from "./new-card.js";
 import {
@@ -72,7 +72,7 @@ const syncBackend = (): void => {
 };
 
 const loadBackends = async (): Promise<void> => {
-  const result = await getBackends();
+  const result = await fetchBackends();
   backends = result;
   const sandboxOption = input(createForm, "backend")?.querySelector<HTMLOptionElement>(
     "[value=sandbox]",

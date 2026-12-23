@@ -21,7 +21,7 @@ This SDK is a **new product** with its own API. It is not a migration. This doc 
 | All next actions it handled | ✓ plus the types it did not handle (`wait_screen_information`, `invoke_upi_*`) | 11 |
 | External 3DS, 3DS method, DDC, Redsys-style hidden iframe | ✓ | 11 |
 | Superposition dynamic fields | ✓ via the form compiler | 24 |
-| Merchant-rendered billing fields (headless `getFormSchema` / `validateForm` / `confirm({ fields })`) | ✓ new, M2 step 3a; React hooks `useFormSchema` / `useFormValidation` and the nine non-card methods in step 6 | 07 §5, 24, 25 §5, ADR-047 |
+| Merchant-rendered billing fields (headless `fetchFormSchema` / `validateForm` / `confirm({ fields })`) | ✓ new, M2 step 3a; React hooks `useFormSchema` / `useFormValidation` and the nine non-card methods in step 6 | 07 §5, 24, 25 §5, ADR-047 |
 | Payment-method session tokenization (v2) | ✓ | 13 |
 | v1 and v2 backends | ✓ chosen at runtime | 10 |
 | Themes, appearance variables and rules | ✓ redesigned on W3C design tokens | 16 |
@@ -94,7 +94,7 @@ What proves each feature today. Playwright runs Chromium (all specs but the popu
 | Session expiry, and a credential made for a payment (cross scope, both directions, `IR_01` is an integration error) | `core/packages/core/src/api/failures/v2/map-api-failure.test.ts`, `core/packages/core/src/api/credential.test.ts` | `tokenize.spec.ts`, `mock-pm-session.spec.ts` | G4 |
 | Address element (billing) | `apps/sdk/src/form/main.test.tsx` | `address-element.spec.ts`, `payment-element-address.spec.ts` | S3 |
 | Billing-required connector pays through the address element | `core/packages/core/src/session/engine/create-session-engine.forms.test.ts` | `mock-billing.spec.ts`, `payment-element-revalidation.spec.ts` | S3 |
-| Headless billing: `getFormSchema`, `validateForm`, `confirm({ fields })` | `core/packages/core/src/session/engine/create-session-engine.form-api.test.ts` | `headless-forms.spec.ts`, `vite.spec.ts` | S3 |
+| Headless billing: `fetchFormSchema`, `validateForm`, `confirm({ fields })` | `core/packages/core/src/session/engine/create-session-engine.form-api.test.ts` | `headless-forms.spec.ts`, `vite.spec.ts` | S3 |
 | Headless non-card form (all nine methods) | `core/packages/core/src/session/engine/create-session-engine.form-api.test.ts` | `vite.spec.ts` (Klarna) | S2 |
 | Required-field enforcement for a saved card | `core/packages/core/src/session/engine/create-session-engine.forms.test.ts` | `vite.spec.ts` (records the mock outcome) | S4 |
 | Element `update`, `focus`, `blur`, `clear`, `collapse` | `apps/sdk/src/loader/api/elements.test.ts` | `element-update.spec.ts` | |

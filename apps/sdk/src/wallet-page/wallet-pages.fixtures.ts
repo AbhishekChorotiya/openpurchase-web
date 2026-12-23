@@ -25,7 +25,7 @@ const TEXTS = { failed: "Failed text", unknown: "Unknown text" };
 
 type SheetMessage = z.input<(typeof controllerToWallet)["events"]["wallet.sheet"]>;
 type Mount = (input: {
-  win: Window;
+  pageWindow: Window;
   wrapper: HTMLElement;
   port: MessagePort;
   host: ReturnType<typeof createWalletPageHostLink>;
@@ -80,9 +80,9 @@ export const WALLET_PAGE_CASES: readonly WalletPageCase[] = [
       Reflect.set(window, "google", { payments: { api: { PaymentsClient } } });
       return () => Reflect.deleteProperty(window, "google");
     },
-    mount({ win, wrapper, port, host }) {
+    mount({ pageWindow, wrapper, port, host }) {
       const controller = createGoogleWalletLink(port);
-      const page = mountGooglePay({ win, wrapper, controller, host, locale: "en" });
+      const page = mountGooglePay({ pageWindow, wrapper, controller, host, locale: "en" });
       return {
         destroy: page.destroy,
         close: () => {
@@ -124,9 +124,9 @@ export const WALLET_PAGE_CASES: readonly WalletPageCase[] = [
         Reflect.deleteProperty(window, "ApplePaySession");
       };
     },
-    mount({ win, wrapper, port, host }) {
+    mount({ pageWindow, wrapper, port, host }) {
       const controller = createAppleWalletLink(port);
-      const page = mountApplePay({ win, wrapper, controller, host, locale: "en" });
+      const page = mountApplePay({ pageWindow, wrapper, controller, host, locale: "en" });
       return {
         destroy: page.destroy,
         close: () => {
@@ -165,9 +165,9 @@ export const WALLET_PAGE_CASES: readonly WalletPageCase[] = [
         Reflect.deleteProperty(window, "paypal");
       };
     },
-    mount({ win, wrapper, port, host }) {
+    mount({ pageWindow, wrapper, port, host }) {
       const controller = createPaypalWalletLink(port);
-      const page = mountPaypal({ win, wrapper, controller, host, locale: "en" });
+      const page = mountPaypal({ pageWindow, wrapper, controller, host, locale: "en" });
       return {
         destroy: page.destroy,
         close: () => {
@@ -181,10 +181,10 @@ export const WALLET_PAGE_CASES: readonly WalletPageCase[] = [
 /** A wallet page mounted on its own document with both links, and the controller's and loader's ends of them. */
 export function mountWalletPage(wallet: WalletPageCase) {
   const wrapper = document.body.appendChild(document.createElement("div"));
-  const c = new MessageChannel();
-  const h = new MessageChannel();
-  const controller = createWalletSiblingLink(c.port1);
-  const loader = createHostWalletLink(h.port1);
+  const controllerChannel = new MessageChannel();
+  const hostChannel = new MessageChannel();
+  const controller = createWalletSiblingLink(controllerChannel.port1);
+  const loader = createHostWalletLink(hostChannel.port1);
   const events: string[] = [];
   const ready: unknown[] = [];
   const heights: number[] = [];
@@ -200,8 +200,13 @@ export function mountWalletPage(wallet: WalletPageCase) {
   loader.on("element.resize", ({ height }) => {
     heights.push(height);
   });
-  const hostEnd = createWalletPageHostLink(h.port2);
-  const page = wallet.mount({ win: window, wrapper, port: c.port2, host: hostEnd });
+  const hostEnd = createWalletPageHostLink(hostChannel.port2);
+  const page = wallet.mount({
+    pageWindow: window,
+    wrapper,
+    port: controllerChannel.port2,
+    host: hostEnd,
+  });
   const end = (): void => {
     page.destroy();
     page.close();

@@ -26,11 +26,11 @@ export function thrownBy(run: () => unknown): unknown {
 }
 
 /**
- * Calls `fn` the way a JavaScript caller can: with arguments the types forbid (an option of the wrong type, a
+ * Calls `callback` the way a JavaScript caller can: with arguments the types forbid (an option of the wrong type, a
  * malformed message). The result is `unknown`, so the test states what it expects.
  */
-export function applyUntyped(fn: (...args: never[]) => unknown, ...args: unknown[]): unknown {
-  return Reflect.apply(fn, undefined, args);
+export function applyUntyped(callback: (...args: never[]) => unknown, ...args: unknown[]): unknown {
+  return Reflect.apply(callback, undefined, args);
 }
 
 /** `applyUntyped` for the method `target[method]`. */
@@ -57,7 +57,7 @@ export async function expectIntegrationRejection(settled: unknown, code: string)
     () => {
       throw new Error("expected a rejection");
     },
-    (reason: unknown) => reason,
+    (caughtError: unknown) => caughtError,
   );
   expect(error).toBeInstanceOf(IntegrationError);
   expect(error).toMatchObject({ code });

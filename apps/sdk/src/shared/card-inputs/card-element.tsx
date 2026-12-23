@@ -10,7 +10,7 @@ import { FieldGroup } from "../ui/field-group.jsx";
 import { TextInputField } from "../ui/text-input-field.jsx";
 import { CardBrandBadge } from "./card-brand-badge.jsx";
 import { maskPart } from "./mask-field.js";
-import { onNumberBackspace, onNumberPaste } from "./number-key-handlers.js";
+import { handleNumberBackspace, handleNumberPaste } from "./number-key-handlers.js";
 import {
   brandOf,
   CARD_FIELDS,
@@ -159,11 +159,11 @@ export function CardElement({
     return hasJustBecomeValid && masked.caret === masked.value.length;
   }
 
-  function onFieldChange(field: CardField, raw: string): void {
+  function handleFieldChange(field: CardField, raw: string): void {
     update(field, raw, inputOf(field)?.selectionStart ?? raw.length);
   }
 
-  function onBlur(field: CardField): void {
+  function handleBlur(field: CardField): void {
     if (values[field] === "") return;
     setErrors((current) => ({ ...current, [field]: validateField(field, values, readClock()) }));
   }
@@ -175,7 +175,7 @@ export function CardElement({
       isInvalid: code !== undefined,
       errorMessage: code === undefined ? undefined : message(`error.${code}`),
       onChange: (raw: string) => {
-        onFieldChange(field, raw);
+        handleFieldChange(field, raw);
       },
     };
   }
@@ -194,16 +194,16 @@ export function CardElement({
           dir: "ltr",
           placeholder: message("card.number.placeholder"),
           onBlur: () => {
-            onBlur("cardNumber");
+            handleBlur("cardNumber");
           },
           onKeyDown: (event) => {
-            onNumberBackspace(event, (raw, caret) => {
+            handleNumberBackspace(event, (raw, caret) => {
               update("cardNumber", raw, caret);
             });
           },
           // A paste never advances focus.
           onPaste: (event) => {
-            onNumberPaste(event, (raw, caret) => {
+            handleNumberPaste(event, (raw, caret) => {
               update("cardNumber", raw, caret, { advance: false });
             });
           },
@@ -222,7 +222,7 @@ export function CardElement({
           dir: "ltr",
           placeholder: message("card.expiry.placeholder"),
           onBlur: () => {
-            onBlur("cardExpiry");
+            handleBlur("cardExpiry");
           },
         }}
       />
@@ -239,7 +239,7 @@ export function CardElement({
           placeholder: message("card.cvc.placeholder"),
           maxLength: cvcLengthOf(brand),
           onBlur: () => {
-            onBlur("cardCvc");
+            handleBlur("cardCvc");
           },
         }}
       />

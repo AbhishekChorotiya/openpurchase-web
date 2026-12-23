@@ -24,7 +24,7 @@ import { WALLET_PAGES } from "../../shared/wallets/wallet-pages.js";
 import { parseWith } from "../api/element-kinds.js";
 import { createEmitter, type Emitters, listen } from "../api/emitter.js";
 import { applyPatch } from "../api/option-patch.js";
-import type { PaymentDeps } from "../api/wallets-extension.js";
+import type { PaymentDependencies } from "../api/wallets-extension.js";
 import { findMountTarget } from "../frames/create-element-frame.js";
 import { createExpressElement } from "./express-element.js";
 
@@ -52,10 +52,11 @@ const isHidden = (options: Options, wallet: WalletType): boolean =>
   options.wallets?.wallets?.[wallet] === "hide";
 
 // The wallets the strip can offer: named by the payment's methods and not hidden by the merchant.
-const candidates = (deps: PaymentDeps, options: Options) =>
+const candidates = (dependencies: PaymentDependencies, options: Options) =>
   WALLET_PAGES.map(({ wallet }) => wallet).filter(
     (wallet) =>
-      !isHidden(options, wallet) && deps.paymentMethods().some(({ type }) => type === wallet),
+      !isHidden(options, wallet) &&
+      dependencies.paymentMethods().some(({ type }) => type === wallet),
   );
 
 // The strip's options: the merchant's `wallets`, with the wallets this element hides.
@@ -93,14 +94,17 @@ function mergeWallets(current: Options["wallets"], patch: unknown): unknown {
   return { ...patch, wallets: defined({ ...current, ...wallets }) };
 }
 
-export function createPaymentElement(deps: PaymentDeps, options: unknown): PaymentElement {
+export function createPaymentElement(
+  dependencies: PaymentDependencies,
+  options: unknown,
+): PaymentElement {
   const initial = parseOptions(options ?? {});
   if (initial === undefined) {
     throw new IntegrationError("invalid_option", "elements.create(): invalid options.");
   }
   // Replaced, never mutated.
   let current = initial;
-  const base = deps.createBase(
+  const base = dependencies.createBase(
     Object.fromEntries(Object.entries(initial).filter(([key]) => isFrameKey(key))),
   );
   const emitters: Emitters<PaymentEvents> = {
@@ -113,7 +117,7 @@ export function createPaymentElement(deps: PaymentDeps, options: unknown): Payme
   };
   const strip = createExpressElement(
     {
-      ...deps,
+      ...dependencies,
       onDestroyed: () => undefined,
       // However the strip frame ended, the payment frame must not wait for it.
       onEnd: () => {
@@ -163,7 +167,7 @@ export function createPaymentElement(deps: PaymentDeps, options: unknown): Payme
       wrapper.append(stripBox, paymentBox);
       node.append(wrapper);
       // Decided here, from the methods the session has now and the wallets not hidden.
-      const offered = candidates(deps, current);
+      const offered = candidates(dependencies, current);
       const hasStrip = offered.length > 0;
       // The PayPal row waits for the strip, unless the merchant keeps PayPal out of it.
       if (hasStrip) base.strip({ state: isHidden(current, "paypal") ? "none" : "pending" });

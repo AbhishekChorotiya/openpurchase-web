@@ -28,7 +28,7 @@ API names refer to [07](./07-merchant-api.md). Backend names refer to [10](./10-
 | B2 | `session.paymentMethods`: available methods with networks, banks, save capability and experiences | P0 |
 | B3 | `session.savedPaymentMethods`: masked saved methods, default and last-used flags, CVC requirement | P0 |
 | B4 | `session.payment`: read-only summary (amount, currency, kind, status, merchant name) | P0 |
-| B5 | `session.getFormSchema(type)`: server-driven fields for merchant-built UIs | P0 |
+| B5 | `session.fetchFormSchema(type)`: server-driven fields for merchant-built UIs | P0 |
 | B6 | `session.confirm(params)` with saved method + secure CVC, a non-card method with form values, or mounted elements | P0 |
 | B7 | `session.wallets.availability()` / `session.wallets.start(type)` from merchant buttons | P1 |
 | B8 | `nextActionUi: 'merchant'`: next-action views for merchants who render their own screens | P1 |

@@ -1,6 +1,6 @@
 // A hostile merchant page: a script that runs before every other script of the top document and records everything it can observe,
 // then attacks the frames it can reach. Used to show that no wallet data and no CSP nonce ever reaches the merchant realm.
-import { type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 /** A CSP nonce the merchant's loader tag carries; no SDK frame may ever learn it. */
 export const SENTINEL_NONCE = "nonce_SENTINEL_5c71";

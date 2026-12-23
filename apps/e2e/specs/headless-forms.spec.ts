@@ -1,8 +1,8 @@
-// The headless billing form on the playground: session.getFormSchema() rendered as inputs, values passed
+// The headless billing form on the playground: session.fetchFormSchema() rendered as inputs, values passed
 // as confirm({ fields }), validateForm, enforcement before any request, and the country-dependent state.
 import { readFileSync } from "node:fs";
 
-import { type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import * as z from "zod/mini";
 
 import { expect, test } from "../support/csp-guard.js";
@@ -253,8 +253,10 @@ test.describe("what the page never sees", () => {
     const values = await page
       .locator("input, select")
       .evaluateAll((all) =>
-        all.map((el) =>
-          el instanceof HTMLInputElement || el instanceof HTMLSelectElement ? el.value : "",
+        all.map((element) =>
+          element instanceof HTMLInputElement || element instanceof HTMLSelectElement
+            ? element.value
+            : "",
         ),
       );
     expect(values).not.toContain(prefilled);

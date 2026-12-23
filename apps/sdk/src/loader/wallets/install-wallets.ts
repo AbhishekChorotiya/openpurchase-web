@@ -8,12 +8,12 @@ import { createPaymentElement } from "./payment-element.js";
 
 export function installWallets(): WalletsExtension {
   return {
-    createExpress(deps, options) {
+    createExpress(dependencies, options) {
       const parsed = parseExpressOptions(options ?? {});
       if (parsed === undefined) {
         throw new IntegrationError("invalid_option", "elements.create(): invalid options.");
       }
-      return createExpressElement(deps, parsed);
+      return createExpressElement(dependencies, parsed);
     },
     createPayment: createPaymentElement,
   };

@@ -37,8 +37,8 @@ function isGooglePaymentsApi(value: unknown): value is GooglePaymentsApi {
 }
 
 /** `google.payments.api` of the window, or undefined while pay.js has not run. */
-export function readGoogleApi(win: Window): GooglePaymentsApi | undefined {
-  const google: unknown = Reflect.get(win, "google");
+export function readGoogleApi(pageWindow: Window): GooglePaymentsApi | undefined {
+  const google: unknown = Reflect.get(pageWindow, "google");
   const payments = isRecord(google) ? google["payments"] : undefined;
   const api = isRecord(payments) ? payments["api"] : undefined;
   return isGooglePaymentsApi(api) ? api : undefined;

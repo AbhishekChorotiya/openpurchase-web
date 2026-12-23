@@ -31,9 +31,9 @@ function waitForOutcome(
   return new Promise<PresenterOutcome>((resolve) => {
     const stop = (): void => {
       off();
-      signal.removeEventListener("abort", onAbort);
+      signal.removeEventListener("abort", handleAbort);
     };
-    const onAbort = (): void => {
+    const handleAbort = (): void => {
       stop();
       resolve(DISMISSED);
     };
@@ -41,17 +41,17 @@ function waitForOutcome(
       stop();
       resolve(outcome);
     });
-    signal.addEventListener("abort", onAbort);
+    signal.addEventListener("abort", handleAbort);
     // SECURITY: the creq goes only on this link, after the overlay's own link is up.
     link.emit("view.show", view);
   });
 }
 
-export function createOverlayPresenter(deps: {
+export function createOverlayPresenter(dependencies: {
   host: Pick<ReturnType<typeof createHostLink>, "request" | "emit">;
   registry: OverlayRegistry;
 }): OverlayPresenter {
-  const { host, registry } = deps;
+  const { host, registry } = dependencies;
   let hasRequested = false;
 
   return {

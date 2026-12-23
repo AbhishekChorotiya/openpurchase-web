@@ -39,7 +39,7 @@ the session starts the card element is mounted in `#card`; its `change` events (
 error code, never card values) show in `#card-events`. **Pay** calls `session.confirm()` and shows the
 status and error in `#confirm-result`. `destroy()` tears the element down.
 
-**Billing details** shows `session.getFormSchema('card')` as plain inputs (`data-field="<field id>"`), asked
+**Billing details** shows `session.fetchFormSchema('card')` as plain inputs (`data-field="<field id>"`), asked
 again when the country changes (the "request n" counter drops replies that arrive late) and for the
 selected saved card. "Fill the billing form with demo values" fills empty inputs; its values are passed as
 `confirm({ fields })`. "Validate" calls `session.validateForm()`. In split mode the secure

@@ -112,7 +112,7 @@ describe("fake elements", () => {
 describe("fake form schemas", () => {
   it("has a card schema with card fields and no values", async () => {
     const { session } = await newSession();
-    const schema = await session.getFormSchema("card");
+    const schema = await session.fetchFormSchema("card");
     expect(schema.requiresCardFields).toBe(true);
     expect(schema.fields.map((field) => field.id)).toEqual(["email", "billing.address.country"]);
   });
@@ -136,7 +136,7 @@ describe("fake form schemas", () => {
         { type, category: "wallet", saveSupport: "no", experience: ["redirect"] },
       ],
     });
-    const schema = await session.getFormSchema(type);
+    const schema = await session.fetchFormSchema(type);
     expect(schema.paymentMethodType).toBe(type);
     expect(schema.requiresCardFields).toBe(false);
     expect(schema.fields.length).toBeGreaterThan(0);
@@ -153,7 +153,7 @@ describe("fake form schemas", () => {
 
   it("rejects an unlisted type and a destroyed session as the real session does", async () => {
     const { session } = await newSession();
-    await expect(session.getFormSchema("klarna")).rejects.toMatchObject({
+    await expect(session.fetchFormSchema("klarna")).rejects.toMatchObject({
       code: "unknown_payment_method",
     });
     session.destroy();
@@ -165,13 +165,13 @@ describe("fake form schemas", () => {
   it("holds the next schema call until it is settled", async () => {
     const { session, fake } = await newSession();
     const hold = fake.holdSchema();
-    const held = session.getFormSchema("card");
-    const free = await session.getFormSchema("card");
+    const held = session.fetchFormSchema("card");
+    const free = await session.fetchFormSchema("card");
     expect(free.version).toBe(1);
     hold.resolve();
     expect((await held).paymentMethodType).toBe("card");
     const failing = fake.holdSchema();
-    const rejected = session.getFormSchema("card");
+    const rejected = session.fetchFormSchema("card");
     failing.reject(new Error("boom"));
     await expect(rejected).rejects.toThrow("boom");
   });

@@ -2,7 +2,7 @@
 const MAX_URL_LENGTH = 8192;
 
 // SECURITY: judged on the parsed URL, never a raw prefix; the controller ran the full policy, this is the last gate.
-export function isNavigableUrl(
+export function parseNavigableUrl(
   raw: string,
   options: { isLocalHttpAllowed: boolean },
 ): URL | undefined {

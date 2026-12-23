@@ -19,7 +19,7 @@ import { addListener, createEmitter, type Emitters } from "./emitter.js";
 import { applyPatch } from "./option-patch.js";
 import type { StripHint } from "../../shared/protocol/messages/host-payment.js";
 
-export interface FieldElementDeps {
+export interface FieldElementDependencies {
   readonly controller: ControllerLink;
   readonly controllerId: string;
   readonly createFrame: CreateElementFrame;
@@ -61,10 +61,10 @@ export function createFieldElement<
 >(
   kind: ElementKind<TOptions, TChange>,
   initialOptions: TOptions,
-  deps: FieldElementDeps,
+  dependencies: FieldElementDependencies,
 ): OpElement<TChange, TUpdate> & { collapse(): void; strip(hint: StripHint): void } {
   const { controller, controllerId, createFrame, ring, presentation, isSavedCvc, onDestroyed } =
-    deps;
+    dependencies;
   interface Events {
     readonly ready: undefined;
     readonly change: TChange;

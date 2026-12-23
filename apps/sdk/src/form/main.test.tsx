@@ -20,7 +20,7 @@ const projectCalls: unknown[] = [];
 let runtime = "form";
 
 vi.mock("../shared/frame/presentation-queue.js", () => ({
-  createPresentationQueue: () => ({ schedule: vi.fn(), hasFirstApplied: Promise.resolve() }),
+  createPresentationQueue: () => ({ schedule: vi.fn(), firstApplied: Promise.resolve() }),
 }));
 
 vi.mock("../shared/protocol/boot-params.js", async (importOriginal) => ({

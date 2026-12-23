@@ -47,7 +47,7 @@ const SHADOW_PARTS = ["offsetX", "offsetY", "blur", "spread", "color"] as const;
 
 export interface ResolvedTokens {
   /** CSS variable name to a value that is safe to emit. */
-  readonly vars: ReadonlyMap<string, string>;
+  readonly variables: ReadonlyMap<string, string>;
   readonly issues: readonly string[];
 }
 
@@ -86,12 +86,12 @@ export function resolveTokens(
     accepted.delete(path);
     issues.push(`tokens.${path}: alias cycle or too deep`);
   }
-  const vars = new Map<string, string>();
+  const variables = new Map<string, string>();
   for (const [path, entry] of Object.entries(PUBLIC_TOKENS)) {
     const token = accepted.get(path);
-    if (token) vars.set(entry.cssVar, token.value);
+    if (token) variables.set(entry.cssVar, token.value);
   }
-  return { vars, issues };
+  return { variables, issues };
 }
 
 // Only the light scheme exists in this release.
@@ -215,8 +215,8 @@ function unresolvable(accepted: ReadonlyMap<string, { text: string }>): Set<stri
     }
     stack.push(path);
     let depth = 1;
-    for (const dep of referencedPaths(accepted.get(path)?.text ?? "")) {
-      if (accepted.has(dep)) depth = Math.max(depth, 1 + visit(dep, stack));
+    for (const dependency of referencedPaths(accepted.get(path)?.text ?? "")) {
+      if (accepted.has(dependency)) depth = Math.max(depth, 1 + visit(dependency, stack));
     }
     stack.pop();
     if (depth > MAX_ALIAS_DEPTH) bad.add(path);

@@ -1,11 +1,11 @@
 // The payment element's wallet strip: the express frame the loader mounts above the payment frame in the same mount element. The
 // wallet helpers (`clickGoogleButton`, `applePage`) take its selector; the strip's events are the playground's `#payment-wallet-events`.
-import { type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { routeFakeGooglePay } from "./fake-google-pay.js";
 import { routeFakePaypal } from "./fake-paypal.js";
 import { startPayment } from "./payment-element.js";
-import { type StartOptions } from "./playground.js";
+import type { StartOptions } from "./playground.js";
 
 /** The strip's frame inside the payment element's mount element. */
 export const STRIP_IFRAME = '#payment iframe[src*="/express.html"]';

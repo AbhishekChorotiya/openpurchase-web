@@ -49,7 +49,7 @@ export function directionOf(tag: string): "ltr" | "rtl" {
 }
 
 /** Sets `lang` and `dir` on the document element; attributes, so CSP-safe. */
-export function setDocumentLocale(doc: Document, tag: string): void {
-  doc.documentElement.setAttribute("lang", tag);
-  doc.documentElement.setAttribute("dir", directionOf(tag));
+export function setDocumentLocale(targetDocument: Document, tag: string): void {
+  targetDocument.documentElement.setAttribute("lang", tag);
+  targetDocument.documentElement.setAttribute("dir", directionOf(tag));
 }

@@ -14,8 +14,11 @@ export interface ThemeApplier {
   apply(presentation: ThemeInput): Promise<string[]>;
 }
 
-/** Applies appearance and fonts to `doc`; with nothing to apply and nothing applied before, it does no work. */
-export function createThemeApplier(doc: Document, fontOrigins: readonly string[]): ThemeApplier {
+/** Applies appearance and fonts to `targetDocument`; with nothing to apply and nothing applied before, it does no work. */
+export function createThemeApplier(
+  targetDocument: Document,
+  fontOrigins: readonly string[],
+): ThemeApplier {
   let isDirty = false;
   let faces: FontFace[] = [];
   return {
@@ -24,9 +27,9 @@ export function createThemeApplier(doc: Document, fontOrigins: readonly string[]
       if (!hasContent && !isDirty) return [];
       isDirty = true;
       const compiled = compileAppearance(presentation.appearance);
-      const note = applyTheme(doc, compiled.sheet, compiled.vars);
+      const note = applyTheme(targetDocument, compiled.sheet, compiled.variables);
       const validation = validateFonts(presentation.fonts, fontOrigins);
-      const loaded = await loadFonts(doc, validation.fonts, faces);
+      const loaded = await loadFonts(targetDocument, validation.fonts, faces);
       faces = loaded.faces;
       return [...compiled.issues, ...(note ? [note] : []), ...validation.issues, ...loaded.failed];
     },

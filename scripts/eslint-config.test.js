@@ -9,8 +9,8 @@ import { test } from "node:test";
 import { createLinter, restrictionIds } from "@repo/eslint-config/linter.fixtures";
 
 const root = join(import.meta.dirname, "..");
-const at = (dir) => createLinter(join(root, dir));
-const load = async (dir) => (await import(`../${dir}/eslint.config.js`)).default;
+const at = (directory) => createLinter(join(root, directory));
+const load = async (directory) => (await import(`../${directory}/eslint.config.js`)).default;
 
 // Every lint root and one of its files.
 const ROOTS = {
@@ -96,6 +96,7 @@ const REACT_NAMES = {
     "export const snake_case = 1;",
     "export function snake_case() {}",
     "export const flag: boolean = true;",
+    "export function run(flag: boolean) { return flag; }",
     "export function run() { const LOCAL_VALUE = 1; return LOCAL_VALUE; }",
   ],
 };
@@ -103,8 +104,8 @@ const REACT_NAMES = {
 test("every lint root is listed and applies the preset", async () => {
   const roots = globSync("{apps,examples,packages}/*/eslint.config.js", { cwd: root });
   assert.deepEqual([".", ...roots.map(dirname)].sort(), Object.keys(ROOTS).sort());
-  for (const [dir, file] of Object.entries(ROOTS)) {
-    await at(dir).fires(file, "openpurchase/no-html-sinks", 'eval("1");');
+  for (const [directory, file] of Object.entries(ROOTS)) {
+    await at(directory).fires(file, "openpurchase/no-html-sinks", 'eval("1");');
   }
   await at("apps/playground").restricts("server/server.ts", PRESET);
 });
@@ -159,8 +160,8 @@ test("sdk: the loader, the express frame and the wallet pages hold no engine cod
 });
 
 test("no web package imports the raw wire types", async () => {
-  for (const [dir, file] of Object.entries(ROOTS)) {
-    await at(dir).fires(
+  for (const [directory, file] of Object.entries(ROOTS)) {
+    await at(directory).fires(
       file,
       "openpurchase/core-entries",
       'import "@openpurchase/core/api/wire/payments";',

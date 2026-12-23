@@ -12,7 +12,7 @@ interface RetrieveRequest {
   locale: string;
 }
 
-export function createPaymentRetrieveHandler(deps: {
+export function createPaymentRetrieveHandler(dependencies: {
   /** Throws when this frame already took a credential (session.init or an earlier retrieve). */
   claimCredential: () => void;
   isAllowedApiOrigin: (url: string) => boolean;
@@ -20,10 +20,10 @@ export function createPaymentRetrieveHandler(deps: {
   retrieve: (config: RetrievePaymentConfig) => Promise<RetrievePaymentResult>;
 }): (request: RetrieveRequest) => Promise<RetrievePaymentResult> {
   return (request) => {
-    deps.claimCredential();
-    assertAllowedApiOrigin(request.apiBaseUrl, "retrievePayment", deps.isAllowedApiOrigin);
-    return deps.retrieve({
-      ...deps.base,
+    dependencies.claimCredential();
+    assertAllowedApiOrigin(request.apiBaseUrl, "retrievePayment", dependencies.isAllowedApiOrigin);
+    return dependencies.retrieve({
+      ...dependencies.base,
       publishableKey: request.publishableKey,
       credential: {
         clientSecret: request.clientSecret,

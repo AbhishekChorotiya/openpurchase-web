@@ -22,12 +22,12 @@ import { withReactAriaPressableStyle } from "../shared/workarounds/with-react-ar
 // The engine waits up to 11 s for the field configuration, so a projection may take that long.
 const PROJECT_TIMEOUT_MS = 15_000;
 
-const boot = parseBootParams(location.hash);
-const rootNode = document.getElementById("root");
+const bootParams = parseBootParams(location.hash);
+const mountNode = document.getElementById("root");
 
 // SECURITY: the page chooses the fragment, so only a boot that names the form runtime renders the address form.
-if (boot?.runtime === "form" && rootNode) {
-  void startForm(boot, rootNode);
+if (bootParams?.runtime === "form" && mountNode) {
+  void startForm(bootParams, mountNode);
 }
 
 async function startForm(boot: FrameBootParams, rootNode: HTMLElement): Promise<void> {
@@ -36,7 +36,7 @@ async function startForm(boot: FrameBootParams, rootNode: HTMLElement): Promise<
   const controller = createControllerFormLink(controllerPort);
   let options: z.output<typeof addressOptionsSchema> = { mode: "billing" };
   // The frame renders after the loader's options, so merchant defaults are in the first render.
-  const hasOptions = createDeferred();
+  const optionsReceived = createDeferred();
   const handle = createRef<AddressFormHandle>();
   let root: Root | undefined;
 
@@ -85,11 +85,11 @@ async function startForm(boot: FrameBootParams, rootNode: HTMLElement): Promise<
   // The full effective options; before the first render this only stores them.
   host.on("element.options", (payload) => {
     options = payload;
-    hasOptions.resolve();
+    optionsReceived.resolve();
     render();
   });
 
-  const onChange = (change: AddressChange): void => {
+  const handleChange = (change: AddressChange): void => {
     host.emit("address.changed", change);
   };
 
@@ -107,7 +107,7 @@ async function startForm(boot: FrameBootParams, rootNode: HTMLElement): Promise<
               ...(options.disabled !== undefined && { disabled: options.disabled }),
               ...(options.defaultValues !== undefined && { defaultValues: options.defaultValues }),
             },
-            onChange,
+            onChange: handleChange,
           }),
         ),
       );
@@ -118,7 +118,7 @@ async function startForm(boot: FrameBootParams, rootNode: HTMLElement): Promise<
     // SECURITY: the entries clear after a successful payment (doc 09 §4).
     if (view.state === "completed") handle.current?.clear();
     frame.start(
-      hasOptions.promise,
+      optionsReceived.promise,
       () => setAddressLocale(resolveCatalogLocale(currentLocaleTag())),
       () => {
         withReactAriaPressableStyle(document);

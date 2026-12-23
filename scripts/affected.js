@@ -42,17 +42,17 @@ function changedFiles(cwd, from) {
 }
 
 /** Workspace packages with the workspace packages they depend on, from pnpm-workspace.yaml and each package.json. */
-export function readWorkspace(dir = root) {
-  const yaml = readFileSync(resolve(dir, "pnpm-workspace.yaml"), "utf8");
+export function readWorkspace(repoRoot = root) {
+  const yaml = readFileSync(resolve(repoRoot, "pnpm-workspace.yaml"), "utf8");
   const globs = [...yaml.split("catalog:")[0].matchAll(/^\s+- (\S+)\/\*$/gm)].map(
     (match) => match[1],
   );
   const manifests = globs.flatMap((glob) =>
-    existsSync(resolve(dir, glob))
-      ? readdirSync(resolve(dir, glob))
+    existsSync(resolve(repoRoot, glob))
+      ? readdirSync(resolve(repoRoot, glob))
           .map((folder) => ({
             dir: `${glob}/${folder}`,
-            file: resolve(dir, glob, folder, "package.json"),
+            file: resolve(repoRoot, glob, folder, "package.json"),
           }))
           .filter((one) => existsSync(one.file))
       : [],
@@ -70,13 +70,13 @@ export function readWorkspace(dir = root) {
       ...json.dependencies,
       ...json.devDependencies,
       ...json.peerDependencies,
-    }).filter((dep) => names.has(dep)),
+    }).filter((dependency) => names.has(dependency)),
   }));
 }
 
 /** Every e2e spec file name. */
-const readSpecs = (dir) =>
-  readdirSync(resolve(dir, "apps/e2e/specs"))
+const readSpecs = (repoRoot) =>
+  readdirSync(resolve(repoRoot, "apps/e2e/specs"))
     .filter((file) => file.endsWith(".spec.ts"))
     .sort();
 
@@ -84,17 +84,17 @@ const readSpecs = (dir) =>
  * The plan for the working tree against `base`, and the refs each repository was compared with (the web repo's merge base
  * and the core commit that merge base records). A base or core commit that cannot be found makes the run full.
  */
-export function detect(base = DEFAULT_BASE, dir = root) {
-  const packages = readWorkspace(dir);
-  const allSpecs = readSpecs(dir);
+export function detect(base = DEFAULT_BASE, repoRoot = root) {
+  const packages = readWorkspace(repoRoot);
+  const allSpecs = readSpecs(repoRoot);
   const plan = (files, forced) => buildPlan({ files, packages, allSpecs, specMap, forced });
   const from =
-    tryGit(dir, ["merge-base", base, "HEAD"]) ??
-    tryGit(dir, ["rev-parse", "--verify", `${base}^{commit}`]);
+    tryGit(repoRoot, ["merge-base", base, "HEAD"]) ??
+    tryGit(repoRoot, ["rev-parse", "--verify", `${base}^{commit}`]);
   if (from === undefined) return { plan: plan([], [`base ${base} not found`]), refs: {} };
-  const web = changedFiles(dir, from).filter((file) => file !== "core");
-  const recorded = lines(git(dir, ["ls-tree", from, "core"]))[0]?.split(/\s+/)[2];
-  const core = resolve(dir, "core");
+  const web = changedFiles(repoRoot, from).filter((file) => file !== "core");
+  const recorded = lines(git(repoRoot, ["ls-tree", from, "core"]))[0]?.split(/\s+/)[2];
+  const core = resolve(repoRoot, "core");
   if (
     recorded === undefined ||
     tryGit(core, ["cat-file", "-e", `${recorded}^{commit}`]) === undefined

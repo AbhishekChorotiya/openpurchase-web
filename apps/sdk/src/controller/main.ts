@@ -6,7 +6,7 @@ import { createIdGenerator } from "@openpurchase/core/runtime";
 import { acceptHostLink } from "../shared/protocol/handshake.js";
 import { type FrameBootParams, parseBootParams } from "../shared/protocol/boot-params.js";
 import { isAllowedApiOrigin } from "../shared/url/api-origin.js";
-import { type RejectedMessage } from "../shared/protocol/rpc-channel.js";
+import type { RejectedMessage } from "../shared/protocol/rpc-channel.js";
 import { createHostLink } from "../shared/host-link/links.js";
 import { createBasePorts } from "./ports/base-ports.js";
 import { createClientInfo } from "./state/client-info.js";
@@ -38,8 +38,8 @@ import { sendPaymentStale } from "./registry/session-views.js";
 import { startWalletLinks } from "./wallets/start-wallet-links.js";
 import { createTelemetryTransport, noTelemetry } from "./ports/telemetry-transport.js";
 
-const boot = parseBootParams(location.hash);
-if (boot?.runtime === "controller") startController(boot);
+const bootParams = parseBootParams(location.hash);
+if (bootParams?.runtime === "controller") startController(bootParams);
 
 function startController(boot: FrameBootParams): void {
   const sdkOrigin = location.origin;

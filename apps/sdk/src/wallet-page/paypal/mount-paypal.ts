@@ -7,7 +7,7 @@ import {
 } from "../../shared/protocol/messages/paypal-wallet.js";
 import type { createWalletPageHostLink } from "../../shared/protocol/host-wallet-links.js";
 import { createWalletPageShell } from "../runtime/wallet-page-shell.js";
-import { loadPaypal } from "./load-script.js";
+import { loadPaypal } from "./load-paypal.js";
 import { isPaypalBrowserAllowed, readPaypalBrowser } from "./paypal-browser-gate.js";
 import {
   BUTTON_TYPES,
@@ -38,13 +38,13 @@ interface Click {
 }
 
 export function mountPaypal({
-  win,
+  pageWindow,
   wrapper,
   controller,
   host,
 }: {
   /** The window of the container's document, the only door to the page's globals. */
-  win: Window;
+  pageWindow: Window;
   wrapper: HTMLElement;
   controller: ReturnType<typeof createPaypalWalletLink>;
   host: ReturnType<typeof createWalletPageHostLink>;
@@ -55,21 +55,21 @@ export function mountPaypal({
 
   const shell = createWalletPageShell<Sheet, PaypalSession, PaypalApi>({
     wallet: WALLET,
-    win,
+    pageWindow,
     wrapper,
     controller,
     host,
     // Shown unless the merchant hides it or the browser is one where PayPal cannot open its popup (the gate's list).
-    isAllowed: isPaypalBrowserAllowed(readPaypalBrowser(win)),
+    isAllowed: isPaypalBrowserAllowed(readPaypalBrowser(pageWindow)),
     blockedReason: "browser",
     vendor: () => session,
     start,
-    script: { load: (signal) => loadPaypal(win, { signal }), connect },
+    script: { load: (signal) => loadPaypal(pageWindow, { signal }), connect },
     // PayPal's script creates Trusted Types policies by name; one the header does not list stops it, and the wallet is unavailable
     // (never a wrong charge). Other violations (an image, a font) leave the button as it is.
     onViolation: (event) => (isPolicyViolation(event) ? "policy" : undefined),
     createButton({ options, height, onClick }) {
-      const created = win.document.createElement("paypal-button");
+      const created = pageWindow.document.createElement("paypal-button");
       const type = BUTTON_TYPES[options.buttons?.type ?? "plain"];
       if (type !== undefined) created.setAttribute("type", type);
       created.style.height = `${height}px`;
@@ -88,7 +88,7 @@ export function mountPaypal({
 
   // SECURITY: the approval is read, sent and forgotten; it is held by no variable of the host. Only the order id leaves PayPal's
   // object; the controller compares it with the order it made.
-  const onApprove = (data: unknown): void => {
+  const handleApprove = (data: unknown): void => {
     const run = click;
     if (run === undefined || run.isEnded) return;
     const authorization = paypalApprovalSchema.safeParse(data);
@@ -114,11 +114,11 @@ export function mountPaypal({
         if (!isOk) shell.release();
       });
   };
-  const onCancel = (): void => {
+  const handleCancel = (): void => {
     if (click !== undefined) end(click, "user");
   };
   // PayPal counts a window the customer closed early as an error; it is a cancel.
-  const onError = (error: unknown): void => {
+  const handleError = (error: unknown): void => {
     if (click !== undefined) end(click, isWindowClosed(error) ? "user" : "error");
   };
 
@@ -159,7 +159,11 @@ export function mountPaypal({
       });
       const eligible = await instance.findEligibleMethods({ currencyCode: next.currency });
       if (!eligible.isEligible("paypal")) return "not_eligible";
-      session = instance.createPayPalOneTimePaymentSession({ onApprove, onCancel, onError });
+      session = instance.createPayPalOneTimePaymentSession({
+        onApprove: handleApprove,
+        onCancel: handleCancel,
+        onError: handleError,
+      });
       return true;
     } catch {
       // A rejection of PayPal's own (a client id it does not know, no network) is "not available", like Google's `isReadyToPay`;

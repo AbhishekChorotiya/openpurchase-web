@@ -72,20 +72,20 @@ export async function startSession(page: Page, options: StartOptions): Promise<v
   await expect(sessionForm.locator("[name=publishableKey]")).not.toHaveValue("");
   await expect(sessionForm.locator("[name=apiBaseUrl]")).not.toHaveValue("");
 
-  const createForm = page.locator("#create-form");
-  await createForm.locator("[name=scenario]").selectOption(options.scenario);
+  const newPaymentForm = page.locator("#create-form");
+  await newPaymentForm.locator("[name=scenario]").selectOption(options.scenario);
   if (options.customerId !== undefined) {
-    await createForm.locator("[name=customerId]").fill(options.customerId);
+    await newPaymentForm.locator("[name=customerId]").fill(options.customerId);
   }
   if (options.charge !== undefined) {
-    await createForm.locator("[name=amount]").fill(String(options.charge.amount));
-    await createForm.locator("[name=currency]").fill(options.charge.currency);
+    await newPaymentForm.locator("[name=amount]").fill(String(options.charge.amount));
+    await newPaymentForm.locator("[name=currency]").fill(options.charge.currency);
   }
   if (options.sessionExpiry !== undefined) {
-    await createForm.locator("[name=sessionExpiry]").fill(String(options.sessionExpiry));
+    await newPaymentForm.locator("[name=sessionExpiry]").fill(String(options.sessionExpiry));
   }
-  if (options.serverConfirm === true) await createForm.locator("#server-confirm").check();
-  await createForm.locator("#create").click();
+  if (options.serverConfirm === true) await newPaymentForm.locator("#server-confirm").check();
+  await newPaymentForm.locator("#create").click();
   await expect(sessionForm.locator("[name=clientSecret]")).not.toHaveValue("");
 
   if (options.mode !== undefined) await page.locator("#mode").selectOption(options.mode);
@@ -148,7 +148,7 @@ const renderedSchemaOf = z.object({
   ),
 });
 
-/** The rendered `getFormSchema` JSON, as the page shows it. */
+/** The rendered `fetchFormSchema` JSON, as the page shows it. */
 export async function renderedSchema(page: Page): Promise<z.output<typeof renderedSchemaOf>> {
   await expect(page.locator("#billing-schema")).not.toBeEmpty();
   return renderedSchemaOf.parse(

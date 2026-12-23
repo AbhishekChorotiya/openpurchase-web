@@ -7,11 +7,11 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { frameGraph } from "./frame-graph.js";
 
-const dirs = [];
+const directories = [];
 
 function fixture(page, files) {
   const dist = mkdtempSync(join(tmpdir(), "frame-graph-"));
-  dirs.push(dist);
+  directories.push(dist);
   mkdirSync(join(dist, "assets"));
   for (const [name, text] of Object.entries(files)) writeFileSync(join(dist, "assets", name), text);
   writeFileSync(join(dist, "page.html"), page);
@@ -19,7 +19,8 @@ function fixture(page, files) {
 }
 
 afterEach(() => {
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const directory of directories.splice(0))
+    rmSync(directory, { recursive: true, force: true });
 });
 
 describe("frameGraph", () => {

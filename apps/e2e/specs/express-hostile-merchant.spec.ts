@@ -330,8 +330,10 @@ test.describe("a hostile merchant page", () => {
     expect(seen.otherRequests.join("\n")).not.toContain(SENTINEL_NONCE);
   });
 
-  for (const runtime of ["google-pay", "apple-pay", "paypal"] as const) {
-    test(`cannot make the ${runtime} wallet page run by framing it directly`, async ({ page }) => {
+  for (const walletRuntime of ["google-pay", "apple-pay", "paypal"] as const) {
+    test(`cannot make the ${walletRuntime} wallet page run by framing it directly`, async ({
+      page,
+    }) => {
       let vendorRequests = 0;
       for (const vendor of [
         "https://pay.google.com/**",
@@ -382,8 +384,8 @@ test.describe("a hostile merchant page", () => {
             document.body.append(iframe);
           }),
         {
-          walletUrl: walletPageUrl(runtime),
-          runtime,
+          walletUrl: walletPageUrl(walletRuntime),
+          runtime: walletRuntime,
           sdkOrigin: SDK_ORIGIN,
           walletOrigin: `http://${WALLET_ORIGIN}`,
         },

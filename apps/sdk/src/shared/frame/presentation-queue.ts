@@ -17,7 +17,7 @@ export interface PresentationQueueHooks {
 export interface PresentationQueue {
   schedule: (received: PresentationPayload, isConfigure: boolean) => void;
   /** Settles after the first presentation has been applied. */
-  hasFirstApplied: Promise<void>;
+  firstApplied: Promise<void>;
 }
 
 /** A configure replaces the whole presentation, so it changes every area; an update changes only the keys it carries. */
@@ -49,5 +49,5 @@ export function createPresentationQueue(hooks: PresentationQueueHooks): Presenta
     });
   };
 
-  return { schedule, hasFirstApplied: first.promise };
+  return { schedule, firstApplied: first.promise };
 }

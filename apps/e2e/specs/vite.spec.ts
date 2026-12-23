@@ -1,6 +1,6 @@
 // The Vite example (dev server, StrictMode) against the mock backend: the elements checkout on `/` and the form hooks
 // on `/headless`.
-import { type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { expect, test } from "../support/csp-guard.js";
 
@@ -86,12 +86,12 @@ test.describe("elements checkout", () => {
     await expect(address).toHaveCount(1);
     await expect(examplePayment(page).getByRole("tab", { name: "Card" })).toBeVisible();
     // A marker survives only on an element that is not replaced.
-    await address.evaluate((el) => {
-      el.setAttribute("data-kept", "1");
+    await address.evaluate((element) => {
+      element.setAttribute("data-kept", "1");
     });
     for (const layout of LAYOUT_WALK) {
-      await payment.evaluate((el) => {
-        el.setAttribute("data-kept", "1");
+      await payment.evaluate((element) => {
+        element.setAttribute("data-kept", "1");
       });
       await chooseLayout(page, layout);
       await expect(payment).toHaveCount(1);
@@ -258,8 +258,8 @@ test.describe("headless forms", () => {
     await expect(number).toHaveAttribute("placeholder", "Card number");
     await typeInto(page.frameLocator('iframe[title="Card number"]'), "cardnumber", "4242");
     // A marker on the iframe element survives only if the element is not replaced.
-    await page.locator('iframe[title="Card number"]').evaluate((el) => {
-      el.setAttribute("data-kept", "1");
+    await page.locator('iframe[title="Card number"]').evaluate((element) => {
+      element.setAttribute("data-kept", "1");
     });
     await page.getByRole("button", { name: "Change number placeholder" }).click();
     await expect(number).toHaveAttribute("placeholder", "Your card");

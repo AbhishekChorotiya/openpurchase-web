@@ -28,7 +28,7 @@ function BillingFields({
   useEffect(() => {
     let stale = false;
     session
-      ?.getFormSchema("card", country ? { billingCountry: country } : undefined)
+      ?.fetchFormSchema("card", country ? { billingCountry: country } : undefined)
       .then((s) => !stale && setSchema(s));
     return () => {
       stale = true; // Strict Mode and country changes

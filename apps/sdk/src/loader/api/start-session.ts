@@ -5,7 +5,7 @@ import type { SessionState } from "@openpurchase/core/public";
 import { createControllerLink } from "../../shared/host-link/links.js";
 import type { ControllerLink } from "./controller-link.js";
 import { createControllerFrame } from "../frames/create-controller-frame.js";
-import { isNavigableUrl, navigatePage } from "../navigation/navigate.js";
+import { parseNavigableUrl, navigatePage } from "../navigation/navigate.js";
 import { createOverlayManager } from "../overlay/overlay-manager.js";
 import { createOverlayFrame } from "../overlay/create-overlay-frame.js";
 import { createPresentationStore } from "../presentation/presentation-store.js";
@@ -58,7 +58,7 @@ export async function startSession<
   // SECURITY: the controller may only move the page while a flow is active; the loader re-checks the URL.
   link.handle("navigate.request", ({ url }) => {
     const target = hasFlow()
-      ? isNavigableUrl(url, { isLocalHttpAllowed: __OP_ALLOW_LOCAL_API__ })
+      ? parseNavigableUrl(url, { isLocalHttpAllowed: __OP_ALLOW_LOCAL_API__ })
       : undefined;
     if (!target) return { accepted: false };
     // Later than the reply, so the controller hears `accepted` before the page unloads.

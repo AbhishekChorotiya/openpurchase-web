@@ -3,10 +3,12 @@
 import { type Consent, consentFor, type ConsentMethod } from "@openpurchase/core/domain";
 import type * as z from "zod/mini";
 
-import type { paymentToController } from "../../shared/protocol/messages/controller-payment.js";
+import type {
+  paymentToController,
+  SelectionKey,
+} from "../../shared/protocol/messages/controller-payment.js";
 import type { paymentToHost, StripHint } from "../../shared/protocol/messages/host-payment.js";
 import type { paymentOptionsSchema } from "../../shared/protocol/messages/payment-options.js";
-import type { SelectionKey } from "../../shared/protocol/messages/controller-payment.js";
 import {
   type Available,
   selectionKeyOf,
@@ -34,10 +36,10 @@ export type Effective =
  * pending or shows PayPal, and shows when the strip answered without it or there is no strip.
  */
 export function withStrip(options: PaymentOptions, strip: StripHint | undefined): PaymentOptions {
-  const isPayPalInStrip =
+  const isPaypalInStrip =
     strip?.state === "pending" ||
     (strip?.state === "shown" && strip.wallets.some((wallet) => wallet === "paypal"));
-  return isPayPalInStrip
+  return isPaypalInStrip
     ? { ...options, exclude: [...(options.exclude ?? []), "paypal"] }
     : options;
 }

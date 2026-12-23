@@ -52,8 +52,8 @@ function isPaypalApi(value: unknown): value is PaypalApi {
 }
 
 /** `window.paypal`, or undefined while the SDK has not run. */
-export function readPaypalApi(win: Window): PaypalApi | undefined {
-  const api: unknown = Reflect.get(win, "paypal");
+export function readPaypalApi(pageWindow: Window): PaypalApi | undefined {
+  const api: unknown = Reflect.get(pageWindow, "paypal");
   return isPaypalApi(api) ? api : undefined;
 }
 

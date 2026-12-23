@@ -46,7 +46,7 @@ interface PaymentParts {
   resumeHold: (holdId: string) => Promise<ConfirmResult>;
 }
 
-export function createElements(deps: {
+export function createElements(dependencies: {
   controller: ControllerLink;
   controllerId: string;
   createFrame: CreateElementFrame;
@@ -69,7 +69,7 @@ export function createElements(deps: {
       new IntegrationError("invalid_option", "elements.create(): unknown element type.");
     if (!Object.hasOwn(ELEMENT_KINDS, type)) throw unknownType();
     if (type === "expressCheckout" || type === "payment" || type === "address") {
-      const { payment } = deps;
+      const { payment } = dependencies;
       if (payment === undefined) throw unknownType();
       if (type === "expressCheckout") return buildExpress(payment, options);
       if (type === "payment") return buildPayment(payment, options);
@@ -80,7 +80,7 @@ export function createElements(deps: {
     }
     // A saved-card security code belongs to a payment; a payment-method session has no saved cards.
     if (
-      deps.payment === undefined &&
+      dependencies.payment === undefined &&
       type === "cardCvc" &&
       options !== undefined &&
       "brand" in options
@@ -91,7 +91,7 @@ export function createElements(deps: {
   }
   return {
     update(options: ElementsOptions) {
-      deps.presentation.update(parsePresentation(options, "elements.update()"));
+      dependencies.presentation.update(parsePresentation(options, "elements.update()"));
     },
     create,
     focusFrame: (frameId) => {
@@ -113,7 +113,7 @@ export function createElements(deps: {
     const slot = kind.slot(frameOptions);
     claimSlot(kind.type, slot);
     const element = createFieldElement<TOptions, TChange, TUpdate>(kind, frameOptions, {
-      ...deps,
+      ...dependencies,
       ring,
       isSavedCvc: slot === "savedCvc",
       onDestroyed: () => {
@@ -127,10 +127,10 @@ export function createElements(deps: {
   // What the wallet code needs to make a frame and hear its wallets.
   function walletParts({ resumeHold }: PaymentParts) {
     return {
-      controller: deps.controller,
-      presentation: deps.presentation,
-      controllerId: deps.controllerId,
-      createFrame: deps.createFrame,
+      controller: dependencies.controller,
+      presentation: dependencies.presentation,
+      controllerId: dependencies.controllerId,
+      createFrame: dependencies.createFrame,
       resume: resumeHold,
     };
   }

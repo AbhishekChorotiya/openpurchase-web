@@ -80,17 +80,17 @@ describe("form.schema", () => {
 
 describe("field values", () => {
   it("caps entries at 32, keys at 64 and values at 512 on form.validate and session.confirm", () => {
-    for (const [schema, wrap] of [
+    for (const [requestSchema, wrap] of [
       [validateRequest.request, (values: object) => ({ paymentMethodType: "card", values })],
       [confirmRequest, (fields: object) => ({ fields })],
     ] as const) {
-      expect(ok(schema, wrap(entries(32)))).toBe(true);
-      expect(ok(schema, wrap(entries(33)))).toBe(false);
-      expect(ok(schema, wrap({ ["k".repeat(64)]: "v" }))).toBe(true);
-      expect(ok(schema, wrap({ ["k".repeat(65)]: "v" }))).toBe(false);
-      expect(ok(schema, wrap({ k: "v".repeat(512) }))).toBe(true);
-      expect(ok(schema, wrap({ k: "v".repeat(513) }))).toBe(false);
-      expect(ok(schema, wrap({ k: 1 }))).toBe(false);
+      expect(ok(requestSchema, wrap(entries(32)))).toBe(true);
+      expect(ok(requestSchema, wrap(entries(33)))).toBe(false);
+      expect(ok(requestSchema, wrap({ ["k".repeat(64)]: "v" }))).toBe(true);
+      expect(ok(requestSchema, wrap({ ["k".repeat(65)]: "v" }))).toBe(false);
+      expect(ok(requestSchema, wrap({ k: "v".repeat(512) }))).toBe(true);
+      expect(ok(requestSchema, wrap({ k: "v".repeat(513) }))).toBe(false);
+      expect(ok(requestSchema, wrap({ k: 1 }))).toBe(false);
     }
   });
 

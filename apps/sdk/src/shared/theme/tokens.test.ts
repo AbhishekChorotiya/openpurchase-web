@@ -3,29 +3,31 @@ import { describe, expect, it } from "vitest";
 
 import { resolveTokens } from "./tokens.js";
 
-function vars(input: unknown, base: Record<string, string> = {}) {
+function resolveWithBase(input: unknown, base: Record<string, string> = {}) {
   return resolveTokens(input, base);
 }
 
 describe("resolveTokens", () => {
   it("accepts flat dotted paths and a DTCG tree alike", () => {
-    const flat = vars({ "color.action.primary": "#0a5" });
-    const tree = vars({ color: { action: { primary: { $type: "color", $value: "#0a5" } } } });
-    expect(flat.vars.get("--op-color-action-primary")).toBe("#0a5");
-    expect(tree.vars).toEqual(flat.vars);
+    const flat = resolveWithBase({ "color.action.primary": "#0a5" });
+    const tree = resolveWithBase({
+      color: { action: { primary: { $type: "color", $value: "#0a5" } } },
+    });
+    expect(flat.variables.get("--op-color-action-primary")).toBe("#0a5");
+    expect(tree.variables).toEqual(flat.variables);
   });
 
   it("reads the light scheme and ignores dark with a warning", () => {
-    const result = vars({
+    const result = resolveWithBase({
       light: { "color.action.primary": "#0a5" },
       dark: { "color.action.primary": "#fff" },
     });
-    expect(result.vars.get("--op-color-action-primary")).toBe("#0a5");
+    expect(result.variables.get("--op-color-action-primary")).toBe("#0a5");
     expect(result.issues.join()).toContain("tokens.dark");
   });
 
   it("converts numbers and DTCG object values", () => {
-    const result = vars({
+    const result = resolveWithBase({
       "radius.control": 8,
       "font.weight.medium": 600,
       "color.text.link": { $value: { colorSpace: "srgb", components: [2, 0, -1] } },
@@ -40,17 +42,17 @@ describe("resolveTokens", () => {
         },
       },
     });
-    expect(result.vars.get("--op-radius-control")).toBe("8px");
-    expect(result.vars.get("--op-font-weight-medium")).toBe("600");
-    expect(result.vars.get("--op-color-text-link")).toBe(
+    expect(result.variables.get("--op-radius-control")).toBe("8px");
+    expect(result.variables.get("--op-font-weight-medium")).toBe("600");
+    expect(result.variables.get("--op-color-text-link")).toBe(
       "color(srgb 1.0000 0.0000 0.0000 / 1.0000)",
     );
-    expect(result.vars.get("--op-space-unit")).toBe("0.25rem");
-    expect(result.vars.get("--op-shadow-focus")).toBe("0px 0px 0px 3px #2563eb");
+    expect(result.variables.get("--op-space-unit")).toBe("0.25rem");
+    expect(result.variables.get("--op-shadow-focus")).toBe("0px 0px 0px 3px #2563eb");
   });
 
   it("drops unknown tokens, reference tokens and wrong types", () => {
-    const result = vars({
+    const result = resolveWithBase({
       "color.nope": "red",
       "ref.color.blue.600": "red",
       "radius.control": "red",
@@ -58,7 +60,7 @@ describe("resolveTokens", () => {
       "font.weight.normal": 5000,
       "color.surface.default": "url(x)",
     });
-    expect(result.vars.size).toBe(0);
+    expect(result.variables.size).toBe(0);
     expect(result.issues).toHaveLength(6);
   });
 
@@ -66,26 +68,26 @@ describe("resolveTokens", () => {
     const hostile: unknown = JSON.parse(
       '{"__proto__":{"polluted":"1"},"constructor":{"prototype":{"x":"1"}},"color":{"__proto__":{"x":"1"}}}',
     );
-    const result = vars(hostile);
-    expect(result.vars.size).toBe(0);
+    const result = resolveWithBase(hostile);
+    expect(result.variables.size).toBe(0);
     const probe: Record<string, unknown> = {};
     expect(probe["polluted"]).toBeUndefined();
     expect(result.issues.length).toBeGreaterThan(0);
   });
 
   it("rejects values that are not data", () => {
-    expect(vars("red").issues).toEqual(["tokens: not an object"]);
-    expect(vars([1]).issues).toEqual(["tokens: not an object"]);
-    expect(vars(undefined).issues).toEqual([]);
+    expect(resolveWithBase("red").issues).toEqual(["tokens: not an object"]);
+    expect(resolveWithBase([1]).issues).toEqual(["tokens: not an object"]);
+    expect(resolveWithBase(undefined).issues).toEqual([]);
   });
 
   it("caps the number of tokens and the tree depth", () => {
     const many: Record<string, string> = {};
     for (let index = 0; index < 300; index += 1) many[`color.n${index}`] = "red";
-    expect(vars(many).issues.join()).toContain("too many");
+    expect(resolveWithBase(many).issues.join()).toContain("too many");
     let deep: Record<string, unknown> = { primary: "red" };
     for (let index = 0; index < 12; index += 1) deep = { a: deep };
-    expect(vars(deep).issues.join()).toContain("too deep");
+    expect(resolveWithBase(deep).issues.join()).toContain("too deep");
   });
 
   describe("clamps", () => {
@@ -114,7 +116,7 @@ describe("resolveTokens", () => {
       ["font.size.base", "1.6rem"],
       ["font.size.base", "1e2px"],
     ])("rejects %s: %s", (path, value) => {
-      expect(vars({ [path]: value }).vars.size).toBe(0);
+      expect(resolveWithBase({ [path]: value }).variables.size).toBe(0);
     });
 
     it.each([
@@ -126,24 +128,26 @@ describe("resolveTokens", () => {
       ["font.size.base", "0.75rem"],
       ["font.size.base", "24px"],
     ])("keeps %s: %s", (path, value) => {
-      expect(vars({ [path]: value }).vars.size).toBe(1);
+      expect(resolveWithBase({ [path]: value }).variables.size).toBe(1);
     });
   });
 
   describe("aliases", () => {
     it("keeps an alias as a variable reference", () => {
-      const result = vars({ "color.action.primary": "{color.feedback.success}" });
-      expect(result.vars.get("--op-color-action-primary")).toBe("var(--op-color-feedback-success)");
+      const result = resolveWithBase({ "color.action.primary": "{color.feedback.success}" });
+      expect(result.variables.get("--op-color-action-primary")).toBe(
+        "var(--op-color-feedback-success)",
+      );
     });
 
     it("drops a cycle and a chain deeper than 8", () => {
-      const cycle = vars({
+      const cycle = resolveWithBase({
         "color.action.primary": "{color.action.primary-hover}",
         "color.action.primary-hover": "{color.action.primary}",
       });
-      expect(cycle.vars.size).toBe(0);
-      const self = vars({ "shadow.focus": "0 0 0 3px {shadow.focus}" });
-      expect(self.vars.size).toBe(0);
+      expect(cycle.variables.size).toBe(0);
+      const self = resolveWithBase({ "shadow.focus": "0 0 0 3px {shadow.focus}" });
+      expect(self.variables.size).toBe(0);
 
       const paths = [
         "color.text.primary",
@@ -160,18 +164,18 @@ describe("resolveTokens", () => {
       const chain: Record<string, string> = { [paths[9] ?? ""]: "red" };
       for (let index = 8; index >= 0; index -= 1)
         chain[paths[index] ?? ""] = `{${paths[index + 1]}}`;
-      const result = vars(chain);
+      const result = resolveWithBase(chain);
       expect(result.issues.join()).toContain("too deep");
-      expect(result.vars.has("--op-color-text-primary")).toBe(false);
+      expect(result.variables.has("--op-color-text-primary")).toBe(false);
     });
   });
 
   it("lets the merchant override a preset", () => {
-    const result = vars(
+    const result = resolveWithBase(
       { "size.control.height": "48px" },
       { "size.control.height": "36px", "space.unit": "3px" },
     );
-    expect(result.vars.get("--op-size-control-height")).toBe("48px");
-    expect(result.vars.get("--op-space-unit")).toBe("3px");
+    expect(result.variables.get("--op-size-control-height")).toBe("48px");
+    expect(result.variables.get("--op-space-unit")).toBe("3px");
   });
 });

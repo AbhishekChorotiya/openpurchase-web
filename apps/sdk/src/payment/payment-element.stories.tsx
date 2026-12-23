@@ -91,7 +91,7 @@ export const WalletStripDivider: Story = {
   },
 };
 
-export const WalletStripWithPayPal: Story = {
+export const WalletStripWithPaypal: Story = {
   args: { view: WITH_PAYPAL, strip: { state: "shown", wallets: ["paypal"] } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

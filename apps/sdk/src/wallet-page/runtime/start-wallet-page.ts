@@ -7,7 +7,7 @@ import { createWalletPageHostLink } from "../../shared/protocol/host-wallet-link
 
 interface VendorMount<Controller> {
   /** The page's document, the root of the vendor's button and the window of its script. */
-  win: Window;
+  pageWindow: Window;
   wrapper: HTMLElement;
   controller: Controller;
   host: ReturnType<typeof createWalletPageHostLink>;
@@ -47,7 +47,7 @@ export async function startWalletPage<Controller>(
     wrapper.lang = boot.locale ?? "en";
     document.body.append(wrapper);
     mount({
-      win: window,
+      pageWindow: window,
       wrapper,
       controller: createController(walletPort),
       host: createWalletPageHostLink(hostPort),

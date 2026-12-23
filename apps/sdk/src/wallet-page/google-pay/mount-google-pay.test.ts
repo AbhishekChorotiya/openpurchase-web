@@ -97,10 +97,10 @@ function installFakeGoogle(): Fake {
 function mount() {
   // The wallet page runs the vendor on its own document.
   const wrapper = document.body.appendChild(document.createElement("div"));
-  const c = new MessageChannel();
-  const h = new MessageChannel();
-  const controller = createWalletSiblingLink(c.port1);
-  const loader = createHostWalletLink(h.port1);
+  const controllerChannel = new MessageChannel();
+  const hostChannel = new MessageChannel();
+  const controller = createWalletSiblingLink(controllerChannel.port1);
+  const loader = createHostWalletLink(hostChannel.port1);
   const events: string[] = [];
   const heights: number[] = [];
   const ready: unknown[] = [];
@@ -126,10 +126,10 @@ function mount() {
   loader.on("element.resize", ({ height }) => {
     heights.push(height);
   });
-  const controllerEnd = createGoogleWalletLink(c.port2);
-  const walletEnd = createWalletPageHostLink(h.port2);
+  const controllerEnd = createGoogleWalletLink(controllerChannel.port2);
+  const walletEnd = createWalletPageHostLink(hostChannel.port2);
   const google = mountGooglePay({
-    win: window,
+    pageWindow: window,
     wrapper,
     controller: controllerEnd,
     host: walletEnd,
