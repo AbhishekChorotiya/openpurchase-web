@@ -101,14 +101,27 @@ export async function routeFakeGooglePay(page: Page): Promise<void> {
   );
 }
 
-/** The Google Pay wallet page's frame, once it exists (the express frame nests one page for each wallet). */
-export const walletFrame = (page: Page): Frame | undefined =>
-  page
+/**
+ * The Google Pay wallet page's frame, once it exists (the express frame nests one page for each wallet). A page can show two (an
+ * express element and the payment element's strip): then `iframe` must select the express frame, because `page.frames()` lists
+ * them in no fixed order.
+ */
+export async function walletFrame(page: Page, iframe?: string): Promise<Frame | undefined> {
+  const frames = page
     .frames()
-    .find(
+    .filter(
       (frame) =>
         frame.url().startsWith(`${WALLET_ORIGIN}/`) && frame.url().includes("/google-pay.html"),
     );
+  if (iframe === undefined) {
+    if (frames.length > 1)
+      throw new Error("two Google Pay pages: pass the express frame's selector");
+    return frames[0];
+  }
+  const [element] = await page.locator(iframe).elementHandles();
+  const express = await element?.contentFrame();
+  return frames.find((frame) => frame.parentFrame() === express);
+}
 
 /** The express frame nested in the merchant's mount element, and the Google Pay page nested in it. */
 export const EXPRESS_IFRAME = "#express iframe";
@@ -147,9 +160,10 @@ export async function clickGoogleButton(
 }
 
 /** What the fake recorded in the wallet page; empty while the page is not there. */
-export async function fakeCalls(page: Page): Promise<FakeCall[]> {
+export async function fakeCalls(page: Page, iframe?: string): Promise<FakeCall[]> {
+  const frame = await walletFrame(page, iframe);
   try {
-    return (await walletFrame(page)?.evaluate(() => window.__fakeGoogle?.calls ?? [])) ?? [];
+    return (await frame?.evaluate(() => window.__fakeGoogle?.calls ?? [])) ?? [];
   } catch {
     // The page navigated while the poll ran.
     return [];
@@ -157,25 +171,28 @@ export async function fakeCalls(page: Page): Promise<FakeCall[]> {
 }
 
 /** Answers the open sheet the way Google does once the customer pays. */
-export async function authorizeSheet(page: Page): Promise<{ transactionState: string }> {
-  const frame = walletFrame(page);
+export async function authorizeSheet(
+  page: Page,
+  iframe?: string,
+): Promise<{ transactionState: string }> {
+  const frame = await walletFrame(page, iframe);
   if (frame === undefined) throw new Error("the wallet page is not there");
   return (await frame.evaluate(() => window.__fakeGoogle?.authorize())) ?? { transactionState: "" };
 }
 
 /** Closes the open sheet the way a customer's cancel does. */
-export async function cancelSheet(page: Page): Promise<void> {
-  await walletFrame(page)?.evaluate(() => {
+export async function cancelSheet(page: Page, iframe?: string): Promise<void> {
+  const frame = await walletFrame(page, iframe);
+  await frame?.evaluate(() => {
     window.__fakeGoogle?.cancel();
   });
 }
 
 /** Whether the wallet page keeps its button off (`inert`): the page's own flow, or the controller's busy push. */
 export async function isButtonInert(page: Page): Promise<boolean> {
+  const frame = await walletFrame(page);
   try {
-    return (
-      (await walletFrame(page)?.evaluate(() => document.querySelector("[inert]") !== null)) ?? false
-    );
+    return (await frame?.evaluate(() => document.querySelector("[inert]") !== null)) ?? false;
   } catch {
     // The page navigated while the poll ran.
     return false;
