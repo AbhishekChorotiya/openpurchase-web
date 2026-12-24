@@ -123,6 +123,19 @@ describe("element frame host handlers", () => {
     });
   });
 
+  it("takes the focus back when the loader reports that the frame may have lost it", async () => {
+    await start();
+    view();
+    const input = await screen.findByRole<HTMLInputElement>("textbox");
+    input.focus();
+    vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    input.blur();
+    dispatchEvent(new Event("blur"));
+    send("element.restore_focus");
+    expect(document.activeElement).toBe(input);
+    vi.restoreAllMocks();
+  });
+
   it("blurs an active element inside the root and nothing else", async () => {
     await start();
     view();

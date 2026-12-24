@@ -17,7 +17,7 @@ import {
   toApplePayError,
 } from "./apple-api.js";
 import { createWalletPageShell } from "../runtime/wallet-page-shell.js";
-import { isSupportedSafari } from "./apple-browser-gate.js";
+import { isSupportedSafari } from "../../shared/wallets/apple-browser-gate.js";
 
 const WALLET = "apple_pay";
 // Above the controller's own deadlines (15 s for the merchant session, 25 s from the authorization for everything after it), so

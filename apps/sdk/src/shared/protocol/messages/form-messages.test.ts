@@ -236,6 +236,7 @@ describe("element.options for the address element", () => {
   it("shares the focus, configure, update, blur and clear events with the card element", () => {
     for (const type of [
       "element.focus",
+      "element.restore_focus",
       "element.configure",
       "element.update",
       "element.blur",

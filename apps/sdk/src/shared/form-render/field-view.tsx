@@ -1,6 +1,6 @@
 // One field of a form: a text input or a native select bound to the shared form model. A bank list and any other option
 // list is a select. The field re-renders only when its own value or error changes.
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useRef, useSyncExternalStore } from "react";
 
 import { SelectField } from "../ui/select-field.jsx";
 import { TextInputField } from "../ui/text-input-field.jsx";
@@ -19,6 +19,24 @@ const INPUT_MODES: Readonly<Partial<Record<RenderField["kind"], "email" | "tel">
   email: "email",
   phone: "tel",
 };
+
+/**
+ * Keeps the focus on a field whose control changes kind, as the state's text input and select do when a country's list
+ * arrives. React detaches the old control while it is still in the document and attaches the new one in the same commit.
+ */
+function useKeptFocus(): (control: HTMLElement | null) => void {
+  const attached = useRef<HTMLElement>(null);
+  const wasFocused = useRef(false);
+  return useCallback((control: HTMLElement | null) => {
+    if (control === null) {
+      // Focus that moved to another frame or to the host page leaves no focused element here, so it is never taken back.
+      wasFocused.current = attached.current === document.activeElement;
+    } else if (wasFocused.current) {
+      control.focus({ preventScroll: true });
+    }
+    attached.current = control;
+  }, []);
+}
 
 export interface FieldViewProps {
   readonly field: RenderField;
@@ -40,6 +58,7 @@ export function FieldView({ field, model, messages, isDisabled, bank }: FieldVie
     [model, id],
   );
   useSyncExternalStore(subscribe, () => model.fieldVersion(id));
+  const keptFocus = useKeptFocus();
   const code = model.errorOf(id);
   const errorMessage = code === undefined ? undefined : messages[code];
   const direction = LTR_KINDS.has(field.kind) ? ("ltr" as const) : undefined;
@@ -64,6 +83,7 @@ export function FieldView({ field, model, messages, isDisabled, bank }: FieldVie
     return (
       <SelectField
         {...shared}
+        selectRef={keptFocus}
         onBlur={handleBlur}
         options={
           isBank
@@ -83,6 +103,7 @@ export function FieldView({ field, model, messages, isDisabled, bank }: FieldVie
   return (
     <TextInputField
       {...shared}
+      inputRef={keptFocus}
       isInvalid={code !== undefined}
       inputProps={{
         onBlur: handleBlur,

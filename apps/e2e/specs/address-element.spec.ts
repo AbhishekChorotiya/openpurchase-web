@@ -265,11 +265,18 @@ test.describe("accessibility", () => {
   test("every control has a name, a group names the form and Tab follows the visual order", async ({
     page,
   }) => {
+    // The US state list is held until Tab has reached the state field, so the field changes its kind under the focus.
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/us-*.js", async (route) => {
+      await gate;
+      await route.continue();
+    });
     await start(page, { scenario: "billing-required" });
     await ready(page);
     await fillAddress(addressFrame(page), { [COUNTRY]: "US" });
-    // The swap to the select drops the focus, so the Tab walk starts after it.
-    await expect(await stateSelect(page)).toBeVisible();
     const frame = addressFrame(page);
     await expect(frame.getByRole("group", { name: "Address" })).toBeVisible();
     const controls = frame.locator("input, select");
@@ -292,6 +299,14 @@ test.describe("accessibility", () => {
     for (const name of order.slice(1)) {
       await page.keyboard.press("Tab");
       await expect(field(page, name)).toBeFocused();
+      if (name !== STATE) continue;
+      await expect(field(page, STATE)).toHaveJSProperty("tagName", "INPUT");
+      release();
+      const select = await stateSelect(page);
+      await expect(select).toBeFocused();
+      // The swap is not the customer leaving the field, so nothing is said to be wrong with it.
+      await expect(select).toHaveAttribute("aria-invalid", "false");
+      await expect(select).toHaveAccessibleName(/\S/);
     }
     await page.keyboard.press("Tab");
     await expect(frame.locator("input:focus, select:focus")).toHaveCount(0);

@@ -2,7 +2,7 @@
 // between the payment frame and the strip, every way the strip can fail, and Apple Pay shown by default.
 // @vitest-environment jsdom
 import type { AvailablePaymentMethod, WalletType } from "@openpurchase/core/public";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createControllerLink, createHostLink } from "../../shared/host-link/links.js";
 import { createWalletPageHostLink } from "../../shared/protocol/host-wallet-links.js";
@@ -195,12 +195,15 @@ const hints = (context: ReturnType<typeof setup>, index = 0) =>
     .map(({ payload }) => payload);
 
 // Mounted with a strip and both frames linked.
+// The hint while the strip loads, for the default methods: Google Pay is the one wallet that can appear.
+const LOADING = { state: "pending", wallets: ["google_pay"] };
+
 async function mounted(settings?: Settings) {
   const context = setup(settings);
   context.element.mount(context.target);
   await vi.waitFor(() => {
     expect(context.strips).toHaveLength(1);
-    expect(hints(context)).toEqual([{ state: "pending" }]);
+    expect(hints(context)).toEqual([LOADING]);
   });
   return context;
 }
@@ -309,7 +312,7 @@ describe("the composite's mount", () => {
       expect(context.strips).toHaveLength(2);
     });
     expect(context.target.children).toHaveLength(1);
-    expect(hints(context, 1)).toEqual([{ state: "pending" }]);
+    expect(hints(context, 1)).toEqual([LOADING]);
   });
 
   it("refuses a missing target and a destroyed element like every element", () => {
@@ -330,7 +333,7 @@ describe("the strip's hint to the payment frame", () => {
     answer(context, ["google_pay", "paypal"]);
     await vi.waitFor(() => {
       expect(hints(context)).toEqual([
-        { state: "pending" },
+        LOADING,
         { state: "shown", wallets: ["google_pay", "paypal"] },
       ]);
     });
@@ -345,7 +348,7 @@ describe("the strip's hint to the payment frame", () => {
     context.element.mount(context.target);
     await vi.waitFor(() => {
       expect(context.strips).toHaveLength(1);
-      expect(hints(context)).toEqual([{ state: "none" }]);
+      expect(hints(context)).toEqual([LOADING]);
     });
   });
 
@@ -395,7 +398,7 @@ describe("the strip's hint to the payment frame", () => {
     const context = await mounted();
     answer(context, []);
     await vi.waitFor(() => {
-      expect(hints(context)).toEqual([{ state: "pending" }, { state: "none" }]);
+      expect(hints(context)).toEqual([LOADING, { state: "none" }]);
     });
     expect(context.strips[0]?.removed).toBe(true);
   });
@@ -409,7 +412,7 @@ describe("the strip's hint to the payment frame", () => {
       expect(ready).toHaveBeenCalledExactlyOnceWith({ wallets: [] });
     });
     await vi.waitFor(() => {
-      expect(hints(context)).toEqual([{ state: "pending" }, { state: "none" }]);
+      expect(hints(context)).toEqual([LOADING, { state: "none" }]);
     });
     expect(context.created).toEqual(["payment"]);
   });
@@ -423,7 +426,7 @@ describe("the strip's hint to the payment frame", () => {
       expect(ready).toHaveBeenCalledExactlyOnceWith({ wallets: [] });
     });
     await vi.waitFor(() => {
-      expect(hints(context)).toEqual([{ state: "pending" }, { state: "none" }]);
+      expect(hints(context)).toEqual([LOADING, { state: "none" }]);
     });
   });
 
@@ -436,7 +439,7 @@ describe("the strip's hint to the payment frame", () => {
       expect(ready).toHaveBeenCalledExactlyOnceWith({ wallets: [] });
     });
     await vi.waitFor(() => {
-      expect(hints(context)).toEqual([{ state: "pending" }, { state: "none" }]);
+      expect(hints(context)).toEqual([LOADING, { state: "none" }]);
     });
     expect(context.strips[0]?.removed).toBe(true);
   });
@@ -672,5 +675,225 @@ describe("the method table", () => {
       context.element.update({});
     }, "element_destroyed");
     expect(() => context.elements.create("payment")).not.toThrow();
+  });
+});
+
+describe("the room held for the strip", () => {
+  const all = [method("card"), method("apple_pay"), method("google_pay"), method("paypal")];
+  const safari =
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15";
+  // An in-app browser: PayPal's gate keeps it out, and it is no Safari.
+  const inApp = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) FBAN/FBIOS";
+
+  beforeEach(() => {
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  const agent = (userAgent: string): void => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(userAgent);
+  };
+  // The strip's container: the first child of the one wrapper in the merchant's target.
+  const stripBox = (target: Element): HTMLElement | null => {
+    const box = target.firstElementChild?.firstElementChild;
+    return box instanceof HTMLElement ? box : null;
+  };
+  // Mounted, with the strip's container: the room is its `min-height`, held from `mount()` itself.
+  function held(settings: Settings = {}) {
+    const context = setup({ methods: all, ...settings });
+    context.element.mount(context.target);
+    const box = stripBox(context.target);
+    const room = (): string | undefined => box?.style.minHeight;
+    return { ...context, room };
+  }
+  // The same once both frames are linked.
+  async function loading(settings?: Settings) {
+    const context = held(settings);
+    await vi.waitFor(() => {
+      expect(context.strips[0]?.options).toHaveLength(1);
+      expect(hints(context)).toHaveLength(1);
+    });
+    return context;
+  }
+  const resize = (context: ReturnType<typeof setup>, height: number): void => {
+    context.strips[0]?.end.emit("element.resize", { height });
+  };
+
+  it("is taken at mount for the wallets that can appear here: no Apple Pay outside Safari", () => {
+    expect(held().room()).toBe("88px");
+  });
+
+  it("counts Apple Pay on Safari 17 or later, and no older Safari", () => {
+    agent(safari);
+    expect(held().room()).toBe("136px");
+    agent(safari.replace("Version/17.4", "Version/16.6"));
+    expect(held().room()).toBe("88px");
+  });
+
+  it("counts no PayPal in a browser its page keeps it out of, and the payment frame shows the row", async () => {
+    agent(inApp);
+    const context = await loading();
+    expect(context.room()).toBe("40px");
+    expect(hints(context)).toEqual([LOADING]);
+  });
+
+  it("is none when no wallet the payment names can appear, though the strip still asks its pages", async () => {
+    agent(inApp);
+    const context = await loading({ methods: [method("card"), method("paypal")] });
+    expect(context.room()).toBe("");
+    expect(hints(context)).toEqual([{ state: "none" }]);
+  });
+
+  it.each([
+    { name: "one wallet", options: { wallets: { wallets: { paypal: "hide" } } }, height: "40px" },
+    { name: "a taller button", options: { wallets: { buttons: { height: 55 } } }, height: "118px" },
+    { name: "exclude", options: { exclude: ["paypal"] }, height: "40px" },
+    { name: "include", options: { include: ["card", "paypal"] }, height: "40px" },
+    {
+      name: "every wallet hidden",
+      options: { exclude: ["apple_pay", "google_pay", "paypal"] },
+      height: "",
+    },
+  ])("follows the options: $name", ({ options, height }) => {
+    expect(held({ options }).room()).toBe(height);
+  });
+
+  it("is none for a payment with no wallet", () => {
+    expect(held({ methods: cardOnly }).room()).toBe("");
+  });
+
+  it("is released once the frame has filled it, before the strip answered", async () => {
+    const context = await loading();
+    resize(context, 40);
+    await vi.waitFor(() => {
+      expect(context.room()).toBe("88px");
+    });
+    resize(context, 88);
+    await vi.waitFor(() => {
+      expect(context.room()).toBe("");
+    });
+  });
+
+  it("stays for the wallets answered until the frame reports them, so an early answer moves nothing", async () => {
+    const context = await loading();
+    answer(context, ["google_pay", "paypal"]);
+    await vi.waitFor(() => {
+      expect(hints(context)).toHaveLength(2);
+    });
+    expect(context.room()).toBe("88px");
+    resize(context, 88);
+    await vi.waitFor(() => {
+      expect(context.room()).toBe("");
+    });
+  });
+
+  it("shrinks once, to nothing held, when fewer wallets answer than were expected", async () => {
+    const context = await loading();
+    resize(context, 40);
+    answer(context, ["google_pay"]);
+    await vi.waitFor(() => {
+      expect(hints(context)).toHaveLength(2);
+      expect(context.room()).toBe("");
+    });
+  });
+
+  it.each([
+    {
+      name: "no wallet can pay",
+      end: (context: ReturnType<typeof setup>) => {
+        answer(context, []);
+      },
+    },
+    {
+      name: "a wallet page failed",
+      end: (context: ReturnType<typeof setup>) => {
+        context.strips[0]?.end.emit("element.failed", {});
+      },
+    },
+  ])("is released when $name", async ({ end }) => {
+    const context = await loading();
+    end(context);
+    await vi.waitFor(() => {
+      expect(context.room()).toBe("");
+    });
+  });
+
+  it.each([{ failExpect: true }, { failStripFrame: true }])(
+    "is released when the strip cannot start (%j)",
+    async (failure) => {
+      const context = held(failure);
+      expect(context.room()).toBe("88px");
+      await vi.waitFor(() => {
+        expect(context.room()).toBe("");
+      });
+    },
+  );
+
+  it.each(["unmount", "destroy"] as const)("is released on %s()", (end) => {
+    const context = held();
+    context.element[end]();
+    expect(context.room()).toBe("");
+    expect(context.target.children).toHaveLength(0);
+  });
+
+  it("is taken again by the next mount", async () => {
+    const context = await loading();
+    resize(context, 88);
+    context.element.unmount();
+    context.element.mount(context.target);
+    expect(stripBox(context.target)?.style.minHeight).toBe("88px");
+  });
+
+  it("is recomputed by update() while the strip loads, and the payment frame is told", async () => {
+    const context = await loading();
+    context.element.update({ wallets: { buttons: { height: 48 } } });
+    expect(context.room()).toBe("104px");
+    context.element.update({ exclude: ["paypal"] });
+    expect(context.room()).toBe("48px");
+    context.element.update({ wallets: { wallets: { google_pay: "hide" } } });
+    expect(context.room()).toBe("");
+    await vi.waitFor(() => {
+      expect(hints(context)).toEqual([
+        { state: "pending", wallets: ["google_pay", "paypal"] },
+        LOADING,
+        { state: "none" },
+      ]);
+    });
+  });
+
+  it("is recomputed by update() for the wallets answered and not yet reported", async () => {
+    const context = await loading();
+    answer(context, ["google_pay", "paypal"]);
+    await vi.waitFor(() => {
+      expect(hints(context)).toHaveLength(2);
+    });
+    context.element.update({ wallets: { wallets: { paypal: "hide" } } });
+    expect(context.room()).toBe("40px");
+  });
+
+  it("is not taken again by update() once the frame has filled it", async () => {
+    const context = await loading();
+    answer(context, ["google_pay", "paypal"]);
+    resize(context, 88);
+    await vi.waitFor(() => {
+      expect(hints(context)).toHaveLength(2);
+      expect(context.room()).toBe("");
+    });
+    // A taller button for a wallet that may no longer show: the frame's own height decides.
+    context.element.update({ wallets: { buttons: { height: 55 } } });
+    expect(context.room()).toBe("");
+  });
+
+  it("is not held for a wallet hidden while the strip's answer was on its way", async () => {
+    const context = await loading();
+    context.element.update({ exclude: ["paypal"] });
+    answer(context, ["google_pay", "paypal"]);
+    await vi.waitFor(() => {
+      expect(hints(context)?.at(-1)).toEqual({ state: "shown", wallets: ["google_pay"] });
+    });
+    expect(context.room()).toBe("40px");
   });
 });

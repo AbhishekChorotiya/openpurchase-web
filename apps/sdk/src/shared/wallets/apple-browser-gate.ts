@@ -1,6 +1,7 @@
-// The browser gate of the Apple Pay page, kept in this one file (a product rule, doc 04 §10). Before Safari 17 a cross-origin frame cannot create an
-// `ApplePaySession`, and nothing short of constructing one (which needs a click) tells, so the page asks the user agent. Only the
-// verdict leaves this page, never the user agent string.
+// The browser gate of Apple Pay, kept in this one file (a product rule, doc 04 §10): its wallet page applies it, and the loader
+// asks it to know which wallets to hold room for. Before Safari 17 a cross-origin frame cannot create a session, and nothing
+// short of constructing one (which needs a click) tells, so the gate asks the user agent. Only the verdict leaves this file,
+// never the user agent string.
 const MIN_SAFARI = 17;
 
 // Browsers that carry `Safari/` and `Version/` in their user agent without being Safari. An in-app web view has no `Safari/`

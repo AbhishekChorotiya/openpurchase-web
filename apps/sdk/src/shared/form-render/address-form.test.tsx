@@ -350,6 +350,66 @@ describe("AddressForm server errors and focus", () => {
   });
 });
 
+describe("AddressForm focus when the state field changes its kind", () => {
+  /** The customer picked the US and went on to the state before its list arrived. */
+  async function awaitingList() {
+    const form = await setup(reply([FIRST, COUNTRY, STATE], { country: "DE" }, { country: "DE" }));
+    fireEvent.change(screen.getByLabelText("Country"), { target: { value: "US" } });
+    await waitFor(() => {
+      expect(form.requests).toHaveLength(2);
+    });
+    const arrive = (): Promise<void> =>
+      form.answer(1, reply([FIRST, COUNTRY, STATE], {}, { country: "US" }));
+    return { ...form, arrive };
+  }
+
+  it("moves from the text input to the select, with the typed state and no error", async () => {
+    const { arrive } = await awaitingList();
+    screen.getByLabelText("State").focus();
+    type("State", "CA");
+    await arrive();
+    const select = screen.getByLabelText<HTMLSelectElement>("State");
+    expect(select.tagName).toBe("SELECT");
+    expect(document.activeElement).toBe(select);
+    expect(select.value).toBe("CA");
+    expect(select.getAttribute("aria-invalid")).toBe("false");
+    expect(screen.queryByText("Required")).toBeNull();
+  });
+
+  it("moves from the select back to the text input when the country changes under it", async () => {
+    const us = reply([COUNTRY, STATE], { country: "US" }, { country: "US" });
+    const { store, requests, answer } = await setup(us);
+    screen.getByLabelText("State").focus();
+    // A new prefill: the refreshed reply moves the untouched country to DE, which the frame then asks for.
+    store.refresh();
+    await answer(1, reply([COUNTRY, STATE], { country: "DE" }, { country: "US" }));
+    await waitFor(() => {
+      expect(requests).toHaveLength(3);
+    });
+    await answer(2, reply([COUNTRY, STATE], { country: "DE" }, { country: "DE" }));
+    const input = screen.getByLabelText("State");
+    expect(input.tagName).toBe("INPUT");
+    expect(document.activeElement).toBe(input);
+    expect(input.getAttribute("aria-invalid")).not.toBe("true");
+  });
+
+  it("leaves the focus on another field", async () => {
+    const { arrive } = await awaitingList();
+    screen.getByLabelText("First name").focus();
+    await arrive();
+    expect(document.activeElement).toBe(screen.getByLabelText("First name"));
+  });
+
+  it("does not take the focus back after the customer left the state field", async () => {
+    const { arrive } = await awaitingList();
+    const input = screen.getByLabelText("State");
+    input.focus();
+    input.blur();
+    await arrive();
+    expect(document.activeElement).toBe(document.body);
+  });
+});
+
 describe("AddressForm clear", () => {
   it("empties every field and reports the empty change", async () => {
     const { handle, onChange } = await setup(reply([FIRST], { first: "Ada" }));

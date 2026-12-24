@@ -182,16 +182,16 @@ The **normal flow is written first, as if every browser, connector and backend b
 export function withSafari16ApplePayBridge(runtime: WalletRuntime): WalletRuntime { … }
 ```
 
-4. Each one emits `workaround.applied` (sampled), so we can measure when it is safe to remove.
+4. Each one emits `workaround.applied` (sampled), so we can measure when it is safe to remove. The loader sends no telemetry: a workaround there, or one that answers it (focus recovery, ADR-077), names another removal signal in `@remarks`.
 5. The main code never has inline `if (isSafari16)` branches.
 
 ### Capability gates are not workarounds
 
-A **capability gate** is a product rule: the browsers or devices where a wallet is offered at all (Apple Pay from Safari 17, whose cross-origin frame can create a session; PayPal outside web views, in-app browsers and standalone web apps, where its popup cannot log a customer in). It does not repair a browser bug and has no removal date, so it is not a `with<Workaround>` wrapper and needs no `workarounds/` folder. A gate is one module next to its wallet page, named `<wallet>-browser-gate.ts` (`apple-pay/apple-browser-gate.ts`, `paypal/paypal-browser-gate.ts`), and:
+A **capability gate** is a product rule: the browsers or devices where a wallet is offered at all (Apple Pay from Safari 17, whose cross-origin frame can create a session; PayPal outside web views, in-app browsers and standalone web apps, where its popup cannot log a customer in). It does not repair a browser bug and has no removal date, so it is not a `with<Workaround>` wrapper and needs no `workarounds/` folder. A gate is one module in `shared/wallets/`, named `<wallet>-browser-gate.ts` (`apple-browser-gate.ts`, `paypal-browser-gate.ts`), because its wallet page applies it and the loader asks it which wallets to hold room for, and:
 
 1. It is the only code that reads the user agent or a display mode; only its verdict (a boolean) leaves the file, never the user agent string. A user agent is spoofable and a gate is not a security control: it only hides a button.
-2. It is declared to the page shell as `isAllowed` (and `blockedReason` when a blocked wallet that the merchant shows is counted in telemetry); the page has no inline `if (isSafari)` branch.
-3. A wallet with no gate (Google Pay) has no such file. A new gate adds the module, its test and one line in the wallet's page folder, nothing else.
+2. It is declared to the page shell as `isAllowed` (and `blockedReason` when a blocked wallet that the merchant shows is counted in telemetry); the page has no inline `if (isSafari)` branch. The loader has one switch over the gates by wallet (`canAppear`, `loader/wallets/strip-space.ts`).
+3. A wallet with no gate (Google Pay) has no such file. A new gate adds the module, its test, one line in the wallet's page folder and its case in the loader's switch, nothing else.
 
 ## 11. Comments and docs
 

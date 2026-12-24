@@ -25,11 +25,10 @@ import {
 import { randomHex } from "../shared/random-hex.js";
 import { inOrder, WALLET_PAGES } from "../shared/wallets/wallet-pages.js";
 import { WALLET_SANDBOX } from "../shared/wallets/wallet-sandbox.js";
+import { WALLET_GAP_PX, walletStackHeight } from "../shared/wallets/wallet-strip-layout.js";
 
 // How each wallet page is framed; the loader frames this page with the same sandbox flags.
 const WALLET_FRAME = { sandbox: WALLET_SANDBOX, allow: "payment" } as const;
-// Between two visible wallet buttons.
-const GAP_PX = 8;
 
 type Options = z.output<typeof walletPageOptionsSchema>;
 
@@ -118,17 +117,15 @@ export async function startExpress(boot: FrameBootParams): Promise<void> {
     });
     let isFirst = true;
     for (const { iframe, height } of sorted) {
-      iframe.style.marginTop = height > 0 && !isFirst ? `${GAP_PX}px` : "0";
+      iframe.style.marginTop = height > 0 && !isFirst ? `${WALLET_GAP_PX}px` : "0";
       if (height > 0) isFirst = false;
     }
   }
   // The loader sizes this frame to its visible pages.
   const reportHeight = (): void => {
     layout();
-    const visible = [...live].filter(({ height }) => height > 0);
-    const gaps = Math.max(visible.length - 1, 0) * GAP_PX;
     host.emit("element.resize", {
-      height: visible.reduce((sum, { height }) => sum + height, gaps),
+      height: walletStackHeight([...live].map(({ height }) => height)),
     });
   };
   // A page that cannot run goes alone; the element ends when none is left.

@@ -11,6 +11,8 @@ import { cardValidationCodeSchema } from "./validation-codes.js";
 export const sharedHostToElementEvents = {
   // Focus cannot cross frames from inside an iframe, so the loader asks the element to focus its input.
   "element.focus": z.strictObject({}),
+  // The loader saw what may be a dropped focus; the frame takes it back only if it has none (shared/workarounds).
+  "element.restore_focus": z.strictObject({}),
   // Always the first message after the link opens, even with nothing to apply; the frame renders after it.
   "element.configure": presentationSchema,
   // Only the keys that changed: an omitted key stays, a given key replaces.

@@ -1,6 +1,7 @@
 // The merchant-facing payment element: the payment frame and, above it, the wallet strip (the express element, unchanged) when the
 // payment offers a wallet. Both live in one wrapper the loader makes inside the merchant's target; the strip and the payment frame
-// never see each other except for the one hint the loader gives the payment frame about the strip.
+// never see each other except for the one hint the loader gives the payment frame about the strip. Room for the strip is held
+// while it loads (strip-space.ts).
 import type * as z from "zod/mini";
 
 import {
@@ -19,14 +20,17 @@ import {
   paymentLoaderOptionsSchema,
   walletsUpdateSchema,
 } from "../../shared/protocol/messages/payment-wallet-options.js";
+import type { StripHint } from "../../shared/protocol/messages/host-payment.js";
 import { paymentOptionsSchema } from "../../shared/protocol/messages/payment-options.js";
 import { WALLET_PAGES } from "../../shared/wallets/wallet-pages.js";
+import { walletButtonHeight } from "../../shared/wallets/wallet-strip-layout.js";
 import { parseWith } from "../api/element-kinds.js";
 import { createEmitter, type Emitters, listen } from "../api/emitter.js";
 import { applyPatch } from "../api/option-patch.js";
 import type { PaymentDependencies } from "../api/wallets-extension.js";
 import { findMountTarget } from "../frames/create-element-frame.js";
 import { createExpressElement } from "./express-element.js";
+import { canAppear, createStripSpace, type StripSpace } from "./strip-space.js";
 
 interface PaymentEvents {
   ready: undefined;
@@ -58,6 +62,15 @@ const candidates = (dependencies: PaymentDependencies, options: Options) =>
       !isHidden(options, wallet) &&
       dependencies.paymentMethods().some(({ type }) => type === wallet),
   );
+
+// What the payment frame is told while the strip loads: the wallets room is held for. With none expected it holds no room, and
+// its PayPal row shows at once.
+const loadingHint = (expected: WalletReadyEvent["wallets"]): StripHint =>
+  expected.length > 0 ? { state: "pending", wallets: expected } : { state: "none" };
+
+// What the payment frame is told once the strip has answered.
+const shownHint = (wallets: WalletReadyEvent["wallets"]): StripHint =>
+  wallets.length > 0 ? { state: "shown", wallets } : { state: "none" };
 
 // The strip's options: the merchant's `wallets`, with the wallets this element hides.
 function stripOptions(options: Options): NonNullable<Options["wallets"]> {
@@ -119,9 +132,14 @@ export function createPaymentElement(
     {
       ...dependencies,
       onDestroyed: () => undefined,
-      // However the strip frame ended, the payment frame must not wait for it.
+      // However the strip frame ended, the payment frame must not wait for it, and no room is held for it.
       onEnd: () => {
+        shown = [];
+        space?.hold(0);
         base.strip({ state: "none" });
+      },
+      onResize: (heightPx) => {
+        space?.filled(heightPx);
       },
     },
     stripOptions(initial),
@@ -135,14 +153,20 @@ export function createPaymentElement(
   strip.on("approve", emitters.walletapprove.emit);
   // Every strip failure path answers with no wallets, so a strip with none is taken down the same way.
   strip.on("ready", (event) => {
-    shown = event.wallets;
+    // An `update()` may have hidden a wallet while this answer was on its way: no room is held for its button.
+    shown = event.wallets.filter((wallet) => !isHidden(current, wallet));
+    space?.hold(shown.length);
     if (event.wallets.length === 0) strip.unmount();
-    else base.strip({ state: "shown", wallets: event.wallets });
+    else base.strip(shownHint(shown));
     emitters.walletsready.emit(event);
   });
 
-  // What the strip last reported, kept in step with `wallets` updates so the payment frame's PayPal row follows the strip.
-  let shown: WalletReadyEvent["wallets"] = [];
+  // What the strip last reported, kept in step with `wallets` updates so the payment frame's PayPal row follows the strip;
+  // undefined while a mounted strip has not answered.
+  let shown: WalletReadyEvent["wallets"] | undefined = [];
+  // While it has not: the wallets that can appear here, and the room held for them.
+  let expected: WalletReadyEvent["wallets"] = [];
+  let space: StripSpace | undefined;
   let wrapper: Element | undefined;
   let isDestroyed = false;
   const unmount = (): void => {
@@ -150,6 +174,19 @@ export function createPaymentElement(
     base.unmount();
     wrapper?.remove();
     wrapper = undefined;
+  };
+  // The strip answers once; what the merchant changed since, or changes while it loads, is followed here.
+  const followUpdate = (): void => {
+    if (shown === undefined) {
+      const before = expected.join();
+      expected = candidates(dependencies, current).filter(canAppear);
+      space?.hold(expected.length);
+      if (expected.join() !== before) base.strip(loadingHint(expected));
+    } else if (shown.length > 0) {
+      shown = shown.filter((wallet) => !isHidden(current, wallet));
+      space?.narrow(shown.length);
+      base.strip(shownHint(shown));
+    }
   };
   return {
     mount(target: string | MountTarget) {
@@ -169,8 +206,13 @@ export function createPaymentElement(
       // Decided here, from the methods the session has now and the wallets not hidden.
       const offered = candidates(dependencies, current);
       const hasStrip = offered.length > 0;
-      // The PayPal row waits for the strip, unless the merchant keeps PayPal out of it.
-      if (hasStrip) base.strip({ state: isHidden(current, "paypal") ? "none" : "pending" });
+      space = createStripSpace(stripBox, () => walletButtonHeight(current.wallets ?? {}));
+      if (hasStrip) {
+        shown = undefined;
+        expected = offered.filter(canAppear);
+        space.hold(expected.length);
+        base.strip(loadingHint(expected));
+      }
       base.mount(paymentBox);
       if (hasStrip) strip.mount(stripBox);
     },
@@ -192,11 +234,7 @@ export function createPaymentElement(
       const stripPatch = stripUpdate(next);
       if (JSON.stringify(stripPatch) !== before) {
         strip.update(stripPatch);
-        // The strip answers once; a wallet hidden since is no longer in it.
-        if (shown.length > 0) {
-          shown = shown.filter((wallet) => !isHidden(next, wallet));
-          base.strip(shown.length > 0 ? { state: "shown", wallets: shown } : { state: "none" });
-        }
+        followUpdate();
       }
     },
     // The card form takes the focus; a wallet button is reached with Tab.

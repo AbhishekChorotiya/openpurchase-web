@@ -8,7 +8,10 @@ import {
 import type { createWalletPageHostLink } from "../../shared/protocol/host-wallet-links.js";
 import { createWalletPageShell } from "../runtime/wallet-page-shell.js";
 import { loadPaypal } from "./load-paypal.js";
-import { isPaypalBrowserAllowed, readPaypalBrowser } from "./paypal-browser-gate.js";
+import {
+  isPaypalBrowserAllowed,
+  readPaypalBrowser,
+} from "../../shared/wallets/paypal-browser-gate.js";
 import {
   BUTTON_TYPES,
   isPolicyViolation,

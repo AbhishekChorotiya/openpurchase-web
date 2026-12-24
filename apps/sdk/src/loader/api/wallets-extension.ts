@@ -26,6 +26,8 @@ export interface ExpressDependencies {
   onDestroyed(): void;
   /** Called whenever an express frame ends, however it ended (a wallet page that failed, an unmount, a destroy). */
   onEnd?(): void;
+  /** Called with each height the express frame takes. */
+  onResize?(heightPx: number): void;
 }
 
 /** The payment frame's element: what the payment element is without its wallet strip. */
@@ -35,7 +37,10 @@ type PaymentBase = OpElement<PaymentElementChangeEvent, PaymentElementUpdateOpti
   strip(hint: StripHint): void;
 };
 
-export interface PaymentDependencies extends Omit<ExpressDependencies, "onDestroyed" | "onEnd"> {
+export interface PaymentDependencies extends Omit<
+  ExpressDependencies,
+  "onDestroyed" | "onEnd" | "onResize"
+> {
   /** The payment's methods as the session mirror has them now. */
   paymentMethods(): readonly AvailablePaymentMethod[];
   /** The payment frame's element, which claims the payment slot. @throws IntegrationError `element_conflict`, `invalid_option` */

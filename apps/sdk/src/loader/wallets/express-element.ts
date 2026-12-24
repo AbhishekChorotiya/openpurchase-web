@@ -177,6 +177,7 @@ export function createExpressElement(
       }
       link.on("element.resize", ({ height }) => {
         frame.resize(height);
+        dependencies.onResize?.(height);
       });
       // The wallet page was blocked, reloaded or never answered: no wallet can pay.
       link.on("element.failed", () => {

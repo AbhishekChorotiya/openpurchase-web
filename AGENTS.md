@@ -29,7 +29,7 @@ Release builds of the SDK (`pnpm --filter @openpurchase/sdk build:release`, whic
 ## Rules
 
 - **No exceptions** (ADR-043, doc 30): never add eslint-disable, ts-ignore/expect-error in source, lint policies or per-file overrides, `as unknown as`, tool ignores, or special-case logic to get past a check. When a check blocks you, fix the structure (doc 30 playbook); if you can't, stop and ask.
-- **The loader runs on the merchant page** (`apps/sdk/src/loader`). No framework, `openpurchase.js` ≤ 22 kB (size-limit, ADR-040), no card data or credentials, and only `zod/mini` for validation.
+- **The loader runs on the merchant page** (`apps/sdk/src/loader`). No framework, `openpurchase.js` ≤ 25 kB (size-limit, ADR-040), no card data or credentials, and only `zod/mini` for validation.
 - **Packages are SSR-safe** (doc 27): no DOM access at import time; `loadOpenPurchase()` returns `null` without a DOM.
 - **Public types are authored in `@openpurchase/core/public`** and re-exported by `@openpurchase/js` (doc 07 §11).
 - **Expected failures are values** (`OpError`); integration mistakes throw `IntegrationError` (doc 14).

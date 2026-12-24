@@ -178,11 +178,12 @@ export function PaymentElement({ ref, model, cardInputs }: PaymentElementProps) 
 
   return (
     <div className="@container">
-      {strip?.state === "shown" && (
+      {/* While the strip loads the divider only holds its room, so the form does not move when the wallets appear. */}
+      {strip !== undefined && strip.state !== "none" && (
         <div
           data-part="divider"
           aria-hidden="true"
-          className="mb-stack flex items-center gap-stack text-caption text-secondary before:h-px before:flex-1 before:bg-current before:opacity-30 before:content-[''] after:h-px after:flex-1 after:bg-current after:opacity-30 after:content-['']"
+          className={`mb-stack flex items-center gap-stack text-caption text-secondary before:h-px before:flex-1 before:bg-current before:opacity-30 before:content-[''] after:h-px after:flex-1 after:bg-current after:opacity-30 after:content-[''] ${strip.state === "pending" ? "invisible" : ""}`}
         >
           {message("payment.divider.or")}
         </div>

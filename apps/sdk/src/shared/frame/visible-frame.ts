@@ -12,6 +12,7 @@ import type {
 import type { RpcMessages } from "../protocol/messages/rpc-specs.js";
 import type { RpcChannel } from "../protocol/rpc-channel.js";
 import { observeHeight } from "./observe-height.js";
+import { withFocusRestore } from "../workarounds/with-focus-restore.js";
 import { capWarnings, waitForFirstPresentation } from "./presentation-apply.js";
 import { createPresentationQueue } from "./presentation-queue.js";
 
@@ -93,10 +94,12 @@ export function createVisibleFrame(options: VisibleFrameOptions): VisibleFrame {
     },
   });
 
-  host.on("element.focus", () => {
+  const focus = (): void => {
     if (remeasure) options.focus();
     else isFocusPending = true;
-  });
+  };
+  host.on("element.focus", focus);
+  withFocusRestore(host, focus);
 
   // Only an element inside this frame's root is blurred, never the document body.
   host.on("element.blur", () => {

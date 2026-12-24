@@ -1,4 +1,5 @@
-// The browser gate of the PayPal page, kept in this one file (like the Safari gate of the Apple Pay page: a product rule, doc 04 §10). PayPal's button opens a
+// The browser gate of PayPal, kept in this one file (like the Safari gate of Apple Pay: a product rule, doc 04 §10); its wallet
+// page applies it, and the loader asks it to know which wallets to hold room for. PayPal's button opens a
 // popup, and its `auto` mode falls back to an iframe modal that cannot log a customer in where third-party cookies are cut. Stripe's
 // express checkout hides PayPal in exactly the browsers listed here (its `unsupported_browser` check: web views and in-app browsers,
 // Firefox on iOS, the Google app on iOS, standalone home-screen web apps), and PayPal's own v6 `supportsPopups` rejects the same web

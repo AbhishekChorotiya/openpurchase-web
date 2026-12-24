@@ -27,6 +27,7 @@ import {
 import type { CvcContext } from "../shared/card-inputs/split-field-rules.js";
 import { observeHeight } from "../shared/frame/observe-height.js";
 import { createPresentationQueue } from "../shared/frame/presentation-queue.js";
+import { withFocusRestore } from "../shared/workarounds/with-focus-restore.js";
 import { withReactAriaPressableStyle } from "../shared/workarounds/with-react-aria-pressable-style.js";
 
 const bootParams = parseBootParams(location.hash);
@@ -76,10 +77,12 @@ async function startElement(
     answerCollect(request.parts, elementType, { card, field }),
   );
 
-  host.on("element.focus", () => {
+  const focus = (): void => {
     if (active.current) active.current.focus();
     else isFocusPending = true;
-  });
+  };
+  host.on("element.focus", focus);
+  withFocusRestore(host, focus);
 
   // Only an element inside this frame's root is blurred, never the document body.
   host.on("element.blur", () => {

@@ -165,7 +165,8 @@ function createFrameSlot<TOptions extends object, TChange>(
   const { controller, controllerId, createFrame, ring, presentation, isSavedCvc } = dependencies;
   // What reaches the frame once linked; undefined before that and after the frame ended.
   let live: LinkedFrame<TOptions> | undefined;
-  // A `focus()` that came before the frame was linked; applied right after linking, dropped when the frame ends.
+  // A `focus()` that came before the frame was linked; applied right after linking. Dropped by `blur()`, a disabled
+  // update and the end of the frame.
   let hasPendingFocus = false;
   let currentFrameId: string | undefined;
   // What the payment element's strip last told the payment frame; resent when the frame is linked again.
@@ -184,8 +185,11 @@ function createFrameSlot<TOptions extends object, TChange>(
       hasPendingFocus = true;
       return;
     }
-    live.frame.focus();
-    live.wire.link.emit("element.focus", {});
+    const { frame, wire } = live;
+    frame.focus(() => {
+      wire.link.emit("element.restore_focus", {});
+    });
+    wire.link.emit("element.focus", {});
   }
 
   // The controller must expect the frame before it exists; otherwise its sibling link is refused.
@@ -287,6 +291,7 @@ function createFrameSlot<TOptions extends object, TChange>(
     },
     focus,
     blur() {
+      hasPendingFocus = false;
       live?.wire.link.emit("element.blur", {});
       live?.frame.blur();
     },

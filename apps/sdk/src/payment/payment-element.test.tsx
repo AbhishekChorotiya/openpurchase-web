@@ -248,14 +248,21 @@ describe("wallet strip", () => {
     expect(divider()?.getAttribute("aria-hidden")).toBe("true");
   });
 
-  it.each([[{ state: "pending" }], [{ state: "none" }]] as const)(
-    "draws no divider for %j",
-    async (strip) => {
-      mount({ ...methods, strip });
-      await screen.findByRole("textbox", { name: "Card number" });
-      expect(divider()).toBeNull();
-    },
-  );
+  it("draws no divider when there are no wallets", async () => {
+    mount({ ...methods, strip: { state: "none" } });
+    await screen.findByRole("textbox", { name: "Card number" });
+    expect(divider()).toBeNull();
+  });
+
+  it("holds the divider's room unseen while the strip loads, then shows it", async () => {
+    const model = mount({ ...methods, strip: { state: "pending", wallets: ["google_pay"] } });
+    await screen.findByRole("textbox", { name: "Card number" });
+    expect(divider()?.classList).toContain("invisible");
+    act(() => {
+      model.setStrip({ state: "shown", wallets: ["google_pay"] });
+    });
+    expect(divider()?.classList).not.toContain("invisible");
+  });
 
   it("draws no divider without a strip", async () => {
     mount(methods);

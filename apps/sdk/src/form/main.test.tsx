@@ -169,6 +169,23 @@ describe("form frame", () => {
     });
   });
 
+  it("takes the focus back when the loader reports that the frame may have lost it", async () => {
+    await start();
+    await waitFor(() => {
+      expect(hostHandlers.has("element.options")).toBe(true);
+    });
+    call(hostHandlers, "element.options", { mode: "billing" });
+    call(controllerEvents, "session.view", { state: "ready" });
+    const first = await screen.findByLabelText("First name");
+    first.focus();
+    vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    first.blur();
+    dispatchEvent(new Event("blur"));
+    call(hostHandlers, "element.restore_focus");
+    expect(document.activeElement).toBe(first);
+    vi.restoreAllMocks();
+  });
+
   it("clears the entries when the payment completed", async () => {
     await start();
     await waitFor(() => {

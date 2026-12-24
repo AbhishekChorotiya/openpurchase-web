@@ -319,8 +319,8 @@ describe("isCollapsible", () => {
 });
 
 describe("withStrip", () => {
-  it("excludes the PayPal row while the strip is pending or shows PayPal", () => {
-    expect(withStrip({}, { state: "pending" }).exclude).toEqual(["paypal"]);
+  it("excludes the PayPal row while the strip is loading with PayPal expected or shows PayPal", () => {
+    expect(withStrip({}, { state: "pending", wallets: ["paypal"] }).exclude).toEqual(["paypal"]);
     expect(
       withStrip({ exclude: ["ideal"] }, { state: "shown", wallets: ["paypal"] }).exclude,
     ).toEqual(["ideal", "paypal"]);
@@ -329,6 +329,7 @@ describe("withStrip", () => {
   it("keeps the row when the strip answered without PayPal or there is no strip", () => {
     const options = { exclude: ["ideal"] };
     expect(withStrip(options, { state: "shown", wallets: ["google_pay"] })).toBe(options);
+    expect(withStrip(options, { state: "pending", wallets: ["google_pay"] })).toBe(options);
     expect(withStrip(options, { state: "none" })).toBe(options);
     expect(withStrip(options, undefined)).toBe(options);
   });

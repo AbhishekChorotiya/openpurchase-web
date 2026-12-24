@@ -33,12 +33,13 @@ export type Effective =
 
 /**
  * The options the lists are derived from: the PayPal redirect row gives way to this element's own wallet strip while it is
- * pending or shows PayPal, and shows when the strip answered without it or there is no strip.
+ * loading with PayPal expected, or shows PayPal, and shows when the strip answered without it or there is no strip.
  */
 export function withStrip(options: PaymentOptions, strip: StripHint | undefined): PaymentOptions {
   const isPaypalInStrip =
-    strip?.state === "pending" ||
-    (strip?.state === "shown" && strip.wallets.some((wallet) => wallet === "paypal"));
+    strip !== undefined &&
+    strip.state !== "none" &&
+    strip.wallets.some((wallet) => wallet === "paypal");
   return isPaypalInStrip
     ? { ...options, exclude: [...(options.exclude ?? []), "paypal"] }
     : options;

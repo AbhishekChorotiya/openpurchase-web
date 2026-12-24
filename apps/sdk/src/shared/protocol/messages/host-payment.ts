@@ -16,11 +16,12 @@ export const hostToPayment = {
     "element.options": paymentOptionsSchema,
     // Closes the open method and clears the selection (accordion and list; the frame ignores it for tabs).
     "element.collapse": z.strictObject({}),
-    // What the loader knows of the wallet strip above this element (no customer data): still waiting, showing these wallets, or none.
+    // What the loader knows of the wallet strip above this element (no customer data): still loading, with the wallets it holds
+    // room for; showing these wallets; or none.
     "element.strip": z.union([
-      z.strictObject({ state: z.enum(["pending", "none"]) }),
+      z.strictObject({ state: z.literal("none") }),
       z.strictObject({
-        state: z.literal("shown"),
+        state: z.enum(["pending", "shown"]),
         wallets: checked<WalletReadyEvent["wallets"]>()(walletListSchema),
       }),
     ]),

@@ -13,6 +13,7 @@ import type {
 } from "../../shared/protocol/messages/wallet-common.js";
 import { RpcError } from "../../shared/protocol/rpc-channel.js";
 import { WALLET_ANSWER_LIMIT_MS } from "../../shared/wallets/wallet-pages.js";
+import { walletButtonHeight } from "../../shared/wallets/wallet-strip-layout.js";
 
 type Options = z.output<typeof walletPageOptionsSchema>;
 /** What a page reports once for its life; a click that finds no sheet (`not_ready`) is the page's own. */
@@ -20,8 +21,6 @@ type Reason = Exclude<z.output<(typeof fromWalletEvents)["wallet.failed"]>["reas
 
 /** The part of link C every wallet page speaks, whatever its wallet. */
 type ShellLink = RpcChannel<typeof commonToWallet, typeof commonFromWallet, true>;
-
-const DEFAULT_HEIGHT = 40;
 
 export interface WalletPageShell<Sheet> {
   /** Aborts when the page ends; vendor loads and listeners take it. */
@@ -135,7 +134,7 @@ function createButtonSlot({
     }): void {
       button?.remove();
       button = undefined;
-      const height = options.buttons?.height ?? DEFAULT_HEIGHT;
+      const height = walletButtonHeight(options);
       if (isOffered) {
         button = createButton({ options, height, onClick });
         if (button !== undefined) slot.append(button);

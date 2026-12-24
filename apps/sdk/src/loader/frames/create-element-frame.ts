@@ -7,6 +7,10 @@ import { PROTOCOL_VERSION } from "../../shared/protocol/envelope.js";
 import { randomHex } from "../../shared/random-hex.js";
 import { WALLET_SANDBOX } from "../../shared/wallets/wallet-sandbox.js";
 import { frameTitle } from "./frame-titles.js";
+import {
+  type RecoveringFrameFocus,
+  withFocusDropRecovery,
+} from "../workarounds/with-focus-drop-recovery.js";
 
 export type ElementRuntime = "element" | "form" | "payment" | "express";
 
@@ -27,8 +31,11 @@ export function newElementFrameId(): string {
 export interface ElementFrame {
   readonly port: MessagePort;
   resize(heightPx: number): void;
-  /** Moves keyboard focus into the iframe; the element then focuses its own input. */
-  focus(): void;
+  /**
+   * Moves keyboard focus into the iframe; the element then focuses its own input. `restore` asks the frame to take the
+   * focus back, when the browser may have dropped it.
+   */
+  focus: RecoveringFrameFocus["focus"];
   /** Takes keyboard focus off the iframe element in the host document. */
   blur(): void;
   remove(): void;
@@ -95,16 +102,18 @@ export const createElementFrame: CreateElementFrame = async (options) => {
       resize: (heightPx) => {
         iframe.style.height = `${heightPx}px`;
       },
-      // No scroll jump: the merchant's `focus()` should not move the page.
-      focus: () => {
-        iframe.focus({ preventScroll: true });
-      },
-      blur: () => {
-        iframe.blur();
-      },
-      remove: () => {
-        iframe.remove();
-      },
+      ...withFocusDropRecovery(iframe, {
+        // No scroll jump: the merchant's `focus()` should not move the page.
+        focus: () => {
+          iframe.focus({ preventScroll: true });
+        },
+        blur: () => {
+          iframe.blur();
+        },
+        remove: () => {
+          iframe.remove();
+        },
+      }),
     };
   } catch (error) {
     iframe.remove();

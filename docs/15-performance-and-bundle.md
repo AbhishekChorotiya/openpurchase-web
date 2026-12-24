@@ -15,10 +15,12 @@ The two rules that matter most for speed are not about size:
 | Session ready after `initPaymentSession` (warm CDN, 4G) | ≤ 800 ms |
 | Element interactive after `mount()` | ≤ 1.2 s cold, ≤ 400 ms when the session is ready and the cache is warm |
 | Input latency in card fields (INP inside frames) | ≤ 100 ms |
-| Layout shift caused by the SDK on the merchant page | 0 (sized placeholders) |
+| Layout shift caused by the SDK on the merchant page | 0 (sized placeholders), with the shifts named below |
 | SDK overhead on confirm (excluding network) | ≤ 50 ms |
 
 These are measured with telemetry spans ([08 §9](./08-observability.md#9-performance-marks)) and Lighthouse CI on the example apps.
+
+**Where a shift remains** ([ADR-077](./21-decision-log.md)). An element is one line high until it has rendered, so what is below it moves once, unless you give it room (`fallbackHeight` in React). The payment element's form itself does not move when the wallets it expects appear: the loader holds the strip's room from `mount()`. It moves once when fewer wallets can pay than this browser could show (a Safari 17 device that cannot pay with Apple Pay, a missing session token, a PayPal customer not eligible, a 5 s limit), and when none can, the strip's room and the divider both go; the page and the payment frame paint them, so this can be seen as two steps one screen frame apart. A wallet that shows although the loader did not expect it, and an `update()` of the wallet options after the strip answered, move it too.
 
 ## 3. Size tracking (guardrails)
 
@@ -28,7 +30,7 @@ Sizes are brotli-compressed, as size-limit measures them (`"brotli": true` is se
 
 | Artifact | Guardrail | Notes |
 |---|---|---|
-| `openpurchase.js` (merchant page) | 22 kB | **Hard limit.** It runs on every merchant page. Raised from 15 kB to 20 kB by the owner on 2026-12-13 (ADR-040) because M2 step 2 adds about 0.65 to 0.9 kB, and to 22 kB on 2026-12-15 for the express checkout element (ADR-048). Raising it again needs maintainer approval. Minified with terser on the written file (ADR-036). Measured 15.67 kB (dev build, `pnpm --filter @openpurchase/sdk run size`) and 15.60 kB (release build) after M2 step 2 |
+| `openpurchase.js` (merchant page) | 25 kB | **Hard limit.** It runs on every merchant page. Raised from 15 kB to 20 kB by the owner on 2026-12-13 (ADR-040) because M2 step 2 adds about 0.65 to 0.9 kB, to 22 kB on 2026-12-15 for the express checkout element (ADR-048), and to 25 kB on 2026-12-24 by the owner for the focus recovery ([ADR-077](./21-decision-log.md)) and the wallet strip's reserved space. Raising it again needs maintainer approval. Minified with terser on the written file (ADR-036). Measured 15.67 kB (dev build, `pnpm --filter @openpurchase/sdk run size`) and 15.60 kB (release build) after M2 step 2 |
 | Controller (engine, session table, Zod, gateway, resolvers, telemetry) | 90 kB (hard) | Hidden, loads in parallel with the API calls. Measured 81.29 kB after XState and Zustand were removed (ADR-057); the size before the removal was not measured, so the saving is not stated |
 | Element and overlay runtime (React, React Aria subset, Tailwind CSS, theme, i18n) | 140 kB element, 140 kB overlay (hard) | Shared by all element types; cached across merchants (same CDN URL). Moved from a ~120 kB guardrail to a hard 140 kB `size-limit` after M1 step 3: React + React Aria + FormatJS (`createIntl`, precompiled catalogs, no-parser alias) measured about 133 kB (element) and 129 kB (overlay) brotli as size-limit counts them, including the lazy `ui-theme` chunk (9.04 kB) and `ui-locale-ar` (1.03 kB). `@formatjs/intl` costs about 7 to 8 kB. Trimming back toward 120 kB is tracked for M5 |
 | `@openpurchase/react` (merchant bundle, ESM, all files) | 8 kB (hard) | The owner raised the limit from 6.6 to 8 kB on 2026-12-15 for the step 6 APIs. **5.68 kB after step 6**, measured by `scripts/check-library-size.js`: every `dist/*.js` file bundled into one buffer, brotli q11, as merchants ship it (owner, 2026-12-15). The earlier `size-limit` measure summed separately compressed files, so each of the 20 files paid its own compression overhead (9.72 kB for the same code; the old 6.38 kB baseline was measured that way too). Minified by a merchant's bundler it is about 3.7 kB. React and `@openpurchase/js` are peers, not counted. It fails CI like the other hard limits |
@@ -60,7 +62,7 @@ Sizes are brotli-compressed, as size-limit measures them (`"brotli": true` is se
 | Each locale | ~10 kB | |
 
 - **Growth over 10% fails.** `size-baseline.json`, committed in `apps/sdk`, `packages/react` and `packages/js`, holds the brotli bytes of the loader, each frame and wallet page, `@openpurchase/react` and `@openpurchase/js` (baseline only, no hard limit). The `size` task prints each artifact's delta on every run and fails when one is more than 10% over its baseline, has no baseline, or measured nothing (no build folder, a page that loads no script, or a baseline entry with no artifact). `pnpm size:update` rebuilds and rewrites the files, so growth is a reviewed line in the diff, with its reason in the PR description. It never gets past a hard limit: a package with an artifact over its limit keeps its old file. Smaller growth and shrinking pass without an update, so the baseline moves only when someone rewrites it.
-- Every artifact with a `size-limit`, `frameBudgets` or `walletBudgets` entry fails CI when it goes over: `openpurchase.js` 22 kB, each wallet page 14 kB (Google Pay, Apple Pay, PayPal), the express frame 15 kB, the controller and the frames, and `@openpurchase/react` 8 kB.
+- Every artifact with a `size-limit`, `frameBudgets` or `walletBudgets` entry fails CI when it goes over: `openpurchase.js` 25 kB, each wallet page 14 kB (Google Pay, Apple Pay, PayPal), the express frame 15 kB, the controller and the frames, and `@openpurchase/react` 8 kB.
 - **Table figures.** The rows above are measured with `check-sizes.js` and `size-limit`; this doc is the source for their history, and the baseline files for the current bytes. Earlier text in ADR-045 and doc 22 quoted the step 4 controller as 85.10 kB and the loader as 18.24 kB; the walker measured 85.28 kB and 18.14 kB, and both documents now carry those numbers.
 
 ## 4. Loading timeline

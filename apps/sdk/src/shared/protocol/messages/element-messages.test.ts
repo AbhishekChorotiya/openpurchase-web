@@ -132,6 +132,8 @@ describe("element.focus / element.advance", () => {
   it("carry no payload", () => {
     expect(hostToElement.events["element.focus"].safeParse({}).success).toBe(true);
     expect(hostToElement.events["element.focus"].safeParse({ x: 1 }).success).toBe(false);
+    expect(hostToElement.events["element.restore_focus"].safeParse({}).success).toBe(true);
+    expect(hostToElement.events["element.restore_focus"].safeParse({ x: 1 }).success).toBe(false);
     expect(elementToHost.events["element.advance"].safeParse({}).success).toBe(true);
     expect(elementToHost.events["element.advance"].safeParse({ typed: true }).success).toBe(false);
   });

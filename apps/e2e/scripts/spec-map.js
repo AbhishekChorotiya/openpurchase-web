@@ -5,6 +5,7 @@
 export const FULL = "full";
 
 const PAYMENT_ELEMENT = [
+  "focus-recovery.spec.ts",
   "payment-element-a11y.spec.ts",
   "payment-element-address.spec.ts",
   "payment-element-consent.spec.ts",

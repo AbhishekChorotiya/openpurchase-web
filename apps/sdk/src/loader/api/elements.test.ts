@@ -53,6 +53,7 @@ function setup(onCreateFrame?: () => void, wallets: WalletsExtension = noWallets
     elementType: string;
     options: object;
     focused: number;
+    restore?: (() => void) | undefined;
     focusMessages: number;
     blurred: number;
     messages: { type: string; payload: unknown }[];
@@ -68,7 +69,7 @@ function setup(onCreateFrame?: () => void, wallets: WalletsExtension = noWallets
     const messages: { type: string; payload: unknown }[] = [];
     const presented: { type: string; payload: unknown }[] = [];
     const close = vi.spyOn(channel.port1, "close");
-    const frame = {
+    const frame: (typeof frames)[number] = {
       signal,
       isClosed: () => close.mock.calls.length > 0,
       frameId,
@@ -92,7 +93,12 @@ function setup(onCreateFrame?: () => void, wallets: WalletsExtension = noWallets
     frame.elementEnd.on("element.focus", () => {
       frame.focusMessages += 1;
     });
-    for (const type of ["element.options", "element.blur", "element.clear"] as const) {
+    for (const type of [
+      "element.options",
+      "element.restore_focus",
+      "element.blur",
+      "element.clear",
+    ] as const) {
       frame.elementEnd.on(type, (payload) => {
         frame.messages.push({ type, payload });
       });
@@ -103,8 +109,9 @@ function setup(onCreateFrame?: () => void, wallets: WalletsExtension = noWallets
     return Promise.resolve({
       port: channel.port1,
       resize: (height) => frame.heights.push(height),
-      focus: () => {
+      focus: (restore) => {
         frame.focused += 1;
+        frame.restore = restore;
       },
       blur: () => {
         frame.blurred += 1;
@@ -592,6 +599,22 @@ describe("element update, focus, blur and clear", () => {
     expect(harness.frames[0]?.presented[0]?.type).toBe("element.configure");
   });
 
+  it("asks the element to take the focus back when the frame reports a possible drop", async () => {
+    const harness = setup();
+    const element = harness.elements.create("cardNumber");
+    element.mount("#f");
+    await vi.waitFor(() => {
+      expect(harness.frames[0]?.presented).toHaveLength(1);
+    });
+    element.focus();
+    harness.frames[0]?.restore?.();
+    await vi.waitFor(() => {
+      expect(harness.frames[0]?.messages.map(({ type }) => type)).toContain(
+        "element.restore_focus",
+      );
+    });
+  });
+
   it("focus reaches the iframe and the element, and does nothing while disabled", async () => {
     const harness = setup();
     const element = harness.elements.create("cardNumber");
@@ -642,6 +665,21 @@ describe("element update, focus, blur and clear", () => {
       expect(harness.frames[0]?.focused ?? 0).toBe(0);
       expect(harness.frames[0]?.focusMessages ?? 0).toBe(0);
     }
+  });
+
+  it.each(["before", "after"])("blur() %s mount() drops a pending focus", async (order) => {
+    const harness = setup();
+    const element = harness.elements.create("cardNumber");
+    element.focus();
+    if (order === "before") element.blur();
+    element.mount("#f");
+    if (order === "after") element.blur();
+    await vi.waitFor(() => {
+      expect(harness.frames[0]?.presented).toHaveLength(1);
+    });
+    await settle();
+    expect(harness.frames[0]?.focused).toBe(0);
+    expect(harness.frames[0]?.focusMessages).toBe(0);
   });
 
   it("update({ disabled: true }) blurs the iframe element, and update rejects an array", async () => {

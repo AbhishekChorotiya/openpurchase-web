@@ -241,6 +241,7 @@ describe("host events", () => {
     expect(Object.keys(hostToPayment.events)).toEqual(
       expect.arrayContaining([
         "element.focus",
+        "element.restore_focus",
         "element.configure",
         "element.options",
         "element.collapse",
@@ -270,18 +271,19 @@ describe("sibling and host links", () => {
 describe("element.strip", () => {
   const strip = hostToPayment.events["element.strip"];
 
-  it("takes pending and none alone, and shown with the wallets", () => {
-    expect(ok(strip, { state: "pending" })).toBe(true);
+  it("takes none alone, and pending and shown with the wallets", () => {
+    expect(ok(strip, { state: "pending", wallets: ["google_pay"] })).toBe(true);
     expect(ok(strip, { state: "none" })).toBe(true);
     expect(ok(strip, { state: "shown", wallets: ["google_pay", "paypal"] })).toBe(true);
     expect(ok(strip, { state: "shown", wallets: [] })).toBe(true);
   });
 
-  it("refuses shown without wallets, wallets on another state, an unknown wallet or state, and an extra key", () => {
+  it("refuses pending or shown without wallets, wallets on none, an unknown wallet or state, and an extra key", () => {
+    expect(ok(strip, { state: "pending" })).toBe(false);
     expect(ok(strip, { state: "shown" })).toBe(false);
     expect(ok(strip, { state: "none", wallets: ["paypal"] })).toBe(false);
     expect(ok(strip, { state: "shown", wallets: ["venmo"] })).toBe(false);
     expect(ok(strip, { state: "hidden" })).toBe(false);
-    expect(ok(strip, { state: "pending", paypal: true })).toBe(false);
+    expect(ok(strip, { state: "pending", wallets: [], paypal: true })).toBe(false);
   });
 });

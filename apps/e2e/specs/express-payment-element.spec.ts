@@ -2,7 +2,7 @@
 // offers a wallet. The strip is the express element unchanged, so these specs prove what is new: where it sits, how the payment frame
 // reacts to it (the "or" divider, the PayPal row), what a card-only merchant gets, and that the strip and the payment frame stay apart.
 // The file is named `express-*` so the WebKit and Firefox projects run it; Apple Pay is WebKit only, as for the express element.
-import type { Page } from "@playwright/test";
+import type { Frame, Page } from "@playwright/test";
 
 import { expect, test } from "../support/csp-guard.js";
 
@@ -35,7 +35,63 @@ const paypalTab = (page: Page) => paymentFrame(page).getByRole("tab", { name: "P
 const stripReady = (page: Page, wallet: string) =>
   expect(walletEvents(page)).toContainText(`"${wallet}"`);
 
+/**
+ * Records, once a frame from the moment it is there, where the payment frame sits in the merchant page and where the card
+ * number sits in the payment frame: together they are the field's place on the page.
+ */
+const recordFieldPlace = (): void => {
+  const selector =
+    window === window.parent
+      ? '#payment iframe[src*="/payment.html"]'
+      : 'input[autocomplete="cc-number"]';
+  const tops = new Set<number>();
+  Reflect.set(window, "__tops", tops);
+  const sample = (): void => {
+    const element = document.querySelector(selector);
+    if (element) tops.add(Math.round(element.getBoundingClientRect().top + window.scrollY));
+    requestAnimationFrame(sample);
+  };
+  requestAnimationFrame(sample);
+};
+
+/** The places recorded so far, after one more painted frame. */
+const recordedTops = (target: Page | Frame): Promise<number[]> =>
+  target.evaluate(
+    () =>
+      new Promise<number[]>((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            const tops: unknown = Reflect.get(window, "__tops");
+            resolve(tops instanceof Set ? [...tops].map(Number) : []);
+          });
+        });
+      }),
+  );
+
 test.describe("the wallet strip of the payment element", () => {
+  test("the card number field does not move from its first paint until the wallets show", async ({
+    page,
+    browserName,
+  }) => {
+    // Safari's user agent makes Apple Pay expected too (WebKit project), so it has to show: Playwright's WebKit has no Apple Pay.
+    await installFakeApplePay(page);
+    // Everything on screen: a frame out of view is not painted.
+    await page.setViewportSize({ width: 1280, height: 3000 });
+    await page.addInitScript(recordFieldPlace);
+    await startStrip(page);
+    await stripReady(page, "google_pay");
+    await stripReady(page, "paypal");
+    // Every expected button is up: 40 px each and 8 px between, with Apple Pay's in WebKit only.
+    const height = browserName === "webkit" ? "136px" : "88px";
+    await expect(page.locator(STRIP_IFRAME)).toHaveCSS("height", height);
+    await expect(divider(page)).toBeVisible();
+
+    const frame = page.frames().find((one) => one.url().includes("/payment.html"));
+    if (frame === undefined) throw new Error("the payment frame is not there");
+    expect(await recordedTops(page)).toHaveLength(1);
+    expect(await recordedTops(frame)).toHaveLength(1);
+  });
+
   test("shows Google Pay above the card form, with the divider between them", async ({ page }) => {
     await startStrip(page);
     await stripReady(page, "google_pay");
