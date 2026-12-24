@@ -18,6 +18,7 @@ import {
   type SessionState,
 } from "@openpurchase/core/public";
 
+import { RpcError } from "../../shared/protocol/rpc-channel.js";
 import { createElementFrame } from "../frames/create-element-frame.js";
 import { isNoAnswerError, toCallError, toErrorResult } from "./controller-errors.js";
 import type { ControllerLink } from "./controller-link.js";
@@ -62,16 +63,7 @@ export async function initPaymentSession(
     init: (controller, payload, options) => controller.request("session.init", payload, options),
     listen: (controller, listener) => controller.on("session.snapshot", listener),
   });
-  const {
-    link,
-    controllerId,
-    presentation,
-    subscribers,
-    snapshot,
-    isDestroyed,
-    withFlow,
-    destroy: destroySession,
-  } = base;
+  const { link, controllerId, presentation, subscribers, snapshot, isDestroyed, withFlow } = base;
   const emitters: Emitters<SessionEvents> = {
     statuschange: createEmitter(),
     expire: createEmitter(),
@@ -82,6 +74,8 @@ export async function initPaymentSession(
   // Dev only: the ids the merchant has rendered, to warn about `fields` ids that match none.
   const knownFieldIds = new Set<string>();
   relaySessionEvents(base, emitters);
+  // The held approvals the merchant is finishing: each one's own promise carries its result.
+  let resumes = 0;
   const elements = createElements({
     controller: link,
     controllerId: controllerId,
@@ -93,10 +87,13 @@ export async function initPaymentSession(
       // Never throws: a hold that is gone is a retryable value, and a controller that did not answer may have charged.
       resumeHold: async (holdId) => {
         if (isDestroyed()) return heldEndedResult(snapshot().payment);
+        resumes += 1;
         try {
           return await link.request("wallet.resume", { holdId }, { timeoutMs: CONFIRM_TIMEOUT_MS });
         } catch {
           return outcomeUnknownResult(snapshot().payment);
+        } finally {
+          resumes -= 1;
         }
       },
     },
@@ -192,18 +189,63 @@ export async function initPaymentSession(
       assertLive("handleNextAction");
       return flowCall("handleNextAction", "session.nextAction", {}, options?.signal);
     },
-    destroy() {
-      if (isDestroyed()) return;
-      try {
-        destroySession(() => {
-          elements.destroy();
-        });
-      } finally {
-        for (const emitter of Object.values(emitters)) emitter.clear();
-      }
-    },
+    destroy: createSessionEnd(base, { elements, emitters, isResuming: () => resumes > 0 }),
   };
   return Object.freeze(session);
+}
+
+// What ending the session reads.
+interface SessionEnding {
+  readonly snapshot: () => PaymentSessionSnapshot;
+  readonly isDestroyed: () => boolean;
+  readonly hasFlow: () => boolean;
+  readonly isWalletFlow: () => boolean;
+  readonly destroy: (teardown: () => void) => void;
+  readonly onLost: (end: () => void) => void;
+}
+
+// Returns `destroy()`. The loss of the controller frame ends the session the same way, and then says so.
+function createSessionEnd(
+  { snapshot, isDestroyed, hasFlow, isWalletFlow, destroy, onLost }: SessionEnding,
+  {
+    elements,
+    emitters,
+    isResuming,
+  }: {
+    elements: { destroy(): void };
+    emitters: Emitters<SessionEvents>;
+    isResuming: () => boolean;
+  },
+): () => void {
+  const end = (report?: () => void): void => {
+    if (isDestroyed()) return;
+    try {
+      destroy(() => {
+        elements.destroy();
+      });
+      report?.();
+    } finally {
+      for (const emitter of Object.values(emitters)) emitter.clear();
+    }
+  };
+  onLost(() => {
+    const unknown = outcomeUnknownResult(snapshot().payment);
+    // With a payment in flight, which may have gone through, `error` must not say to try again. `busy` outlives a wait the
+    // merchant gave up by signal; a resume is on its way before the controller reports the wallet flow.
+    const failure =
+      hasFlow() || isResuming() || snapshot().state === "busy"
+        ? { error: unknown.error }
+        : toErrorResult(new RpcError("rpc_closed", "The controller frame is gone"));
+    // A wallet payment that no call of the merchant's waits for.
+    const isUncarried = isWalletFlow() && !isResuming();
+    end(() => {
+      if (isUncarried) emitters.confirmresult.emit(unknown);
+      emitters.error.emit(failure);
+    });
+  });
+  return () => {
+    end();
+  };
 }
 
 // What the relay of the controller's events reads.
@@ -283,7 +325,9 @@ function heldEndedResult(payment: PaymentSummary): ConfirmResult {
   };
 }
 
-function outcomeUnknownResult(payment: PaymentSummary): ConfirmResult {
+function outcomeUnknownResult(
+  payment: PaymentSummary,
+): Extract<ConfirmResult, { readonly error: OpError }> {
   return {
     status: "unknown",
     payment,

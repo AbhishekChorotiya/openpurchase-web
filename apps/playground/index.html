@@ -283,7 +283,6 @@
         <section id="address-section" hidden>
           <h3>Billing details (address element)</h3>
           <div id="address"></div>
-          <pre id="address-events" aria-live="polite"></pre>
         </section>
         <section id="express-section" hidden>
           <h3>Express checkout</h3>
@@ -353,6 +352,8 @@
         <p>Session state: <output id="session-state"></output></p>
         <pre id="session-events" aria-live="polite"></pre>
         <pre id="card-events" aria-live="polite"></pre>
+        <!-- Below the buttons: it grows as a field is left, which may be by a press on a button. -->
+        <pre id="address-events" aria-live="polite"></pre>
         <pre id="confirm-result" aria-live="polite"></pre>
       </section>
       <form id="pm-form">

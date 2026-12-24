@@ -17,6 +17,7 @@ const PAYMENT_ELEMENT = [
   "payment-element-pii.spec.ts",
   "payment-element-revalidation.spec.ts",
   "payment-element-saved.spec.ts",
+  "press-resize.spec.ts",
 ];
 const FORMS = [
   "address-element.spec.ts",
@@ -26,11 +27,13 @@ const FORMS = [
   "moved-form.spec.ts",
   "payment-element-address.spec.ts",
   "payment-element-methods.spec.ts",
+  "press-resize.spec.ts",
 ];
 const NEXT_ACTIONS = [
   "cross-site.spec.ts",
   "frame-links.spec.ts",
   "handle-next-action.spec.ts",
+  "lost-controller.spec.ts",
   "playground.spec.ts",
   "payment-element-layouts.spec.ts",
   "payment-element-methods.spec.ts",
@@ -78,6 +81,7 @@ export const specMap = {
     "moved-form.spec.ts",
     "payment-element-pii.spec.ts",
     "playground.spec.ts",
+    "press-resize.spec.ts",
     "session-events.spec.ts",
     ...TOKENIZE,
   ],

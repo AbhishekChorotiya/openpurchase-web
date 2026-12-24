@@ -8,6 +8,10 @@
 6. Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/) (checked by a git hook).
 7. If your change affects `@openpurchase/js`, run `pnpm changeset` and commit the generated file.
 
+## Merging into main
+
+`main` accepts pull requests only (a repository ruleset), here and in core. Merge with a merge commit, never squash or rebase: web pins a core commit, which has to stay in core's history. A change to both is merged in core first, then here.
+
 ## Changing core
 
 `core/` is a normal checkout of [`openpurchase-core`](https://github.com/AbhishekChorotiya/openpurchase-core), and pnpm uses it directly, so edits there show up here at once.

@@ -25,6 +25,10 @@ export async function retrievePayment(
     return toErrorResult(error);
   }
   const link = createControllerLink(frame.port);
+  // A lost frame cannot answer: closing its link rejects the request at once.
+  void frame.lost.then(() => {
+    link.close();
+  });
   try {
     // SECURITY: the credential crosses once, to this frame only; the frame is removed in `finally`.
     return await link.request(

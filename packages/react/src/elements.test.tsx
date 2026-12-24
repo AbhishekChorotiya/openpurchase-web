@@ -193,6 +193,20 @@ describe.each(cases)("$name", ({ renderElement, type }) => {
     error.mockRestore();
   });
 
+  it("leaves the elements alone once the session ended by itself", async () => {
+    const fake = createFakeOp();
+    const { rerender } = render(
+      <Tree fake={fake}>{renderElement({ options: { placeholder: "a" } })}</Tree>,
+    );
+    await flush();
+    const session = fake.sessions[0];
+    act(() => {
+      session?.setState("destroyed");
+    });
+    rerender(<Tree fake={fake}>{renderElement({ options: { placeholder: "b" } })}</Tree>);
+    expect(session?.created[0]?.update).not.toHaveBeenCalled();
+  });
+
   it("passes ready and change to the latest callbacks without resubscribing", async () => {
     const fake = createFakeOp();
     const first = vi.fn();

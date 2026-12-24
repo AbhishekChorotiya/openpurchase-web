@@ -7,6 +7,7 @@ import { PROTOCOL_VERSION } from "../../shared/protocol/envelope.js";
 import { randomHex } from "../../shared/random-hex.js";
 import { WALLET_SANDBOX } from "../../shared/wallets/wallet-sandbox.js";
 import { frameTitle } from "./frame-titles.js";
+import { createPressHold } from "./press-hold.js";
 import {
   type RecoveringFrameFocus,
   withFocusDropRecovery,
@@ -30,7 +31,8 @@ export function newElementFrameId(): string {
 
 export interface ElementFrame {
   readonly port: MessagePort;
-  resize(heightPx: number): void;
+  /** Gives the iframe this height, after a press on the page has ended; `onApplied` runs when it has it. */
+  resize(heightPx: number, onApplied?: () => void): void;
   /**
    * Moves keyboard focus into the iframe; the element then focuses its own input. `restore` asks the frame to take the
    * focus back, when the browser may have dropped it.
@@ -112,10 +114,14 @@ export const createElementFrame: CreateElementFrame = async (options) => {
   target.append(iframe);
   try {
     const port = await connection;
+    const press = createPressHold();
     return {
       port,
-      resize: (heightPx) => {
-        iframe.style.height = `${heightPx}px`;
+      resize: (heightPx, onApplied) => {
+        press.run(() => {
+          iframe.style.height = `${heightPx}px`;
+          onApplied?.();
+        });
       },
       ...withFocusDropRecovery(iframe, {
         // No scroll jump: the merchant's `focus()` should not move the page.
@@ -126,6 +132,7 @@ export const createElementFrame: CreateElementFrame = async (options) => {
           iframe.blur();
         },
         remove: () => {
+          press.close();
           iframe.remove();
         },
       }),

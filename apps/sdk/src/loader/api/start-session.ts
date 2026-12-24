@@ -50,6 +50,10 @@ export async function startSession<
     throw toPublicError(error);
   }
   const link = createControllerLink(frame.port);
+  // A lost frame answers nothing: closing its link rejects every request that waits on it, at once.
+  void frame.lost.then(() => {
+    link.close();
+  });
   // The flows that may move the page or show an overlay: the merchant's calls, counted, and the controller's own wallet flow,
   // a flag (the core runs one at a time, and an `ended` that no `started` preceded cannot take the count below zero).
   let flows = 0;
@@ -132,6 +136,12 @@ export async function startSession<
     snapshot: () => snapshot,
     previous: () => previous,
     isDestroyed: () => isDestroyed,
+    hasFlow,
+    isWalletFlow: () => isWalletFlow,
+    // The hidden frame is gone (`<body>` replaced, say): `end` runs once the pending requests have been rejected.
+    onLost: (end: () => void): void => {
+      void frame.lost.then(end);
+    },
     // Runs one flow that may show an overlay or move the page; the overlay goes with it, also on an RPC timeout.
     withFlow: async <T>(run: () => Promise<T>): Promise<T> => {
       flows += 1;

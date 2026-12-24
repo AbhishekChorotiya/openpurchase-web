@@ -227,8 +227,7 @@ function linkExpressFrame(
 ): ReturnType<typeof createHostWalletLink> {
   const link = createHostWalletLink(port);
   link.on("element.resize", ({ height }) => {
-    frame.resize(height);
-    dependencies.onResize?.(height);
+    frame.resize(height, () => dependencies.onResize?.(height));
   });
   link.on("element.failed", onFailed);
   return link;

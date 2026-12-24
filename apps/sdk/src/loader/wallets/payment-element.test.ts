@@ -113,7 +113,8 @@ function setup(settings: Settings = {}) {
       strips.push(strip);
       return Promise.resolve({
         port: channel.port1,
-        resize: () => undefined,
+        // A real frame says when it has the height; no press is in progress here.
+        resize: (...[, onApplied]) => onApplied?.(),
         focus: () => {
           strip.focused += 1;
         },
