@@ -5,8 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 
 import { I18nProvider } from "../shared/i18n/provider.jsx";
 import { readPresentation } from "../shared/i18n/presentation.js";
-import { setDocumentLocale } from "../shared/i18n/resolve.js";
-import { acceptHostLink, connectToController } from "../shared/protocol/handshake.js";
+import { openFrameLinks } from "../shared/frame/open-frame-links.js";
 import { capWarnings, waitForFirstPresentation } from "../shared/frame/presentation-apply.js";
 import {
   createControllerSiblingLink,
@@ -42,14 +41,8 @@ async function startElement(
   elementType: NonNullable<FrameBootParams["elementType"]>,
   rootNode: HTMLElement,
 ): Promise<void> {
-  // The right lang and dir before the first paint; `element.configure` refines the tag.
-  if (boot.locale) setDocumentLocale(document, boot.locale);
-  // The theme chunk downloads in parallel with the host link, and is awaited only when something needs theming.
-  const themeModule = import("../shared/theme/theme-applier.js");
-  const [hostPort, controllerPort] = await Promise.all([
-    acceptHostLink(boot),
-    connectToController(boot, { sdkOrigin: location.origin }),
-  ]);
+  // The boot locale sets lang and dir before the first paint; `element.configure` refines the tag.
+  const { hostPort, controllerPort, createTheme } = await openFrameLinks(boot);
   const host = createElementHostLink(hostPort);
   const controller = createControllerSiblingLink(controllerPort);
   let options: FrameElementOptions = boot.options ?? {};
@@ -57,7 +50,7 @@ async function startElement(
   const pinnedBrand = boot.options?.brand;
   let remeasure: (() => void) | undefined;
   const { schedule, firstApplied } = createPresentationQueue({
-    createTheme: async () => (await themeModule).createThemeApplier(document, __OP_FONT_ORIGINS__),
+    createTheme,
     onIssues: report,
     onApplied: () => remeasure?.(),
   });

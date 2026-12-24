@@ -5,7 +5,9 @@
 export const FULL = "full";
 
 const PAYMENT_ELEMENT = [
+  "cross-site.spec.ts",
   "focus-recovery.spec.ts",
+  "frame-links.spec.ts",
   "payment-element-a11y.spec.ts",
   "payment-element-address.spec.ts",
   "payment-element-consent.spec.ts",
@@ -17,12 +19,15 @@ const PAYMENT_ELEMENT = [
 ];
 const FORMS = [
   "address-element.spec.ts",
+  "frame-links.spec.ts",
   "headless-forms.spec.ts",
   "mock-billing.spec.ts",
   "payment-element-address.spec.ts",
   "payment-element-methods.spec.ts",
 ];
 const NEXT_ACTIONS = [
+  "cross-site.spec.ts",
+  "frame-links.spec.ts",
   "handle-next-action.spec.ts",
   "playground.spec.ts",
   "payment-element-layouts.spec.ts",
@@ -31,6 +36,7 @@ const NEXT_ACTIONS = [
 // Tokenizing in a v2 payment-method session: the card elements it mounts, and the mock's session routes it calls.
 const TOKENIZE = ["mock-pm-session.spec.ts", "tokenize.spec.ts"];
 const WALLET_PAGES = [
+  "cross-site.spec.ts",
   "express-apple-pay.spec.ts",
   "express-checkout.spec.ts",
   "express-google-pay-events.spec.ts",
@@ -63,7 +69,9 @@ export const specMap = {
   "apps/sdk/src/ambient/": [],
   "apps/sdk/src/controller/": FULL,
   "apps/sdk/src/element/": [
+    "cross-site.spec.ts",
     "element-update.spec.ts",
+    "frame-links.spec.ts",
     "payment-element-pii.spec.ts",
     "playground.spec.ts",
     "session-events.spec.ts",

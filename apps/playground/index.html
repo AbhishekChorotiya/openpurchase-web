@@ -261,6 +261,12 @@
 
       <section id="pay-section" hidden>
         <h2 id="pay-heading">3. Pay</h2>
+        <!-- Above everything that loads after the session (billing form, frames): content arriving above a button moves it, and a
+             click caught mid-move is lost. -->
+        <p>
+          <button type="button" id="next-action">session.handleNextAction()</button>
+          <button type="button" id="refresh">session.refresh()</button>
+        </p>
         <section id="billing-section">
           <h3>Billing details (session.fetchFormSchema())</h3>
           <p>
@@ -326,10 +332,6 @@
             <button type="button" id="pay-saved">Pay with the saved card</button>
           </p>
         </div>
-        <p>
-          <button type="button" id="next-action">session.handleNextAction()</button>
-          <button type="button" id="refresh">session.refresh()</button>
-        </p>
         <fieldset id="element-methods">
           <legend>Element methods</legend>
           <p>

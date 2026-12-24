@@ -24,8 +24,8 @@ export interface RecoveringFrameFocus extends FrameFocus {
  * A customer's own click into a frame is not watched.
  *
  * @see docs/07-merchant-api.md "Focus"
- * @remarks Remove when Chromium keeps the focus of a frame while a cross-site frame loads: the e2e spec
- *   `focus-recovery.spec.ts` then fails on its last line, having seen no drop.
+ * @remarks Remove when Chromium keeps the focus of a frame while a cross-site frame loads: the manual hunt
+ *   `apps/e2e/scripts/focus-drop-hunt.js` then sees no drop (run it for a new Chromium).
  */
 export function withFocusDropRecovery(iframe: Element, frame: FrameFocus): RecoveringFrameFocus {
   let watch: AbortController | undefined;

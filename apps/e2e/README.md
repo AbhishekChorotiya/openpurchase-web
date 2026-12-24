@@ -37,4 +37,9 @@ card is `4242 4242 4242 4242`, `12/30`, `123`. Tests never print client secrets.
 The `ddc-timeout` test takes about 35 seconds: the SDK reads the payment again with a backoff before it
 reports `unknown` (`payment_outcome_unknown`).
 
+`focus-recovery.spec.ts` does not wait for Chromium to drop the focus (a race): it has the real payment frame give the focus to
+the page, which sends the same signal. For a new Chromium, run the hunt for the real drop by hand, with `pnpm dev` running:
+`pnpm --filter @repo/e2e hunt:focus-drop`. It exits 1 when typed digits are lost, or when it sees no drop (then the workaround of
+ADR-077 may be removable).
+
 Output goes to `test-results/` and `playwright-report/` (git-ignored).

@@ -82,7 +82,7 @@ Loader                                                        Frame (SDK origin 
 
 - 10 s timeout after the iframe `load` event → `loaderror { code: 'frame_handshake_timeout' }`.
 - One `frame.init` per frame instance. Duplicates are ignored and logged.
-- A reload (navigation or back-forward cache) produces a fresh hello with a new nonce. The loader re-links and drops the old port.
+- The loader answers one `frame.hello` per frame instance. A frame that reloads says hello again and gets no answer (moving its mount container in the DOM is enough to reload it): it stays blank until the merchant calls `mount()` again, which makes a new frame.
 
 ### 4.2 Sibling link
 
@@ -96,7 +96,9 @@ Element (S)                                                         Controller (
   ◄═ port: {type:'link.ready', linkNonce} ═══════════════════════════
 ```
 
-If the controller is still booting, the element retries the hello with backoff (50 ms → 1 s, up to 10 s). Every retry uses a new `MessageChannel` but the same `linkNonce`; the first port the controller answers on wins and the others are closed. The controller ignores a repeated nonce for a linked frame. A **new** nonce for a known `frameId` means the element reloaded, so the controller links it again and closes the old port.
+**A started port always has its listener (ADR-078).** A browser drops a message that reaches a started port while nothing listens, and the controller posts its first message (`session.view`) right after `link.ready`. So a frame asks for the sibling link only after `frame.init` has arrived, and attaches its listeners, on both ports, in the task that received the sibling port: no `await` comes between. The element, form, payment and overlay frames open both links through one function, `openFrameLinks` (`shared/frame/open-frame-links.ts`). The express frame hands each sibling port to its wallet page in the task that received it, and the wallet page gets that port not yet started. The host port needs no such care: it is not started until the frame attaches its listener, so it keeps what the loader sends meanwhile.
+
+If the controller is still booting, the element retries the hello with backoff (50 ms → 1 s, up to 10 s). Every retry uses a new `MessageChannel` but the same `linkNonce`; the first port the controller answers on wins and the others are closed. The controller ignores a repeated nonce for a linked frame. On a **new** nonce for a linked `frameId` the controller links it again and closes the old port. An element frame that reloads does not get that far: it asks for this link only after `frame.init`, which the loader does not send twice (§4.1).
 
 A hello for a frame that has not been announced yet is refused (its port is closed). The element keeps retrying, so an element created before its `frame.expect` arrives still links once it does.
 
@@ -342,7 +344,7 @@ The overlay's own document is not `popover`-based: the dialog gives native inert
 
 - `element.destroy()` → teardown, ports closed, iframe removed, `frame.gone` sent to the controller. A flow that is waiting on that element fails with `element_destroyed`.
 - `session.destroy()` → the loader closes the link and removes every frame of the session. No message is sent: removing the controller frame fires `pagehide` in it, which flushes telemetry, and its flows end with the frame.
-- Back-forward cache: frames re-hello on `pageshow` and links are rebuilt.
+- Back-forward cache: nothing in the SDK runs on `pageshow`, so no frame says hello again and no link is rebuilt. A restore from the cache is not tested.
 - One window `message` listener per runtime, removed when idle.
 
 ## 10. Checklist: adding a message

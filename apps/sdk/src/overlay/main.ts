@@ -7,9 +7,8 @@ import { createRoot } from "react-dom/client";
 import { configureLocale } from "../shared/i18n/intl.js";
 import { I18nProvider } from "../shared/i18n/provider.jsx";
 import { type PresentationPayload, readPresentation } from "../shared/i18n/presentation.js";
-import { setDocumentLocale } from "../shared/i18n/resolve.js";
-import { acceptHostLink, connectToController } from "../shared/protocol/handshake.js";
 import { createDeferred } from "../shared/frame/deferred.js";
+import { openFrameLinks } from "../shared/frame/open-frame-links.js";
 import {
   capWarnings,
   createPresentationApplier,
@@ -32,19 +31,14 @@ if (bootParams?.runtime === "overlay" && mountNode) {
 }
 
 async function startOverlay(boot: FrameBootParams, rootNode: HTMLElement): Promise<void> {
-  if (boot.locale) setDocumentLocale(document, boot.locale);
-  const themeModule = import("../shared/theme/theme-applier.js");
-  const [hostPort, controllerPort] = await Promise.all([
-    acceptHostLink(boot),
-    connectToController(boot, { sdkOrigin: location.origin }),
-  ]);
+  const { hostPort, controllerPort, createTheme } = await openFrameLinks(boot);
   const host = createOverlayHostLink(hostPort);
   const controller = createOverlayControllerLink(controllerPort);
   withReactAriaPressableStyle(document);
   const root = createRoot(rootNode);
   const applyPresentation = createPresentationApplier<PresentationPayload>({
     applyLocale: (next) => configureLocale(document, next),
-    createTheme: async () => (await themeModule).createThemeApplier(document, __OP_FONT_ORIGINS__),
+    createTheme,
   });
   let applying: Promise<void> = Promise.resolve();
   const firstApplied = createDeferred();

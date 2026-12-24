@@ -5,7 +5,8 @@ import { createRoot } from "react-dom/client";
 
 import { announce } from "../shared/a11y/live-region.js";
 import { createDeferred } from "../shared/frame/deferred.js";
-import { createVisibleFrame, openFrameLinks } from "../shared/frame/visible-frame.js";
+import { openFrameLinks } from "../shared/frame/open-frame-links.js";
+import { createVisibleFrame } from "../shared/frame/visible-frame.js";
 import { setAddressLocale } from "../shared/form-render/address-catalog.js";
 import { enrichProjection } from "../shared/form-render/enrich.js";
 import { I18nProvider } from "../shared/i18n/provider.jsx";

@@ -371,6 +371,8 @@ interface OpElement<TChange, TUpdate> {
 }
 ```
 
+**Do not move a mounted element.** Moving your mount container in the DOM, even appending it to the same parent again, reloads the element's iframe, and a reloaded frame is not linked again: the element stays blank and a `confirm()` that needs it fails (for a card, with `internal_error`). Call `mount()` again to get a new frame. What the customer had typed is lost.
+
 **Focus.** `focus()` puts the keyboard in the element's input. Chromium can take back the focus it has just given a frame when a cross-site iframe anywhere on the page (a wallet page, or one of yours) loads at the same moment; the element then takes it back ([ADR-077](./21-decision-log.md)). Taking it back stops once another element has the focus, after a key or pointer press in your page, `blur()`, `disabled`, `unmount()`, a modal dialog or a tab switch, and the caret stays where it was. Not covered:
 
 - Focus the customer gave the element with their own click or Tab is not watched.

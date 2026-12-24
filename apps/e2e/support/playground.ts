@@ -37,6 +37,8 @@ export type MockScenario =
 
 export interface StartOptions {
   readonly scenario: MockScenario;
+  /** Where the playground page is opened; its own origin by default. */
+  readonly origin?: string;
   readonly mode?: "card" | "split" | "saved" | "payment";
   readonly locale?: "en" | "ar";
   readonly appearance?: string;
@@ -66,7 +68,7 @@ export interface StartOptions {
  * The client secret stays in the page's inputs; nothing here reads or prints it.
  */
 export async function startSession(page: Page, options: StartOptions): Promise<void> {
-  await page.goto(PLAYGROUND);
+  await page.goto(options.origin ?? PLAYGROUND);
   const sessionForm = page.locator("#session-form");
   // The backends load asynchronously and fill the publishable key and API URL.
   await expect(sessionForm.locator("[name=publishableKey]")).not.toHaveValue("");

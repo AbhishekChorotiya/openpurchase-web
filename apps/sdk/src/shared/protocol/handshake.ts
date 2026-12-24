@@ -181,6 +181,8 @@ function postLinkHello(
 }
 
 // Asks the controller frame for a link, retrying with a growing delay until it answers or the deadline passes.
+// The port comes back started, and a started port drops what arrives while nothing listens: attach the listener (or hand the port on)
+// before the task that resolved this ends, so await nothing in between (shared/frame/open-frame-links.ts).
 export function connectToController(
   boot: FrameBootParams,
   { sdkOrigin, wallet }: { sdkOrigin: string; wallet?: string },
