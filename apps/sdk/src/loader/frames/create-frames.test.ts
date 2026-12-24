@@ -43,6 +43,108 @@ describe("controller frame", () => {
   });
 });
 
+// The document of the iframe says hello again, as one that loaded again does.
+function sayHelloAgain(): void {
+  const iframe = queryIframe();
+  const boot = { protocol: 1, type: "frame.hello", frameId: iframe.name.slice("op-ctl-".length) };
+  const hello = new MessageEvent("message", {
+    origin: __OP_SDK_ORIGIN__,
+    data: { ...boot, bootNonce: "n" },
+  });
+  Object.defineProperty(hello, "source", { value: iframe.contentWindow });
+  window.dispatchEvent(hello);
+}
+
+// A macrotask: the observer's records and the promises behind them have all run.
+const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+const LOSSES: readonly { readonly when: string; readonly lose: () => void }[] = [
+  {
+    when: "<body> is replaced",
+    lose: () => {
+      document.body.replaceWith(document.createElement("body"));
+    },
+  },
+  {
+    when: "<body>'s children move into a new container",
+    lose: () => {
+      const box = document.createElement("div");
+      box.append(...document.body.childNodes);
+      document.body.append(box);
+    },
+  },
+  {
+    when: "<body> is appended again",
+    lose: () => {
+      document.documentElement.append(document.body);
+    },
+  },
+  {
+    when: "the iframe is removed",
+    lose: () => {
+      queryIframe().remove();
+    },
+  },
+  {
+    when: "<body>'s content is rewritten",
+    lose: () => {
+      document.body.replaceChildren(document.createElement("main"));
+    },
+  },
+  { when: "its document loads again", lose: sayHelloAgain },
+];
+
+describe("a lost controller frame", () => {
+  beforeEach(() => {
+    shared.connectFrame.mockResolvedValue(new MessageChannel().port1);
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  });
+
+  // A linked frame, and a spy that hears of its loss.
+  async function linked() {
+    const frame = await createControllerFrame(undefined);
+    const onLost = vi.fn();
+    void frame.lost.then(onLost);
+    return { frame, onLost };
+  }
+
+  it.each(LOSSES)(
+    "is told once, removes the iframe and warns when $when",
+    async ({ lose }: (typeof LOSSES)[number]) => {
+      const { onLost } = await linked();
+      lose();
+      await settled();
+      expect(onLost).toHaveBeenCalledOnce();
+      expect(document.querySelector("iframe")).toBeNull();
+      expect(console.warn).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining("hidden frame was removed or reloaded"),
+      );
+    },
+  );
+
+  it("rejects, without waiting for the handshake, when the iframe is taken out before it is linked", async () => {
+    shared.connectFrame.mockReturnValue(new Promise(() => undefined));
+    const pending = createControllerFrame(undefined);
+    document.body.replaceWith(document.createElement("body"));
+    await expect(pending).rejects.toMatchObject({ name: "HandshakeError" });
+    expect(document.querySelector("iframe")).toBeNull();
+  });
+
+  it("stays through changes around it, and says nothing after remove()", async () => {
+    const { frame, onLost } = await linked();
+    document.body.append(document.createElement("div"));
+    document.body.prepend(document.createElement("div"));
+    document.body.firstElementChild?.remove();
+    await settled();
+    expect(onLost).not.toHaveBeenCalled();
+    frame.remove();
+    document.body.replaceWith(document.createElement("body"));
+    await settled();
+    expect(onLost).not.toHaveBeenCalled();
+    expect(console.warn).not.toHaveBeenCalled();
+  });
+});
+
 describe("element frame", () => {
   const options = () => ({
     frameId: "el_1",
@@ -109,6 +211,29 @@ describe("element frame", () => {
       expect(queryIframe().getAttribute("sandbox")).toBe("allow-scripts allow-same-origin");
       queryIframe().remove();
     }
+  });
+
+  it("takes a height at once, but only after the release while the page is pressed, and none once removed", async () => {
+    shared.connectFrame.mockResolvedValue(new MessageChannel().port1);
+    const frame = await createElementFrame(options());
+    const iframe = queryIframe();
+    const applied = vi.fn();
+    vi.useFakeTimers();
+    frame.resize(60, applied);
+    expect([iframe.style.height, applied.mock.calls.length]).toEqual(["60px", 1]);
+    window.dispatchEvent(new MouseEvent("pointerdown"));
+    frame.resize(84, applied);
+    expect([iframe.style.height, applied.mock.calls.length]).toEqual(["60px", 1]);
+    window.dispatchEvent(new MouseEvent("pointerup"));
+    vi.runAllTimers();
+    expect([iframe.style.height, applied.mock.calls.length]).toEqual(["84px", 2]);
+    window.dispatchEvent(new MouseEvent("pointerdown"));
+    frame.resize(120, applied);
+    window.dispatchEvent(new MouseEvent("pointerup"));
+    frame.remove();
+    vi.runAllTimers();
+    expect([iframe.style.height, applied.mock.calls.length]).toEqual(["84px", 2]);
+    vi.useRealTimers();
   });
 
   it("focuses without scrolling, and blur and remove act on the iframe element", async () => {

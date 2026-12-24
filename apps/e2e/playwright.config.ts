@@ -1,4 +1,4 @@
-// Playwright config: Chromium (all specs but the popup one), WebKit and Firefox (the express specs; Firefox also the card and payment element smoke specs), two popup-blocking projects for one spec, parallel tests (every test makes its own mock payment, so none shares state), and the four dev servers the specs run against (the SDK dev server serves two origins).
+// Playwright config: Chromium (all specs but the popup one), WebKit and Firefox (the express, press-during-resize and lost-controller specs; Firefox also the card and payment element smoke specs), two popup-blocking projects for one spec, parallel tests (every test makes its own mock payment, so none shares state), and the four dev servers the specs run against (the SDK dev server serves two origins).
 import { readFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 
@@ -45,8 +45,13 @@ export default defineConfig({
   use: { trace: "on-first-retry" },
   projects: [
     { name: "chromium", testIgnore: POPUP_SPEC, use: { ...devices["Desktop Chrome"] } },
-    // The wallet pages are the browser-sensitive part (port transfer to a nested cross-site frame, popups): only their specs run in WebKit.
-    { name: "webkit", testMatch: /express-.*\.spec\.ts/, use: { ...devices["Desktop Safari"] } },
+    // The wallet pages are the browser-sensitive part (port transfer to a nested cross-site frame, popups): only their specs run in WebKit,
+    // with the ones for the focus and click order and for a removed frame, which differ per browser.
+    {
+      name: "webkit",
+      testMatch: /(express-.*|press-resize|lost-controller)\.spec\.ts/,
+      use: { ...devices["Desktop Safari"] },
+    },
     // Playwright turns the popup blocker off by default. These two projects turn it on, to prove the activation rule the wallet buttons rely on: a
     // popup opens from a click inside the wallet page and not from a click relayed by the merchant page (doc 12 §6, the activation spike).
     {
@@ -69,7 +74,8 @@ export default defineConfig({
     // Frames that run the host-origin check are `strict-origin` because Firefox reports `ancestorOrigins` "null" under `no-referrer` (doc 05 §3).
     {
       name: "firefox",
-      testMatch: /(express-.*|payment-element-methods|playground)\.spec\.ts/,
+      testMatch:
+        /(express-.*|payment-element-methods|playground|press-resize|lost-controller)\.spec\.ts/,
       use: { ...devices["Desktop Firefox"] },
     },
   ],

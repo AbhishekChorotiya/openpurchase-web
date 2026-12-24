@@ -1,5 +1,10 @@
 // Tests for the session proxy: confirm (request shape, saved card, timeout, abort), refresh, events and saved methods.
-import { IntegrationError, type FormSchema, type PaymentStatus } from "@openpurchase/core/public";
+import {
+  IntegrationError,
+  type FormSchema,
+  type PaymentSession,
+  type PaymentStatus,
+} from "@openpurchase/core/public";
 import { afterEach, describe, expect, it, type Mock, vi } from "vitest";
 
 import { createHostLink } from "../../shared/host-link/links.js";
@@ -39,15 +44,25 @@ const snapshot = {
 
 const controllerEnds: ReturnType<typeof createHostLink>[] = [];
 const controllerRemoves: Mock[] = [];
+// What the frame tells the session once its document is gone.
+const controllerLosses: (() => Promise<void>)[] = [];
 vi.mock("../frames/create-controller-frame.js", () => ({
   createControllerFrame: () => {
+    let lose = (): void => undefined;
+    const lost = new Promise<void>((resolve) => {
+      lose = resolve;
+    });
+    controllerLosses.push(() => {
+      lose();
+      return lost;
+    });
     const { port1, port2 } = new MessageChannel();
     const end = createHostLink(port2);
     end.handle("session.init", () => snapshot);
     controllerEnds.push(end);
     const remove = vi.fn();
     controllerRemoves.push(remove);
-    return Promise.resolve({ port: port1, controllerId: "ctl_1", remove });
+    return Promise.resolve({ port: port1, controllerId: "ctl_1", remove, lost });
   },
 }));
 
@@ -87,6 +102,7 @@ afterEach(() => {
   elementFrames.length = 0;
   overlayFrames.length = 0;
   controllerRemoves.length = 0;
+  controllerLosses.length = 0;
   overlayPresentations.length = 0;
   for (const end of controllerEnds.splice(0)) end.close();
   vi.useRealTimers();
@@ -1282,5 +1298,197 @@ describe("what the proxy hands on", () => {
         code: "invalid_option",
       });
     }
+  });
+});
+
+describe("a lost controller frame", () => {
+  // Resolves once the session has heard of the loss.
+  const lose = (): Promise<void> => {
+    const [first] = controllerLosses;
+    if (!first) throw new Error("no controller frame was opened");
+    return first();
+  };
+  // Waits until the controller has the request, so the loss finds it in flight.
+  const reached = (type: Parameters<ReturnType<typeof end>["handle"]>[0]) => {
+    const seen = vi.fn();
+    end().handle(type, () => {
+      seen();
+      return new Promise<never>(() => undefined);
+    });
+    return () =>
+      vi.waitFor(() => {
+        expect(seen).toHaveBeenCalled();
+      });
+  };
+
+  it("ends the session as destroy() does, and says why on `error`", async () => {
+    const session = await open();
+    const card = session.elements().create("card");
+    const states: string[] = [];
+    const errors: unknown[] = [];
+    session.subscribe(() => states.push(session.state));
+    session.on("error", (event) => {
+      errors.push([session.state, event]);
+    });
+    await lose();
+    expect(states).toEqual(["destroyed"]);
+    expect(errors).toEqual([
+      [
+        "destroyed",
+        {
+          error: {
+            type: "api_error",
+            code: "internal_error",
+            message: "Something went wrong. Try again.",
+            isRetryable: true,
+          },
+        },
+      ],
+    ]);
+    expect(controllerRemoves[0]).toHaveBeenCalledOnce();
+    expectIntegrationError(() => {
+      card.mount("#card");
+    }, "element_destroyed");
+    await expectIntegrationRejection(session.confirm(), "session_destroyed");
+    await expectIntegrationRejection(session.refresh(), "session_destroyed");
+    await expectIntegrationRejection(session.handleNextAction(), "session_destroyed");
+    await expectIntegrationRejection(session.fetchFormSchema("card"), "session_destroyed");
+    await expectIntegrationRejection(session.validateForm("card", {}), "session_destroyed");
+    session.destroy();
+    expect(states).toEqual(["destroyed"]);
+  });
+
+  it.each([
+    ["session.confirm", (session: PaymentSession) => session.confirm()],
+    ["session.nextAction", (session: PaymentSession) => session.handleNextAction()],
+  ] as const)("settles a %s in flight as unknown at once", async (type, call) => {
+    const session = await open();
+    const arrived = reached(type);
+    const pending = call(session);
+    await arrived();
+    await lose();
+    await expect(pending).resolves.toMatchObject({
+      status: "unknown",
+      error: { code: "payment_outcome_unknown", isRetryable: false },
+    });
+  });
+
+  it("settles a refresh and a form call in flight at once", async () => {
+    const session = await open();
+    const refreshing = reached("session.refresh");
+    const asking = reached("form.schema");
+    const refresh = session.refresh();
+    const form = session.fetchFormSchema("card");
+    await refreshing();
+    await asking();
+    await lose();
+    await expect(refresh).resolves.toMatchObject({ error: { code: "internal_error" } });
+    await expectIntegrationRejection(form, "session_destroyed");
+  });
+
+  it("removes an open 3DS overlay with the confirm that shows it", async () => {
+    const session = await open();
+    const arrived = reached("session.confirm");
+    const pending = session.confirm();
+    await arrived();
+    await expect(end().request("overlay.request", { view: "three_ds_challenge" })).resolves.toEqual(
+      { accepted: true },
+    );
+    await lose();
+    expect(overlayFrames[0]?.remove).toHaveBeenCalledOnce();
+    await expect(pending).resolves.toMatchObject({ status: "unknown" });
+  });
+
+  it("rejects initPaymentSession() at once while it loads, and works again", async () => {
+    const pending = open();
+    await vi.waitFor(() => {
+      expect(controllerLosses).toHaveLength(1);
+    });
+    end().handle("session.init", () => new Promise<never>(() => undefined));
+    await lose();
+    await expect(pending).rejects.toMatchObject({ code: "internal_error", isRetryable: true });
+    await expect(open()).resolves.toMatchObject({ state: "ready" });
+  });
+
+  // What the session tells the merchant about the loss, in order.
+  const watchLoss = (session: PaymentSession): [string, unknown][] => {
+    const told: [string, unknown][] = [];
+    session.on("confirmresult", (result) => {
+      told.push(["confirmresult", result.error?.code]);
+    });
+    session.on("error", ({ error }) => {
+      told.push(["error", error.code]);
+    });
+    return told;
+  };
+
+  it("does not suggest paying again on `error` while a confirm() waits", async () => {
+    const session = await open();
+    const told = watchLoss(session);
+    const arrived = reached("session.confirm");
+    const pending = session.confirm();
+    await arrived();
+    await lose();
+    await pending;
+    expect(told).toEqual([["error", "payment_outcome_unknown"]]);
+  });
+
+  it("does not suggest paying again on `error` after the merchant gave up its wait by signal", async () => {
+    const session = await open();
+    const told = watchLoss(session);
+    const arrived = reached("session.confirm");
+    const merchant = new AbortController();
+    const pending = session.confirm({ signal: merchant.signal });
+    await arrived();
+    end().emit("session.snapshot", { ...snapshot, state: "busy" });
+    await vi.waitFor(() => {
+      expect(session.state).toBe("busy");
+    });
+    merchant.abort(new Error("stop"));
+    await expect(pending).rejects.toThrow("stop");
+    await lose();
+    expect(told).toEqual([["error", "payment_outcome_unknown"]]);
+  });
+
+  it("reports a running wallet payment, which no call carries, as unknown on `confirmresult`", async () => {
+    const session = await open();
+    const told = watchLoss(session);
+    end().emit("wallet.flow", { state: "started" });
+    // A later request has answered, so the event has arrived.
+    end().handle("session.refresh", () => ({}));
+    await session.refresh();
+    await lose();
+    expect(told).toEqual([
+      ["confirmresult", "payment_outcome_unknown"],
+      ["error", "payment_outcome_unknown"],
+    ]);
+  });
+
+  // The controller reports the wallet flow only once it has the resume, so the loss may come before that report.
+  it.each([
+    ["reported", true],
+    ["not reported yet", false],
+  ])("leaves a held approval to its own promise, the wallet flow %s", async (...[, isReported]) => {
+    let resume: ((holdId: string) => Promise<unknown>) | undefined;
+    const session = await initPaymentSession(
+      page,
+      { clientSecret: "pay_1_secret_x" },
+      {
+        ...noWallets,
+        createExpress: (dependencies) => {
+          resume = (holdId) => dependencies.resume(holdId);
+          throw new Error("only the deps are read");
+        },
+      },
+    );
+    expect(() => session.elements().create("expressCheckout")).toThrow("only the deps");
+    const told = watchLoss(session);
+    const arrived = reached("wallet.resume");
+    if (isReported) end().emit("wallet.flow", { state: "started" });
+    const pending = resume?.("hold_1");
+    await arrived();
+    await lose();
+    await expect(pending).resolves.toMatchObject({ status: "unknown" });
+    expect(told).toEqual([["error", "payment_outcome_unknown"]]);
   });
 });

@@ -49,7 +49,8 @@ export async function initPaymentMethodSession(
       controller.request("session.initMethod", payload, request),
     listen: (controller, listener) => controller.on("session.methodSnapshot", listener),
   });
-  const { link, controllerId, presentation, subscribers, snapshot, isDestroyed, destroy } = base;
+  const { link, controllerId, presentation, subscribers, snapshot, isDestroyed, destroy, onLost } =
+    base;
   const expire = createEmitter<undefined>();
   const emitters: Emitters<{ expire: undefined }> = { expire };
   // Sent after the snapshot that carries the change, so the mirror is current.
@@ -135,6 +136,9 @@ export async function initPaymentMethodSession(
       }
     },
   };
+  onLost(() => {
+    session.destroy();
+  });
   return Object.freeze(session);
 }
 

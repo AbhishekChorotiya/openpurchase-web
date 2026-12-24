@@ -15,9 +15,14 @@ const payment = { id: "pay_1", status: "succeeded", amount: 100, kind: "payment"
 
 const created: { end: ReturnType<typeof createHostLink>; remove: ReturnType<typeof vi.fn> }[] = [];
 type Answer = (request: unknown) => RetrievePaymentResult | Promise<RetrievePaymentResult>;
+// What the frame tells the call once its document is gone.
+const losses: (() => void)[] = [];
 const frameFailure = vi.hoisted((): { error?: Error; answer?: Answer } => ({}));
 vi.mock("../frames/create-controller-frame.js", () => ({
   createControllerFrame: () => {
+    const lost = new Promise<void>((resolve) => {
+      losses.push(resolve);
+    });
     if (frameFailure.error !== undefined) return Promise.reject(frameFailure.error);
     const { port1, port2 } = new MessageChannel();
     const remove = vi.fn();
@@ -27,13 +32,14 @@ vi.mock("../frames/create-controller-frame.js", () => ({
       return frameFailure.answer(request);
     });
     created.push({ end, remove });
-    return Promise.resolve({ port: port1, controllerId: "ctl_1", remove });
+    return Promise.resolve({ port: port1, controllerId: "ctl_1", remove, lost });
   },
 }));
 
 afterEach(() => {
   for (const { end } of created.splice(0)) end.close();
   delete frameFailure.error;
+  losses.length = 0;
   vi.useRealTimers();
 });
 
@@ -114,6 +120,23 @@ describe("retrievePayment()", () => {
     answerWith(() => new Promise(() => undefined));
     const pending = retrievePayment(page, secret);
     await vi.advanceTimersByTimeAsync(46_000);
+    await expect(pending).resolves.toMatchObject({
+      error: { code: "internal_error", isRetryable: true },
+    });
+    expect(frame().remove).toHaveBeenCalledOnce();
+  });
+
+  it("resolves a retryable error at once when the frame is lost while it waits", async () => {
+    const seen = vi.fn();
+    answerWith(() => {
+      seen();
+      return new Promise(() => undefined);
+    });
+    const pending = retrievePayment(page, secret);
+    await vi.waitFor(() => {
+      expect(seen).toHaveBeenCalled();
+    });
+    losses[0]?.();
     await expect(pending).resolves.toMatchObject({
       error: { code: "internal_error", isRetryable: true },
     });

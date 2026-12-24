@@ -139,7 +139,7 @@ export function SecureElement<TElement extends AnyElement & Hosted, TEvents>({
 }: SecureElementProps<TElement, TEvents>): ReactElement {
   const context = useContext(PaymentSessionContext);
   if (!context) throw new Error("Card elements must be used inside <PaymentSessionProvider>.");
-  const elements = context.elements;
+  const { session, elements } = context;
 
   // The element that reported `ready`, by what created it; the placeholder height applies until then.
   const [readyFor, setReadyFor] = useState<{
@@ -194,12 +194,13 @@ export function SecureElement<TElement extends AnyElement & Hosted, TEvents>({
   }, [elements, type, recreateKey, bind]);
 
   // After creation, so a render that created the element finds an empty diff. A removed key goes back to
-  // its default (`undefined`). An error from `update()` reaches the nearest error boundary, like creation.
+  // its default (`undefined`). An error from `update()` reaches the nearest error boundary, like creation. A session that
+  // ended by itself (the SDK's frame was lost) has destroyed its elements under us: nothing is left to update.
   const liveSignature = JSON.stringify(pickLive(options));
   useEffect(() => {
     const element = elementRef.current;
     const previous = applied.current;
-    if (!element || !previous) return;
+    if (!element || !previous || session?.state === "destroyed") return;
     const next = pickLive(latest.current.options);
     const diff: LiveOptions = {};
     let hasChanged = false;
@@ -212,7 +213,7 @@ export function SecureElement<TElement extends AnyElement & Hosted, TEvents>({
     if (!hasChanged) return;
     applied.current = next;
     element.update(diff);
-  }, [elements, type, recreateKey, liveSignature]);
+  }, [session, elements, type, recreateKey, liveSignature]);
 
   // After the effect above, so the element exists; a changed `ref` prop re-assigns it.
   useEffect(() => {

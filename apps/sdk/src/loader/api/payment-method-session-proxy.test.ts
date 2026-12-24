@@ -25,8 +25,13 @@ const controllerEnds: ReturnType<typeof createHostLink>[] = [];
 const controllerRemoves: Mock[] = [];
 const initRequests: unknown[] = [];
 let initFailure: Error | undefined;
+// What the frame tells the session once its document is gone.
+const controllerLosses: (() => void)[] = [];
 vi.mock("../frames/create-controller-frame.js", () => ({
   createControllerFrame: () => {
+    const lost = new Promise<void>((resolve) => {
+      controllerLosses.push(resolve);
+    });
     const { port1, port2 } = new MessageChannel();
     const end = createHostLink(port2);
     end.handle("session.initMethod", (request) => {
@@ -37,12 +42,13 @@ vi.mock("../frames/create-controller-frame.js", () => ({
     controllerEnds.push(end);
     const remove = vi.fn();
     controllerRemoves.push(remove);
-    return Promise.resolve({ port: port1, controllerId: "ctl_1", remove });
+    return Promise.resolve({ port: port1, controllerId: "ctl_1", remove, lost });
   },
 }));
 
 afterEach(() => {
   controllerRemoves.length = 0;
+  controllerLosses.length = 0;
   initRequests.length = 0;
   initFailure = undefined;
   for (const end of controllerEnds.splice(0)) end.close();
@@ -251,5 +257,34 @@ describe("session.elements()", () => {
       "invalid_option",
     );
     expect(elements.create("card")).toBeDefined();
+  });
+});
+
+describe("a lost controller frame", () => {
+  it("settles a tokenize in flight as unknown at once and ends the session", async () => {
+    const session = await open();
+    const card = session.elements().create("card");
+    const seen = vi.fn();
+    end().handle("session.tokenize", () => {
+      seen();
+      return new Promise<never>(() => undefined);
+    });
+    const pending = session.tokenize();
+    await vi.waitFor(() => {
+      expect(seen).toHaveBeenCalled();
+    });
+    const states: string[] = [];
+    session.subscribe(() => states.push(session.state));
+    controllerLosses[0]?.();
+    await expect(pending).resolves.toMatchObject({
+      error: { code: "payment_outcome_unknown", isRetryable: false },
+    });
+    expect(states).toEqual(["destroyed"]);
+    expectIntegrationError(() => {
+      card.mount("#card");
+    }, "element_destroyed");
+    await expectIntegrationRejection(session.tokenize(), "session_destroyed");
+    await expectIntegrationRejection(session.refresh(), "session_destroyed");
+    await expect(open()).resolves.toMatchObject({ state: "ready" });
   });
 });

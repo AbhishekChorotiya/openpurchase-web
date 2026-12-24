@@ -102,8 +102,11 @@ Each code has a docs page (`/sdk/errors#<code>`) and a locale key `error.<code>`
 | Confirm / tokenize | `{ error }` result |
 | Field validation | inline UI, `change.error`, `{ error: validation_error, field }` |
 | Background failure (wallet script, refresh) | session `error` event |
+| The hidden controller frame is gone (`<body>` replaced or moved, [05 §9](./05-iframe-communication.md#9-lifecycle)) | the session ends (`state: 'destroyed'`); a payment session's `error` event says `internal_error`, or `payment_outcome_unknown` while a payment may be on its way; waiting calls settle as below |
 | SDK config (E2) failure | never a merchant error: the config becomes `unavailable` and `forms.config_unavailable` is logged ([10 E2](./10-backend-api-contracts.md#e2--sdk-config)) |
 | Uncaught exception in a frame | error boundary UI + `exception` telemetry + `loaderror { code: 'internal_error' }` |
+
+**A controller link that closes** (`destroy()`, or the frame being lost) settles every waiting call at once: `confirm()`, `handleNextAction()` and a held wallet approval resolve `unknown` with `payment_outcome_unknown`, never `failed`, because the POST may have left; `tokenize()` resolves `payment_outcome_unknown`; `refresh()`, `retrievePayment()` and the two session inits report `internal_error` (retryable); `fetchFormSchema()` and `validateForm()` reject with `session_destroyed`. A wallet payment that no merchant call carries goes to `confirmresult` as `unknown`.
 
 ## 6. Boundaries
 
