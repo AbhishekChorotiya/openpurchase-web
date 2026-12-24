@@ -267,6 +267,25 @@
           <button type="button" id="next-action">session.handleNextAction()</button>
           <button type="button" id="refresh">session.refresh()</button>
         </p>
+        <fieldset id="element-methods">
+          <legend>Element methods</legend>
+          <p>
+            <label>
+              Target
+              <select id="element-target"></select>
+            </label>
+            <label>
+              update() patch (JSON, null means undefined)
+              <input id="element-patch" size="40" value='{"placeholder":"Card number"}' />
+            </label>
+            <button type="button" id="element-update">update()</button>
+            <button type="button" id="element-focus">focus()</button>
+            <button type="button" id="element-blur">blur()</button>
+            <button type="button" id="element-clear">clear()</button>
+            <button type="button" id="payment-collapse">collapse() (payment element)</button>
+          </p>
+          <pre id="element-status" aria-live="polite"></pre>
+        </fieldset>
         <section id="billing-section">
           <h3>Billing details (session.fetchFormSchema())</h3>
           <p>
@@ -305,7 +324,6 @@
           <pre id="payment-wallet-confirm-result" aria-live="polite"></pre>
           <p>
             <button type="button" id="pay-payment">Pay (session.confirm())</button>
-            <button type="button" id="payment-collapse">collapse()</button>
           </p>
         </div>
         <div id="new-card-block">
@@ -331,24 +349,6 @@
             <button type="button" id="pay-saved">Pay with the saved card</button>
           </p>
         </div>
-        <fieldset id="element-methods">
-          <legend>Element methods</legend>
-          <p>
-            <label>
-              Target
-              <select id="element-target"></select>
-            </label>
-            <label>
-              update() patch (JSON, null means undefined)
-              <input id="element-patch" size="40" value='{"placeholder":"Card number"}' />
-            </label>
-            <button type="button" id="element-update">update()</button>
-            <button type="button" id="element-focus">focus()</button>
-            <button type="button" id="element-blur">blur()</button>
-            <button type="button" id="element-clear">clear()</button>
-          </p>
-          <pre id="element-status" aria-live="polite"></pre>
-        </fieldset>
         <p>Session state: <output id="session-state"></output></p>
         <pre id="session-events" aria-live="polite"></pre>
         <pre id="card-events" aria-live="polite"></pre>

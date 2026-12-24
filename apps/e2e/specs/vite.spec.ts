@@ -197,8 +197,8 @@ test.describe("elements checkout", () => {
     await expect(pay(page)).toBeEnabled();
     await clickGoogleButton(page, EXAMPLE_EXPRESS_IFRAME);
     await expect(pay(page)).toBeDisabled();
-    await expect.poll(async () => (await fakeCalls(page)).length).toBe(1);
-    await cancelSheet(page);
+    await expect.poll(async () => (await fakeCalls(page, EXAMPLE_EXPRESS_IFRAME)).length).toBe(1);
+    await cancelSheet(page, EXAMPLE_EXPRESS_IFRAME);
     await expect(pay(page)).toBeEnabled();
   });
 
@@ -206,8 +206,10 @@ test.describe("elements checkout", () => {
     const confirms = confirmBodies(page);
     await page.goto(`${APP}/`);
     await clickGoogleButton(page, EXAMPLE_EXPRESS_IFRAME);
-    await expect.poll(async () => (await fakeCalls(page)).length).toBe(1);
-    expect(await authorizeSheet(page)).toEqual({ transactionState: "SUCCESS" });
+    await expect.poll(async () => (await fakeCalls(page, EXAMPLE_EXPRESS_IFRAME)).length).toBe(1);
+    expect(await authorizeSheet(page, EXAMPLE_EXPRESS_IFRAME)).toEqual({
+      transactionState: "SUCCESS",
+    });
     await expect(page.getByTestId("session-state")).toContainText(
       "Session state: completed, payment status: succeeded",
     );

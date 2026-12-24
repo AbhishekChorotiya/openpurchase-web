@@ -33,7 +33,7 @@ test.describe("express checkout element", () => {
     // The wallet page is nested in the express frame, on another site, and is not in the merchant's DOM.
     // One page for each wallet: Apple Pay's, Google Pay's and PayPal's (hidden unless the merchant shows it).
     await expect(expressFrame(page).locator("iframe")).toHaveCount(3);
-    expect(walletFrame(page)?.parentFrame()?.url()).toMatch(
+    expect((await walletFrame(page))?.parentFrame()?.url()).toMatch(
       /^http:\/\/localhost:9050\/v.+\/express\.html/,
     );
     expect(await page.content()).not.toContain("127.0.0.1:9051");
@@ -58,7 +58,7 @@ test.describe("express checkout element", () => {
     // SECURITY: Firefox reports `ancestorOrigins` "null" for a frame with `no-referrer`; the frames are `strict-origin`, so the check passes and the page runs.
     await expect(page.locator("#express-events")).not.toContainText("host_origin_mismatch");
     await expect(page.locator("#express-events")).toContainText('"google_pay"');
-    expect(walletFrame(page)?.url()).toContain(WALLET_ORIGIN);
+    expect((await walletFrame(page))?.url()).toContain(WALLET_ORIGIN);
   });
 
   test("the express frame and the wallet page carry their own headers", async ({ page }) => {
