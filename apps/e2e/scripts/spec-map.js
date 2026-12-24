@@ -8,6 +8,7 @@ const PAYMENT_ELEMENT = [
   "cross-site.spec.ts",
   "focus-recovery.spec.ts",
   "frame-links.spec.ts",
+  "moved-form.spec.ts",
   "payment-element-a11y.spec.ts",
   "payment-element-address.spec.ts",
   "payment-element-consent.spec.ts",
@@ -22,6 +23,7 @@ const FORMS = [
   "frame-links.spec.ts",
   "headless-forms.spec.ts",
   "mock-billing.spec.ts",
+  "moved-form.spec.ts",
   "payment-element-address.spec.ts",
   "payment-element-methods.spec.ts",
 ];
@@ -44,6 +46,7 @@ const WALLET_PAGES = [
   "express-hostile-merchant.spec.ts",
   "express-payment-element.spec.ts",
   "express-paypal.spec.ts",
+  "moved-form.spec.ts",
   "popup-activation.spec.ts",
 ];
 const TRANSLATED = [
@@ -72,6 +75,7 @@ export const specMap = {
     "cross-site.spec.ts",
     "element-update.spec.ts",
     "frame-links.spec.ts",
+    "moved-form.spec.ts",
     "payment-element-pii.spec.ts",
     "playground.spec.ts",
     "session-events.spec.ts",

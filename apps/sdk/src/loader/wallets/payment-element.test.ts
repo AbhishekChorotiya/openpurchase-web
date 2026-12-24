@@ -68,6 +68,7 @@ function setup(settings: Settings = {}) {
     focused: number;
     blurred: number;
     removed: boolean;
+    reload: () => void;
   }[] = [];
   const strips: {
     frameId: string;
@@ -77,9 +78,10 @@ function setup(settings: Settings = {}) {
     blurred: number;
     removed: boolean;
     parent: Element | null;
+    reload: () => void;
   }[] = [];
   const created: string[] = [];
-  const createFrame: CreateElementFrame = ({ frameId, boot, target }) => {
+  const createFrame: CreateElementFrame = ({ frameId, boot, target, onReload }) => {
     created.push(boot.runtime);
     const channel = new MessageChannel();
     cleanups.push(() => {
@@ -96,6 +98,14 @@ function setup(settings: Settings = {}) {
         blurred: 0,
         removed: false,
         parent: target,
+        reload: () => {
+          const next = new MessageChannel();
+          strip.end = createWalletPageHostLink(next.port2);
+          cleanups.push(() => {
+            next.port1.close();
+          });
+          onReload(() => next.port1, false);
+        },
       };
       strip.end.on("element.options", (next) => {
         strip.options.push(next);
@@ -123,6 +133,18 @@ function setup(settings: Settings = {}) {
       focused: 0,
       blurred: 0,
       removed: false,
+      reload: () => {
+        const next = new MessageChannel();
+        const end = createPaymentHostLink(next.port2);
+        end.on("element.strip", (payload) => {
+          sent.push({ type: "element.strip", payload });
+        });
+        cleanups.push(() => {
+          end.close();
+          next.port1.close();
+        });
+        onReload(() => next.port1, false);
+      },
     };
     for (const type of [
       "element.configure",
@@ -831,6 +853,37 @@ describe("the room held for the strip", () => {
       });
     },
   );
+
+  it("is held again while a reloaded strip loads, until its frame fills it", async () => {
+    const context = await loading();
+    answer(context, ["google_pay", "paypal"]);
+    resize(context, 88);
+    await vi.waitFor(() => {
+      expect(hints(context)).toHaveLength(2);
+      expect(context.room()).toBe("");
+    });
+    context.strips[0]?.reload();
+    await vi.waitFor(() => {
+      expect(context.room()).toBe("88px");
+    });
+    // The first button alone does not fill it.
+    resize(context, 40);
+    resize(context, 88);
+    await vi.waitFor(() => {
+      expect(context.room()).toBe("");
+    });
+  });
+
+  it("is told again to a reloaded payment frame", async () => {
+    const context = await loading();
+    context.payments[0]?.reload();
+    await vi.waitFor(() => {
+      expect(hints(context)).toEqual([
+        { state: "pending", wallets: ["google_pay", "paypal"] },
+        { state: "pending", wallets: ["google_pay", "paypal"] },
+      ]);
+    });
+  });
 
   it.each(["unmount", "destroy"] as const)("is released on %s()", (end) => {
     const context = held();

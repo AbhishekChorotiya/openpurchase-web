@@ -35,8 +35,8 @@ export async function fillAddress(
   for (const [id, text] of Object.entries(values)) {
     const field = frame.locator(`[name="${id}"]`);
     await expect(field).toBeVisible();
-    // The billing state is a text input until the frame has loaded the list of the country, and keys typed across the swap are
-    // lost. Only billing: with an address element, the payment element's shipping state stays a text input.
+    // The billing state is a text input until the frame has loaded the list of the country, and an empty one can turn into
+    // the list between the read below and the first key. Every caller's country has a list.
     if (id === "billing.address.state") await expect(field).toHaveJSProperty("tagName", "SELECT");
     const tag = await field.evaluate((element) => element.tagName);
     if (tag === "SELECT") {

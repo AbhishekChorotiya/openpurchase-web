@@ -1,6 +1,7 @@
 import { markSensitive, revealSensitive } from "@openpurchase/core/lib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { enrichProjection } from "../../shared/form-render/enrich.js";
 import { COUNTRY, field, projection, reply } from "../../shared/form-render/projection.fixtures.js";
 import type { ProjectReply } from "../../shared/form-render/types.js";
 import type { PaymentChange, PaymentView } from "../selection/selection-view.js";
@@ -32,7 +33,7 @@ interface ProjectCall {
   reject: (reason: unknown) => void;
 }
 
-function setup(initial: PaymentView = makeView()) {
+function setup(initial: PaymentView = makeView(), enrich?: PaymentStoreDependencies["enrich"]) {
   const projectCalls: ProjectCall[] = [];
   const viewCalls: ((value: PaymentView) => void)[] = [];
   const changes: PaymentChange[] = [];
@@ -57,8 +58,12 @@ function setup(initial: PaymentView = makeView()) {
         const country = payload.country && revealSensitive(payload.country);
         projectCalls.push({ category, type, country, signal, resolve, reject });
       }),
-    enrich: (answer) =>
-      Promise.resolve(projection(answer.schema.fields, {}, { complete: answer.schema.complete })),
+    enrich:
+      enrich ??
+      ((answer) =>
+        Promise.resolve(
+          projection(answer.schema.fields, {}, { complete: answer.schema.complete }),
+        )),
     locale: () => locale.tag,
     report,
     announce: (text) => announced.push(text),
@@ -192,6 +197,152 @@ describe("a method's form", () => {
     model.dispatch({ type: "select.method", method: ref(IDEAL) });
     await answerProject([EMAIL]);
     expect(model.values.valueOf("billing.email")).toBe("ada@example.com");
+  });
+});
+
+describe("state lists follow their own country", () => {
+  const address = (scope: "billing" | "shipping") => {
+    const group = scope === "shipping" ? ("shipping_address" as const) : ("address" as const);
+    return {
+      country: field(`${scope}.address.country`, {
+        kind: "country",
+        group,
+        options: [{ value: "US" }, { value: "CA" }, { value: "DE" }],
+      }),
+      state: field(`${scope}.address.state`, { kind: "state", group }),
+    };
+  };
+  const billing = address("billing");
+  const shipping = address("shipping");
+
+  /** An open method form over the real enrichment; `claimed` is what an address element renders instead. */
+  async function openForm(claimed: "billing" | "none" = "none") {
+    const harness = setup(makeView(), enrichProjection);
+    const fields = [
+      ...(claimed === "billing" ? [] : [billing.country, billing.state]),
+      shipping.country,
+      shipping.state,
+    ];
+    const answer = async (
+      method = IDEAL,
+      defaults: Record<string, string> = {},
+      shown = fields,
+    ): Promise<void> => {
+      const answered = reply(shown, defaults);
+      harness.projectCalls
+        .at(-1)
+        // The engine names the billing country field even where another element renders it.
+        ?.resolve({
+          ...answered,
+          schema: { ...answered.schema, dependsOnCountry: billing.country.id },
+        });
+      await harness.model.projectionOf(ref(method)).settle();
+    };
+    await harness.loadView();
+    harness.model.dispatch({ type: "select.method", method: ref(IDEAL) });
+    await answer();
+    const choose = async (
+      control: typeof billing.country,
+      country: string,
+      method = IDEAL,
+    ): Promise<void> => {
+      const before = harness.projectCalls.length;
+      harness.model.values.edit(control, country);
+      await vi.advanceTimersByTimeAsync(200);
+      if (harness.projectCalls.length > before) await answer(method);
+    };
+    const sizeOf = (id: string, method = IDEAL): number | undefined =>
+      harness.model
+        .projectionOf(ref(method))
+        .get()
+        ?.fields.find((entry) => entry.id === id)?.options?.length;
+    /** The billing countries the open method asked with; the card is asked for too, before the method is picked. */
+    const asked = (): (string | undefined)[] =>
+      harness.projectCalls.filter(({ type }) => type === IDEAL.type).map(({ country }) => country);
+    return { ...harness, answer, choose, sizeOf, asked };
+  }
+
+  it("asks again when either country changes, and lists each state by its own", async () => {
+    const { choose, sizeOf, asked } = await openForm();
+    await choose(billing.country, "US");
+    expect([sizeOf(billing.state.id), sizeOf(shipping.state.id)]).toEqual([56, undefined]);
+    await choose(shipping.country, "CA");
+    expect([sizeOf(billing.state.id), sizeOf(shipping.state.id)]).toEqual([56, 13]);
+    expect(asked()).toEqual([undefined, "US", "US"]);
+    await choose(billing.country, "CA");
+    await choose(shipping.country, "US");
+    expect([sizeOf(billing.state.id), sizeOf(shipping.state.id)]).toEqual([13, 56]);
+    await choose(shipping.country, "DE");
+    expect([sizeOf(billing.state.id), sizeOf(shipping.state.id)]).toEqual([13, undefined]);
+    expect(asked()).toHaveLength(6);
+  });
+
+  it("lists the shipping states with the billing address in an address element", async () => {
+    const { choose, sizeOf, asked } = await openForm("billing");
+    await choose(shipping.country, "CA");
+    expect(sizeOf(shipping.state.id)).toBe(13);
+    await choose(shipping.country, "DE");
+    expect(sizeOf(shipping.state.id)).toBeUndefined();
+    expect(asked()).toEqual([undefined, undefined, undefined]);
+  });
+
+  it("drops a chosen shipping state the new country lacks, and asks only once per change", async () => {
+    const { model, choose, asked, settle } = await openForm("billing");
+    await choose(shipping.country, "CA");
+    model.values.edit({ ...shipping.state, options: [{ value: "ON" }] }, "ON");
+    model.values.edit(billing.state, "typing");
+    await vi.advanceTimersByTimeAsync(200);
+    expect(asked()).toHaveLength(2);
+    await choose(shipping.country, "US");
+    await settle();
+    expect(model.values.valueOf(shipping.state.id)).toBe("");
+  });
+
+  it("holds the countries and the chosen state for a method picked after them, and before", async () => {
+    const { model, choose, answer, sizeOf, projectCalls } = await openForm();
+    await choose(billing.country, "CA");
+    await choose(shipping.country, "CA");
+    model.values.edit({ ...shipping.state, options: [{ value: "ON" }] }, "ON");
+    model.dispatch({ type: "select.method", method: ref(KLARNA) });
+    expect(projectCalls.at(-1)).toMatchObject({ type: KLARNA.type, country: "CA" });
+    // A default shipping country that is not the chosen one.
+    await answer(KLARNA, { [shipping.country.id]: "US" });
+    expect(model.values.valueOf(shipping.state.id)).toBe("ON");
+    expect([sizeOf(billing.state.id, KLARNA), sizeOf(shipping.state.id, KLARNA)]).toEqual([13, 13]);
+
+    await choose(shipping.country, "US", KLARNA);
+    model.values.edit({ ...shipping.state, options: [{ value: "NY" }] }, "NY");
+    model.dispatch({ type: "select.method", method: ref(IDEAL) });
+    await vi.advanceTimersByTimeAsync(200);
+    expect(projectCalls.at(-1)).toMatchObject({ type: IDEAL.type, country: "CA" });
+    await answer();
+    expect(sizeOf(shipping.state.id)).toBe(56);
+    expect(model.values.valueOf(shipping.state.id)).toBe("NY");
+  });
+
+  it("still follows the billing country after a method that depends on it without showing it", async () => {
+    const { model, choose, answer, projectCalls } = await openForm();
+    await choose(billing.country, "US");
+    model.dispatch({ type: "select.method", method: ref(KLARNA) });
+    // A prefilled country, hidden under this method.
+    await answer(KLARNA, {}, [shipping.country, shipping.state]);
+    model.dispatch({ type: "select.method", method: ref(IDEAL) });
+    await choose(billing.country, "CA");
+    expect(projectCalls.at(-1)).toMatchObject({ type: IDEAL.type, country: "CA" });
+  });
+
+  it("collects a typed shipping state as the code of the list, at once after the country", async () => {
+    const { model, answer } = await openForm("billing");
+    model.values.edit(shipping.state, "ontario", true);
+    model.values.edit(shipping.country, "CA");
+    const pending = model.collect();
+    await vi.advanceTimersByTimeAsync(0);
+    await answer();
+    const result = await pending;
+    expect("values" in result && revealSensitive(result.values)).toEqual({
+      "shipping.address.country": "CA",
+      "shipping.address.state": "ON",
+    });
   });
 });
 

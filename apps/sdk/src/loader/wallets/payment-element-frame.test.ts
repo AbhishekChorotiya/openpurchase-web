@@ -41,8 +41,9 @@ function setup() {
     focused: number;
     removed: boolean;
     heights: number[];
+    reload: () => ReturnType<typeof createPaymentHostLink>;
   }[] = [];
-  const createFrame: CreateElementFrame = ({ boot }) => {
+  const createFrame: CreateElementFrame = ({ boot, onReload }) => {
     const channel = new MessageChannel();
     const sent: { type: string; payload: unknown }[] = [];
     const heights: number[] = [];
@@ -53,6 +54,16 @@ function setup() {
       focused: 0,
       removed: false,
       heights,
+      reload: () => {
+        const next = new MessageChannel();
+        const end = createPaymentHostLink(next.port2);
+        cleanups.push(() => {
+          end.close();
+          next.port1.close();
+        });
+        onReload(() => next.port1, false);
+        return end;
+      },
     };
     for (const type of [
       "element.configure",
@@ -371,5 +382,29 @@ describe("payment element frame", () => {
     expectIntegrationError(() => {
       element.update({});
     }, "element_destroyed");
+  });
+});
+
+describe("a reloaded payment frame", () => {
+  it("gets its options anew, after the change event reported that nothing is chosen or typed", async () => {
+    const { element, frames } = await mounted({ layout: "accordion" });
+    const onChange = vi.fn();
+    element.on("change", onChange);
+    const chosen = {
+      complete: true,
+      empty: false,
+      selected: { type: "card" },
+      saveRequested: true,
+    };
+    frames[0]?.frameEnd.emit("payment.changed", chosen);
+    await vi.waitFor(() => {
+      expect(onChange).toHaveBeenCalledOnce();
+    });
+    const end = frames[0]?.reload();
+    expect(onChange.mock.calls[1]).toEqual([
+      { complete: false, empty: true, selected: null, saveRequested: false },
+    ]);
+    const options = new Promise((resolve) => end?.on("element.options", resolve));
+    await expect(options).resolves.toEqual({ layout: "accordion" });
   });
 });

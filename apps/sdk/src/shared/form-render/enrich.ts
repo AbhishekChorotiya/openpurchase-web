@@ -8,44 +8,50 @@ import type { Projection, ProjectReply, RenderField } from "./types.js";
 
 const hasOptions = (field: RenderField): boolean => (field.options?.length ?? 0) > 0;
 
+const isShipping = (field: RenderField): boolean => field.group === "shipping_address";
+
 /**
  * `requestedCountry` is what the customer had chosen when the frame asked; it is the country the fields were compiled
  * for, else the engine's effective country (a prefilled, hidden country field), else the shown country's default.
+ * The shipping state follows `requestedShippingCountry`, else the shipping country's default.
  */
 export async function enrichProjection(
   reply: ProjectReply,
   locale: string,
   requestedCountry: string | undefined,
+  requestedShippingCountry?: string,
 ): Promise<Projection> {
   const defaults = revealSensitive(reply.defaults);
   const { dependsOnCountry } = reply.schema;
-  const shown =
-    dependsOnCountry !== undefined && Object.hasOwn(defaults, dependsOnCountry)
-      ? defaults[dependsOnCountry]
-      : undefined;
+  const shownDefault = (id: string | undefined): string | undefined =>
+    id !== undefined && Object.hasOwn(defaults, id) ? defaults[id] : undefined;
   const country = (
     requestedCountry ??
     (reply.country && revealSensitive(reply.country)) ??
-    shown
+    shownDefault(dependsOnCountry)
   )?.toUpperCase();
-  const hasStateField = reply.schema.fields.some((f) => f.kind === "state" && !hasOptions(f));
+  const shippingField = reply.schema.fields.find((f) => f.kind === "country" && isShipping(f));
+  const shippingCountry = (
+    requestedShippingCountry ?? shownDefault(shippingField?.id)
+  )?.toUpperCase();
   const hasDialField = reply.schema.fields.some((f) => f.kind === "phone_country_code");
-  const states =
-    hasStateField && country !== undefined ? await loadStateOptions(country) : undefined;
   const dial = hasDialField ? await loadDialCodes() : undefined;
   const dialList = dial && dialOptions(dial, locale);
   const dialCode =
     dial && country !== undefined && Object.hasOwn(dial, country) ? dial[country] : undefined;
 
-  const fields = reply.schema.fields.map((field): RenderField => {
-    if (states !== undefined && field.kind === "state" && !hasOptions(field)) {
-      return { ...field, options: states, isEnglish: true };
+  const enrichField = async (field: RenderField): Promise<RenderField> => {
+    const of = isShipping(field) ? shippingCountry : country;
+    if (field.kind === "state" && !hasOptions(field) && of !== undefined) {
+      const states = await loadStateOptions(of);
+      return states === undefined ? field : { ...field, options: states, isEnglish: true };
     }
     if (dialList !== undefined && field.kind === "phone_country_code" && !hasOptions(field)) {
       return { ...field, options: dialList };
     }
     return field;
-  });
+  };
+  const fields = await Promise.all(reply.schema.fields.map(enrichField));
   return {
     complete: reply.schema.complete,
     ...(dependsOnCountry !== undefined && { dependsOnCountry }),
@@ -53,6 +59,7 @@ export async function enrichProjection(
     defaults,
     messages: reply.messages,
     ...(country !== undefined && { country }),
+    ...(shippingCountry !== undefined && { shippingCountry }),
     ...(dialCode !== undefined && { dialCode }),
   };
 }

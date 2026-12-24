@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { enrichProjection } from "./enrich.js";
 import { COUNTRY, field, reply, STATE } from "./projection.fixtures.js";
+import type { Projection } from "./types.js";
 
 const phoneCode = field("code", { kind: "phone_country_code" });
 
@@ -56,5 +57,42 @@ describe("enrichProjection", () => {
     expect(result.defaults).toEqual({ country: "US" });
     expect(result.messages.field_required).toBe("Required");
     expect(result.dependsOnCountry).toBe("country");
+  });
+
+  const country = field("shipping.address.country", {
+    kind: "country",
+    group: "shipping_address",
+    options: [{ value: "US" }, { value: "CA" }, { value: "DE" }],
+  });
+  const state = field("shipping.address.state", { kind: "state", group: "shipping_address" });
+  const both = [COUNTRY, STATE, country, state];
+  const listSizes = (result: Projection): (number | undefined)[] => [
+    result.fields[1]?.options?.length,
+    result.fields[3]?.options?.length,
+  ];
+
+  it.each([
+    { billing: "US", shipping: "CA", sizes: [56, 13] },
+    { billing: "CA", shipping: "US", sizes: [13, 56] },
+    { billing: "US", shipping: "DE", sizes: [56, undefined] },
+    { billing: "DE", shipping: "US", sizes: [undefined, 56] },
+    { billing: "US", shipping: undefined, sizes: [56, undefined] },
+    { billing: undefined, shipping: "AU", sizes: [undefined, 8] },
+  ])(
+    "lists billing states for $billing and shipping states for $shipping",
+    async ({ billing, shipping, sizes }) => {
+      const result = await enrichProjection(reply(both), "en", billing, shipping);
+      expect(listSizes(result)).toEqual(sizes);
+      expect(result.country).toBe(billing);
+      expect(result.shippingCountry).toBe(shipping);
+    },
+  );
+
+  it("takes the shipping country from its shown default until the frame names one", async () => {
+    const prefilled = reply(both, { "shipping.address.country": "ca" }, { country: "US" });
+    const first = await enrichProjection(prefilled, "en", undefined);
+    expect(listSizes(first)).toEqual([56, 13]);
+    expect(first.shippingCountry).toBe("CA");
+    expect(listSizes(await enrichProjection(prefilled, "en", "US", "AU"))).toEqual([56, 8]);
   });
 });

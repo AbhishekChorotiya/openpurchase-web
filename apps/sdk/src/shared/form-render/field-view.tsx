@@ -1,6 +1,13 @@
 // One field of a form: a text input or a native select bound to the shared form model. A bank list and any other option
 // list is a select. The field re-renders only when its own value or error changes.
-import { useCallback, useRef, useSyncExternalStore } from "react";
+import {
+  type FocusEvent,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 import { SelectField } from "../ui/select-field.jsx";
 import { TextInputField } from "../ui/text-input-field.jsx";
@@ -38,6 +45,27 @@ function useKeptFocus(): (control: HTMLElement | null) => void {
   }, []);
 }
 
+/**
+ * Holds a text input while the customer is in it and it has had text: a list that arrives then waits until they leave,
+ * so what they type is neither lost nor read by a select's type-ahead. An empty field changes at once.
+ */
+function useHeldText(value: string) {
+  const [focus, setFocus] = useState<"away" | "empty" | "held">("away");
+  return {
+    isHeld: focus === "held",
+    typed: (next: string): void => {
+      if (next !== "") setFocus((current) => (current === "away" ? current : "held"));
+    },
+    focused: (): void => {
+      setFocus(value === "" ? "empty" : "held");
+    },
+    left: (event: FocusEvent): void => {
+      // A tab or window switch blurs the input and leaves it the focused element: the customer has not left the field.
+      if (event.target !== document.activeElement) setFocus("away");
+    },
+  };
+}
+
 export interface FieldViewProps {
   readonly field: RenderField;
   readonly model: FormModel;
@@ -59,15 +87,19 @@ export function FieldView({ field, model, messages, isDisabled, bank }: FieldVie
   );
   useSyncExternalStore(subscribe, () => model.fieldVersion(id));
   const keptFocus = useKeptFocus();
+  const value = model.valueOf(id);
+  const text = useHeldText(value);
+  const isBank = bank !== undefined && field.kind === "bank";
+  const isList = !text.isHeld && (isBank || (field.options?.length ?? 0) > 0);
+  useLayoutEffect(() => {
+    if (isList) model.settle(field);
+  }, [isList, model, field, value]);
   const code = model.errorOf(id);
   const errorMessage = code === undefined ? undefined : messages[code];
   const direction = LTR_KINDS.has(field.kind) ? ("ltr" as const) : undefined;
   const shared = {
     label: field.label,
-    value: model.valueOf(id),
-    onChange: (next: string): void => {
-      model.edit(field, next);
-    },
+    value,
     errorMessage,
     isDisabled,
     name: id,
@@ -77,13 +109,15 @@ export function FieldView({ field, model, messages, isDisabled, bank }: FieldVie
   const handleBlur = (): void => {
     model.blur(field);
   };
-  const isBank = bank !== undefined && field.kind === "bank";
-  if (isBank || (field.options?.length ?? 0) > 0) {
+  if (isList) {
     const options = field.options ?? [];
     return (
       <SelectField
         {...shared}
         selectRef={keptFocus}
+        onChange={(next) => {
+          model.edit(field, next);
+        }}
         onBlur={handleBlur}
         options={
           isBank
@@ -105,8 +139,16 @@ export function FieldView({ field, model, messages, isDisabled, bank }: FieldVie
       {...shared}
       inputRef={keptFocus}
       isInvalid={code !== undefined}
+      onChange={(next) => {
+        text.typed(next);
+        model.edit(field, next, true);
+      }}
       inputProps={{
-        onBlur: handleBlur,
+        onFocus: text.focused,
+        onBlur: (event) => {
+          text.left(event);
+          handleBlur();
+        },
         ...(direction !== undefined && { dir: direction }),
         ...(inputMode !== undefined && { inputMode }),
         ...(field.placeholder !== undefined && { placeholder: field.placeholder }),

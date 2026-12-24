@@ -36,6 +36,8 @@ export interface StripSpace {
   narrow(buttons: number): void;
   /** The strip's frame took this height: room it has filled is released. */
   filled(heightPx: number): void;
+  /** The strip's frame loads again: what it had filled counts no more, and room for these buttons is held. */
+  refill(buttons: number): void;
 }
 
 /** The room in `box`, the strip frame's container, for buttons of the height `buttonHeight` says now. */
@@ -59,6 +61,11 @@ export function createStripSpace(box: HTMLElement, buttonHeight: () => number): 
     },
     filled(heightPx) {
       tallest = Math.max(tallest, heightPx);
+      apply();
+    },
+    refill(buttons) {
+      tallest = 0;
+      held = buttons;
       apply();
     },
   };

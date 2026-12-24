@@ -174,6 +174,77 @@ describe("connectFrame", () => {
     await expect(linked).rejects.toThrow("destroyed");
     expect(windowFake.listenerCount()).toBe(0);
   });
+
+  // A frame the merchant moves in the DOM loads again and says the same hello: same iframe, same URL.
+  function connected() {
+    const windowFake = createFakeWindow();
+    vi.stubGlobal("window", windowFake.target);
+    const { iframe, contentWindow, postMessage } = createFakeFrame();
+    const abort = new AbortController();
+    const answers: ((() => MessagePort) | undefined)[] = [];
+    const linked = connectFrame(iframe, {
+      frameOrigin: sdkOrigin,
+      boot,
+      signal: abort.signal,
+      onReload: (answer) => answers.push(answer),
+    });
+    const say = (data: unknown = hello, origin = sdkOrigin, source: unknown = contentWindow) => {
+      windowFake.dispatch({ origin, source, data });
+    };
+    say();
+    return { windowFake, iframe, postMessage, abort, answers, linked, say };
+  }
+
+  it("reports each later hello of the same frame and answers it with a new port only when asked", async () => {
+    const { postMessage, answers, linked, say, abort } = connected();
+    const first = await linked;
+
+    say(hello, "https://evil.example");
+    say(hello, sdkOrigin, {});
+    say({ ...hello, bootNonce: "d".repeat(32) });
+    say({ ...hello, frameId: `el_${"f".repeat(16)}` });
+    expect(answers).toHaveLength(0);
+
+    say();
+    // Nothing is posted before the caller asks: a session may have to hear of the frame first.
+    expect(answers).toHaveLength(1);
+    expect(postMessage).toHaveBeenCalledTimes(1);
+    const second = answers[0]?.();
+    expect(second).toBeInstanceOf(MessagePort);
+    expect(second).not.toBe(first);
+    expect(postMessage.mock.calls[1]).toEqual([
+      { protocol: PROTOCOL_VERSION, type: "frame.init", frameId: boot.frameId },
+      sdkOrigin,
+      [expect.any(MessagePort)],
+    ]);
+    // Two reloads in a row.
+    say();
+    expect(answers).toHaveLength(2);
+    expect(answers[1]?.()).toBeInstanceOf(MessagePort);
+    first.close();
+    abort.abort();
+  });
+
+  it("stops listening when aborted, so a destroyed or unmounted element answers no frame", async () => {
+    const { windowFake, answers, linked, say, abort } = connected();
+    (await linked).close();
+    abort.abort();
+    say();
+    expect(answers).toHaveLength(0);
+    expect(windowFake.listenerCount()).toBe(0);
+  });
+
+  it("answers 20 reloads, reports the next one without an answer and hears no more", async () => {
+    const { windowFake, postMessage, answers, linked, say } = connected();
+    (await linked).close();
+    for (let reload = 0; reload < 20; reload += 1) say();
+    expect(answers.filter((answer) => answer !== undefined)).toHaveLength(20);
+    for (let reload = 0; reload < 20; reload += 1) say();
+    expect(answers).toHaveLength(21);
+    expect(answers[20]).toBeUndefined();
+    expect(postMessage).toHaveBeenCalledTimes(1);
+    expect(windowFake.listenerCount()).toBe(0);
+  });
 });
 
 function controllerAbortNoop(promise: Promise<unknown>): void {
@@ -325,6 +396,32 @@ describe("acceptSiblingLinks", () => {
     send("google_pay");
     send("apple_pay");
     expect(links).toHaveLength(4);
+  });
+
+  it("closes the retry of an accepted hello without asking again whether the frame is expected", () => {
+    const windowFake = createFakeWindow();
+    vi.stubGlobal("window", windowFake.target);
+    // As an overlay or a wallet page: expected only while it has no link.
+    let isLinked = false;
+    const isExpected = vi.fn(() => !isLinked);
+    acceptSiblingLinks(pageBoot, {
+      sdkOrigin,
+      isExpected,
+      onLink: () => {
+        isLinked = true;
+      },
+    });
+    const send = (linkNonce: string) => {
+      const fake = createFakePort();
+      windowFake.dispatch({ origin: sdkOrigin, data: { ...hello, linkNonce }, ports: [fake.port] });
+      return fake;
+    };
+    send("n1");
+    expect(send("n1").close).toHaveBeenCalled();
+    expect(isExpected).toHaveBeenCalledTimes(1);
+    // Another hello than the accepted one is judged.
+    expect(send("n2").close).toHaveBeenCalled();
+    expect(isExpected).toHaveBeenCalledTimes(2);
   });
 
   it("closes the port of wrong controllers and unannounced frames", () => {

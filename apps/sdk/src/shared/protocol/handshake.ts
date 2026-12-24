@@ -12,6 +12,8 @@ const FRAME_LOAD_TIMEOUT_MS = 30_000;
 const RETRY_INITIAL_MS = 50;
 const RETRY_MAX_MS = 1000;
 const RETRY_BACKOFF_FACTOR = 2;
+// How often one iframe's reloaded document is answered again: a merchant moves a form a few times, a loop never ends.
+const MAX_RELOADS = 20;
 
 const version = z.literal(PROTOCOL_VERSION);
 const frameHello = z.object({
@@ -57,13 +59,22 @@ export class HandshakeError extends Error {
 
 // SECURITY: hello accepted only from this iframe's window, this origin, with the nonce we generated; port posted only to that origin.
 // `frameOrigin` is the SDK origin for SDK frames and the wallet origin for a wallet page.
+// With `onReload`, the same checks hold for the hellos that follow, until `signal` aborts: a document that loads again in the
+// iframe (the merchant moved it in the DOM) says the same hello. Nothing is posted to it unless the caller calls `answer`.
+// After MAX_RELOADS answered ones, `onReload` is called once without `answer`, and no later hello is heard.
 export function connectFrame(
   iframe: HTMLIFrameElement,
   {
     frameOrigin,
     boot,
     signal,
-  }: { frameOrigin: string; boot: FrameBootParams; signal: AbortSignal | undefined },
+    onReload,
+  }: {
+    frameOrigin: string;
+    boot: FrameBootParams;
+    signal: AbortSignal | undefined;
+    onReload?: ((answer: (() => MessagePort) | undefined) => void) | undefined;
+  },
 ): Promise<MessagePort> {
   return new Promise((resolve, reject) => {
     const startTimer = (ms: number): ReturnType<typeof setTimeout> =>
@@ -72,6 +83,7 @@ export function connectFrame(
         reject(new HandshakeError("frame_handshake_timeout"));
       }, ms);
     let timer = startTimer(FRAME_LOAD_TIMEOUT_MS);
+    let hellos = 0;
 
     const cleanup = (): void => {
       clearTimeout(timer);
@@ -101,14 +113,26 @@ export function connectFrame(
       ) {
         return;
       }
-      cleanup();
-      const { port1, port2 } = new MessageChannel();
-      target.postMessage(
-        { protocol: PROTOCOL_VERSION, type: "frame.init", frameId: boot.frameId },
-        frameOrigin,
-        [port2],
-      );
-      resolve(port1);
+      const answer = (): MessagePort => {
+        const { port1, port2 } = new MessageChannel();
+        target.postMessage(
+          { protocol: PROTOCOL_VERSION, type: "frame.init", frameId: boot.frameId },
+          frameOrigin,
+          [port2],
+        );
+        return port1;
+      };
+      hellos += 1;
+      // The first hello and MAX_RELOADS more are answered.
+      const isTooMany = hellos > MAX_RELOADS + 1;
+      if (onReload === undefined || isTooMany) cleanup();
+      if (hellos > 1) {
+        onReload?.(isTooMany ? undefined : answer);
+        return;
+      }
+      clearTimeout(timer);
+      iframe.removeEventListener("load", handleLoad);
+      resolve(answer());
     };
 
     if (signal?.aborted) {
@@ -225,6 +249,7 @@ export function connectToController(
 }
 
 // SECURITY: accepted only from the SDK origin, for this controller, and for announced frames (a wallet page: announced wallets).
+// The retry of an accepted hello (the same nonce) is closed without a word, before the frame is judged again.
 export function acceptSiblingLinks(
   boot: FrameBootParams,
   {
@@ -249,8 +274,8 @@ export function acceptSiblingLinks(
     const key = `${frameId}/${wallet ?? ""}`;
     if (
       controllerId !== boot.controllerId ||
-      !isExpected(frameId, wallet) ||
-      nonceByLink.get(key) === linkNonce
+      nonceByLink.get(key) === linkNonce ||
+      !isExpected(frameId, wallet)
     ) {
       port.close();
       return;

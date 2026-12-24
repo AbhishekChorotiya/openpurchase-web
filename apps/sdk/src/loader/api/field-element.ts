@@ -199,6 +199,7 @@ function createFrameSlot<TOptions extends object, TChange>(
     let frame: ElementFrame | undefined;
     let stopListening: (() => void) | undefined;
     let hasEnded = false;
+    const changes = createChangeReport(kind, emitters);
     // A function, not a flag read: `end` runs from other callers while `start` awaits.
     const isEnded = (): boolean => hasEnded;
     const entry: RingEntry = {
@@ -220,6 +221,36 @@ function createFrameSlot<TOptions extends object, TChange>(
       if (currentFrameId === frameId) currentFrameId = undefined;
       controller.emit("frame.gone", { frameId });
     };
+    // Links `port` to the frame: its first document, or one that loaded again and knows only what its URL says.
+    const attach = (port: MessagePort, isBootStale: boolean): void => {
+      if (frame === undefined) return;
+      stopListening?.();
+      const wire = kind.connect(port, {
+        change: changes.report,
+        advance: () => {
+          ring.advanceFrom(frameId);
+        },
+      });
+      const linked = { wire, frame };
+      live = linked;
+      const unlink = linkElementFrame(linked, presentation, emitters, () => {
+        if (isBootStale) wire.options(currentOptions());
+        if (stripHint !== undefined) wire.strip?.(stripHint);
+      });
+      stopListening = () => {
+        live = undefined;
+        unlink();
+      };
+    };
+    // The frame keeps its id, so the controller takes its new link in place of the old one.
+    const reload = (answer: (() => MessagePort) | undefined, isFocused: boolean): void => {
+      // A frame that is not answered again would stay blank: it ends, and its fields are empty all the same.
+      if (answer === undefined) end();
+      else attach(answer(), true);
+      changes.takeBack();
+      // A `change` listener may have unmounted the element.
+      if (isFocused && !isEnded()) focus();
+    };
     teardown = end;
     currentFrameId = frameId;
     ring.add(entry);
@@ -236,33 +267,16 @@ function createFrameSlot<TOptions extends object, TChange>(
         locale: presentation.bootLocale(),
         target,
         signal: abort.signal,
+        onReload: reload,
       });
       if (isEnded()) {
         created.remove();
         return;
       }
       frame = created;
-      const wire = kind.connect(created.port, {
-        change: (change) => {
-          emitters.change.emit(change);
-        },
-        advance: () => {
-          ring.advanceFrom(frameId);
-        },
-      });
-      const linked = { wire, frame: created };
-      live = linked;
       entry.focus = focus;
-      const isBootStale = !kind.hasBootOptions || currentOptions() !== bootOptions;
       // An `update()` made while the frame was loading is not in its boot options.
-      const unlink = linkElementFrame(linked, presentation, emitters, () => {
-        if (isBootStale) wire.options(currentOptions());
-        if (stripHint !== undefined) wire.strip?.(stripHint);
-      });
-      stopListening = () => {
-        live = undefined;
-        unlink();
-      };
+      attach(created.port, !kind.hasBootOptions || currentOptions() !== bootOptions);
       if (hasPendingFocus) {
         hasPendingFocus = false;
         focus();
@@ -304,6 +318,25 @@ function createFrameSlot<TOptions extends object, TChange>(
     strip(hint) {
       stripHint = hint;
       live?.wire.strip?.(hint);
+    },
+  };
+}
+
+// What `change` has told the merchant about one frame, so that a reload, which empties the fields, can take it back.
+function createChangeReport<TOptions extends object, TChange>(
+  kind: ElementKind<TOptions, TChange>,
+  emitters: Emitters<FieldEvents<TChange>>,
+): { readonly report: (change: TChange) => void; readonly takeBack: () => void } {
+  let hasReported = false;
+  return {
+    report: (change) => {
+      hasReported = true;
+      emitters.change.emit(change);
+    },
+    takeBack: () => {
+      if (!hasReported) return;
+      hasReported = false;
+      emitters.change.emit(kind.emptied());
     },
   };
 }

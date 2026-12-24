@@ -83,6 +83,7 @@ What proves each feature today. Playwright runs Chromium (all specs but the popu
 | Feature | Unit | Mock e2e | Sandbox |
 |---|---|---|---|
 | Every frame gets its first messages, whichever peer answers last (ADR-078) | `apps/sdk/src/shared/frame/open-frame-links.test.ts` | `frame-links.spec.ts` | |
+| A moved element, express frame or wallet strip loads again in place, reports its fields emptied and `ready` again (ADR-079) | `apps/sdk/src/shared/protocol/handshake.test.ts`, `apps/sdk/src/loader/api/elements.test.ts`, `apps/sdk/src/loader/wallets/express-element.test.ts` | `moved-form.spec.ts` (Chromium) | |
 | A merchant page on another site than the SDK and the wallet origin: card, payment element, 3DS challenge, wallet pages | | `cross-site.spec.ts` (Chromium) | |
 | Card, combined and split fields | `apps/sdk/src/element/main.test.tsx` | `playground.spec.ts`, `vite.spec.ts` | S1 (combined) |
 | Saved card with CVC, headless | `core/packages/core/src/session/confirm/confirm.test.ts` | `vite.spec.ts` | S4 |

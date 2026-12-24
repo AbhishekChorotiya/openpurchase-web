@@ -40,8 +40,9 @@ function setup() {
     focused: number;
     removed: boolean;
     heights: number[];
+    reload: () => ReturnType<typeof createFormHostLink>;
   }[] = [];
-  const createFrame: CreateElementFrame = ({ boot }) => {
+  const createFrame: CreateElementFrame = ({ boot, onReload }) => {
     const channel = new MessageChannel();
     const sent: { type: string; payload: unknown }[] = [];
     const heights: number[] = [];
@@ -52,6 +53,16 @@ function setup() {
       focused: 0,
       removed: false,
       heights,
+      reload: () => {
+        const next = new MessageChannel();
+        const end = createFormHostLink(next.port2);
+        cleanups.push(() => {
+          end.close();
+          next.port1.close();
+        });
+        onReload(() => next.port1, false);
+        return end;
+      },
     };
     for (const type of [
       "element.configure",
@@ -280,5 +291,29 @@ describe("address element frame", () => {
     });
     element.destroy();
     expect(frames[0]?.removed).toBe(true);
+  });
+});
+
+describe("a reloaded address frame", () => {
+  it("gets the options it cannot read from its URL, after the change event reported the emptied form", async () => {
+    const { elements, frames } = setup();
+    const address = elements.create("address", { mode: "billing", disabled: false });
+    const onChange = vi.fn();
+    address.on("change", onChange);
+    address.mount("#a");
+    await vi.waitFor(() => {
+      expect(frames).toHaveLength(1);
+    });
+    frames[0]?.frameEnd.emit("address.changed", { complete: true, empty: false });
+    await vi.waitFor(() => {
+      expect(onChange).toHaveBeenCalledOnce();
+    });
+    const end = frames[0]?.reload();
+    expect(onChange.mock.calls).toEqual([
+      [{ complete: true, empty: false }],
+      [{ complete: false, empty: true }],
+    ]);
+    const options = new Promise((resolve) => end?.on("element.options", resolve));
+    await expect(options).resolves.toEqual({ mode: "billing", disabled: false });
   });
 });

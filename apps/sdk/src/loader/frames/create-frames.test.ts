@@ -52,6 +52,7 @@ describe("element frame", () => {
     locale: "en",
     target: document.body,
     signal: new AbortController().signal,
+    onReload: vi.fn(),
   });
 
   it("pins sandbox, allow, referrer policy and name, and removes the iframe when linking fails", async () => {
@@ -66,6 +67,26 @@ describe("element frame", () => {
     expect(iframe.getAttribute("allow")).toBe("payment");
     expect(iframe.referrerPolicy).toBe("strict-origin");
     expect(iframe.name).toBe("op-el-el_1");
+  });
+
+  it("passes on a reload of the frame, saying whether the iframe had the focus", async () => {
+    let reload: ((answer: () => MessagePort) => void) | undefined;
+    shared.connectFrame.mockImplementation(
+      (...[, link]: [unknown, { onReload: (answer: () => MessagePort) => void }]) => {
+        reload = link.onReload;
+        return Promise.resolve(new MessageChannel().port1);
+      },
+    );
+    const onReload = vi.fn();
+    await createElementFrame({ ...options(), onReload });
+    const answer = () => new MessageChannel().port1;
+    reload?.(answer);
+    queryIframe().focus();
+    reload?.(answer);
+    expect(onReload.mock.calls).toEqual([
+      [answer, false],
+      [answer, true],
+    ]);
   });
 
   it("frames the express runtime with the popup flags its wallet page needs, closed until a wallet can pay, and no other runtime gets them", async () => {

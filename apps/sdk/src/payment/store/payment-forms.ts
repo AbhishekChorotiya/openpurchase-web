@@ -27,13 +27,17 @@ export function createPaymentForms({
   projections: MethodProjections;
   /** What each method's form reports, recomputed from its projection and the entries: the UI sends none of it. */
   syncPanels: () => void;
-  /** The country the customer typed in the selected method's form asks for that country's fields. */
-  syncCountry: () => void;
+  /**
+   * Asks for the selected method's form the first time, and again when a country it follows was chosen since, here or
+   * under another method: that country's fields and states.
+   */
+  syncMethod: () => void;
 } {
   const projections = createMethodProjections({
     request,
     enrich,
     locale,
+    valueOf: values.valueOf,
     onUnavailable: () => {
       report(["payment: schema unavailable"]);
     },
@@ -56,13 +60,12 @@ export function createPaymentForms({
     }
   }
 
-  function syncCountry(): void {
+  function syncMethod(): void {
     const { effective } = current();
     if (effective.kind !== "method") return;
-    const { method } = effective;
-    const countryId = projections.peek(method)?.get()?.dependsOnCountry;
-    if (countryId !== undefined) projections.countryChanged(method, values.valueOf(countryId));
+    projections.forMethod(effective.method);
+    projections.countryChanged(effective.method);
   }
 
-  return { projections, syncPanels, syncCountry };
+  return { projections, syncPanels, syncMethod };
 }

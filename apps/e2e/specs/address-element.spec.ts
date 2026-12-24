@@ -49,6 +49,21 @@ async function ready(page: Page): Promise<void> {
   await expect(field(page, "billing.address.first_name")).toBeVisible();
 }
 
+/** Holds the US state list back until the returned function is called, so the state stays a text input. */
+async function holdUsStates(page: Page): Promise<() => void> {
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/us-*.js", async (route) => {
+    await gate;
+    await route.continue();
+  });
+  return () => {
+    release();
+  };
+}
+
 /** Reads a nested key of an unknown JSON body. */
 function at(body: unknown, path: string): unknown {
   let node: unknown = body;
@@ -198,6 +213,69 @@ test.describe("country and state", () => {
     expect(confirms.count()).toBe(1);
   });
 
+  test("a state typed before its list stays as typed, then pays as the code of the list", async ({
+    page,
+  }) => {
+    const release = await holdUsStates(page);
+    const confirms = confirmBodies(page);
+    await start(page, { scenario: "billing-required" });
+    await ready(page);
+    await fillCombinedCard(cardFrame(page));
+    await fillAddress(addressFrame(page), { ...DE_ADDRESS, [COUNTRY]: "US", email: EMAIL });
+    const state = field(page, STATE);
+    const events = page.locator("#address-events");
+    await state.click();
+    await state.pressSequentially("Calif");
+    await expect(events).toContainText('"complete": true');
+    release();
+    // The list has arrived: the same text is no longer enough, and the input stays as the customer left it.
+    await expect(events).toContainText('"complete": false');
+    await expect(state).toHaveJSProperty("tagName", "INPUT");
+    await expect(state).toHaveValue("Calif");
+    await expect(state).toBeFocused();
+    await state.pressSequentially("ornia");
+    await expect(events).toContainText('"complete": true');
+    // Enter submits nothing and changes nothing.
+    await state.press("Enter");
+    await expect(state).toHaveJSProperty("tagName", "INPUT");
+    expect(confirms.count()).toBe(0);
+    // The click on the merchant's page leaves the field: it becomes the list (emptied again by the successful payment).
+    await page.locator("#pay").click();
+    await expect(confirmResult(page)).toContainText('"status": "succeeded"');
+    expect(at(confirms.bodies()[0], `payment_method_data.${STATE}`)).toBe("CA");
+    await expect(state).toHaveJSProperty("tagName", "SELECT");
+  });
+
+  test("Tab turns a typed state into the list without moving the focus or the label", async ({
+    page,
+  }) => {
+    const release = await holdUsStates(page);
+    const confirms = confirmBodies(page);
+    await start(page, { scenario: "billing-required" });
+    await ready(page);
+    await fillCombinedCard(cardFrame(page));
+    await fillAddress(addressFrame(page), { ...DE_ADDRESS, [COUNTRY]: "US", email: EMAIL });
+    const state = field(page, STATE);
+    const events = page.locator("#address-events");
+    await state.click();
+    await state.pressSequentially("Zqland");
+    await expect(events).toContainText('"complete": true');
+    release();
+    await expect(events).toContainText('"complete": false');
+    await page.keyboard.press("Tab");
+    // A name the list lacks: no choice is guessed, and the field asks for one.
+    await expect(state).toHaveJSProperty("tagName", "SELECT");
+    await expect(field(page, COUNTRY)).toBeFocused();
+    await expect(state).toHaveValue("");
+    await expect(state).toHaveAttribute("aria-invalid", "true");
+    await expect(state).toHaveAccessibleName("State or region");
+    await expect(state).toHaveAccessibleDescription(/\S/);
+    await page.locator("#pay").click();
+    await expect(confirmResult(page)).toContainText('"status": "requires_payment_method"');
+    await expect(confirmResult(page)).toContainText(STATE);
+    expect(confirms.count()).toBe(0);
+  });
+
   test("paying right after a country change does not skip the state", async ({ page }) => {
     const confirms = confirmBodies(page);
     await start(page, { scenario: "billing-required" });
@@ -266,14 +344,7 @@ test.describe("accessibility", () => {
     page,
   }) => {
     // The US state list is held until Tab has reached the state field, so the field changes its kind under the focus.
-    let release: () => void = () => undefined;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    await page.route("**/us-*.js", async (route) => {
-      await gate;
-      await route.continue();
-    });
+    const release = await holdUsStates(page);
     await start(page, { scenario: "billing-required" });
     await ready(page);
     await fillAddress(addressFrame(page), { [COUNTRY]: "US" });

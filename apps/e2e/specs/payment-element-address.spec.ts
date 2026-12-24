@@ -91,16 +91,48 @@ test("Afterpay / Clearpay: shipping from the payment element, billing from the a
     "shipping.address.first_name": "Ada",
     "shipping.address.last_name": "Lovelace",
     "shipping.address.line1": "2 Side St",
-    "shipping.address.city": "San Francisco",
-    "shipping.address.country": "US",
-    "shipping.address.zip": "94105",
-    "shipping.address.state": "CA",
+    "shipping.address.city": "Toronto",
+    "shipping.address.country": "CA",
+    "shipping.address.zip": "M5V 2T6",
   });
+  // The shipping state follows the shipping country, not the billing one in the address element.
+  const state = frame.locator('[name="shipping.address.state"]');
+  await expect(state.locator('option[value="ON"]')).toHaveCount(1);
+  await state.selectOption("ON");
   await page.locator("#pay-payment").click();
   await expect(page.getByRole("link", { name: "Approve payment" })).toBeVisible();
   const [body] = confirms.bodies();
   expect(at(body, "payment_method_data.billing.address.line1")).toBe("1 Main St");
   expect(at(body, "shipping.address.line1")).toBe("2 Side St");
+  expect(at(body, "shipping.address.state")).toBe("ON");
+});
+
+test("without an address element each state lists the states of its own country", async ({
+  page,
+}) => {
+  await startPayment(page, "tabs");
+  const frame = paymentFrame(page);
+  await choose(frame, "tabs", "Afterpay / Clearpay");
+  const billing = frame.locator('[name="billing.address.state"]');
+  const shipping = frame.locator('[name="shipping.address.state"]');
+  const billingCountry = frame.locator('[name="billing.address.country"]');
+  const shippingCountry = frame.locator('[name="shipping.address.country"]');
+
+  await billingCountry.selectOption("US");
+  await shippingCountry.selectOption("CA");
+  await expect(billing.locator('option[value="NY"]')).toHaveCount(1);
+  await expect(shipping.locator('option[value="ON"]')).toHaveCount(1);
+  await expect(shipping.locator('option[value="NY"]')).toHaveCount(0);
+
+  await billingCountry.selectOption("CA");
+  await shippingCountry.selectOption("US");
+  await expect(billing.locator('option[value="ON"]')).toHaveCount(1);
+  await expect(shipping.locator('option[value="NY"]')).toHaveCount(1);
+
+  // A country without a list leaves the state as text.
+  await shippingCountry.selectOption("DE");
+  await expect(shipping).toHaveJSProperty("tagName", "INPUT");
+  await expect(billing).toHaveJSProperty("tagName", "SELECT");
 });
 
 test("a new card is validated with the address element: blank address refuses, filled pays", async ({

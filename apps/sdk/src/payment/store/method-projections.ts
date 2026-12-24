@@ -1,12 +1,13 @@
 // One projection per method, made on the method's first selection: each is the shared latest-request helper keyed by the
-// customer's country (200 ms debounce, latest wins, retries while the configuration is incomplete). No timer lives here.
+// customer's countries (200 ms debounce, latest wins, retries while the configuration is incomplete). No timer lives here.
 import { markSensitive } from "@openpurchase/core/lib";
 import { isBlank, validateForm } from "@openpurchase/core/forms";
 import type * as z from "zod/mini";
 
 import { createLatestRequest, type LatestRequest } from "../../shared/frame/latest-request.js";
 import { toCountryKey } from "../../shared/form-render/projection-store.js";
-import type { Projection, ProjectReply } from "../../shared/form-render/types.js";
+import type { Projection, ProjectReply, RenderField } from "../../shared/form-render/types.js";
+import { optionValue } from "../../shared/form-render/values.js";
 import type { paymentToController } from "../../shared/protocol/messages/controller-payment.js";
 import { type MethodRef, panelKey, type Panel } from "../selection/reducer.js";
 
@@ -18,9 +19,12 @@ export interface MethodProjectionsOptions {
     reply: ProjectReply,
     locale: string,
     requestedCountry: string | undefined,
+    requestedShippingCountry?: string,
   ) => Promise<Projection>;
   /** The frame's current locale tag. */
   locale: () => string;
+  /** The entries all methods share: a request follows the countries chosen in them, under whichever method. */
+  valueOf: (id: string) => string;
   /** Called once per method, the first time its request fails. */
   onUnavailable: (method: MethodRef) => void;
   /** Runs with each projection before the form renders it, so the entries are seeded in the reply handler. */
@@ -32,22 +36,57 @@ export interface MethodProjections {
   forMethod: (method: MethodRef) => LatestRequest<string, Projection>;
   /** The projection of `method` when it has been asked for; never asks. */
   peek: (method: MethodRef) => LatestRequest<string, Projection> | undefined;
-  /** The customer's country changed under `method`; ignored unless two letters and different from the last request's. */
-  countryChanged: (method: MethodRef, country: string) => void;
+  /**
+   * Asks again when a country the customer chose under `method` differs from the last request's: the billing country,
+   * which changes the fields, or the shipping country, whose states the shipping state lists.
+   */
+  countryChanged: (method: MethodRef) => void;
   /** The lists or the address element's claim changed: every method asked for so far asks again. */
   refreshAll: () => void;
   relocalize: () => void;
   dispose: () => void;
 }
 
+// The key of one request: the billing country it names and the shipping country whose states the frame lists.
+function countriesKey(billing = "", shipping = ""): string | undefined {
+  const key = `${billing}|${shipping}`;
+  return key === "|" ? undefined : key;
+}
+
+const isShippingCountry = (field: RenderField): boolean =>
+  field.kind === "country" && field.group === "shipping_address";
+
+// The ids of the two country fields, as the replies name them; they are the same under every method. An id no form has
+// rendered holds no entry, so it names no country.
+function createCountries(valueOf: (id: string) => string) {
+  let billingId: string | undefined;
+  let shippingId: string | undefined;
+  // The country typed or chosen in the field `id`, when the form has it and it is one.
+  const chosen = (id: string | undefined): string | undefined =>
+    id === undefined ? undefined : toCountryKey(valueOf(id));
+  return {
+    note({ dependsOnCountry, fields }: Projection): void {
+      billingId = dependsOnCountry ?? billingId;
+      shippingId = fields.find(isShippingCountry)?.id ?? shippingId;
+    },
+    billing: (): string | undefined => chosen(billingId),
+    shipping: (): string | undefined => chosen(shippingId),
+  };
+}
+
 export function createMethodProjections(options: MethodProjectionsOptions): MethodProjections {
   const stores = new Map<string, LatestRequest<string, Projection>>();
+  const countries = createCountries(options.valueOf);
   let isDisposed = false;
 
   const create = (method: MethodRef): LatestRequest<string, Projection> => {
     const store = createLatestRequest<string, Projection>({
-      request: (country, locale, signal) =>
-        options
+      request: (key, locale, signal) => {
+        const [keyed, keyedShipping] = (key?.split("|") ?? []).map(toCountryKey);
+        // The entries win over the key: a method asked for late, or behind another one's choice, gets the same countries.
+        const country = countries.billing() ?? keyed;
+        const shippingCountry = countries.shipping() ?? keyedShipping;
+        return options
           .request(
             {
               category: method.category,
@@ -57,8 +96,9 @@ export function createMethodProjections(options: MethodProjectionsOptions): Meth
             },
             signal,
           )
-          .then((reply) => options.enrich(reply, locale, country)),
-      keyOf: (projection) => projection.country,
+          .then((reply) => options.enrich(reply, locale, country, shippingCountry));
+      },
+      keyOf: (projection) => countriesKey(projection.country, projection.shippingCountry),
       isComplete: (projection) => projection.complete,
       locale: options.locale,
       onUnavailable: () => {
@@ -66,6 +106,7 @@ export function createMethodProjections(options: MethodProjectionsOptions): Meth
       },
     });
     store.onApply((projection) => {
+      countries.note(projection);
       options.onApply(projection, method);
     });
     stores.set(panelKey(method), store);
@@ -79,9 +120,15 @@ export function createMethodProjections(options: MethodProjectionsOptions): Meth
   return {
     forMethod,
     peek: (method) => stores.get(panelKey(method)),
-    countryChanged(method, country) {
-      const key = toCountryKey(country);
-      if (key !== undefined && !isDisposed) forMethod(method).change(key);
+    countryChanged(method) {
+      const store = stores.get(panelKey(method));
+      const projection = store?.get();
+      if (!store || !projection || isDisposed) return;
+      const key = countriesKey(
+        countries.billing() ?? projection.country,
+        countries.shipping() ?? projection.shippingCountry,
+      );
+      if (key !== undefined) store.change(key);
     },
     refreshAll() {
       for (const store of stores.values()) store.refresh();
@@ -102,7 +149,9 @@ export function createMethodProjections(options: MethodProjectionsOptions): Meth
  * method with no fields is not complete before then; every other rule is core's `validateForm`.
  */
 export function panelOf(projection: Projection, valueOf: (id: string) => string): Panel {
-  const entries = Object.fromEntries(projection.fields.map(({ id }) => [id, valueOf(id)]));
+  const entries = Object.fromEntries(
+    projection.fields.map((field) => [field.id, optionValue(field, valueOf(field.id))]),
+  );
   const isEmpty = projection.fields.every(({ id }) => isBlank(markSensitive(valueOf(id))));
   return {
     complete: projection.complete && validateForm(projection, markSensitive(entries)).length === 0,

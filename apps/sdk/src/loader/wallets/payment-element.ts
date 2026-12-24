@@ -141,6 +141,9 @@ export function createPaymentElement(
       onResize: (heightPx) => {
         space?.filled(heightPx);
       },
+      onReload: () => {
+        space?.refill(shown?.length ?? expected.length);
+      },
     },
     stripOptions(initial),
   );

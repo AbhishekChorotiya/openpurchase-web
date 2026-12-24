@@ -28,6 +28,8 @@ export interface ExpressDependencies {
   onEnd?(): void;
   /** Called with each height the express frame takes. */
   onResize?(heightPx: number): void;
+  /** Called when a reloaded express frame is about to be linked again: it shows no button yet. */
+  onReload?(): void;
 }
 
 /** The payment frame's element: what the payment element is without its wallet strip. */
@@ -39,7 +41,7 @@ type PaymentBase = OpElement<PaymentElementChangeEvent, PaymentElementUpdateOpti
 
 export interface PaymentDependencies extends Omit<
   ExpressDependencies,
-  "onDestroyed" | "onEnd" | "onResize"
+  "onDestroyed" | "onEnd" | "onResize" | "onReload"
 > {
   /** The payment's methods as the session mirror has them now. */
   paymentMethods(): readonly AvailablePaymentMethod[];

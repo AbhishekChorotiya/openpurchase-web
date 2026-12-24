@@ -55,6 +55,10 @@ export function createFormCollect(options: {
       );
       let values: Record<string, string> = {};
       const edited: string[] = [];
+      // A frame that reloaded while it was asked has a new link: what its old document held is unknown, not empty.
+      const current = registry.linkedForms();
+      const isReplaced = ({ frameId, link }: (typeof frames)[number]): boolean =>
+        current.some((other) => other.frameId === frameId && other.link !== link);
       for (const [index, outcome] of settled.entries()) {
         const frame = frames[index];
         if (frame === undefined) continue;
@@ -62,7 +66,7 @@ export function createFormCollect(options: {
           // A closed (destroyed) frame has nothing to give. A live one that timed out or failed is not the same as an empty one; the cause is dropped.
           const isClosed =
             outcome.reason instanceof RpcError && outcome.reason.code === "rpc_closed";
-          if (isClosed) continue;
+          if (isClosed && !isReplaced(frame)) continue;
           return { kind: "unavailable", frameId: frame.frameId };
         }
         const answer = outcome.value;

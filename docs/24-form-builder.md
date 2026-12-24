@@ -198,7 +198,7 @@ Merge details: `maxLength` is the **minimum** across connectors; every distinct 
 | `email` | **fan-out**: one canonical input id `email` writes every required billing-contact email target (root `email`, `payment_method_data.billing.email`). `shipping.email` stays a separate field. If any member of the fan-out is prefilled, the input is hidden and the prefilled value goes to all members. |
 | `phone` + `phone_country_code` | **paired** in one control (E.164 output, number and code written separately); `autocomplete="tel-national"`, `tel-country-code` |
 | `country` | select; options = `options` ∩ ISO-3166 list; labels from `Intl.DisplayNames` (no country-name JSON needed) |
-| `state` | **dependent**: `optionsFrom: { kind: 'subdivisions', of: <country field id> }`, filtered by `options` when given; resets when the country changes |
+| `state` | **dependent**: `optionsFrom: { kind: 'subdivisions', of: <country field id> }`, filtered by `options` when given; resets when the country changes. A billing state follows the billing country and a shipping state the shipping country (§9) |
 | `postal_code` | validation rule chosen by the country (dependent rule) |
 | `select` (`Dropdown`) | options as given; no default selection unless only one option |
 | `bank` (`BankNamesSelect`) | **Built (M2 step 4).** The public `FormFieldKind` adds `bank`. The options are the E1 `bank_names` of the method (snake_case codes, the wire value) intersected with the E2 dropdown when that has any; labels come from `@openpurchase/assets` `banks.json` (en only, lazy), and a code without a label shows the code. The frame renders it with the native `SelectField` (no combobox). Known mismatch: E2's `eps.bank_name` dropdown is PascalCase and holds iDEAL banks, so E1 wins when the two share no code (doc 22) |
@@ -358,7 +358,14 @@ function validateForm(schema: FormSchema, values: Record<FieldId, string>): Reco
 - **React Native:** the same mapping table with RN components. This is the only per-platform code.
 - **Headless:** the merchant receives the `FormSchema` and renders it with any UI. See [25 §5](./25-headless-architecture.md#5-headless-forms-non-card-payment-methods).
 
-**Built (M2 step 4):** the `form-render` area (`shared/form-render`, shared by the address and payment frames) renders `bank` and falls back to `text` for an unknown kind. A field whose control changes kind while it has the focus, as the state's text input and select do when a country's list arrives, keeps the focus.
+**Built (M2 step 4):** the `form-render` area (`shared/form-render`, shared by the address and payment frames) renders `bank` and falls back to `text` for an unknown kind.
+
+**The state field and its list.** The frame has lists for the US, Canada and Australia; elsewhere the state is free text. The list loads after the country is chosen, so the field can be a text input first:
+
+- The frame adds the list, not the controller. A billing state gets the list of the billing country and a shipping state (group `shipping_address`) that of the shipping country, with and without an address element. A change of the shipping country asks for the method form again, as a change of the billing country does; the request still names only the billing country. The entries are shared, so the countries chosen under one method of the payment element hold for every other, from its first request.
+- While the customer is in the text input and it has had text, it stays a text input. It becomes the list when they leave it (a tab or window switch is not leaving). An empty focused field changes at once and keeps the focus.
+- A text that is an option's code or label (any case, spaces around it ignored) selects that option, also at a confirm while the text input still has the focus. Nothing else is guessed: the list shows no choice, the field is `field_invalid`, required or not, and the value is never sent. The text is kept, so it comes back with a country that has no list. A field the customer has already left is checked again when its list arrives, changes or goes.
+- A choice made from a list is dropped when a later list does not have it. A state chosen from a list is also set aside when the customer changes its country, even where the new list has the same code (`WA`): it comes back with its own country, unless the customer entered another state in between.
 
 Adding a new field kind:
 1. Add the semantics entry in core.

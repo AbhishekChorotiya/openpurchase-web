@@ -21,7 +21,7 @@ export interface ValidationMessages {
 }
 
 /**
- * What the frame renders. SECURITY: `defaults` and `country` are the customer's prefilled data, revealed here for
+ * What the frame renders. SECURITY: `defaults` and the countries are the customer's prefilled data, revealed here for
  * the frame's own use; they stay inside this frame (never logged, never sent to the host page).
  */
 export interface Projection {
@@ -32,6 +32,8 @@ export interface Projection {
   readonly messages: ValidationMessages;
   /** The country the fields were compiled for, when known. */
   readonly country?: string;
+  /** The country whose states the shipping state lists, when known. */
+  readonly shippingCountry?: string;
   /** The dial code of that country, to suggest in a phone code field. */
   readonly dialCode?: string;
 }

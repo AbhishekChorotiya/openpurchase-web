@@ -61,8 +61,7 @@ export function createCollectAnswer({
     }
     const { method } = effective;
     const store = projections.forMethod(method);
-    const countryId = store.get()?.dependsOnCountry;
-    if (countryId !== undefined) projections.countryChanged(method, values.valueOf(countryId));
+    projections.countryChanged(method);
     await store.settle();
     const projection = store.get();
     if (!projection?.complete) {

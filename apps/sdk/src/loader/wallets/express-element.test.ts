@@ -61,7 +61,16 @@ function setup(
     gone.push(frameId);
   });
   // What the express frame (the other end of link H) received and answers.
-  const frames: { boot: unknown; locale: string; signal: AbortSignal; frame: ElementFrame }[] = [];
+  const frames: {
+    boot: unknown;
+    locale: string;
+    signal: AbortSignal;
+    frame: ElementFrame;
+    /** The frame's document loads again: the loader hears its hello, and `answered` says whether it got its new port. */
+    reload: () => { answered: () => boolean };
+    /** The loader hears a hello too many: the frame is not answered again. */
+    reloadTooOften: () => void;
+  }[] = [];
   const frameEnds: ReturnType<typeof createWalletPageHostLink>[] = [];
   const heights: number[] = [];
   const options: unknown[] = [];
@@ -88,7 +97,34 @@ function setup(
       options.push(next);
     });
     frameEnds.push(end);
-    frames.push({ boot: input.boot, locale: input.locale, signal: input.signal, frame });
+    const reload = () => {
+      const next = new MessageChannel();
+      cleanups.push(() => {
+        next.port1.close();
+      });
+      const nextEnd = createWalletPageHostLink(next.port2);
+      nextEnd.on("element.options", (payload) => {
+        options.push(payload);
+      });
+      frameEnds.push(nextEnd);
+      let isAnswered = false;
+      input.onReload(() => {
+        isAnswered = true;
+        return next.port1;
+      }, false);
+      return { answered: () => isAnswered };
+    };
+    const reloadTooOften = () => {
+      input.onReload(undefined, false);
+    };
+    frames.push({
+      boot: input.boot,
+      locale: input.locale,
+      signal: input.signal,
+      frame,
+      reload,
+      reloadTooOften,
+    });
     return Promise.resolve(frame);
   };
   const destroyed = vi.fn();
@@ -556,5 +592,149 @@ describe("what a later change reaches", () => {
       expect(frames).toHaveLength(1);
     });
     expect(frames[0]?.locale).toBe("ar");
+  });
+});
+
+// The merchant moved the mount container: the express frame's document loads again in the same iframe.
+describe("an express frame that reloads", () => {
+  async function linked(settings?: Parameters<typeof setup>[0]) {
+    const harness = setup(settings);
+    const ready = vi.fn();
+    harness.element.on("ready", ready);
+    harness.element.mount(harness.target);
+    await vi.waitFor(() => {
+      expect(harness.options).toHaveLength(1);
+    });
+    const frameId = harness.expects[0]?.frameId ?? "";
+    const [frame] = harness.frames;
+    if (!frame) throw new Error("no frame");
+    const clicked = vi.fn();
+    harness.element.on("click", clicked);
+    // A message there and back: whatever the loader had posted to the controller has arrived by then.
+    const roundTrip = async () => {
+      const calls = clicked.mock.calls.length;
+      harness.controllerEnd.emit("wallet.click", { frameId, wallet: "google_pay" });
+      await vi.waitFor(() => {
+        expect(clicked).toHaveBeenCalledTimes(calls + 1);
+      });
+    };
+    return { ...harness, ready, frameId, frame, roundTrip };
+  }
+
+  it("is announced anew before it is answered, gets the options and reports ready again", async () => {
+    const { controllerEnd, expects, gone, options, frame, frames, ready, frameId, removed } =
+      await linked({ options: { collect: { email: true } } });
+    controllerEnd.emit("wallet.ready", { frameId, wallets: ["google_pay"] });
+    await vi.waitFor(() => {
+      expect(ready).toHaveBeenCalledOnce();
+    });
+    const { answered } = frame.reload();
+    // The controller has not heard yet: the frame is not answered.
+    expect(answered()).toBe(false);
+    await vi.waitFor(() => {
+      expect(options).toHaveLength(2);
+    });
+    expect(answered()).toBe(true);
+    expect(gone).toEqual([frameId]);
+    expect(expects).toHaveLength(2);
+    expect(expects[1]).toEqual(expects[0]);
+    controllerEnd.emit("wallet.ready", { frameId, wallets: [] });
+    await vi.waitFor(() => {
+      expect(ready.mock.calls).toEqual([[{ wallets: ["google_pay"] }], [{ wallets: [] }]]);
+    });
+    expect(frames).toHaveLength(1);
+    expect(removed).not.toHaveBeenCalled();
+  });
+
+  it("waits for a running wallet payment, whose result the controller still has to report", async () => {
+    const { controllerEnd, gone, options, frame, roundTrip } = await linked();
+    controllerEnd.emit("wallet.flow", { state: "started" });
+    await roundTrip();
+    const { answered } = frame.reload();
+    await roundTrip();
+    expect(answered()).toBe(false);
+    expect(gone).toEqual([]);
+    controllerEnd.emit("wallet.flow", { state: "ended" });
+    await vi.waitFor(() => {
+      expect(options).toHaveLength(2);
+    });
+    expect(answered()).toBe(true);
+    expect(gone).toHaveLength(1);
+  });
+
+  it("keeps a held approval: it links again once the approval expired, or was confirmed", async () => {
+    const { controllerEnd, gone, options, frame, frameId, element, roundTrip } = await linked({
+      options: { confirmation: "manual" },
+    });
+    const approved = vi.fn();
+    element.on("approve", approved);
+    const approve = (holdId: string) => {
+      controllerEnd.emit("wallet.approve", {
+        frameId,
+        wallet: "google_pay",
+        holdId,
+        requested: { email: false, billingAddress: false, shippingAddress: false },
+      });
+    };
+    approve("hold_1");
+    await vi.waitFor(() => {
+      expect(approved).toHaveBeenCalledOnce();
+    });
+    const first = frame.reload();
+    await roundTrip();
+    expect(first.answered()).toBe(false);
+    expect(gone).toEqual([]);
+    controllerEnd.emit("wallet.cancel", { frameId, wallet: "google_pay", reason: "expired" });
+    await vi.waitFor(() => {
+      expect(options).toHaveLength(2);
+    });
+    expect(first.answered()).toBe(true);
+
+    approve("hold_2");
+    await vi.waitFor(() => {
+      expect(approved).toHaveBeenCalledTimes(2);
+    });
+    const second = frame.reload();
+    // The merchant confirms: the payment runs, and only its end frees the frame.
+    controllerEnd.emit("wallet.flow", { state: "started" });
+    controllerEnd.emit("wallet.cancel", { frameId, wallet: "google_pay" });
+    controllerEnd.emit("wallet.flow", { state: "ended" });
+    await vi.waitFor(() => {
+      expect(options).toHaveLength(3);
+    });
+    expect(second.answered()).toBe(true);
+    expect(gone).toHaveLength(2);
+  });
+
+  it("reports no wallets and is removed once it reloaded too often, after a running payment", async () => {
+    const { controllerEnd, gone, frame, ready, frameId, removed, roundTrip } = await linked();
+    controllerEnd.emit("wallet.ready", { frameId, wallets: ["google_pay"] });
+    controllerEnd.emit("wallet.flow", { state: "started" });
+    await roundTrip();
+    frame.reloadTooOften();
+    await roundTrip();
+    expect(removed).not.toHaveBeenCalled();
+    controllerEnd.emit("wallet.flow", { state: "ended" });
+    await vi.waitFor(() => {
+      expect(gone).toEqual([frameId]);
+    });
+    expect(removed).toHaveBeenCalledOnce();
+    expect(ready.mock.calls).toEqual([[{ wallets: ["google_pay"] }], [{ wallets: [] }]]);
+  });
+
+  it("answers only the newest of two reloads in a row, and none after unmount", async () => {
+    const { element, expects, options, frame } = await linked();
+    const first = frame.reload();
+    const second = frame.reload();
+    await vi.waitFor(() => {
+      expect(options).toHaveLength(2);
+    });
+    expect([first.answered(), second.answered()]).toEqual([false, true]);
+    const third = frame.reload();
+    element.unmount();
+    await vi.waitFor(() => {
+      expect(expects).toHaveLength(4);
+    });
+    expect(third.answered()).toBe(false);
   });
 });

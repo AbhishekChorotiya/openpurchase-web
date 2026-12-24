@@ -56,6 +56,7 @@ export interface PaymentStoreDependencies {
     reply: ProjectReply,
     locale: string,
     requestedCountry: string | undefined,
+    requestedShippingCountry?: string,
   ) => Promise<Projection>;
   locale: () => string;
   /** Names of what could not load, for the merchant's console. */
@@ -112,7 +113,7 @@ export function createPaymentStore(dependencies: PaymentStoreDependencies): Paym
       dependencies.report(["payment: methods unavailable"]);
     },
   });
-  const { projections, syncPanels, syncCountry } = createPaymentForms({
+  const { projections, syncPanels, syncMethod } = createPaymentForms({
     request: dependencies.requestProject,
     enrich: dependencies.enrich,
     locale: dependencies.locale,
@@ -161,8 +162,7 @@ export function createPaymentStore(dependencies: PaymentStoreDependencies): Paym
       issue = undefined;
       snapshot = derive();
     }
-    // A method's form is asked for the first time it is the selection.
-    if (snapshot.effective.kind === "method") projections.forMethod(snapshot.effective.method);
+    syncMethod();
     for (const listener of [...listeners]) listener();
   }
 
@@ -178,7 +178,7 @@ export function createPaymentStore(dependencies: PaymentStoreDependencies): Paym
 
   values.subscribe(() => {
     syncPanels();
-    syncCountry();
+    syncMethod();
     effects.publish();
   });
 

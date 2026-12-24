@@ -71,6 +71,21 @@ describe("createFormCollect", () => {
     expect(result?.kind === "values" && revealSensitive(result.values)).toEqual({});
   });
 
+  it("treats a frame that linked again while it was asked as unavailable: its entries are unknown", async () => {
+    let fail: ((reason: Error) => void) | undefined;
+    const { registry, collect } = setup(
+      () =>
+        new Promise((...[, reject]) => {
+          fail = reject;
+        }),
+    );
+    const pending = collect.collect({ validate: true });
+    // The frame reloaded: its new link replaces the asked one, which closes.
+    registry.linkForm("el_a", fakeFormLink({ request: vi.fn() }));
+    fail?.(new RpcError("rpc_closed", "closed"));
+    await expect(pending).resolves.toEqual({ kind: "unavailable", frameId: "el_a" });
+  });
+
   it("treats a live frame that timed out, failed or is not ready as unavailable, not as empty", async () => {
     for (const outcome of [
       () => Promise.reject(new RpcError("rpc_timeout", "timed out")),

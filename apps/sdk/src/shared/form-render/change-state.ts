@@ -3,6 +3,7 @@ import { markSensitive } from "@openpurchase/core/lib";
 import { isBlank, validateForm } from "@openpurchase/core/forms";
 
 import type { AddressChange, RenderField } from "./types.js";
+import { optionValue } from "./values.js";
 
 export interface ShownError {
   readonly type: string;
@@ -18,7 +19,7 @@ export function deriveChange(
   errorOf: (id: string) => ShownError | undefined,
 ): AddressChange {
   const values = markSensitive(
-    Object.fromEntries(fields.map((field) => [field.id, valueOf(field.id)])),
+    Object.fromEntries(fields.map((field) => [field.id, optionValue(field, valueOf(field.id))])),
   );
   const isComplete = fields.length > 0 && validateForm({ fields }, values).length === 0;
   const isEmpty = fields.every((field) => isBlank(markSensitive(valueOf(field.id))));

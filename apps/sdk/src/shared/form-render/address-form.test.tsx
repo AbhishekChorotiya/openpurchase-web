@@ -363,15 +363,26 @@ describe("AddressForm focus when the state field changes its kind", () => {
     return { ...form, arrive };
   }
 
-  it("moves from the text input to the select, with the typed state and no error", async () => {
+  it("keeps the text input, its text and the focus while the customer is in it", async () => {
     const { arrive } = await awaitingList();
     screen.getByLabelText("State").focus();
-    type("State", "CA");
+    const input = type("State", "CA");
+    await arrive();
+    expect(screen.getByLabelText("State")).toBe(input);
+    expect(input.tagName).toBe("INPUT");
+    expect(input.value).toBe("CA");
+    expect(document.activeElement).toBe(input);
+    expect(input.getAttribute("aria-invalid")).not.toBe("true");
+    expect(screen.queryByText("Required")).toBeNull();
+  });
+
+  it("moves an empty field to the select at once, with the focus and no error", async () => {
+    const { arrive } = await awaitingList();
+    screen.getByLabelText("State").focus();
     await arrive();
     const select = screen.getByLabelText<HTMLSelectElement>("State");
     expect(select.tagName).toBe("SELECT");
     expect(document.activeElement).toBe(select);
-    expect(select.value).toBe("CA");
     expect(select.getAttribute("aria-invalid")).toBe("false");
     expect(screen.queryByText("Required")).toBeNull();
   });
@@ -407,6 +418,243 @@ describe("AddressForm focus when the state field changes its kind", () => {
     input.blur();
     await arrive();
     expect(document.activeElement).toBe(document.body);
+  });
+});
+
+// What a customer may have in the state text input when the list of the country arrives, and the option it names.
+const TYPED = [
+  { how: "a code", text: "CA", code: "CA" },
+  { how: "a code in another case", text: "ca", code: "CA" },
+  { how: "a label", text: "California", code: "CA" },
+  { how: "a label in another case", text: "cALIFORNIA", code: "CA" },
+  { how: "a label between spaces", text: "  New York ", code: "NY" },
+  { how: "part of a label", text: "Calif", code: "" },
+  { how: "a name the list lacks", text: "Zqland", code: "" },
+];
+
+describe("AddressForm state typed before its list", () => {
+  const fourCountries = {
+    ...COUNTRY,
+    options: [
+      ...(COUNTRY.options ?? []),
+      { value: "CA", label: "Canada" },
+      { value: "AU", label: "Australia" },
+    ],
+  };
+
+  /** The customer picked the US and is on the state field before its list arrived. */
+  async function typing(isRequired = true) {
+    const state = { ...STATE, required: isRequired };
+    const form = await setup(
+      reply([FIRST, fourCountries, state], { country: "DE" }, { country: "DE" }),
+    );
+    type("First name", "Ada");
+    fireEvent.change(screen.getByLabelText("Country"), { target: { value: "US" } });
+    await waitFor(() => {
+      expect(form.requests).toHaveLength(2);
+    });
+    const arrive = (): Promise<void> =>
+      form.answer(1, reply([FIRST, fourCountries, state], {}, { country: "US" }));
+    const collect = async (shouldValidate = true) => {
+      let result: Awaited<ReturnType<AddressFormHandle["collect"]>> | undefined;
+      await act(async () => {
+        result = await form.handle.current?.collect({ validate: shouldValidate });
+      });
+      return result && "values" in result ? revealSensitive(result.values) : result;
+    };
+    return { ...form, arrive, collect };
+  }
+
+  const state = () => screen.getByLabelText<HTMLInputElement | HTMLSelectElement>("State");
+  const enter = (text: string): void => {
+    state().focus();
+    type("State", text);
+  };
+  const leave = (): void => {
+    act(() => {
+      screen.getByLabelText("First name").focus();
+    });
+  };
+
+  const expectList = (code: string): void => {
+    const select = state();
+    expect(select.tagName).toBe("SELECT");
+    expect(select.value).toBe(code);
+    expect(select.getAttribute("aria-invalid")).toBe(String(code === ""));
+    const describedBy = select.getAttribute("aria-describedby");
+    expect(describedBy).toBe(code === "" ? screen.getByText("Not valid").id : null);
+  };
+
+  it.each(TYPED)("$how, the list arriving while focused: mapped on leave", async (typed) => {
+    const { arrive } = await typing();
+    enter(typed.text);
+    await arrive();
+    expect(state().tagName).toBe("INPUT");
+    expect(state().value).toBe(typed.text);
+    leave();
+    expectList(typed.code);
+    expect(document.activeElement).toBe(screen.getByLabelText("First name"));
+  });
+
+  it.each(TYPED)("$how, the list arriving after the customer left", async (typed) => {
+    const { arrive } = await typing();
+    enter(typed.text);
+    leave();
+    await arrive();
+    expectList(typed.code);
+    expect(document.activeElement).toBe(screen.getByLabelText("First name"));
+  });
+
+  it.each(TYPED)("$how, collected while still focused", async (typed) => {
+    const { arrive, collect } = await typing();
+    enter(typed.text);
+    await arrive();
+    const result = await collect();
+    expect(result).toEqual(
+      typed.code === ""
+        ? { errors: [{ field: "state", code: "field_invalid", rule: "options" }] }
+        : { first: "Ada", country: "US", state: typed.code },
+    );
+    // Never a value the list lacks, also where nothing is checked (a saved card).
+    expect(await collect(false)).toEqual({ first: "Ada", country: "US", state: typed.code });
+  });
+
+  it("reports a name the list lacks in an optional state too", async () => {
+    const { arrive, collect } = await typing(false);
+    enter("Zqland");
+    await arrive();
+    expect(await collect()).toEqual({
+      errors: [{ field: "state", code: "field_invalid", rule: "options" }],
+    });
+  });
+
+  it("takes the error back with the list, for a country without one", async () => {
+    const { arrive, requests, answer } = await typing();
+    enter("Zqland");
+    leave();
+    await arrive();
+    expectList("");
+    fireEvent.change(screen.getByLabelText("Country"), { target: { value: "DE" } });
+    await waitFor(() => {
+      expect(requests).toHaveLength(3);
+    });
+    await answer(2, reply([FIRST, fourCountries, STATE], {}, { country: "DE" }));
+    expect(state().tagName).toBe("INPUT");
+    expect(state().value).toBe("Zqland");
+    expect(state().getAttribute("aria-invalid")).not.toBe("true");
+    expect(screen.queryByText("Not valid")).toBeNull();
+  });
+
+  // Washington's code is Western Australia's; Germany has no list.
+  it.each(["AU", "DE"])(
+    "does not carry a chosen US state to %s, and has it back",
+    async (country) => {
+      const { arrive, requests, answer, collect } = await typing();
+      enter("Washington");
+      leave();
+      await arrive();
+      expectList("WA");
+      fireEvent.change(screen.getByLabelText("Country"), { target: { value: country } });
+      await waitFor(() => {
+        expect(requests).toHaveLength(3);
+      });
+      await answer(2, reply([FIRST, fourCountries, STATE], {}, { country }));
+      expect(state().value).toBe("");
+      expect(await collect()).toEqual({
+        errors: [{ field: "state", code: "field_required", rule: "required" }],
+      });
+      fireEvent.change(screen.getByLabelText("Country"), { target: { value: "US" } });
+      await waitFor(() => {
+        expect(requests).toHaveLength(4);
+      });
+      await answer(3, reply([FIRST, fourCountries, STATE], {}, { country: "US" }));
+      expect(state().value).toBe("WA");
+      expect(await collect()).toEqual({ first: "Ada", country: "US", state: "WA" });
+    },
+  );
+
+  it("sends the text as typed when the list never arrives", async () => {
+    const { collect, store } = await typing();
+    enter("Zqland");
+    leave();
+    vi.spyOn(store, "settle").mockResolvedValue();
+    expect(await collect()).toEqual({ first: "Ada", country: "US", state: "Zqland" });
+  });
+
+  it("is complete while still focused on a label of the list", async () => {
+    const { arrive, onChange } = await typing();
+    enter("California");
+    await arrive();
+    expect(onChange).toHaveBeenLastCalledWith({ complete: true, empty: false });
+  });
+
+  it("maps a value the browser filled without focusing the field", async () => {
+    const { arrive } = await typing();
+    type("State", "California");
+    await arrive();
+    expectList("CA");
+  });
+
+  it("does not interrupt a composition", async () => {
+    const { arrive } = await typing();
+    state().focus();
+    const input = state();
+    fireEvent.compositionStart(input);
+    type("State", "Calif");
+    await arrive();
+    expect(state()).toBe(input);
+    type("State", "California");
+    fireEvent.compositionEnd(input);
+    leave();
+    expectList("CA");
+  });
+
+  it("stays a text input when the customer empties it to type again", async () => {
+    const { arrive } = await typing();
+    enter("Calif");
+    await arrive();
+    type("State", "");
+    expect(state().tagName).toBe("INPUT");
+    type("State", "new york");
+    leave();
+    expectList("NY");
+  });
+
+  it("stays a text input when only the window loses the focus", async () => {
+    const { arrive } = await typing();
+    enter("Calif");
+    await arrive();
+    // A tab or window switch: the blur event comes, the input stays the focused element.
+    fireEvent.blur(state());
+    expect(state().tagName).toBe("INPUT");
+    expect(state().value).toBe("Calif");
+  });
+
+  it("holds a text that was there when the customer came back to the field", async () => {
+    const { arrive } = await typing();
+    enter("Calif");
+    leave();
+    act(() => {
+      state().focus();
+    });
+    await arrive();
+    expect(state().tagName).toBe("INPUT");
+    expect(state().value).toBe("Calif");
+  });
+
+  it("follows a country that changes while the customer types", async () => {
+    const { arrive, requests, answer } = await typing();
+    enter("Ontario");
+    await arrive();
+    fireEvent.change(screen.getByLabelText("Country"), { target: { value: "CA" } });
+    await waitFor(() => {
+      expect(requests).toHaveLength(3);
+    });
+    await answer(2, reply([FIRST, fourCountries, STATE], {}, { country: "CA" }));
+    expect(state().tagName).toBe("INPUT");
+    expect(state().value).toBe("Ontario");
+    leave();
+    expectList("ON");
   });
 });
 

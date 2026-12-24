@@ -103,6 +103,8 @@ function linkElement(
   const link = createElementSiblingLink(port, reportRejection);
   // A new link for a known frame means it reloaded: the registry closes the dead one.
   registry.link(frameId, link);
+  // A number field that just linked is empty: the brand a document before it reported is gone.
+  cvcContext.onFieldState(frameId, { field: "cardNumber" });
   link.on("field.state", (state) => {
     cvcContext.onFieldState(frameId, state);
   });

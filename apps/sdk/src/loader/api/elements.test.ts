@@ -60,20 +60,51 @@ function setup(onCreateFrame?: () => void, wallets: WalletsExtension = noWallets
     presented: { type: string; payload: unknown }[];
     signal: AbortSignal;
     isClosed: () => boolean;
+    /** The frame's document loads again: a new far end, and the loader hears its hello. */
+    reload: (isFocused?: boolean) => void;
+    /** The loader hears a hello too many: the frame is not answered again. */
+    reloadTooOften: () => void;
   }[] = [];
-  const createFrame: CreateElementFrame = ({ frameId, elementType, boot, signal }) => {
+  const createFrame: CreateElementFrame = (input) => {
+    const { frameId, elementType, boot, signal } = input;
     log.push(`iframe:${frameId}`);
     onCreateFrame?.();
-    const channel = new MessageChannel();
     const heights: number[] = [];
     const messages: { type: string; payload: unknown }[] = [];
     const presented: { type: string; payload: unknown }[] = [];
-    const close = vi.spyOn(channel.port1, "close");
+    // One document of the frame: its end of the link, which records what it gets.
+    const loadDocument = () => {
+      const channel = new MessageChannel();
+      const close = vi.spyOn(channel.port1, "close");
+      const elementEnd = createElementHostLink(channel.port2);
+      for (const type of ["element.configure", "element.update"] as const) {
+        elementEnd.on(type, (payload) => {
+          frame.presented.push({ type, payload });
+        });
+      }
+      elementEnd.on("element.focus", () => {
+        frame.focusMessages += 1;
+      });
+      for (const type of [
+        "element.options",
+        "element.restore_focus",
+        "element.blur",
+        "element.clear",
+      ] as const) {
+        elementEnd.on(type, (payload) => {
+          frame.messages.push({ type, payload });
+        });
+      }
+      cleanups.push(() => {
+        elementEnd.close();
+      });
+      return { port: channel.port1, elementEnd, isClosed: () => close.mock.calls.length > 0 };
+    };
     const frame: (typeof frames)[number] = {
       signal,
-      isClosed: () => close.mock.calls.length > 0,
+      isClosed: () => false,
       frameId,
-      elementEnd: createElementHostLink(channel.port2),
+      elementEnd: createElementHostLink(new MessageChannel().port1),
       heights,
       removed: false,
       elementType,
@@ -83,31 +114,21 @@ function setup(onCreateFrame?: () => void, wallets: WalletsExtension = noWallets
       blurred: 0,
       messages,
       presented,
+      reload: (isFocused = false) => {
+        const next = loadDocument();
+        Object.assign(frame, { elementEnd: next.elementEnd, isClosed: next.isClosed });
+        input.onReload(() => next.port, isFocused);
+      },
+      reloadTooOften: () => {
+        input.onReload(undefined, false);
+      },
     };
+    frame.elementEnd.close();
+    const first = loadDocument();
+    Object.assign(frame, { elementEnd: first.elementEnd, isClosed: first.isClosed });
     frames.push(frame);
-    for (const type of ["element.configure", "element.update"] as const) {
-      frame.elementEnd.on(type, (payload) => {
-        frame.presented.push({ type, payload });
-      });
-    }
-    frame.elementEnd.on("element.focus", () => {
-      frame.focusMessages += 1;
-    });
-    for (const type of [
-      "element.options",
-      "element.restore_focus",
-      "element.blur",
-      "element.clear",
-    ] as const) {
-      frame.elementEnd.on(type, (payload) => {
-        frame.messages.push({ type, payload });
-      });
-    }
-    cleanups.push(() => {
-      frame.elementEnd.close();
-    });
     return Promise.resolve({
-      port: channel.port1,
+      port: first.port,
       resize: (height) => frame.heights.push(height),
       focus: (restore) => {
         frame.focused += 1;
@@ -946,5 +967,177 @@ describe("what a field's frame reports", () => {
     await vi.waitFor(() => {
       expect(warn).toHaveBeenCalledWith("OpenPurchase: bad colour");
     });
+  });
+});
+
+// The merchant moved the mount container: the frame's document loads again in the same iframe.
+describe("a frame that reloads", () => {
+  async function linked(options?: object) {
+    const harness = setup();
+    const element = createField(harness.elements, "card", options);
+    element.mount("#card");
+    await vi.waitFor(() => {
+      expect(harness.frames[0]?.presented).toHaveLength(1);
+    });
+    const [frame] = harness.frames;
+    if (!frame) throw new Error("no frame");
+    return { ...harness, element, frame };
+  }
+
+  it("is linked again as the same frame: the presentation and the options as they are now, and ready fires again", async () => {
+    const { elements, element, frame, frames, expects, gone } = await linked({ disabled: false });
+    const onReady = vi.fn();
+    element.on("ready", onReady);
+    frame.elementEnd.emit("element.ready", {});
+    elements.update({ locale: "ar" });
+    element.update({ placeholder: "Card" });
+    await vi.waitFor(() => {
+      expect(frame.messages).toHaveLength(1);
+    });
+    const wasClosed = frame.isClosed;
+    frame.presented.length = 0;
+    frame.messages.length = 0;
+    frame.reload();
+    expect(wasClosed()).toBe(true);
+    await vi.waitFor(() => {
+      expect(frame.messages).toEqual([
+        { type: "element.options", payload: { disabled: false, placeholder: "Card" } },
+      ]);
+    });
+    expect(frame.presented).toEqual([{ type: "element.configure", payload: { locale: "ar" } }]);
+    frame.elementEnd.emit("element.ready", {});
+    await vi.waitFor(() => {
+      expect(onReady).toHaveBeenCalledTimes(2);
+    });
+    // No new frame, and nothing the controller has to hear of: it takes the frame's new link in place of the old.
+    expect(frames).toHaveLength(1);
+    expect(expects).toHaveLength(1);
+    expect(gone).toEqual([]);
+    expect(frame.removed).toBe(false);
+  });
+
+  it("sends its boot options too, which the new document read from its URL only as they were at creation", async () => {
+    const { frame } = await linked({ showBrandIcon: false });
+    expect(frame.messages).toEqual([]);
+    frame.reload();
+    await vi.waitFor(() => {
+      expect(frame.messages).toEqual([
+        { type: "element.options", payload: { showBrandIcon: false } },
+      ]);
+    });
+  });
+
+  it("reports the emptied field before ready, only when it had reported something", async () => {
+    const { element, frame } = await linked();
+    const seen: unknown[] = [];
+    element.on("change", (change) => seen.push(change));
+    element.on("ready", () => seen.push("ready"));
+    frame.reload();
+    expect(seen).toEqual([]);
+    frame.elementEnd.emit("element.changed", { complete: true, empty: false, brand: "visa" });
+    await vi.waitFor(() => {
+      expect(seen).toHaveLength(1);
+    });
+    // Twice in a row: the second reload has nothing more to report.
+    frame.reload();
+    frame.reload();
+    frame.elementEnd.emit("element.ready", {});
+    await vi.waitFor(() => {
+      expect(seen).toContain("ready");
+    });
+    expect(seen).toEqual([
+      { complete: true, empty: false, brand: "visa" },
+      { complete: false, empty: true },
+      "ready",
+    ]);
+  });
+
+  it("takes the focus back when its iframe had it, unless the field is disabled", async () => {
+    const { element, frame } = await linked();
+    frame.reload();
+    expect(frame.focused).toBe(0);
+    frame.reload(true);
+    expect(frame.focused).toBe(1);
+    await vi.waitFor(() => {
+      expect(frame.focusMessages).toBe(1);
+    });
+    element.update({ disabled: true });
+    frame.reload(true);
+    expect(frame.focused).toBe(1);
+  });
+
+  it("keeps its place in the focus order and as the saved card's field", async () => {
+    const harness = setup();
+    const [number, expiry, cvc] = (["cardNumber", "cardExpiry", "cardCvc"] as const).map((type) =>
+      createField(harness.elements, type),
+    );
+    const saved = createField(harness.elements, "cardCvc", { brand: "visa" });
+    number?.mount("#a");
+    expiry?.mount("#b");
+    saved.mount("#s");
+    cvc?.mount("#c");
+    await vi.waitFor(() => {
+      expect(harness.frames.map((frame) => frame.presented.length)).toEqual([1, 1, 1, 1]);
+    });
+    const savedId = frameIdOf(saved);
+    harness.frames[1]?.reload();
+    harness.frames[2]?.reload();
+    harness.frames[0]?.elementEnd.emit("element.advance", {});
+    await vi.waitFor(() => {
+      expect(harness.frames[1]?.focused).toBe(1);
+    });
+    harness.frames[1]?.elementEnd.emit("element.advance", {});
+    await vi.waitFor(() => {
+      expect(harness.frames[3]?.focused).toBe(1);
+    });
+    expect(harness.frames[2]?.focused).toBe(0);
+    expect(frameIdOf(saved)).toBe(savedId);
+  });
+
+  it("is left alone when a change listener unmounts it", async () => {
+    const { element, frame, gone } = await linked();
+    frame.elementEnd.emit("element.changed", { complete: false, empty: false });
+    await settle();
+    element.on("change", () => {
+      element.unmount();
+    });
+    frame.reload(true);
+    await vi.waitFor(() => {
+      expect(gone).toHaveLength(1);
+    });
+    expect(frame.removed).toBe(true);
+    expect(frame.isClosed()).toBe(true);
+  });
+
+  it("is ended, its change taken back, once it reloaded too often to be answered", async () => {
+    const { element, frame, gone } = await linked();
+    const change = vi.fn();
+    element.on("change", change);
+    frame.elementEnd.emit("element.changed", { complete: true, empty: false });
+    await vi.waitFor(() => {
+      expect(change).toHaveBeenCalledOnce();
+    });
+    frame.reloadTooOften();
+    expect(change.mock.calls[1]).toEqual([{ complete: false, empty: true }]);
+    expect(frame.removed).toBe(true);
+    expect(frame.isClosed()).toBe(true);
+    await vi.waitFor(() => {
+      expect(gone).toEqual([frame.frameId]);
+    });
+  });
+
+  it("leaves no pending focus behind for the next mount when a listener unmounts it", async () => {
+    const { element, frame, frames } = await linked();
+    frame.elementEnd.emit("element.changed", { complete: false, empty: false });
+    await settle();
+    element.on("change", () => {
+      element.unmount();
+    });
+    frame.reload(true);
+    element.mount("#card");
+    await vi.waitFor(() => {
+      expect(frames[1]?.presented).toHaveLength(1);
+    });
+    expect(frames[1]?.focused).toBe(0);
   });
 });

@@ -1,11 +1,27 @@
-// Form values: the value a field starts with, and the check that a value is one of its options.
+// Form values: the value a field starts with, the check that a value is one of its options, and the option a typed text names.
 import type { Projection, RenderField } from "./types.js";
+
+export const isOption = (field: RenderField, value: string): boolean =>
+  field.options?.some((option) => option.value === value) === true;
+
+/**
+ * The option whose code or label `text` is, in any case and between spaces: a state typed before its list arrived.
+ * Any other text is returned as it is, so validation refuses it where there is a list; nothing is guessed.
+ */
+export function optionValue(field: RenderField, text: string): string {
+  if (isOption(field, text)) return text;
+  const typed = text.trim().toLowerCase();
+  const named = field.options?.find(
+    ({ value, label }) => value.toLowerCase() === typed || label?.toLowerCase() === typed,
+  );
+  return named?.value ?? text;
+}
 
 /** A value outside the field's option list would be sent while the select shows nothing, so it counts as blank. */
 export function keepIfOption(field: RenderField, value: string): string {
   const options = field.options;
   if (options === undefined || options.length === 0) return value;
-  return options.some((option) => option.value === value) ? value : "";
+  return isOption(field, value) ? value : "";
 }
 
 /** The start value of a field: the merchant's default, else the server's, else the dial code of the country. */

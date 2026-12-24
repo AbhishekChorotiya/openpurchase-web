@@ -16,6 +16,7 @@ import { createFrameRegistry } from "../registry/frame-registry.js";
 import { createOverlayRegistry } from "../registry/overlay-registry.js";
 import { startSiblingLinks } from "./sibling-links.js";
 import { PROTOCOL_VERSION } from "../../shared/protocol/envelope.js";
+import type * as HandshakeModule from "../../shared/protocol/handshake.js";
 
 interface Captured {
   isExpected: (frameId: string, wallet?: string) => boolean;
@@ -135,6 +136,94 @@ describe("startSiblingLinks", () => {
       },
       "WARN",
     );
+  });
+
+  it("logs nothing for the retries of an overlay's hello, and still logs a second frame's", async () => {
+    const { options, overlayRegistry, logger } = setup();
+    const { acceptSiblingLinks } = await vi.importActual<typeof HandshakeModule>(
+      "../../shared/protocol/handshake.js",
+    );
+    let deliver: ((event: unknown) => void) | undefined;
+    vi.stubGlobal("window", {
+      addEventListener: (...[, listener]: [string, (event: unknown) => void]) => {
+        deliver = listener;
+      },
+    });
+    acceptSiblingLinks(BOOT, {
+      sdkOrigin: "https://sdk.example",
+      isExpected: options.isExpected,
+      onLink: ({ frameId, port }) => {
+        options.onLink({ frameId, port });
+      },
+    });
+    vi.unstubAllGlobals();
+    const frameId = `ov_${"c".repeat(16)}`;
+    overlayRegistry.expect(frameId);
+    const ports: MessagePort[] = [];
+
+    const say = (linkNonce: string) => {
+      const { port1, port2 } = new MessageChannel();
+      ports.push(port1, port2);
+      deliver?.({
+        origin: "https://sdk.example",
+        data: {
+          protocol: PROTOCOL_VERSION,
+          type: "link.hello",
+          frameId,
+          controllerId: BOOT.controllerId,
+          linkNonce,
+        },
+        ports: [port2],
+      });
+    };
+    say("first");
+    say("first");
+    say("first");
+    expect(logger.log).not.toHaveBeenCalled();
+    say("second");
+    expect(logger.log).toHaveBeenCalledOnce();
+    expect(logger.log).toHaveBeenCalledWith(
+      "security.message_rejected",
+      {
+        channel: safe("controller-overlay"),
+        type: safe("link.hello"),
+        reason: safe("unexpected_frame"),
+      },
+      "WARN",
+    );
+    overlayRegistry.forget(frameId);
+    for (const port of ports) port.close();
+  });
+
+  it("forgets the card brand of a number field whose frame linked again", async () => {
+    const { options, registry } = setup();
+    registry.expect("el_number", { type: "cardNumber", isSavedCvc: false });
+    registry.expect("el_cvc", { type: "cardCvc", isSavedCvc: false });
+    const link = (frameId: string) => {
+      const { port1, port2 } = new MessageChannel();
+      const frameEnd = createControllerSiblingLink(port2);
+      options.onLink({ frameId, port: port1 });
+      return frameEnd;
+    };
+    const contexts: unknown[] = [];
+    const cvc = link("el_cvc");
+    cvc.on("field.context", (context) => contexts.push(context));
+    const number = link("el_number");
+    number.emit("field.state", { field: "cardNumber", complete: true, brand: "amex" });
+    // The code field was told nothing was known as it linked.
+    await vi.waitFor(() => {
+      expect(contexts).toEqual([{}, { brand: "amex", cvcLength: 4 }]);
+    });
+    // The reloaded number field is empty.
+    const reloaded = link("el_number");
+    await vi.waitFor(() => {
+      expect(contexts).toEqual([{}, { brand: "amex", cvcLength: 4 }, {}]);
+    });
+    cvc.close();
+    number.close();
+    reloaded.close();
+    registry.forget("el_cvc");
+    registry.forget("el_number");
   });
 
   it("asks the frame registry about address frames too", () => {

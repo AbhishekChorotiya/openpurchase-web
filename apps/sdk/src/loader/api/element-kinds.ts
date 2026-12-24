@@ -78,6 +78,8 @@ export interface ElementKind<TOptions extends object, TChange> {
   /** Undefined when `options` do not fit the kind. */
   readonly parse: (options: unknown) => TOptions | undefined;
   slot(options: TOptions): Slot;
+  /** What `change` reports for a frame whose typed values are gone. */
+  emptied(): TChange;
   /** SECURITY: what goes in the page-readable URL fragment; never address data. */
   boot(options: TOptions): Pick<FrameBootParams, "elementType" | "options"> & {
     runtime: ElementRuntime;
@@ -89,6 +91,8 @@ export interface ElementKind<TOptions extends object, TChange> {
 }
 
 const CARD_UPDATABLE = ["placeholder", "disabled", "autoAdvance", "showBrandIcon"];
+
+const emptied = () => ({ complete: false, empty: true });
 
 // `brand` is for `cardCvc`, the icon for `card` and `cardNumber`.
 function cardOptionsFit(type: CardFieldType, options: FrameElementOptions): boolean {
@@ -110,6 +114,7 @@ export function cardKind(
       return parsed !== undefined && cardOptionsFit(type, parsed) ? parsed : undefined;
     },
     slot: (options) => (type === "cardCvc" && options.brand !== undefined ? "savedCvc" : type),
+    emptied,
     boot: (options) => ({
       runtime: "element",
       elementType: type,
@@ -147,6 +152,7 @@ export const addressKind: ElementKind<AddressOptions, AddressElementChangeEvent>
   updatable: ["disabled", "defaultValues"],
   parse: parseWith(addressOptionsSchema),
   slot: () => "address",
+  emptied,
   // SECURITY: the fragment is page-readable; `defaultValues` travel on the host link after the frame is up.
   boot: () => ({ runtime: "form" }),
   connect(port, on) {
@@ -171,6 +177,7 @@ export const paymentKind: ElementKind<PaymentOptions, PaymentElementChangeEvent>
   updatable: Object.keys(paymentOptionsSchema.shape).filter((key) => key !== "layout"),
   parse: parseWith(paymentOptionsSchema),
   slot: () => "payment",
+  emptied: () => ({ ...emptied(), selected: null, saveRequested: false }),
   // SECURITY: the fragment is page-readable; the options (`defaultValues`) travel on the host link after the frame is up.
   boot: () => ({ runtime: "payment" }),
   connect(port, on) {

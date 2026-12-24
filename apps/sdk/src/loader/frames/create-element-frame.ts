@@ -51,6 +51,12 @@ export type CreateElementFrame = (options: {
   locale: string;
   target: Element;
   signal: AbortSignal;
+  /**
+   * The document in the iframe loaded again: the merchant moved it in the DOM, or it reloaded. Its old port is dead and
+   * what was typed is gone; `answer` hands it a new one, and is missing once it reloaded too often to be answered.
+   * `isFocused` says whether the iframe is the active element.
+   */
+  onReload: (answer: (() => MessagePort) | undefined, isFocused: boolean) => void;
 }) => Promise<ElementFrame>;
 
 const isElement = (node: { readonly nodeType: number }): node is Element => node.nodeType === 1;
@@ -93,7 +99,16 @@ export const createElementFrame: CreateElementFrame = async (options) => {
   iframe.style.cssText = `display:block;width:100%;border:0;height:${profile.initialHeightPx}px`;
   iframe.src = toFrameUrl(__OP_SDK_ORIGIN__, __OP_VERSION__, boot);
 
-  const connection = connectFrame(iframe, { frameOrigin: __OP_SDK_ORIGIN__, boot, signal });
+  const connection = connectFrame(iframe, {
+    frameOrigin: __OP_SDK_ORIGIN__,
+    boot,
+    signal,
+    onReload: (answer) => {
+      // The iframe's own tree: inside a shadow root the document only names the host.
+      const root = iframe.getRootNode();
+      options.onReload(answer, "activeElement" in root && root.activeElement === iframe);
+    },
+  });
   target.append(iframe);
   try {
     const port = await connection;
