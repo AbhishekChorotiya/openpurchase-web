@@ -3,12 +3,12 @@ import { testDefaults } from "@repo/vite-config";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-import { sdkDefines } from "./build-config.js";
+import { sdkBuildConfig } from "./build-config.js";
+import { precompiledCatalogs } from "./precompiled-catalogs.js";
 
 // Most code under test is DOM-free, and `MessageChannel` is a Node global.
 // Component tests add a `// @vitest-environment jsdom` docblock.
 export default defineConfig({
-  define: sdkDefines("development"),
-  plugins: [react()],
+  plugins: [sdkBuildConfig(), precompiledCatalogs(), react()],
   test: testDefaults,
 });

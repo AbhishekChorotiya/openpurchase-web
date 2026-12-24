@@ -1,4 +1,4 @@
-// Playwright config: Chromium (all specs but the popup one), WebKit and Firefox (the express, press-during-resize and lost-controller specs; Firefox also the card and payment element smoke specs), two popup-blocking projects for one spec, parallel tests (every test makes its own mock payment, so none shares state), and the four dev servers the specs run against (the SDK dev server serves two origins).
+// Playwright config: Chromium (all specs but the popup one), WebKit and Firefox (the express, press-during-resize and lost-controller specs; WebKit also every `@webkit` test, Firefox the card and payment element smoke specs), two popup-blocking projects for one spec, parallel tests (every test makes its own mock payment, so none shares state), and the four dev servers the specs run against (the SDK dev server serves two origins).
 import { readFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 
@@ -14,6 +14,18 @@ const { version } = z.parse(
 
 /** The one spec that needs the browser's popup blocker on; the projects that run with it off must not run it. */
 const POPUP_SPEC = /popup-activation\.spec\.ts/;
+
+/**
+ * The tag of a test that drives the Apple Pay page: the SDK offers Apple Pay only where the browser has `ApplePaySession`, which is
+ * Safari, so only the WebKit project runs it (doc 30 §5).
+ */
+const WEBKIT_ONLY = /@webkit/;
+
+/**
+ * What WebKit runs: the specs whose behaviour differs per browser, and every `@webkit` test wherever it is, so a tagged test cannot
+ * end up in no project. A pattern matches the whole title of a test, its file name included.
+ */
+const WEBKIT_RUNS = [WEBKIT_ONLY, /(express-[\w-]+|press-resize|lost-controller)\.spec\.ts/];
 
 /**
  * Every test creates its own mock payment (random id and client secret) and its own browser context, so tests share only the stateless dev
@@ -44,12 +56,18 @@ export default defineConfig({
   expect: { timeout: 15_000 },
   use: { trace: "on-first-retry" },
   projects: [
-    { name: "chromium", testIgnore: POPUP_SPEC, use: { ...devices["Desktop Chrome"] } },
+    {
+      name: "chromium",
+      testIgnore: POPUP_SPEC,
+      grepInvert: WEBKIT_ONLY,
+      use: { ...devices["Desktop Chrome"] },
+    },
     // The wallet pages are the browser-sensitive part (port transfer to a nested cross-site frame, popups): only their specs run in WebKit,
     // with the ones for the focus and click order and for a removed frame, which differ per browser.
     {
       name: "webkit",
-      testMatch: /(express-.*|press-resize|lost-controller)\.spec\.ts/,
+      testIgnore: POPUP_SPEC,
+      grep: WEBKIT_RUNS,
       use: { ...devices["Desktop Safari"] },
     },
     // Playwright turns the popup blocker off by default. These two projects turn it on, to prove the activation rule the wallet buttons rely on: a
@@ -76,6 +94,7 @@ export default defineConfig({
       name: "firefox",
       testMatch:
         /(express-.*|payment-element-methods|playground|press-resize|lost-controller)\.spec\.ts/,
+      grepInvert: WEBKIT_ONLY,
       use: { ...devices["Desktop Firefox"] },
     },
   ],

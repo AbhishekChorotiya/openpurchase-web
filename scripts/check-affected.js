@@ -80,6 +80,7 @@ const steps = [
   run("catalogs agree", ["pnpm", "check:catalog"]),
   run("core check", ["pnpm", "check:core"]),
   run("coverage matrix", ["pnpm", "check:matrix"]),
+  run("folder structure and cycles", ["pnpm", "check:structure"]),
   run("script tests", ["pnpm", "test:scripts"]),
   run("format", ["pnpm", "format:check"]),
   run("eslint (root)", ["pnpm", "exec", "eslint", ".", "--max-warnings", "0"]),

@@ -9,7 +9,7 @@ import { brotliSize, checkBaseline, kb } from "./size-baseline.js";
 
 const { name, sizeBudgetKb } = JSON.parse(readFileSync("package.json", "utf8"));
 
-const files = readdirSync("dist")
+const files = readdirSync("dist", { recursive: true })
   .filter((file) => file.endsWith(".js"))
   .sort();
 const bytes = brotliSize(Buffer.concat(files.map((file) => readFileSync(join("dist", file)))));

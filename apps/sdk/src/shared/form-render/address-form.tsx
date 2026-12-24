@@ -17,7 +17,7 @@ import { FieldView } from "./field-view.jsx";
 import { createFormModel } from "./form-model.js";
 import { toRows } from "./layout-rows.js";
 import type { ProjectionStore } from "./projection-store.js";
-import type { AddressChange, ValidationMessages, Projection, RenderField } from "./types.js";
+import type { AddressChange, ValidationMessages, Projection, RenderField } from "./projection.js";
 
 type ErrorCode = "field_required" | "field_invalid";
 
@@ -47,7 +47,7 @@ export interface AddressFormHandle {
   showErrors: (errors: readonly { field: string; code: ErrorCode }[]) => void;
 }
 
-export interface AddressFormProps {
+interface AddressFormProps {
   readonly ref?: Ref<AddressFormHandle>;
   readonly store: ProjectionStore;
   readonly options: {

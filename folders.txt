@@ -1,0 +1,76 @@
+# Every folder under the source roots of openpurchase-web, one line each: <folder>  <what it holds>.
+apps/playground/server                              The playground's merchant server: dev server, mock backend entry, mock 3DS pages, capture script
+apps/playground/server/mock-backend                 Mock backend state and the response helpers its routes share
+apps/playground/server/mock-backend/confirm         What a mock confirm must hold and what it reports
+apps/playground/server/mock-backend/routes          One module per group of mock routes
+apps/playground/server/mock-backend/scenarios       What each mock scenario serves
+apps/playground/src                                 The demo merchant page, one file per demo area
+apps/sdk/src                                        The CDN artifact, one folder per runtime
+apps/sdk/src/ambient                                Declaration files: build-time defines and frame names
+apps/sdk/src/controller                             SDK origin, hidden frame that owns the session; main.ts composes it
+apps/sdk/src/controller/handlers                    One file per host request, named after the request
+apps/sdk/src/controller/links                       Accepts the sibling links frames announce and wires them to the handlers
+apps/sdk/src/controller/messages                    Localized text for the elements
+apps/sdk/src/controller/ports                       Browser implementations of core's ports
+apps/sdk/src/controller/providers                   Core's secure input and overlay presenter, and the collects from frames
+apps/sdk/src/controller/recorded                    Tests over the recorded backend responses
+apps/sdk/src/controller/registry                    Linked frames and overlays, and what each is told about the session
+apps/sdk/src/controller/state                       The engine holder and the per-session contexts
+apps/sdk/src/controller/wallets                     The wallet runtime, imported only by main.ts
+apps/sdk/src/element                                SDK origin, visible: the card and split-field element
+apps/sdk/src/express                                SDK origin: the express frame that nests the wallet page
+apps/sdk/src/form                                   SDK origin, visible: the schema-driven form frame
+apps/sdk/src/html                                   Every HTML page of the page table
+apps/sdk/src/loader                                 Host origin, the merchant's page (strictest rules)
+apps/sdk/src/loader/api                             The merchant-facing surface the loader builds
+apps/sdk/src/loader/entry                           The IIFE entry that defines window.OpenPurchase
+apps/sdk/src/loader/frames                          Creates, titles, preconnects and watches the frames
+apps/sdk/src/loader/navigation                      Navigation with the URL policy re-check
+apps/sdk/src/loader/options                         Merchant option schemas and normalization
+apps/sdk/src/loader/overlay                         The overlay dialog, its frame and the scroll lock
+apps/sdk/src/loader/presentation                    Appearance, fonts and locale: shape gate and store
+apps/sdk/src/loader/wallets                         The express element and the payment element's wallet strip
+apps/sdk/src/loader/workarounds                     Browser workarounds of the loader
+apps/sdk/src/overlay                                SDK origin, fullscreen: 3DS challenge and redirect frames
+apps/sdk/src/payment                                SDK origin, visible: the payment element
+apps/sdk/src/payment/layouts                        The list, tabs and accordion layouts
+apps/sdk/src/payment/method                         The open method's panel, consent and bank labels
+apps/sdk/src/payment/saved                          The saved payment methods
+apps/sdk/src/payment/selection                      The selection reducer and view
+apps/sdk/src/payment/store                          The payment element's model
+apps/sdk/src/shared                                 Code shared by the SDK-origin runtimes
+apps/sdk/src/shared/a11y                            Live-region announcements and focus
+apps/sdk/src/shared/card-inputs                     The card secure inputs, shared by the card and payment frames
+apps/sdk/src/shared/form-render                     The schema renderer and the form model, shared by the form and payment frames
+apps/sdk/src/shared/frame                           The visible frames' runtime: links, height, presentation
+apps/sdk/src/shared/host-link                       The loader to controller link and its messages
+apps/sdk/src/shared/i18n                            Catalogs, formatting, locale resolution and overrides
+apps/sdk/src/shared/locales                         The shipped locale list and locale matching
+apps/sdk/src/shared/protocol                        Envelope, channel, handshake, boot params and one link factory per link end
+apps/sdk/src/shared/protocol/messages               Schemas that more than one kind of link carries
+apps/sdk/src/shared/protocol/messages/host          Loader to frame links: element, form, payment, overlay and express (to the controller: shared/host-link)
+apps/sdk/src/shared/protocol/messages/sibling       Sibling links: controller to element, form, payment and overlay
+apps/sdk/src/shared/protocol/messages/wallet        Link C: controller to wallet page
+apps/sdk/src/shared/styles                          The Tailwind entry and its layer order
+apps/sdk/src/shared/theme                           Appearance sanitizer, compiler and stylesheet apply
+apps/sdk/src/shared/ui                              Design-system components
+apps/sdk/src/shared/url                             Allowed API origins and the frame URL check
+apps/sdk/src/shared/wallets                         The wallet page table, sandbox, strip layout and browser gates
+apps/sdk/src/shared/workarounds                     Browser workarounds of the frames
+apps/sdk/src/wallet-page                            Wallet origin: one entry per vendor page
+apps/sdk/src/wallet-page/apple-pay                  The Apple Pay runtime
+apps/sdk/src/wallet-page/google-pay                 The Google Pay runtime
+apps/sdk/src/wallet-page/paypal                     The PayPal runtime
+apps/sdk/src/wallet-page/runtime                    The page lifecycle and vendor script loader every wallet page shares
+examples/vite/src                                   The Vite SPA example
+packages/js/src                                     @openpurchase/js: loadOpenPurchase() and the public types
+packages/react/src                                  @openpurchase/react: the package entry and the tests of the whole package
+packages/react/src/elements                         The element components
+packages/react/src/hooks                            Hooks that read the session's methods, forms and state
+packages/react/src/providers                        The providers, each with its context and the hook that reads it
+packages/recorded-responses/src                     Recorded backend responses: the SDK configs
+packages/recorded-responses/src/cards               Responses of the card payment scenario
+packages/recorded-responses/src/customer            Responses of the returning customer scenario
+packages/recorded-responses/src/eur                 Responses of the EUR payment scenario
+packages/recorded-responses/src/succeeded           Responses of an already succeeded payment
+packages/recorded-responses/src/three-ds            Responses of the 3DS scenario

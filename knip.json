@@ -5,25 +5,6 @@
     "apps/playground": {
       "entry": ["server/generate-mock-lists.ts"]
     },
-    "apps/sdk": {
-      "entry": [
-        "src/loader/entry/main.ts",
-        "src/express/main.ts",
-        "src/wallet-page/google-pay.ts",
-        "src/wallet-page/apple-pay.ts",
-        "src/wallet-page/paypal.ts",
-        "src/wallet-page/apple-pay/apple-pay-button.css",
-        "src/controller/main.ts",
-        "src/element/main.ts",
-        "src/overlay/main.ts",
-        "src/form/main.ts",
-        "src/payment/main.ts",
-        "*.config.js",
-        ".storybook/*.ts",
-        "src/**/*.stories.tsx"
-      ],
-      "vite": false
-    },
     "packages/js": {
       "entry": ["scripts/ssr-check.js"]
     },

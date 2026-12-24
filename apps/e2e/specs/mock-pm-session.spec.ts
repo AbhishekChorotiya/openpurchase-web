@@ -131,7 +131,7 @@ test.describe("scope and prefix", () => {
       }),
       "another session's token": other.token,
       "the wrong secret": encodeToken({ ...fields, client_secret: other.clientSecret }),
-      "the wrong key": encodeToken({ ...fields, publishable_key: "pk_snd_other" }), // gitleaks:allow
+      "the wrong key": encodeToken({ ...fields, publishable_key: "pk_snd_other" }),
       "the wrong profile": encodeToken({ ...fields, profile_id: "pro_other" }),
     };
     for (const [name, token] of Object.entries(wrong)) {

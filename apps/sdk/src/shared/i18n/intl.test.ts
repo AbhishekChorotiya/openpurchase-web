@@ -11,6 +11,10 @@ afterEach(async () => {
   await configureLocale(document, {});
 });
 
+// The catalogs hold parsed messages (precompiled-catalogs.js), so a catalog's text is what formatting it gives.
+const arabic = (id: keyof typeof ar): string =>
+  createIntl({ locale: "ar", messages: ar }).formatMessage({ id });
+
 describe("catalogs", () => {
   it("have the same keys, valid ICU, and no empty text", () => {
     expect(Object.keys(ar).sort()).toEqual(Object.keys(en).sort());
@@ -49,7 +53,7 @@ describe("configureLocale", () => {
   it("switches to Arabic, sets lang and a right-to-left dir, and notifies", async () => {
     const issues = await configureLocale(document, { locale: "ar-EG" });
     expect(issues).toEqual([]);
-    expect(message("card.number.label")).toBe(ar["card.number.label"]);
+    expect(message("card.number.label")).toBe(arabic("card.number.label"));
     expect(message("card.number.label")).not.toBe("Card number");
     expect(document.documentElement.getAttribute("lang")).toBe("ar-EG");
     expect(document.documentElement.getAttribute("dir")).toBe("rtl");
@@ -76,7 +80,7 @@ describe("overrides", () => {
     });
     expect(message("card.cvc.label")).toBe("exact");
     expect(message("card.expiry.label")).toBe("language");
-    expect(message("card.number.label")).toBe(ar["card.number.label"]);
+    expect(message("card.number.label")).toBe(arabic("card.number.label"));
   });
 
   it("renders a text literally, never as ICU", async () => {

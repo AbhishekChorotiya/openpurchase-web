@@ -10,7 +10,7 @@ import type {
   commonFromWallet,
   commonToWallet,
   fromWalletEvents,
-} from "../../shared/protocol/messages/wallet-common.js";
+} from "../../shared/protocol/messages/wallet/wallet-common.js";
 import { RpcError } from "../../shared/protocol/rpc-channel.js";
 import { WALLET_ANSWER_LIMIT_MS } from "../../shared/wallets/wallet-pages.js";
 import { walletButtonHeight } from "../../shared/wallets/wallet-strip-layout.js";

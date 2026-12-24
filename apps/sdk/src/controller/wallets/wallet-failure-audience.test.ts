@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { fromWalletEvents } from "../../shared/protocol/messages/wallet-common.js";
+import { fromWalletEvents } from "../../shared/protocol/messages/wallet/wallet-common.js";
 import { WALLET_FAILURE_AUDIENCE } from "./wallet-failure-audience.js";
 
 describe("WALLET_FAILURE_AUDIENCE", () => {

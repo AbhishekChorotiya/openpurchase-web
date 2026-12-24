@@ -10,6 +10,6 @@ export const LOCAL_MOCK_API = "http://localhost:5252";
 /** This example's own origin, used for the payment's return URL. */
 export const APP_ORIGIN = "http://localhost:3000";
 /** Public test value, same as apps/playground/server/playground-constants.ts. */
-export const MOCK_PUBLISHABLE_KEY = "pk_snd_0123456789abcdef0123456789abcdef"; // gitleaks:allow
+export const MOCK_PUBLISHABLE_KEY = "pk_snd_00000000000000000000000000000000";
 /** The local SDK build serves dist/v<version>/. */
 export const SDK_VERSION: string = jsPackage.version;

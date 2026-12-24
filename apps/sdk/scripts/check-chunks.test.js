@@ -13,6 +13,9 @@ const script = fileURLToPath(new URL("check-chunks.js", import.meta.url));
 const directories = [];
 
 const LOADER = "x()";
+// What the sourcemap of a fixture's script says unless a test gives one: a package, so the duplicate check has something to read.
+const sourceMap = (...sources) => JSON.stringify({ sources });
+const ZOD = "/repo/node_modules/.pnpm/zod@4.6.7/node_modules/zod/index.js";
 const SENTINELS = [
   ...new Set(
     [
@@ -33,37 +36,38 @@ function run(files, entries = [], pages = {}, built = {}) {
   return runBoth(files, { entries, pages, built }).result;
 }
 
-// `wallet` is the wallet build's chunks and pages ({ page: [chunk, ...] }). Each page also loads a control chunk with every
+// `maps` replaces the sourcemap of an SDK-origin chunk. `wallet` is the wallet build's chunks and pages ({ page: [chunk, ...] }). Each page also loads a control chunk with every
 // sentinel it may carry, except those in `without`, so the positive control passes; `without: null` writes no control chunk.
 function runBoth(
   files,
-  { entries = [], pages = {}, built = {}, wallet = EMPTY_WALLET, without = [] } = {},
+  { entries = [], pages = {}, built = {}, maps = {}, wallet = EMPTY_WALLET, without = [] } = {},
 ) {
   const dist = mkdtempSync(join(tmpdir(), "check-chunks-"));
   const walletDist = mkdtempSync(join(tmpdir(), "check-chunks-wallet-"));
   directories.push(dist, walletDist);
-  const writeAssets = (directory, chunks) => {
+  const writeScript = (file, text, map = sourceMap(ZOD)) => {
+    writeFileSync(file, text);
+    writeFileSync(`${file}.map`, map);
+  };
+  const writeAssets = (directory, chunks, chunkMaps = {}) => {
     mkdirSync(join(directory, "assets"));
     for (const [name, text] of Object.entries(chunks))
-      writeFileSync(join(directory, "assets", name), text);
+      writeScript(join(directory, "assets", name), text, chunkMaps[name]);
   };
   const writePage = (directory, page, names, banned) => {
     const chunks = [...names];
     if (without !== null) {
       const allowed = SENTINELS.filter((one) => !banned.includes(one) && !without.includes(one));
-      writeFileSync(
-        join(directory, "assets", `control-${page}.js`),
-        `x(${JSON.stringify(allowed)})`,
-      );
+      writeScript(join(directory, "assets", `control-${page}.js`), `x(${JSON.stringify(allowed)})`);
       chunks.push(`control-${page}.js`);
     }
     const tags = chunks.map((name) => `<script type="module" src="/v1/assets/${name}"></script>`);
     writeFileSync(join(directory, page), tags.join("\n"));
   };
-  writeAssets(dist, files);
+  writeAssets(dist, files, maps);
   for (const [page, banned] of Object.entries(PAGE_SENTINELS))
     writePage(dist, page, pages[page] ?? entries, [...banned, ...WALLET_VENDOR_ONLY]);
-  writeFileSync(join(dist, "openpurchase.js"), built.loader ?? LOADER);
+  writeScript(join(dist, "openpurchase.js"), built.loader ?? LOADER, built.loaderMap);
   writeAssets(walletDist, wallet.files);
   for (const [page, names] of Object.entries(wallet.pages))
     writePage(walletDist, page, names, WALLET_PAGE_SENTINELS[page] ?? []);
@@ -381,6 +385,38 @@ describe("check-chunks", () => {
         `their ban proves nothing (chunk-sentinels.js):\n${sentinel}`,
       );
     }
+  });
+
+  describe("two copies of a package", () => {
+    const own = "/repo/core/node_modules/.pnpm/zod@4.6.7/node_modules/zod/mini.js";
+    const hoisted = "/repo/node_modules/.pnpm/zod@4.6.7/node_modules/zod/mini.js";
+    const files = { "controller-a.js": 'import{a}from"./shared-a.js";', "shared-a.js": "x()" };
+    const pages = { "controller.html": ["controller-a.js"] };
+    const check = (shared) =>
+      runBoth(files, {
+        pages,
+        maps: { "controller-a.js": sourceMap(hoisted), "shared-a.js": sourceMap(shared) },
+      }).result;
+
+    it("fails when one build takes a package from two folders, the same version included", () => {
+      const result = check(own);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toMatch(/two copies of zod, from .* and .*core\/node_modules/);
+    });
+
+    it("passes when both files come from one folder, a scoped package's folder apart", () => {
+      expect(check(hoisted).status).toBe(0);
+      const scoped = "/repo/node_modules/.pnpm/a/node_modules/@formatjs/intl/index.js";
+      expect(check(scoped).status).toBe(0);
+    });
+
+    it("fails when the loader takes its own copy", () => {
+      const result = run({ "controller-a.js": "x()" }, [], pages, {
+        loaderMap: sourceMap(own),
+      });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain("two copies of zod");
+    });
   });
 
   it("fails when there is nothing to scan", () => {

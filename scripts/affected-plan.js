@@ -1,6 +1,6 @@
 // Decides what a change needs to prove: a full run, or only the affected packages and e2e specs (doc 18 §4, ADR-060).
 // Pure functions; scripts/affected.js reads git and the workspace and calls them.
-import { FULL } from "../apps/e2e/scripts/spec-map.js";
+import { FULL } from "./spec-map.js";
 
 const DOCUMENTATION_DIRECTORIES = ["docs/", "research/", ".changeset/", ".vscode/", "core/docs/"];
 const CONFIG_NAME =

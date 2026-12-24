@@ -1,8 +1,8 @@
 // Mock Hyperswitch backend: minimal v1 API for the SDK, backed by fixtures recorded by capture.ts.
 import express from "express";
 
-import { backendPaths, registerApiRoutes } from "./mock-backend/mock-api-routes.ts";
-import { registerPageRoutes } from "./mock-backend/mock-page-routes.ts";
+import { backendPaths, registerApiRoutes } from "./mock-backend/routes/mock-api-routes.ts";
+import { registerPageRoutes } from "./mock-backend/routes/mock-page-routes.ts";
 import { fail } from "./mock-backend/mock-responses.ts";
 import { loadScenarios } from "./mock-backend/mock-store.ts";
 

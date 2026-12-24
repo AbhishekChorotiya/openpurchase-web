@@ -1,8 +1,9 @@
 // The part of Google's `google.payments.api` the host calls. Google ships no types, so this is the surface read here and nothing more.
-import { isRecord } from "../runtime/is-record.js";
-import type { SheetRequest } from "../../shared/protocol/messages/google-wallet.js";
+import { isRecord } from "@openpurchase/core/lib";
 
-export interface ButtonOptions {
+import type { SheetRequest } from "../../shared/protocol/messages/wallet/google-wallet.js";
+
+interface ButtonOptions {
   readonly onClick: () => void;
   // Where Google puts the `<style>` tags of its button: the wallet page's own document.
   readonly buttonRootNode: Document;
@@ -19,7 +20,7 @@ export interface PaymentsClient {
   loadPaymentData(request: SheetRequest): Promise<unknown>;
 }
 
-export interface PaymentsClientOptions {
+interface PaymentsClientOptions {
   readonly environment: "TEST" | "PRODUCTION";
   // No `onPaymentDataChanged`: shipping is fixed, so Google never asks for a repricing. None at all for manual confirmation:
   // the sheet closes at the approval and `loadPaymentData` resolves with the data.

@@ -2,7 +2,7 @@
 import { markSensitive } from "@openpurchase/core/lib";
 import { isBlank, validateForm } from "@openpurchase/core/forms";
 
-import type { AddressChange, RenderField } from "./types.js";
+import type { AddressChange, RenderField } from "./projection.js";
 import { optionValue } from "./values.js";
 
 export interface ShownError {

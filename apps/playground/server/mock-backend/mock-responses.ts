@@ -4,7 +4,7 @@ import * as z from "zod/mini";
 
 import { MOCK_PUBLISHABLE_KEY } from "../playground-constants.ts";
 import { isPaymentMethodSessionToken } from "./mock-sdk-authorization.ts";
-import { paymentElementListing } from "./mock-payment-element.ts";
+import { paymentElementListing } from "./scenarios/mock-payment-element.ts";
 import {
   fixtureOfScenario,
   isPaymentExpired,

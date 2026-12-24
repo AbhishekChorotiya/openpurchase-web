@@ -5,7 +5,7 @@ import { safeName } from "./record-guards.js";
 import { resolveTokens } from "./tokens.js";
 
 /** Declared first in every sheet so the layer order holds even if this sheet loads before the others. */
-export const LAYER_ORDER = "@layer op.base,op.components,op.utilities,op.theme,op.merchant;";
+const LAYER_ORDER = "@layer op.base,op.components,op.utilities,op.theme,op.merchant;";
 const KNOWN_KEYS = new Set(["theme", "colorScheme", "tokens", "parts", "labels", "density"]);
 // Compact density is a token preset; the merchant's own tokens win over it.
 const COMPACT_TOKENS = { "size.control.height": "36px", "space.control.padding-block": "6px" };

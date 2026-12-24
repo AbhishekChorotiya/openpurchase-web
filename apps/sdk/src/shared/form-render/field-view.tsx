@@ -13,7 +13,7 @@ import { SelectField } from "../ui/select-field.jsx";
 import { TextInputField } from "../ui/text-input-field.jsx";
 import { useAddressMessage } from "./address-messages.jsx";
 import type { FormModel } from "./form-model.js";
-import type { RenderField, ValidationMessages } from "./types.js";
+import type { RenderField, ValidationMessages } from "./projection.js";
 
 // Email, phone numbers, codes and dates stay left-to-right in right-to-left languages.
 const LTR_KINDS: ReadonlySet<RenderField["kind"]> = new Set([

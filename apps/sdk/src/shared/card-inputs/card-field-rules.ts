@@ -1,5 +1,6 @@
 // Pure card-field rules for the card element: per-field validation and change summaries.
 import {
+  CARD_VALIDATION_CODES,
   detectBrand,
   getCardBrandSpec,
   validateCardNumber,
@@ -16,23 +17,8 @@ export type CardField = "cardNumber" | "cardExpiry" | "cardCvc";
 /** The field order on screen; also the order errors are reported and focused in. */
 export const CARD_FIELDS = ["cardNumber", "cardExpiry", "cardCvc"] as const satisfies CardField[];
 
-/** The codes the core validators can return for a field; any other core code falls back per field. */
-const VALIDATOR_ERROR_CODES = [
-  "card_number_incomplete",
-  "card_number_invalid",
-  "card_brand_unsupported",
-  "expiry_incomplete",
-  "expiry_invalid",
-  "expiry_in_past",
-  "cvc_incomplete",
-  "cvc_invalid",
-] as const;
-
 /** The codes a card field can report; each has an `error.<code>` message. */
-export type FieldErrorCode = Extract<
-  OpErrorCode,
-  (typeof VALIDATOR_ERROR_CODES)[number] | "cvc_required" | "field_required" | "field_invalid"
->;
+export type FieldErrorCode = (typeof CARD_VALIDATION_CODES)[number];
 
 export interface FieldValues {
   readonly cardNumber: string;
@@ -111,7 +97,8 @@ function maxPanLength(brand: CardBrand | undefined): number {
 }
 
 function narrow(field: CardField, code: OpErrorCode): FieldErrorCode {
-  return isOneOf(VALIDATOR_ERROR_CODES, code) ? code : FALLBACK_CODE[field];
+  // A core code no card field reports falls back per field.
+  return isOneOf(CARD_VALIDATION_CODES, code) ? code : FALLBACK_CODE[field];
 }
 
 /** The field's error code, or undefined when it is valid. `now` is epoch milliseconds. */

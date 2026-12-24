@@ -1,8 +1,8 @@
 // The headless billing form on the playground: session.fetchFormSchema() rendered as inputs, values passed
 // as confirm({ fields }), validateForm, enforcement before any request, and the country-dependent state.
-import { readFileSync } from "node:fs";
 
 import type { Page } from "@playwright/test";
+import customerPayment from "@repo/recorded-responses/customer/payment.json" with { type: "json" };
 import * as z from "zod/mini";
 
 import { expect, test } from "../support/csp-guard.js";
@@ -231,11 +231,7 @@ test.describe("confirm({ fields })", () => {
 
 test.describe("what the page never sees", () => {
   test("a prefilled email is not a field and not in the page", async ({ page }) => {
-    const fixture = readFileSync(
-      new URL("../../playground/server/fixtures/customer/payment.json", import.meta.url),
-      "utf8",
-    );
-    const prefilled = /"email":\s*"([^"]+)"/.exec(fixture)?.[1] ?? "";
+    const prefilled = /"email":\s*"([^"]+)"/.exec(JSON.stringify(customerPayment))?.[1] ?? "";
     // The check below is vacuous if the fixture carried no email.
     expect(prefilled).toContain("@");
 

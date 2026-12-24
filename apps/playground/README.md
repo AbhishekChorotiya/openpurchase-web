@@ -165,7 +165,7 @@ payment `HE_02` (404).
 
 ## Billing details
 
-The recorded E2 config lists every connector of the sandbox profile (47), which would make every card payment need up to ten billing fields. So the default scenarios serve E2 **derived at serve time to a Stripe-only card profile** (`mock-backend/derive-config.ts`: only `payment_methods[]`, the connector eligibility, changes; `raw_configs` is exactly as recorded). `cards-all-connectors` keeps the full recorded set. The `billing-required*` scenarios are derived the same way and need billing details at confirm; nothing in their configs is invented:
+The recorded E2 config lists every connector of the sandbox profile (47), which would make every card payment need up to ten billing fields. So the default scenarios serve E2 **derived at serve time to a Stripe-only card profile** (`mock-backend/scenarios/derive-config.ts`: only `payment_methods[]`, the connector eligibility, changes; `raw_configs` is exactly as recorded). `cards-all-connectors` keeps the full recorded set. The `billing-required*` scenarios are derived the same way and need billing details at confirm; nothing in their configs is invented:
 
 | Scenario                      | Connectors                   | Payment    | A confirm needs (US)                                                                 |
 | ----------------------------- | ---------------------------- | ---------- | ------------------------------------------------------------------------------------ |
@@ -175,13 +175,13 @@ The recorded E2 config lists every connector of the sandbox profile (47), which 
 | `billing-required-multi`      | stripe, cybersource, bambora | `cards`    | the union: the same as `billing-required`                                            |
 | `billing-required-saved`      | cybersource                  | `customer` | a saved card with its CVC, plus the billing fields                                   |
 
-The confirm oracle (`mock-backend/mock-billing.ts`, required lists in `billing-scenarios.ts`) is written out by hand from the evaluation of the recorded config, not from the SDK's form engine:
+The confirm oracle (`mock-backend/confirm/mock-billing.ts`, required lists in `billing-scenarios.ts`) is written out by hand from the evaluation of the recorded config, not from the SDK's form engine:
 
 - A required write path that is missing (and not already on the intent) is `400 IR_04` naming the first one, and the payment stays as it was. The state is required in the 46 countries where the config says so, and when the country is absent.
 - On every scenario: a `country` that is not a backend `CountryAlpha2` member is `422 IR_06`; unknown keys under `payment_method_data.billing`, `billing.address`, `billing.phone` (and `shipping`) are `422 IR_06`; a top-level `billing` is an unknown field.
 - `POST /payments` answers `400 IR_06` if its body carries `billing` or `shipping`: the SDK collects them, the merchant does not set them.
 
-The SDK has no form UI yet (M2 step 3), so these scenarios are exercised by the request spec `apps/e2e/specs/mock-billing.spec.ts` and by `forms-conformance.test.ts`, not by the page. The `IR_04` behaviour is the mock's; the real backend lets the connector reject after routing. The two generated lists (`CountryAlpha2`, the state-required countries) come from `server/generate-mock-lists.ts`:
+The SDK has no form UI yet (M2 step 3), so these scenarios are exercised by the request spec `apps/e2e/specs/mock-billing.spec.ts` and by `handlers.forms-conformance.test.ts`, not by the page. The `IR_04` behaviour is the mock's; the real backend lets the connector reject after routing. The two generated lists (`CountryAlpha2`, the state-required countries) come from `server/generate-mock-lists.ts`:
 
 ```sh
 node server/generate-mock-lists.ts <hyperswitch>/crates/common_enums/src/enums.rs <backend commit>
@@ -195,8 +195,8 @@ pnpm --filter @repo/playground capture   # needs .env (sandbox credentials)
 
 For each scenario it creates a payment on the sandbox, then makes the browser calls with the headers
 the SDK sends from Safari 26 (`User-Agent`, `Origin`, `X-Client-*`, `X-Browser-*`), and writes
-`server/fixtures/<scenario>/*.json` as `{ status, body }`. The SDK config (~640 kB) is sorted and
-stored once per distinct content (`fixtures/sdk-config-<n>.json`); each scenario's `sdk-config.json`
+`packages/recorded-responses/src/<scenario>/*.json` as `{ status, body }`. The SDK config (~640 kB) is sorted and
+stored once per distinct content (`packages/recorded-responses/src/sdk-config-<n>.json`); each scenario's `sdk-config.json`
 names its file. Add a scenario with one entry in `scenarios` in `capture.ts`.
 
 The `customer` fixture has three saved cards added by hand (an Amex, an expired card and a card
@@ -205,7 +205,7 @@ back after re-recording.
 
 Before writing, it replaces our keys, profile, merchant, organization, payment ids and client secrets
 with the mock's values, and connector, card and wallet session values (other accounts' keys,
-signatures, tokens) with `mock_<field>`. Run `gitleaks dir server/fixtures` before committing.
+signatures, tokens) with `mock_<field>`. Run `gitleaks dir ../../packages/recorded-responses/src` before committing.
 
 ## Browser testing (Playwright MCP)
 

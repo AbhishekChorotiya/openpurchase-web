@@ -1,7 +1,8 @@
 // Loads a wallet vendor's script into the wallet page's document. The caller fixes the one URL (a constant of its own page, so no vendor's
 // URL is in another vendor's bundle) and says how to read what the script defined. The URL goes through a Trusted Types script-URL policy
 // when the page's header enforces them.
-import { isRecord } from "./is-record.js";
+
+import { isRecord } from "@openpurchase/core/lib";
 
 // The one policy name every wallet page's header lists (`trusted-types openpurchase ...`).
 const POLICY_NAME = "openpurchase";

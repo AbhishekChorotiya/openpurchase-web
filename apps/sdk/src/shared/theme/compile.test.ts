@@ -1,8 +1,11 @@
 // Tests the appearance compiler end to end: layers, fallbacks with warnings, caps and what is never emitted.
 import { describe, expect, it } from "vitest";
 
-import { compileAppearance, LAYER_ORDER } from "./compile.js";
+import { compileAppearance } from "./compile.js";
 import { EMITTED_SELECTOR } from "./parts.fixtures.js";
+
+// The statement every sheet starts with.
+const LAYER_ORDER = "@layer op.base,op.components,op.utilities,op.theme,op.merchant;";
 
 // Removes every `@layer name{...}` block and the order statement; anything left would be an unlayered rule.
 function withoutLayers(sheet: string): string {

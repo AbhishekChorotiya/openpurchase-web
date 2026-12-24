@@ -1,9 +1,9 @@
 import { revealSensitive } from "@openpurchase/core/lib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createProjectionStore, type ProjectionStoreOptions } from "./projection-store.js";
+import { createProjectionStore } from "./projection-store.js";
 import { COUNTRY, projection, reply } from "./projection.fixtures.js";
-import type { ProjectReply, ProjectRequest } from "./types.js";
+import type { ProjectReply, ProjectRequest } from "./projection.js";
 
 interface Call {
   payload: ProjectRequest;
@@ -12,7 +12,7 @@ interface Call {
   reject: (reason: unknown) => void;
 }
 
-function setup(overrides: Partial<ProjectionStoreOptions> = {}) {
+function setup(overrides: Partial<Parameters<typeof createProjectionStore>[0]> = {}) {
   const calls: Call[] = [];
   let tag = "en";
   const onUnavailable = vi.fn();

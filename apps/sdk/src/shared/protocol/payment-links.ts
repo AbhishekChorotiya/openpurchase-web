@@ -1,10 +1,10 @@
 // The links of the payment frame (the payment element). Kept apart from links.ts and form-links.ts so the payment messages land in the chunks of the loader, the controller and the payment frame only.
-import { SESSION_VIEW_MAX_BYTES } from "./messages/controller-element.js";
-import { controllerToPayment, paymentToController } from "./messages/controller-payment.js";
+import { SESSION_VIEW_MAX_BYTES } from "./messages/sibling/controller-element.js";
+import { controllerToPayment, paymentToController } from "./messages/sibling/controller-payment.js";
 import { FORM_REQUEST_MAX_BYTES } from "./messages/field-values.js";
 import { FORM_SCHEMA_MAX_BYTES } from "./messages/form-field.js";
-import { hostToPayment, paymentToHost } from "./messages/host-payment.js";
-import { PRESENTATION_MAX_BYTES } from "./messages/presentation.js";
+import { hostToPayment, paymentToHost } from "./messages/host/host-payment.js";
+import { PRESENTATION_MAX_BYTES } from "./messages/host/presentation.js";
 import { createRpcChannel, type RejectedMessage } from "./rpc-channel.js";
 import { reviveError } from "./rpc-errors.js";
 import { createServingChannel, type ServingChannel } from "./rpc-handler.js";

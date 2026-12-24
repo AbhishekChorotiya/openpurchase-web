@@ -1,5 +1,5 @@
 // Dial code options for the phone code field, built from one region to code table, loaded when needed.
-import type { FieldOption } from "./types.js";
+import type { FieldOption } from "./projection.js";
 
 export type DialCodes = Readonly<Record<string, string>>;
 

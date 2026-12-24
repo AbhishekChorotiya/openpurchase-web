@@ -1,7 +1,7 @@
 // Projections for the form frame's tests.
 import { markSensitive } from "@openpurchase/core/lib";
 
-import type { ValidationMessages, Projection, ProjectReply, RenderField } from "./types.js";
+import type { ValidationMessages, Projection, ProjectReply, RenderField } from "./projection.js";
 
 const MESSAGES: ValidationMessages = {
   field_required: "Required",

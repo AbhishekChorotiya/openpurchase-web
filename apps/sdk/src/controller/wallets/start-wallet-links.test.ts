@@ -6,9 +6,9 @@ import type { SessionEngine, WalletFlowOutcome, WalletFlowPort } from "@openpurc
 import { describe, expect, it, vi } from "vitest";
 
 import { PROTOCOL_VERSION } from "../../shared/protocol/envelope.js";
-import { createAppleWalletLink } from "../../shared/protocol/messages/apple-wallet.js";
-import { createGoogleWalletLink } from "../../shared/protocol/messages/google-wallet.js";
-import { createPaypalWalletLink } from "../../shared/protocol/messages/paypal-wallet.js";
+import { createAppleWalletLink } from "../../shared/protocol/messages/wallet/apple-wallet.js";
+import { createGoogleWalletLink } from "../../shared/protocol/messages/wallet/google-wallet.js";
+import { createPaypalWalletLink } from "../../shared/protocol/messages/wallet/paypal-wallet.js";
 import { appleMerchantSession } from "./apple-merchant-session.fixtures.js";
 import { createEngineHolder } from "../state/engine-holder.js";
 import { createFrameRegistry } from "../registry/frame-registry.js";

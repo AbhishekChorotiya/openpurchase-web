@@ -4,17 +4,25 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type * as Catalogs from "./catalogs.js";
 
-// The real keys carry no placeholders, so the mock gives two of them text that does.
+// The real keys carry no placeholders, so the mock gives two of them text that does, parsed as the catalogs are: an element of
+// type 0 is literal text, one of type 1 an argument.
+const literal = (value: string) => ({ type: 0, value });
+const nameArgument = { type: 1, value: "name" };
+
 vi.mock("./catalogs.js", async (importOriginal) => {
   const actual = await importOriginal<typeof Catalogs>();
   return {
     ...actual,
-    en: { ...actual.en, "card.number.label": "Hello {name}", "card.expiry.label": "Plain" },
+    en: {
+      ...actual.en,
+      "card.number.label": [literal("Hello "), nameArgument],
+      "card.expiry.label": [literal("Plain")],
+    },
     loadCatalog: () =>
       Promise.resolve({
         ...actual.en,
-        "card.number.label": "Bonjour {name}",
-        "card.expiry.label": "Simple",
+        "card.number.label": [literal("Bonjour "), nameArgument],
+        "card.expiry.label": [literal("Simple")],
       }),
   };
 });

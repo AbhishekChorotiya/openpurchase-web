@@ -2,14 +2,14 @@
 // Tests the address form: rendering from a projection, validation display, recompile on country change, collect, server errors and PII hygiene.
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { revealSensitive } from "@openpurchase/core/lib";
-import { createRef } from "react";
+import { createRef, type ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { AddressForm, type AddressFormHandle, type AddressFormProps } from "./address-form.jsx";
+import { AddressForm, type AddressFormHandle } from "./address-form.jsx";
 import { enrichProjection } from "./enrich.js";
 import { createProjectionStore } from "./projection-store.js";
 import { COUNTRY, field, FIRST, LAST, LINE1, reply, STATE } from "./projection.fixtures.js";
-import type { ProjectReply, ProjectRequest } from "./types.js";
+import type { ProjectReply, ProjectRequest } from "./projection.js";
 
 afterEach(cleanup);
 
@@ -29,7 +29,7 @@ const PHONE = field("phone", {
 
 async function setup(
   first: ProjectReply,
-  options: AddressFormProps["options"] = {},
+  options: ComponentProps<typeof AddressForm>["options"] = {},
   shouldDelayFirst = false,
 ) {
   const requests: { payload: ProjectRequest; resolve: (answer: ProjectReply) => void }[] = [];

@@ -77,13 +77,9 @@ export function parseOverrides(input: unknown, issues: string[]): Overrides {
 
 // Only placeholders the source message declares are substituted; everything else in an override is literal.
 function declaredArguments(key: MessageKey): Set<string> {
-  // The source is plain text in tests and a parsed message in the build, so both shapes are read.
+  // The catalog holds parsed messages (precompiled-catalogs.js); an element of type 1 is a `{name}` argument.
   const source = JSON.stringify(en[key]);
-  return new Set(
-    [...source.matchAll(/\{(\w+)[,}]|"type":1,"value":"(\w+)"/g)].map(
-      (match) => match[1] ?? match[2] ?? "",
-    ),
-  );
+  return new Set([...source.matchAll(/"type":1,"value":"(\w+)"/g)].map((match) => match[1] ?? ""));
 }
 
 /** Fills the `{name}` placeholders of `text` that the message `key` declares and `values` supplies. */

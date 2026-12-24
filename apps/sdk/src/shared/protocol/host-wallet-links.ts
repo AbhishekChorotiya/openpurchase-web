@@ -1,6 +1,6 @@
 // Link H, between the loader and a wallet page, with the express frame in the middle relaying it. Apart from controller-wallet-links.ts so the
 // express frame holds only these public schemas (options, height), never the sheet or authorization ones of link C.
-import { hostToWallet, walletToHost } from "./messages/host-wallet.js";
+import { hostToWallet, walletToHost } from "./messages/host/host-wallet.js";
 import { createRpcChannel, type RejectedMessage } from "./rpc-channel.js";
 
 type OnReject = (rejection: RejectedMessage) => void;

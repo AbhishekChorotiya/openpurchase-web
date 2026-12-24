@@ -1,6 +1,6 @@
 // The selection a payment frame is frozen with while a confirm collects the card parts it owns.
 // SECURITY: the key can name a saved payment method (the payment token): it never leaves the controller and the frame's own link, and is never logged.
-import type { SelectionKey } from "../../shared/protocol/messages/controller-payment.js";
+import type { SelectionKey } from "../../shared/protocol/messages/sibling/controller-payment.js";
 
 export interface PaymentFrameSelection {
   readonly frameId: string;

@@ -3,9 +3,10 @@ import { readdirSync, readFileSync } from "node:fs";
 
 import * as z from "zod/mini";
 
-import { billingScenarios } from "./billing-scenarios.ts";
-import { paymentElementScenarios } from "./payment-element-scenarios.ts";
-import { walletScenarios } from "./wallet-scenarios.ts";
+import { RECORDED_RESPONSES } from "../playground-constants.ts";
+import { billingScenarios } from "./scenarios/billing-scenarios.ts";
+import { paymentElementScenarios } from "./scenarios/payment-element-scenarios.ts";
+import { walletScenarios } from "./scenarios/wallet-scenarios.ts";
 
 const ddcModes = ["ddc", "ddc-required", "ddc-timeout"];
 const threeDsInvokeModes = [
@@ -50,8 +51,6 @@ const fixtureOfScenario = (scenario: string): string => {
     scenario
   );
 };
-const fixtures = new URL("../fixtures/", import.meta.url);
-
 // Only the fields the mock and capture.ts read or change are typed.
 export interface Body {
   [field: string]: unknown;
@@ -129,7 +128,7 @@ interface NewPayment {
 const DEFAULT_SESSION_EXPIRY_SECONDS = 15 * 60;
 
 const readJson = (path: string): unknown =>
-  JSON.parse(readFileSync(new URL(path, fixtures), "utf8"));
+  JSON.parse(readFileSync(new URL(path, RECORDED_RESPONSES), "utf8"));
 const sdkConfigFile = z.object({ file: z.string() });
 const recordedSchema = z.object({ status: z.number(), body: z.record(z.string(), z.unknown()) });
 const readRecorded = (path: string): Recorded => recordedSchema.parse(readJson(path));
@@ -141,7 +140,7 @@ const polls = new Map<string, Poll>();
 const pendingPolls = 1;
 
 function loadScenarios(): void {
-  for (const entry of readdirSync(fixtures, { withFileTypes: true })) {
+  for (const entry of readdirSync(RECORDED_RESPONSES, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
     const name = entry.name;
     scenarios.set(name, {

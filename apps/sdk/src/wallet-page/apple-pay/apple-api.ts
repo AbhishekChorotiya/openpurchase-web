@@ -1,10 +1,11 @@
 // The part of Safari's `ApplePaySession` the page calls. Safari ships it natively, with no script to load; this is the surface read
 // here and nothing more.
-import { isRecord } from "../runtime/is-record.js";
+import { isRecord } from "@openpurchase/core/lib";
+
 import {
   appleAuthorizationSchema,
   type AppleSheetRequest,
-} from "../../shared/protocol/messages/apple-wallet.js";
+} from "../../shared/protocol/messages/wallet/apple-wallet.js";
 
 interface ApplePaySessionApi {
   onvalidatemerchant: (() => void) | null;

@@ -4,7 +4,7 @@ import { revealSensitive } from "@openpurchase/core/lib";
 
 import { dialOptions, loadDialCodes } from "./dial-codes.js";
 import { loadStateOptions } from "./state-options.js";
-import type { Projection, ProjectReply, RenderField } from "./types.js";
+import type { Projection, ProjectReply, RenderField } from "./projection.js";
 
 const hasOptions = (field: RenderField): boolean => (field.options?.length ?? 0) > 0;
 

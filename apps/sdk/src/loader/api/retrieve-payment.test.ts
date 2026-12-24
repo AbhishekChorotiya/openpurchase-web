@@ -44,7 +44,7 @@ afterEach(() => {
 });
 
 const page = { publishableKey: "pk_snd_x", apiBaseUrl: "https://api.example", locale: "en" };
-const secret = { clientSecret: "pay_1_secret_x" }; // gitleaks:allow
+const secret = { clientSecret: "pay_1_secret_x" };
 const frame = () => {
   const [first] = created;
   if (!first) throw new Error("no controller frame was opened");

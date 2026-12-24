@@ -13,7 +13,7 @@ import type { CvcContext } from "./split-field-rules.js";
 
 afterEach(cleanup);
 
-const VISA = "4242424242424242"; // gitleaks:allow
+const VISA = "4242424242424242";
 const YEAR = String((new Date().getUTCFullYear() + 2) % 100).padStart(2, "0");
 
 const LABEL: Record<CardPart, string> = {

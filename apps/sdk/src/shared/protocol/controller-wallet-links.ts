@@ -1,11 +1,11 @@
 // Link C, between the controller and a wallet page (the express checkout element). The controller's end is here; each wallet page's end
-// is made by its own schema file (`messages/google-wallet.ts`, `messages/apple-wallet.ts`), so a wallet page's bundle holds only its
+// is made by its own schema file (`messages/wallet/google-wallet.ts`, `messages/wallet/apple-wallet.ts`), so a wallet page's bundle holds only its
 // own wallet's messages. Kept apart from links.ts so the wallet page bundle holds these schemas only, and from host-wallet-links.ts so the express frame, which relays link H, never holds them.
 import {
   CONTROLLER_WALLET_MAX_BYTES,
   controllerToWallet,
   walletToController,
-} from "./messages/controller-wallet.js";
+} from "./messages/wallet/controller-wallet.js";
 import type { RejectedMessage } from "./rpc-channel.js";
 import { createServingChannel, type ServingChannel } from "./rpc-handler.js";
 

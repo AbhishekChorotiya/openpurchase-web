@@ -19,9 +19,9 @@ import {
 import {
   paymentLoaderOptionsSchema,
   walletsUpdateSchema,
-} from "../../shared/protocol/messages/payment-wallet-options.js";
-import type { StripHint } from "../../shared/protocol/messages/host-payment.js";
-import { paymentOptionsSchema } from "../../shared/protocol/messages/payment-options.js";
+} from "../../shared/protocol/messages/host/payment-wallet-options.js";
+import type { StripHint } from "../../shared/protocol/messages/host/host-payment.js";
+import { paymentOptionsSchema } from "../../shared/protocol/messages/host/payment-options.js";
 import { WALLET_PAGES } from "../../shared/wallets/wallet-pages.js";
 import { walletButtonHeight } from "../../shared/wallets/wallet-strip-layout.js";
 import { parseWith } from "../api/element-kinds.js";

@@ -8,13 +8,13 @@ import {
   createHostWalletLink,
   createWalletPageHostLink,
 } from "../shared/protocol/host-wallet-links.js";
-import type { controllerToWallet } from "../shared/protocol/messages/controller-wallet.js";
-import { createAppleWalletLink } from "../shared/protocol/messages/apple-wallet.js";
+import type { controllerToWallet } from "../shared/protocol/messages/wallet/controller-wallet.js";
+import { createAppleWalletLink } from "../shared/protocol/messages/wallet/apple-wallet.js";
 import {
   createGoogleWalletLink,
   type SheetRequest,
-} from "../shared/protocol/messages/google-wallet.js";
-import { createPaypalWalletLink } from "../shared/protocol/messages/paypal-wallet.js";
+} from "../shared/protocol/messages/wallet/google-wallet.js";
+import { createPaypalWalletLink } from "../shared/protocol/messages/wallet/paypal-wallet.js";
 import { mountApplePay } from "./apple-pay/mount-apple-pay.js";
 import { mountGooglePay } from "./google-pay/mount-google-pay.js";
 import { mountPaypal } from "./paypal/mount-paypal.js";

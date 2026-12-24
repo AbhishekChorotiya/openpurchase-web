@@ -5,7 +5,6 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { sdkDefines } from "../build-config.js";
-import { PAGE_SENTINELS, WALLET_PAGE_SENTINELS } from "../scripts/chunk-sentinels.js";
 import { WALLET_PAGES as WALLET_RUNTIMES } from "../src/shared/wallets/wallet-pages.js";
 import { paypalSdkUrl } from "../src/wallet-page/paypal/paypal-api.js";
 import frames from "../vite.frames.config.js";
@@ -14,8 +13,7 @@ import { pageHeaders, pagesOf, SDK_SITE, WALLET_SITE } from "./page-headers.js";
 
 const app = join(import.meta.dirname, "..");
 const readJson = (file) => JSON.parse(readFileSync(join(app, file), "utf8"));
-const inputsOf = (config) =>
-  Object.keys(config({ mode: "development" }).build.rolldownOptions.input).sort();
+const inputsOf = (config) => Object.keys(config.build.rolldownOptions.input).sort();
 
 const table = pageHeaders(sdkDefines("development"));
 const csp = (page) => table[page].headers["Content-Security-Policy"];
@@ -280,22 +278,4 @@ describe("the page list", () => {
     expect(Object.keys(frameBudgets).sort()).toEqual(sdkPages);
     expect(Object.keys(walletBudgets).sort()).toEqual(walletPages);
   });
-
-  it("has chunk sentinels for every page", () => {
-    expect(Object.keys(PAGE_SENTINELS).sort()).toEqual(sdkPages.map((page) => `${page}.html`));
-    expect(Object.keys(WALLET_PAGE_SENTINELS).sort()).toEqual(
-      walletPages.map((page) => `${page}.html`),
-    );
-  });
-
-  it.each([...sdkPages, ...walletPages])(
-    "%s has a page whose entry script is a knip entry",
-    (page) => {
-      const html = readFileSync(join(app, "src/html", `${page}.html`), "utf8");
-      const entry = /<script type="module" src="\.\.\/([^"]+)"/.exec(html)?.[1];
-      expect(entry).toBeDefined();
-      const knip = JSON.parse(readFileSync(join(app, "../../knip.json"), "utf8"));
-      expect(knip.workspaces["apps/sdk"].entry).toContain(`src/${entry}`);
-    },
-  );
 });

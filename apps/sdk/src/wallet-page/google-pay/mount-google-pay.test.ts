@@ -3,15 +3,18 @@
 import { markSensitive } from "@openpurchase/core/lib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { SheetRequest } from "../../shared/protocol/messages/google-wallet.js";
+import type { SheetRequest } from "../../shared/protocol/messages/wallet/google-wallet.js";
 import {
   createHostWalletLink,
   createWalletPageHostLink,
 } from "../../shared/protocol/host-wallet-links.js";
-import { createGoogleWalletLink } from "../../shared/protocol/messages/google-wallet.js";
+import { createGoogleWalletLink } from "../../shared/protocol/messages/wallet/google-wallet.js";
 import { createWalletSiblingLink } from "../../shared/protocol/controller-wallet-links.js";
-import type { ButtonOptions, PaymentsClientOptions } from "./google-api.js";
+import type { GooglePaymentsApi, PaymentsClient } from "./google-api.js";
 import { mountGooglePay } from "./mount-google-pay.js";
+
+type PaymentsClientOptions = ConstructorParameters<GooglePaymentsApi["PaymentsClient"]>[0];
+type ButtonOptions = Parameters<PaymentsClient["createButton"]>[0];
 
 const request: SheetRequest = {
   apiVersion: 2,

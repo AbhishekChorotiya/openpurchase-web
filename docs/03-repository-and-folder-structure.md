@@ -6,184 +6,208 @@
 2. **Runtime boundaries are visible in the tree.** Host-page code (`loader/`) is physically separate from SDK-origin code, and lint blocks wrong imports.
 3. **Small modules.** Aim for at most 300 lines; over 500 is a lint error (section 4).
 4. **One public entry per package** (`index.ts`, the file a `package.json` `exports` entry points at). Code inside a package imports the module that defines a symbol, never an `index.ts` (ADR-042).
-5. **Colocation.** Types, schemas, constants and tests (`foo.test.ts` next to `foo.ts`), and later stories, live next to the code they belong to.
+5. **Colocation.** Types, schemas, constants and tests (`foo.test.ts` next to `foo.ts`), and stories, live next to the code they belong to.
 6. **Placement rule.** Name a folder by its concern (`confirm/`, `gateway/`, `form-bridge/`), never by a file kind or a catch-all (`utils/`, `helpers/`, `common/`, `misc/`, `lib2/`). A folder holds one feature or one layer; when it holds files of two concerns, split it. A folder with no concern of its own is a grab bag, and a grab bag is not allowed. A folder may be flat (many files, no subfolders) only when every file is the same kind of thing and the file name already says which. Three flat folders are named on purpose, and each stays flat for one reason:
-   - `shared/protocol/`: the wire between frames. Every file is one link end, one message schema or one piece of the channel; splitting by link would put one channel in several places, and the link name is already in each file name.
+   - `shared/protocol/`: the wire between frames. Every file is one link end or one piece of the channel, and the link name is already in each file name. Its message schemas are in `messages/`: those of one kind of link by its two ends (`host/`, `sibling/`, `wallet/`; [05](./05-iframe-communication.md)), those more than one kind carries in `messages/` itself; never by alphabet or size.
    - `controller/handlers/`: one file per host request, named after the request (`session-confirm.ts`, `form-schema.ts`). The request name is the concern; the folder is the table of what the controller answers.
    - `loader/api/`: the merchant-facing surface the loader builds (`create-op-factory.ts`, the session proxies, `elements.ts`). It is small by the loader budget, and one object graph is spread over these files.
-   There is no allow-list script for these three; a new flat folder is a new decision (an ADR), not an exception.
-   Sibling folders do not import each other in a cycle, tests and fixtures included: in `controller/` it runs `links/` → `handlers/` → `providers/` → `state/` → `registry/`; in core `api/`, `gateway/` → `failures/` → `http/` → `endpoints/`; in `session/wallets/`, `flow/` → `adapters/` → the vendor folders → `sheet/`. A new cycle is a defect.
+   No script lists these three: like every folder they stay under the file limit of the folder rules below, and a new flat folder is a new decision (an ADR), not an exception.
+   Sibling folders do not import each other in a cycle, type imports, tests and fixtures included: in `controller/` it runs `links/` → `handlers/` → `providers/` → `state/` → `registry/`; in core `api/`, `gateway/` → `failures/` → `http/` → `endpoints/`; in `session/wallets/`, `flow/` → `adapters/` → the vendor folders → `sheet/`. A new cycle fails the check.
 7. Names follow [04](./04-naming-conventions.md): `kebab-case` files, named exports, no `utils` dumping grounds.
+
+### Folder rules (checked)
+
+`pnpm check:structure` runs in `check`, `check:affected`, `check:full` and CI of each repo (`core/tooling/structure-check`, ADR-081). No allow-list exists.
+
+- **Declared folders.** Each repo has a table, `folders.txt`, with one line for every folder under each source root (`src/` of a package or app, and `apps/playground/server`): the path and what the folder holds. An undeclared folder and a declared folder that is gone both fail. The trees in §2 and §3 are generated from the two tables, and the web check fails when this doc is stale (`node core/tooling/structure-check/check-structure.js --table <table> --print` prints a block).
+- **Names.** No folder `utils`, `helpers`, `common` or `misc`; `shared` only directly under a source root. No file `types`, `constants`, `utils` or `helpers` (`.ts`, `.tsx`, `.js`, `.d.ts`): say what the file holds. These name rules cover `scripts/` and `tooling/` too.
+- **Size and depth.** At most 20 shipped files in a folder (tests, fixtures, stories and `__name__/` folders do not count) and at most 5 folder levels under a source root.
+- **Test names.** A test sits beside the module it tests and its name starts with that module's name (`plan.order.test.ts`), or with its folder's name when it tests the whole folder or a flow through it.
+- **No folder cycles.** Sibling folders, at any level of a repo, do not import each other in a cycle, type imports and tests included.
 
 ## 2. `openpurchase-core` (shared packages)
 
 The repository layout, package manager and build tools are decided in [29](./29-repository-build-and-toolchain.md). This doc shows the folders inside the packages and apps of both repos.
 
-The core tree below is the real layout (checked against the folders when this section was last updated); the web tree in §3 is still partly a target. Folders and files that do not exist yet are added with their features ([22](./22-roadmap.md)).
+The source folders, generated from `core/folders.txt`:
 
+<!-- folders: core/folders.txt -->
+```text
+packages/core/src/         @openpurchase/core: no DOM, no React, one folder per layer
+├─ api/                    The only code that knows the backend wire format
+│  ├─ endpoints/           Every v1 endpoint the SDK calls
+│  │  └─ v2/               Every v2 endpoint the SDK calls
+│  ├─ failures/            API failure to OpError
+│  │  └─ v2/               The v2 failure table
+│  ├─ gateway/             The payments and tokenization gateways
+│  ├─ http/                API client over the HTTP port
+│  ├─ methods/             One typed table of payment methods
+│  ├─ readers/             Tolerant schema and wire to domain, one file per endpoint
+│  │  ├─ session-tokens/   Readers of the wallet session tokens
+│  │  └─ v2/               The v2 readers
+│  ├─ requests/            Request bodies
+│  │  ├─ confirm/          The strict confirm body writer
+│  │  │  ├─ __golden__/    Golden confirm bodies
+│  │  │  └─ contributors/  One body rule per file
+│  │  └─ v2/               The v2 tokenize body
+│  └─ wire/                Hand-written wire types
+├─ domain/                 Pure payment rules
+│  └─ card/                Card brands, validation and masks
+├─ errors/                 OpError, IntegrationError, codes and messages
+├─ field-config/           Field-config providers, never imported by forms
+│  └─ superposition/       The Superposition provider
+│     ├─ __snapshots__/    Vitest snapshots
+│     ├─ cac/              The condition and override evaluator
+│     └─ decode/           Decoders of the recorded config
+├─ forms/                  The provider-neutral form builder
+├─ lib/                    Pure helpers: result, guards, brands, URL policy, base64
+├─ ports/                  Platform interfaces
+├─ public/                 Merchant-facing types
+├─ runtime/                Timeouts, retries, ids and state machines on the ports
+├─ session/                The session engine
+│  ├─ confirm/             Confirm, next-action handling and result mapping
+│  ├─ engine/              Creates and refreshes the session engines
+│  │  └─ __snapshots__/    Vitest snapshots
+│  ├─ form-bridge/         Adapts E1 and the field config to the form builder
+│  ├─ gateway/             Creates the gateways the engines share
+│  ├─ next-action/         Runs next actions: redirect, 3DS, poll, reconcile
+│  ├─ state/               Session table, snapshot store and events
+│  └─ wallets/             Wallet flows
+│     ├─ adapters/         One declared entry per wallet
+│     ├─ apple-pay/        Apple Pay request, authorization and completion
+│     ├─ flow/             The wallet flow from sheet to result
+│     ├─ google-pay/       Google Pay request, authorization and completion
+│     ├─ paypal/           PayPal authorization and completion
+│     └─ sheet/            The sheet machine, options, charge total and contacts
+└─ telemetry/              Telemetry catalog, redaction, batching and logger
+packages/wire/src/         @openpurchase/hyperswitch-wire: the spec check
+├─ checks/                 One check per wire type and one for the endpoints
+└─ generated/              Generated spec types and contract manifest
 ```
-packages/
-├─ core/                                  @openpurchase/core  (no DOM, no React; lib: ES2022)
-│  └─ src/
-│     ├─ public/                          public API types (PaymentSession, ConfirmParams, OpError, NextActionView, …), re-exported by js; entry `index.ts`
-│     ├─ errors/                          op-error.ts, integration-error.ts, is-op-error.ts, codes.ts, messages-en.ts; imports nothing
-│     ├─ lib/                             pure helpers, imports only errors: result.ts, narrow.ts (guards and own-property reads), brand.ts (every brand: Sensitive, SafeString, SecureFieldRef, AppleMerchantSession; and `checked`, the schema-claims-a-public-type helper: the one place where types are claimed), url-policy.ts, base64.ts; entry `index.ts`
-│     ├─ ports/                           platform interfaces: http.ts, clock.ts, random.ts, device.ts, telemetry-transport.ts, next-action-host.ts, next-action-presenter.ts, secure-input.ts; entry `index.ts`
-│     ├─ runtime/                         what runs on a port: async.ts (timeout, retry with AbortSignal, on ClockPort), ids.ts (uuid v7, on ClockPort and RandomPort), machine.ts (transition tables: holder, timers, until); entry `index.ts`
-│     ├─ domain/                          pure rules; imports only errors and lib; entry `index.ts`
-│     │  ├─ payment.ts                    PaymentSummary, AvailablePaymentMethod (domain only; wire mapping lives in api/readers)
-│     │  ├─ payment-status.ts             status classification
-│     │  ├─ consent.ts                    save-consent and mandate acceptance rules
-│     │  └─ card/                         card-brand.ts (the CardBrand type, re-exported by public), brands.ts, detect-brand.ts, card-number.ts, card-expiry.ts, card-cvc.ts, cardholder-name.ts, input-mask.ts, mask-card-number.ts, mask-expiry.ts, card-details.ts
-│     ├─ forms/                           provider-neutral form builder (doc 24, ADR-038): types.ts (FieldSpec, FieldConfigProvider, CompiledFormSchema, PlannedField),
-│     │                                   plan.ts, semantics.ts, patch.ts, validate.ts, write-path.ts (denylist), regex-guard.ts, sealed.ts (redacting holders); entry `index.ts` (the validation helpers)
-│     ├─ field-config/                    field-config providers; never imported by forms/
-│     │  └─ superposition/                provider.ts, cac/, dimensions.ts, connectors.ts, decode/, merge.ts (the only code that knows E2)
-│     ├─ api/                             the ONLY code that knows the backend wire format (doc 28); entry `index.ts` (no wire types); the wire types are the `@openpurchase/core/api/wire/*` subpath
-│     │  ├─ wire/                         hand-written wire types (only fields we use) + `…NotInSpec` lists (doc 28 §3.1)
-│     │  ├─ http/                         api-client.ts (own client over HttpPort)
-│     │  ├─ credential.ts                 clientSecret | sdkAuthorization → payment id + auth strategy
-│     │  ├─ gateway/                      payments.ts (PaymentsGateway interface + v1 gateway), tokenization.ts (v2 tokenization gateway)
-│     │  ├─ endpoints/                    endpoints.ts (ENDPOINTS: every v1 endpoint the SDK calls, by EndpointId), v2/endpoints.ts (ENDPOINTS_V2)
-│     │  ├─ failures/                     map-api-failure.ts (error envelope / transport failure → OpError), failure-outcome.ts (an API failure for a session flow: OpError, open outcome), v2/map-api-failure.ts (the v2 table)
-│     │  ├─ readers/                      <endpoint>.ts: tolerant Zod schema + wire → domain (payment-method-list, saved-methods, sdk-config, session-tokens, payment, next-action, three-ds, intent-prefill, api-error); the v2 readers in `v2/`
-│     │  ├─ tolerant.ts, timestamp.ts     reader helpers (enum fallback, contract issues, timestamps)
-│     │  ├─ requests/confirm/             build-confirm-request.ts, confirm-request-input.ts and contributors/*.ts (strict writer, one rule per file); golden bodies in `__golden__/`; the v2 tokenize body in `requests/v2/`
-│     │  ├─ methods/                      registry.ts (CARD_ROW, REDIRECT_ROWS, WALLET_ROWS, keyed by kind; ADR-062): the one typed table the request builder, the payment list reader and the form engine read
-│     │  └─ contract.ts                   readers + endpoints for contract-manifest.json
-│     ├─ telemetry/                       logger.ts, catalog.ts, redact.ts, batcher.ts, record.ts, safe-string.ts; entry `index.ts`
-│     └─ session/                         the engine; entry `index.ts`
-│        ├─ engine/                       create-session-engine.ts, create-tokenization-engine.ts, refresh-session.ts, engine-common.ts
-│        ├─ state/                        session-machine.ts (transition table), snapshot-store.ts (holder store), snapshot.ts, session-events.ts, start-gate.ts, sdk-config-slot.ts
-│        ├─ gateway/                      create-gateway.ts (the v1 and v2 gateways the engines and `retrievePayment` share; imports only api, errors, ports and telemetry)
-│        ├─ confirm/                      confirm.ts, confirm-form.ts, collect-method.ts, run-flow.ts, settle-update.ts, retrieve-payment.ts, to-confirm-result.ts, handle-next-action.ts (the flow for a payment the merchant's server confirmed)
-│        ├─ form-bridge/                  forms-engine.ts, form-api.ts, localize-form.ts, field-config-source.ts (E1/E2 into the form builder), e1-e2-bodies.fixtures.ts (test bodies, no engine)
-│        ├─ next-action/                  run-next-actions.ts, resolve.ts, poll.ts, reconcile.ts, redirect.ts, three-ds.ts, outcome.ts, present-view.ts, abort.ts
-│        └─ wallets/
-│           ├─ apple-pay/                 apple-request.ts, apple-authorization.ts, apple-completion.ts
-│           ├─ google-pay/                google-request.ts, google-authorization.ts, google-completion.ts
-│           ├─ paypal/                    paypal-authorization.ts, paypal-completion.ts
-│           ├─ sheet/                     sheet-machine.ts (transition table), sheet-options.ts, charge-total.ts, wallet-contacts.ts, collected-contacts.ts, wallet-entries.fixtures.ts (recorded entries and a matching payment update)
-│           ├─ adapters/                  wallet-adapters.ts (one declared entry per wallet), select-entry.ts
-│           └─ flow/                      create-wallets.ts (wiring), wallet-sheet.ts, wallet-sheets.ts (registry), run-wallet-flow.ts, wallet-create-order.ts, wallet-merchant-session.ts, wallet-start-refusal.ts, wallet-tokens-slot.ts, wallets.fixtures.ts
-├─ assets/                                @openpurchase/assets (private)
-│  ├─ locales/                            ICU messages, flat dotted keys: `<locale>.json`, `.forms.json`, `.address.json`, `.payment.json` (`en` source and `ar`) with the tests of their catalogs; the build also writes dist/locales/<l>.errors.json (plain per-locale error maps for the controller)
-│  ├─ tokens/                             DTCG: primitives.tokens.json (tier 1, `ref.*`, not emitted), themes/<name>.<scheme>.tokens.json (today: default.light); the build also writes dist/tokens.json, the public token allowlist
-│  ├─ scripts/build-tokens.js             Style Dictionary → dist/tokens.css (`--op-*` variables; export `@openpurchase/assets/tokens.css`)
-│  ├─ subdivisions/<cc>.json              ISO 3166-2 (us, ca, au)
-│  ├─ banks.json, dial-codes.json         bank labels, dial codes per region
-│  └─ icons/                              payment-method SVGs
-└─ wire/                                  @openpurchase/hyperswitch-wire (private: checks core/api/wire against the spec, doc 28 §3.1)
-   ├─ backend.json                        pinned backend tag + spec SHA-256 (authored)
-   ├─ scripts/                            generate.js (spec download → src/generated/v1.ts), contract-manifest.js (→ src/generated/contract-manifest.json)
-   ├─ src/generated/                      generated, never edited: openapi-typescript output of the pinned spec (synced by wire-sync, doc 28 §7) and contract-manifest.json (endpoints + fields the SDK uses; shared with backend CI)
-   └─ src/checks/                         one check per wire type + one for ENDPOINTS
-tooling/                                  tsconfig presets (core: lib ES2022, no DOM), eslint-config, eslint-plugin, vite-config; consumed by the web repo too
-AGENTS.md · CONTRIBUTING.md · SECURITY.md
-```
+<!-- /folders -->
 
-The SDK repos include this repo as a git submodule at `core/` (ADR-026); its packages are workspace packages there, imported as `@openpurchase/core/…`.
+Outside the source roots: `packages/assets/` (`@openpurchase/assets`, private; it has no `src/`) holds `locales/` (ICU messages, flat dotted keys: `<locale>.json`, `.forms.json`, `.address.json`, `.payment.json`, `en` source and `ar`, with the tests of their catalogs; the build also writes `dist/locales/<l>.errors.json`, plain per-locale error maps for the controller), `tokens/` (DTCG: `primitives.tokens.json` is tier 1, `ref.*`, not emitted; `themes/<name>.<scheme>.tokens.json`, today `default.light`; the build also writes `dist/tokens.json`, the public token allowlist), `scripts/build-tokens.js` (Style Dictionary to `dist/tokens.css`, the `--op-*` variables; export `@openpurchase/assets/tokens.css`), `subdivisions/<cc>.json` (ISO 3166-2: us, ca, au), `banks.json`, `dial-codes.json` and `icons/`. `packages/wire/` (private; checks `core/api/wire` against the spec, doc 28 §3.1) holds `backend.json` (the pinned backend tag and spec SHA-256, authored) and `scripts/` (`generate.js`, the spec download into `src/generated/v1.ts`; `contract-manifest.js`); `src/generated/` is never edited (openapi-typescript output synced by wire-sync, doc 28 §7, and `contract-manifest.json`, shared with backend CI). `tooling/` holds the tsconfig presets (core: lib ES2022, no DOM), the ESLint config and plugin, the Vite preset and the structure check; the web repo uses them too.
+
+The SDK repos include this repo as a git submodule at `core/` (ADR-026); its packages are workspace packages there, imported as `@openpurchase/core/…` and never by a relative path (`openpurchase/core-entries`).
 
 `exports` subpaths: `@openpurchase/core/{public,domain,ports,lib,runtime,api,session,forms,telemetry}`, each an `index.ts` entry, and `@openpurchase/core/api/wire/*` for the wire types (used by `@openpurchase/hyperswitch-wire` only). Each symbol is exported from one entry only, except the `public` types, which are re-exports of `domain` and `errors` types. `sideEffects: false`.
 
-Layers (lint-enforced in `packages/core/eslint.config.js`): `errors` imports nothing; `lib` imports `errors`; `ports` imports `lib` and `errors`; `runtime` imports `ports`; `domain` imports `errors` and `lib`; `public` imports `errors` and `domain`; `forms` imports the lower layers; `field-config` also `forms`; `api` also all of them; `telemetry` imports `lib`, `ports` and `errors`; `session` imports everything above. A layer never imports one above it, so `domain` cannot import `public`. A file under `src/` that is in no layer fails lint (`boundaries/no-unknown-files`), so a new folder is declared as a layer first. Only `api/{wire,readers,requests,methods}` import the wire types or name a `*Wire` type (`openpurchase/no-wire-type-leak`, [28 §2](./28-contract-evolution-and-changeability.md#2-architecture-an-anti-corruption-layer)). A package imports the `@openpurchase/core/…` entries `createConfig` lists (`openpurchase/core-entries`); the wire package narrows the list to `api` and `api/wire/*`.
+Layers (lint-enforced in `packages/core/eslint.config.js`): `errors` imports nothing; `lib` imports `errors`; `ports` imports `lib`, `errors` and `domain`; `runtime` imports `ports`; `domain` imports `errors` and `lib`; `public` imports `errors` and `domain`; `forms` imports the lower layers; `field-config` also `forms`; `api` also all of them; `telemetry` imports `lib`, `ports` and `errors`; `session` imports everything above. A layer never imports one above it, so `domain` cannot import `public`. A file under `src/` that is in no layer fails lint (`boundaries/no-unknown-files`), so a new folder is declared as a layer first. Only `api/{wire,readers,requests,methods}` import the wire types or name a `*Wire` type (`openpurchase/no-wire-type-leak`, [28 §2](./28-contract-evolution-and-changeability.md#2-architecture-an-anti-corruption-layer)). A package imports the `@openpurchase/core/…` entries `createConfig` lists (`openpurchase/core-entries`); the wire package narrows the list to `api` and `api/wire/*`.
 
-Test data: a file named `*.fixtures.*` holds data or builders for tests (`sdk-config.fixtures.ts`, `session-tokens.fixtures.json`). Only `*.test.*`, `*.stories.*` and other `*.fixtures.*` files may import one (`openpurchase/no-fixture-import`). Tests are `foo.test.ts` next to `foo.ts`; a test of two modules together is named `<module>.<feature>.test.ts` (`create-session-engine.refresh.test.ts`). The `tooling/` presets are consumed by the web repo too, so a change there is a change for both.
+Test data: a file named `*.fixtures.*` holds data or builders for tests (`sdk-config.fixtures.ts`, `session-tokens.fixtures.json`). Only `*.test.*`, `*.stories.*` and other `*.fixtures.*` files may import one (`openpurchase/no-fixture-import`). Tests are `foo.test.ts` next to `foo.ts`; a test of two modules together is named `<module>.<feature>.test.ts` (`create-session-engine.refresh.test.ts`), and a test of a whole folder takes the folder's name (`superposition.golden.test.ts`). The `tooling/` presets are consumed by the web repo too, so a change there is a change for both.
 
 ## 3. `openpurchase-web`
 
-Terms. The **host** is the merchant's page and the loader (`openpurchase.js`) that runs in it; a link end on that side is a host end (`messages/host-*.ts`, `host-link/`, link H). The **controller** is the hidden frame that owns the session. A **sibling** link joins two SDK-origin frames (controller ↔ element, ↔ overlay, ↔ form, ↔ payment, ↔ wallet page through the express frame). A file named for a link puts the two peers in the order of its messages file: `host-wallet-links.ts` (host ↔ wallet page), `controller-wallet-links.ts` (controller ↔ wallet page).
+Terms. The **host** is the merchant's page and the loader (`openpurchase.js`) that runs in it; a link end on that side is a host end (`messages/host/`, `host-link/`, link H). The **controller** is the hidden frame that owns the session. A **sibling** link joins two SDK-origin frames (controller ↔ element, ↔ overlay, ↔ form, ↔ payment, ↔ wallet page through the express frame). A file named for a link puts the two peers in the order of its messages file: `host-wallet-links.ts` (host ↔ wallet page), `controller-wallet-links.ts` (controller ↔ wallet page).
+
+The source folders, generated from `folders.txt`:
+
+<!-- folders: folders.txt -->
+```text
+apps/playground/server/           The playground's merchant server: dev server, mock backend entry, mock 3DS pages, capture script
+└─ mock-backend/                  Mock backend state and the response helpers its routes share
+   ├─ confirm/                    What a mock confirm must hold and what it reports
+   ├─ routes/                     One module per group of mock routes
+   └─ scenarios/                  What each mock scenario serves
+apps/playground/src/              The demo merchant page, one file per demo area
+apps/sdk/src/                     The CDN artifact, one folder per runtime
+├─ ambient/                       Declaration files: build-time defines and frame names
+├─ controller/                    SDK origin, hidden frame that owns the session; main.ts composes it
+│  ├─ handlers/                   One file per host request, named after the request
+│  ├─ links/                      Accepts the sibling links frames announce and wires them to the handlers
+│  ├─ messages/                   Localized text for the elements
+│  ├─ ports/                      Browser implementations of core's ports
+│  ├─ providers/                  Core's secure input and overlay presenter, and the collects from frames
+│  ├─ recorded/                   Tests over the recorded backend responses
+│  ├─ registry/                   Linked frames and overlays, and what each is told about the session
+│  ├─ state/                      The engine holder and the per-session contexts
+│  └─ wallets/                    The wallet runtime, imported only by main.ts
+├─ element/                       SDK origin, visible: the card and split-field element
+├─ express/                       SDK origin: the express frame that nests the wallet page
+├─ form/                          SDK origin, visible: the schema-driven form frame
+├─ html/                          Every HTML page of the page table
+├─ loader/                        Host origin, the merchant's page (strictest rules)
+│  ├─ api/                        The merchant-facing surface the loader builds
+│  ├─ entry/                      The IIFE entry that defines window.OpenPurchase
+│  ├─ frames/                     Creates, titles, preconnects and watches the frames
+│  ├─ navigation/                 Navigation with the URL policy re-check
+│  ├─ options/                    Merchant option schemas and normalization
+│  ├─ overlay/                    The overlay dialog, its frame and the scroll lock
+│  ├─ presentation/               Appearance, fonts and locale: shape gate and store
+│  ├─ wallets/                    The express element and the payment element's wallet strip
+│  └─ workarounds/                Browser workarounds of the loader
+├─ overlay/                       SDK origin, fullscreen: 3DS challenge and redirect frames
+├─ payment/                       SDK origin, visible: the payment element
+│  ├─ layouts/                    The list, tabs and accordion layouts
+│  ├─ method/                     The open method's panel, consent and bank labels
+│  ├─ saved/                      The saved payment methods
+│  ├─ selection/                  The selection reducer and view
+│  └─ store/                      The payment element's model
+├─ shared/                        Code shared by the SDK-origin runtimes
+│  ├─ a11y/                       Live-region announcements and focus
+│  ├─ card-inputs/                The card secure inputs, shared by the card and payment frames
+│  ├─ form-render/                The schema renderer and the form model, shared by the form and payment frames
+│  ├─ frame/                      The visible frames' runtime: links, height, presentation
+│  ├─ host-link/                  The loader to controller link and its messages
+│  ├─ i18n/                       Catalogs, formatting, locale resolution and overrides
+│  ├─ locales/                    The shipped locale list and locale matching
+│  ├─ protocol/                   Envelope, channel, handshake, boot params and one link factory per link end
+│  │  └─ messages/                Schemas that more than one kind of link carries
+│  │     ├─ host/                 Loader to frame links: element, form, payment, overlay and express (to the controller: shared/host-link)
+│  │     ├─ sibling/              Sibling links: controller to element, form, payment and overlay
+│  │     └─ wallet/               Link C: controller to wallet page
+│  ├─ styles/                     The Tailwind entry and its layer order
+│  ├─ theme/                      Appearance sanitizer, compiler and stylesheet apply
+│  ├─ ui/                         Design-system components
+│  ├─ url/                        Allowed API origins and the frame URL check
+│  ├─ wallets/                    The wallet page table, sandbox, strip layout and browser gates
+│  └─ workarounds/                Browser workarounds of the frames
+└─ wallet-page/                   Wallet origin: one entry per vendor page
+   ├─ apple-pay/                  The Apple Pay runtime
+   ├─ google-pay/                 The Google Pay runtime
+   ├─ paypal/                     The PayPal runtime
+   └─ runtime/                    The page lifecycle and vendor script loader every wallet page shares
+examples/vite/src/                The Vite SPA example
+packages/js/src/                  @openpurchase/js: loadOpenPurchase() and the public types
+packages/react/src/               @openpurchase/react: the package entry and the tests of the whole package
+├─ elements/                      The element components
+├─ hooks/                         Hooks that read the session's methods, forms and state
+└─ providers/                     The providers, each with its context and the hook that reads it
+packages/recorded-responses/src/  Recorded backend responses: the SDK configs
+├─ cards/                         Responses of the card payment scenario
+├─ customer/                      Responses of the returning customer scenario
+├─ eur/                           Responses of the EUR payment scenario
+├─ succeeded/                     Responses of an already succeeded payment
+└─ three-ds/                      Responses of the 3DS scenario
+```
+<!-- /folders -->
+<!-- /folders -->
+
+Outside the source roots:
 
 ```
-apps/
-├─ sdk/
-│  ├─ headers/                            page-headers.js (the one table of pages: CSP, Permissions-Policy, caching, serving origin), page-headers-plugin.js (dev and build servers)
-│  ├─ scripts/                            check-chunks.js, check-sizes.js, chunk-sentinels.js, frame-graph.js, dist-dirs.js, dev.js
-│  ├─ vite.loader.config.js · vite.frames.config.js · vite.wallet.config.js · build-config.js · vitest.config.js
-│  ├─ .storybook/                         main.ts, preview.ts
-│  └─ src/
-│     ├─ loader/                          HOST origin (strictest rules)
-│     │  ├─ entry/main.ts                 IIFE: defines window.OpenPurchase
-│     │  ├─ api/                          flat on purpose (§1): create-op-factory.ts, start-session.ts, payment-session-proxy.ts, payment-method-session-proxy.ts, elements.ts, element-kinds.ts, field-element.ts, option-patch.ts,
-│     │  │                                controller-link.ts, controller-errors.ts, form-calls.ts, emitter.ts, focus-ring.ts, pick-credential.ts, retrieve-payment.ts, wallets-extension.ts
-│     │  ├─ options/                      op-options.ts, publishable-key.ts (merchant option schemas + normalization)
-│     │  ├─ presentation/                 parse-presentation.ts (shape gate), presentation-store.ts (configure / update / overlay.configure)
-│     │  ├─ frames/                       create-controller-frame.ts, create-element-frame.ts, frame-titles.ts, preconnect.ts
-│     │  ├─ overlay/                      overlay-manager.ts, create-overlay-frame.ts, overlay-dialog.ts, scroll-lock.ts
-│     │  ├─ wallets/                      install-wallets.ts, express-element.ts, express-options.ts (the express frame), payment-element.ts, strip-space.ts (the room held for its strip); no wallet vendor code in the loader
-│     │  ├─ navigation/                   navigate.ts (URL policy re-check)
-│     │  └─ workarounds/                  with-focus-drop-recovery.ts (ADR-077; its frame half is shared/workarounds/with-focus-restore.ts)
-│     ├─ controller/                      SDK origin, hidden
-│     │  ├─ main.ts                       the composition root
-│     │  ├─ wallets/                      the wallet runtime, imported only by main.ts: start-wallet-links.ts (wires a link to its element), wallet-sheet-feed.ts, wallet-page-requests.ts, wallet-ready-tracker.ts, wallet-telemetry.ts, wallet-failure-audience.ts
-│     │  ├─ recorded/                     two tests over the playground's recorded fixtures (recorded-field-ids.test.ts, sdk-config-recorded.test.ts); they name no module, so they sit together
-│     │  ├─ handlers/                     flat on purpose (§1), one file per host request: session-init.ts, session-confirm.ts, session-refresh.ts, payment-retrieve.ts, payment-view.ts, form-schema.ts, form-validate.ts, form-project.ts, method-project.ts, credential-claim.ts; beside them what a handler splits out (confirm-selection.ts, credential-messages.ts), …
-│     │  ├─ messages/                     error-messages.ts, form-labels.ts, payment-labels.ts (localized text for the elements)
-│     │  ├─ ports/                        base-ports.ts (the ports composed), browser-ports.ts (clock, random, device), fetch-http.ts, telemetry-transport.ts, next-action-host.ts, hidden-frame.ts
-│     │  ├─ providers/                    element-secure-input.ts, form-collect.ts, payment-collect.ts, overlay-presenter.ts
-│     │  ├─ registry/                     frame-registry.ts, overlay-registry.ts, session-views.ts (what a linked frame is told about the session)
-│     │  ├─ links/                        sibling-links.ts (accepts the links frames announce and wires them to the handlers)
-│     │  └─ state/                        engine-holder.ts, client-info.ts, cvc-context.ts, selection-context.ts
-│     ├─ element/main.ts                  SDK origin, visible: reads boot params → mounts the card / split-field element (`element.html`)
-│     ├─ form/main.ts                     SDK origin, visible: the schema-driven form frame (`form.html`)
-│     ├─ payment/                         SDK origin, visible: the Payment Element (`payment.html`)
-│     │  ├─ main.ts, payment-element.tsx, payment-text.ts
-│     │  ├─ layouts/                      list-layout.tsx, tabs-layout.tsx, accordion-layout.tsx, methods-layout-props.ts
-│     │  ├─ method/                       method-panel.tsx, consent.tsx, bank-labels.ts
-│     │  ├─ saved/                        saved-group.tsx, saved-row.tsx
-│     │  ├─ selection/                    reducer.ts, selection-view.ts, selection-id.ts, radio-row-style.ts
-│     │  └─ store/                        payment-store.ts (the model), view-store.ts, method-projections.ts, and what the model splits out: payment-snapshot.ts, payment-forms.ts, payment-effects.ts, payment-errors.ts, payment-answers.ts
-│     ├─ express/                         SDK origin, `express.html` (ADR-049): creates the wallet iframe, relays link H, makes link C and hands it to the wallet page; no card data, no vendor code; lint area `express` allows only `shared`, and like the loader and the wallet pages it takes only core's `lib` and `public` entries (today `main.ts`)
-│     ├─ wallet-page/                     WALLET origin (ADR-049): the page runtime (`runtime/start-wallet-page.ts`: takes link H and link C only from its parent on the SDK origin) and one entry per vendor, named after its page (`google-pay.ts`, `apple-pay.ts`, `paypal.ts`); `runtime/load-vendor-script.ts` is the vendor script loader of the Google and PayPal pages (one URL, Trusted Types policy `openpurchase`); `paypal/` is the PayPal runtime (`mount-paypal.ts`, `paypal-api.ts` with the pinned SDK URL, `load-paypal.ts`); `google-pay/` is the Google Pay runtime (`mount-google-pay.ts`, `google-api.ts`, `load-google-pay.ts`); `apple-pay/` is the Apple Pay runtime (`mount-apple-pay.ts` (the `ApplePaySession` slice, session, validation and authorization), `apple-api.ts`, `apple-pay-button.css`); `runtime/wallet-page-shell.ts` is the lifecycle every wallet page shares (slot, options, ready, answer limit, destroy), `runtime/is-record.ts` its one object guard (arrays count as objects there, so it is not core `isRecord`; the runtime folder keeps the vendor-runtime globals ban and, like the whole area, takes only core's `lib` and `public` entries); no loader or controller code; lint area `walletPage` allows only `shared`
-│     ├─ overlay/                         SDK origin, fullscreen: main.ts, overlay-view.tsx, redirect-frame.tsx, three-ds-challenge-frame.tsx, nested-frame.tsx, post-form.ts, escape-bus.ts, use-overlay-effects.ts
-│     ├─ shared/                          shared by SDK-origin runtimes (plain `shared`, including `protocol/`, `url/` and `wallets/`, is open to the loader; `host-link/` stays its own lint area)
-│     │  ├─ protocol/                     flat on purpose (§1): envelope.ts, rpc-channel.ts, handshake.ts, boot-params.ts, message-size.ts, foreign-window.ts;
-│     │  │                                element-links.ts (host ↔ element and ↔ overlay, controller ↔ element and ↔ overlay), form-links.ts, payment-links.ts, host-wallet-links.ts (link H), controller-wallet-links.ts (link C), one factory per link end;
-│     │  │                                messages/*.ts: one schema file per link and topic (host-*.ts, controller-*.ts, apple-wallet.ts, google-wallet.ts, wallet-common.ts, presentation.ts, rpc-specs.ts, …)
-│     │  ├─ host-link/                    loader ↔ controller link: links.ts (createHostLink, createControllerLink), messages.ts, form-requests.ts; own lint area, only loader and controller may import it, so its schemas stay out of the frames' shared chunk
-│     │  ├─ locales/                      supported-locales.ts (the shipped locale list) and locale.ts (locale matching): no imports, shared by the loader, the controller and i18n/resolve.ts
-│     │  ├─ card-inputs/                  the card secure inputs, shared by `element` and `payment`; no index.ts: card-element.tsx (combined number + expiry + CVC), split-field-element.tsx, card-brand-badge.tsx, collect-card.ts, mask-field.ts, field-dom.ts, card-field-rules.ts, split-field-rules.ts, number-key-handlers.ts, brand-names.ts
-│     │  ├─ form-render/                  the schema renderer and the one form model (`form-model.ts`, ADR-058), shared by `form` and `payment`; no index.ts: address-form.tsx, field-view.tsx, form-model.ts, projection-store.ts, layout-rows.ts, values.ts, enrich.ts, address-catalog.ts, dial-codes.ts, state-options.ts, …
-│     │  ├─ frame/                        frame helpers: deferred.ts, latest-request.ts, observe-height.ts, visible-frame.ts, open-frame-links.ts (opens the host link, then the sibling link; ADR-078), presentation-apply.ts, presentation-queue.ts
-│     │  ├─ ui/                           design-system components on React Aria + tailwind-variants: text-input-field.tsx, select-field.tsx, field-group.tsx, brand-badge.tsx, guarded-input-ref.ts; no barrel
-│     │  ├─ theme/                        css-value (tokenizer sanitizer), tokens, parts, compile (layers, one sheet), apply (adopted stylesheet or token-only fallback), fonts (FontFace), theme-applier, record-guards (`safeName`, key and character checks; `isOneOf`, `isRecord` and `ownProperty` come from `@openpurchase/core/lib`); lazy `ui-theme` chunk, imports packages only
-│     │  ├─ styles/                       tailwind.css: @layer order, Tailwind parts into layers, tokens.css into op.theme, hand-written @theme inline mapping to var(--op-*)
-│     │  ├─ i18n/                         catalogs.ts (`en` bundled, `ar` lazy), intl.ts (`createIntl`, `message(key)`), resolve.ts (locale match, `dir`), presentation.ts (configure/update merge), overrides.ts, provider.tsx (`useMessage`, `useLocaleTag`)
-│     │  ├─ a11y/                         live-region.ts (`announce`), focus.ts (`focusFirstInvalid`)
-│     │  ├─ workarounds/                  with-react-aria-pressable-style.ts, with-focus-restore.ts (ADR-077)
-│     │  ├─ random-hex.ts                 randomHex() for nonces and frame ids (Web Crypto)
-│     │  ├─ url/                          api-origin.ts (allowed API origins, loader and controller both check), frame-url.ts (frame URL check)
-│     │  └─ wallets/                      wallet-pages.ts (the wallet page list), wallet-sandbox.ts (the wallet iframe sandbox), wallet-strip-layout.ts (how the buttons stack), apple-browser-gate.ts and paypal-browser-gate.ts (the capability gates, doc 04 §10)
-│     ├─ ambient/                         declaration files in one place: build-config.d.ts (build-time defines), window-frames.d.ts (`op-ctl-*` frame names)
-│     └─ html/                            every page the table in `headers/page-headers.js` names: controller, element, form, payment, overlay and express (SDK origin, built into `dist/`) and google-pay, apple-pay and paypal (wallet origin, built apart into `dist-wallet/`); the vite configs, the size budgets and the chunk sentinels read the same list (a test keeps them in step)
-├─ playground/                            merchant demo and mock backend (not shipped)
-│  ├─ src/                                one file per demo area: main.ts, session.ts, payment-element.ts, express.ts, address.ts, appearance.ts, saved-cards.ts, new-card.ts, return-flow.ts, …
-│  └─ server/                             server.ts (dev server), mock-backend.ts and mock-backend/ (routes, store, scenarios, outcomes), mock-pages.ts, capture.ts (records real responses), generate-mock-lists.ts, fixtures/<scenario>/ (recorded responses)
-└─ e2e/                                   Playwright: specs/*.spec.ts (one per feature), support/ (fake Apple Pay and Google Pay, mock API, CSP guard, page helpers)
-packages/
-├─ js/                                    @openpurchase/js: loadOpenPurchase() + re-export of the public types from @openpurchase/core/public (SSR-safe)
-├─ react/                                 @openpurchase/react: providers, element components, hooks ('use client')
-└─ vue/ · angular/ · svelte/              merchant bindings (P1/P2; not created yet)
-core/                                     git submodule → openpurchase-core (its tooling/ provides the ESLint, tsconfig and Vite presets)
-scripts/                                  ssr-smoke.js, check-catalog-sync.js, check-coverage-matrix.js, core-pin.js, dev-https.js, setup-hooks.js
-examples/nextjs/ · examples/vite/         reference integrations (packages @repo/example-*, ADR-034); later: react-router, nuxt, sveltekit, angular-ssr, astro, html
-AGENTS.md                                 conventions for contributors and AI assistants (doc 26 §13)
-docs/                                     design docs
+apps/sdk/          headers/ (page-headers.js, the one table of pages: CSP, Permissions-Policy, caching, serving origin; page-headers-plugin.js for dev and build servers), scripts/ (check-chunks.js, check-sizes.js, chunk-sentinels.js, frame-graph.js, dist-dirs.js, dev.js), .storybook/, the vite configs, build-config.js, precompiled-catalogs.js
+apps/e2e/          Playwright: specs/*.spec.ts (one per feature), support/ (fake Apple Pay and Google Pay, mock API, CSP guard, page helpers)
+core/              git submodule → openpurchase-core (its tooling/ provides the ESLint, tsconfig and Vite presets and the structure check)
+scripts/           ssr-smoke.js, check-catalog-sync.js, check-coverage-matrix.js, check-library-size.js, size-baseline.js, affected.js and spec-map.js (the e2e spec map), core-pin.js, dev-https.js, setup-hooks.js
+examples/          reference integrations (@repo/example-nextjs, @repo/example-vite, ADR-034); later: react-router, nuxt, sveltekit, angular-ssr, astro, html
+docs/              design docs
+AGENTS.md          conventions for contributors and AI assistants (doc 26 §13)
 ```
+
+What the table lines leave out:
+
+- **Loader.** `loader/entry/main.ts` is the IIFE that defines `window.OpenPurchase`. `loader/wallets/` holds the express element, the payment element's strip and `strip-space.ts` (the room held for it); no wallet vendor code is in the loader. `loader/workarounds/with-focus-drop-recovery.ts` (ADR-077) has its frame half in `shared/workarounds/with-focus-restore.ts`.
+- **Controller.** `controller/main.ts` is the composition root. `controller/handlers/` has one file per host request (`session-confirm.ts`, `form-schema.ts`), beside what a handler splits out. `controller/recorded/` holds the tests over the recorded responses, which name no module, so they sit together.
+- **Frames.** `element`, `form`, `payment` and `overlay` are the visible SDK-origin frames, one page each. `shared/frame/open-frame-links.ts` opens the host link, then the sibling link (ADR-078). `shared/card-inputs` and `shared/form-render` are each shared by two frames; the latter owns the one form model (ADR-058).
+- **Wallets (ADR-049).** `express/` (SDK origin, `express.html`) creates the wallet iframe, relays link H, makes link C and hands it to the wallet page; no card data, no vendor code. `wallet-page/` (wallet origin) has one entry per vendor, named after its page (`google-pay.ts`, `apple-pay.ts`, `paypal.ts`). `runtime/start-wallet-page.ts` takes link H and link C only from its parent on the SDK origin, `runtime/wallet-page-shell.ts` is the lifecycle every wallet page shares and `runtime/load-vendor-script.ts` loads the Google and PayPal scripts (one URL, Trusted Types policy `openpurchase`). `express` and `wallet-page` are lint areas that may import only `shared`, and like the loader they take only core's `lib` and `public` entries.
+- **Protocol.** `shared/protocol/` has the envelope, channel and handshake and one factory per link end: `element-links.ts` (host ↔ element and ↔ overlay, controller ↔ element and ↔ overlay), `form-links.ts`, `payment-links.ts`, `host-wallet-links.ts` (link H), `controller-wallet-links.ts` (link C). `shared/host-link/` is the loader ↔ controller link, its own lint area, so its schemas stay out of the frames' shared chunk.
+- **Other shared folders.** `locales/` imports nothing, so the loader, the controller and `i18n` share it. `theme/` is the lazy `ui-theme` chunk and imports packages only. `styles/tailwind.css` sets the layer order and maps `tokens.css` to `var(--op-*)`. `wallets/*-browser-gate.ts` are the capability gates (doc 04 §10).
+- **Pages.** `ambient/` types the build-time defines and the `op-ctl-*` frame names. `html/` holds every page the table in `headers/page-headers.js` names: the SDK-origin pages are built into `dist/` and the wallet pages apart into `dist-wallet/`. The vite configs, the size budgets and the chunk sentinels read the same list (a test keeps them in step).
+- **Playground** (not shipped): `server/server.ts` is the dev server, `mock-backend.ts` with `mock-backend/` the mock, `capture.ts` records real responses, `generate-mock-lists.ts` writes the mock's lists.
+- **Packages.** `packages/js` is SSR-safe. `packages/react` (`'use client'`) keeps each provider with its context and the hook that reads it, and the tests of the whole package in `src/`. `packages/recorded-responses` (`@repo/recorded-responses`, private) is what the mock and the tests read. `vue/`, `angular/` and `svelte/` bindings are P1/P2 and do not exist yet. No package imports core by a relative path (`openpurchase/core-entries`).
 
 ## 4. Inside a feature folder
-
-```
-next-action/
-├─ index.ts                     public surface
-├─ views.ts                     NextActionView union (public type re-exported by js)
-├─ resolve-next-action.ts       wire next_action → NextActionView + engine plan (poll, follow-up call)
-├─ resolvers/
-│  ├─ redirect-to-url.ts
-│  ├─ three-ds-invoke.ts
-│  └─ … one per backend type
-└─ poll-policy.ts
-```
 
 **Size limits** (both repos, shared preset, lint errors; no per-file override, and a limit is not raised to fit code, ADR-076):
 
@@ -209,7 +233,7 @@ Also enforced:
 - No default exports (`no-restricted-syntax`).
 - `*.fixtures.*` files are test data: only `*.test.*`, `*.stories.*` and other `*.fixtures.*` files import them (`openpurchase/no-fixture-import`).
 - Core's lower layers form no cycle: `errors`, `lib`, `ports`, `runtime`, and `domain` and `public` above `lib` (§2). `domain` cannot import `public`.
-- No cycles: each repo's `knip` script also runs `knip --cycles`, which fails on a runtime (value-import) cycle between files. Type-only cycles and cycles between sibling folders are left to review.
+- No cycles: each repo's `knip` script also runs `knip --cycles`, which fails on a runtime (value-import) cycle between files, and `check:structure` fails on a cycle between sibling folders, type imports included (§1). Type-only cycles between files of one folder are left to review.
 - `index.ts` only as a package entry (a file a `package.json` `exports` entry points at). Another folder is imported through the module that defines the symbol (`../lib/result.js`), never through a folder `index.ts` and never through the package's own entry; a folder barrel adds an import edge that decides chunk placement. Files inside a folder import each other directly. `boundaries/dependencies` restricts who may import whom, and `openpurchase/no-relative-index-import` rejects relative `/index.js` imports and a package's import of its own name, `import()` included. Test files may use their own package's name, for a test whose subject is the entry (ADR-042).
 - `shared/locales` (the supported locale list and locale matching) is a leaf area that imports nothing; `loader`, `controller`, `i18n` and `shared` may import it.
 - The loader (`loader`), the express frame (`express`) and the wallet pages (`wallet-page`) import only `@openpurchase/core/{lib,public}`, types included (`openpurchase/core-entries`, `apps/sdk/eslint.config.js`). The rule covers `import`, re-exports and `import()`. It lists what is allowed, so a new core entry is banned until someone adds it. It reads direct imports only: what `shared/` imports on their behalf is guarded by `check-chunks.js`.

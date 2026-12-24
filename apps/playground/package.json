@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@openpurchase/js": "workspace:*",
+    "@repo/recorded-responses": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

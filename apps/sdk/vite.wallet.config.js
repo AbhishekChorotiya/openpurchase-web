@@ -8,7 +8,7 @@ import { minify } from "terser";
 
 import { defineConfig } from "vite";
 
-import { VERSION, WALLET_OUT_DIRECTORY, sdkDefines } from "./build-config.js";
+import { VERSION, WALLET_OUT_DIRECTORY, sdkBuildConfig } from "./build-config.js";
 import { pagesOf, WALLET_SITE } from "./headers/page-headers.js";
 
 // Terser on the written chunks, as for the loader: smaller than the default (oxc) minifier. The chunks are modules, so exports keep their names.
@@ -38,11 +38,10 @@ function minifyWrittenChunks() {
   };
 }
 
-export default defineConfig(({ mode }) => ({
+export default defineConfig({
   root: "src/html",
   base: `/v${VERSION}/`,
-  define: sdkDefines(mode),
-  plugins: [minifyWrittenChunks()],
+  plugins: [sdkBuildConfig(), minifyWrittenChunks()],
   build: {
     outDir: resolve(import.meta.dirname, WALLET_OUT_DIRECTORY),
     emptyOutDir: true,
@@ -56,4 +55,4 @@ export default defineConfig(({ mode }) => ({
       ),
     },
   },
-}));
+});

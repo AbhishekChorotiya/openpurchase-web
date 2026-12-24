@@ -17,7 +17,7 @@ import type { ControllerLink } from "./controller-link.js";
 import type { ElementKind, ElementWire } from "./element-kinds.js";
 import { addListener, createEmitter, type Emitters } from "./emitter.js";
 import { applyPatch } from "./option-patch.js";
-import type { StripHint } from "../../shared/protocol/messages/host-payment.js";
+import type { StripHint } from "../../shared/protocol/messages/host/host-payment.js";
 
 export interface FieldElementDependencies {
   readonly controller: ControllerLink;

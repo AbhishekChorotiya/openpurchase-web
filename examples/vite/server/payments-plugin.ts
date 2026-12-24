@@ -7,7 +7,7 @@ import type { Plugin } from "vite";
 import { APP_ORIGIN, LOCAL_MOCK_API } from "../src/dev-config.ts";
 
 // Public test value, copied from apps/playground/server/playground-constants.ts.
-const MOCK_SECRET_KEY = "snd_mockPlaygroundSecretKey0001"; // gitleaks:allow
+const MOCK_SECRET_KEY = "snd_mockPlaygroundSecretKey0001";
 const MOCK_PROFILE_ID = "pro_mockPlayground0001";
 // The amount and currency the mock's wallet session tokens record for the payment element's scenarios: a wallet whose
 // sheet total differs from the charge is unavailable.

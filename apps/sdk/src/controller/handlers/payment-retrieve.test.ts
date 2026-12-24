@@ -10,7 +10,7 @@ import { createPaymentRetrieveHandler } from "./payment-retrieve.js";
 const payment = { id: "pay_1", status: "succeeded", amount: 100, kind: "payment" } as const;
 const request = {
   publishableKey: "pk_snd_x",
-  clientSecret: "pay_1_secret_x", // gitleaks:allow
+  clientSecret: "pay_1_secret_x",
   apiBaseUrl: "https://api.example",
   locale: "en",
 };

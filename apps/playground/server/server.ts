@@ -65,7 +65,7 @@ const SEED_AMOUNT = 100;
 const SEED_CURRENCY = "USD";
 // Sandbox test card, as in capture.ts.
 const seedCard = {
-  card_number: "4242424242424242", // gitleaks:allow
+  card_number: "4242424242424242",
   card_exp_month: "12",
   card_exp_year: "2030",
   card_holder_name: "Test Customer",

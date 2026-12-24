@@ -3,10 +3,10 @@
 import { createRef } from "react";
 
 import { field, projection, reply } from "../shared/form-render/projection.fixtures.js";
-import type { RenderField } from "../shared/form-render/types.js";
+import type { RenderField } from "../shared/form-render/projection.js";
 import type { CardElementHandle } from "../shared/card-inputs/card-element.jsx";
 import type { SplitFieldHandle } from "../shared/card-inputs/split-field-element.jsx";
-import type { StripHint } from "../shared/protocol/messages/host-payment.js";
+import type { StripHint } from "../shared/protocol/messages/host/host-payment.js";
 import type { PaymentOptions, PaymentView } from "./selection/selection-view.js";
 import { createPaymentStore } from "./store/payment-store.js";
 

@@ -9,7 +9,7 @@ const MIN_SAFARI = 17;
 const OTHER_BROWSERS = /Chrome\/|Chromium\/|CriOS\/|FxiOS\/|EdgiOS\/|Edg\/|OPR\/|Android/;
 
 /** The major version of Safari that sent this user agent; undefined for any other browser. */
-export function safariMajor(userAgent: string): number | undefined {
+function safariMajor(userAgent: string): number | undefined {
   if (!userAgent.includes("Safari/") || OTHER_BROWSERS.test(userAgent)) return undefined;
   const match = /Version\/(\d+)/.exec(userAgent);
   return match?.[1] === undefined ? undefined : Number(match[1]);

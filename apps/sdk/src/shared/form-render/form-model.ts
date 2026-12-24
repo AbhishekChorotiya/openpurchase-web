@@ -5,7 +5,7 @@
 import { markSensitive } from "@openpurchase/core/lib";
 import { validateForm } from "@openpurchase/core/forms";
 
-import type { Projection, RenderField } from "./types.js";
+import type { Projection, RenderField } from "./projection.js";
 import { isOption, keepIfOption, optionValue, startValue } from "./values.js";
 
 type ErrorCode = "field_required" | "field_invalid";

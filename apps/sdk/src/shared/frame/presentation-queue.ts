@@ -21,7 +21,7 @@ export interface PresentationQueue {
 }
 
 /** A configure replaces the whole presentation, so it changes every area; an update changes only the keys it carries. */
-export function changedAreas(received: PresentationPayload, isConfigure: boolean): AppliedAreas {
+function changedAreas(received: PresentationPayload, isConfigure: boolean): AppliedAreas {
   return {
     shouldApplyLocale: isConfigure || "locale" in received || "localeOverrides" in received,
     shouldApplyTheme: isConfigure || "appearance" in received || "fonts" in received,

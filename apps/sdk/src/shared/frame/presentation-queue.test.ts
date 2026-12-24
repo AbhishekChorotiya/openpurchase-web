@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 
-import { changedAreas, createPresentationQueue } from "./presentation-queue.js";
+import type { PresentationPayload } from "../i18n/presentation.js";
+import { createPresentationQueue } from "./presentation-queue.js";
 
 const configureLocale = vi.hoisted(() =>
   vi.fn<(targetDocument: Document, p: unknown) => Promise<string[]>>(),
@@ -11,17 +12,43 @@ vi.mock("../i18n/intl.js", async (importOriginal) => ({
   configureLocale,
 }));
 
-describe("changedAreas", () => {
-  it("treats configure as changing everything and updates by their keys", () => {
-    expect(changedAreas({}, true)).toEqual({ shouldApplyLocale: true, shouldApplyTheme: true });
-    expect(changedAreas({ locale: "fr" }, false)).toEqual({
-      shouldApplyLocale: true,
-      shouldApplyTheme: false,
+// Which appliers one scheduled change runs, once the theme is loaded.
+async function appliedBy(received: PresentationPayload, isConfigure: boolean) {
+  configureLocale.mockResolvedValue([]);
+  const themeApply = vi.fn(() => Promise.resolve([]));
+  const onApplied = vi.fn();
+  const queue = createPresentationQueue({
+    createTheme: () => Promise.resolve({ apply: themeApply }),
+    onIssues: () => undefined,
+    onApplied,
+  });
+  queue.schedule({ appearance: {} }, false);
+  await vi.waitFor(() => {
+    expect(onApplied).toHaveBeenCalledTimes(1);
+  });
+  configureLocale.mockClear();
+  themeApply.mockClear();
+  queue.schedule(received, isConfigure);
+  await vi.waitFor(() => {
+    expect(onApplied).toHaveBeenCalledTimes(2);
+  });
+  return {
+    hasAppliedLocale: configureLocale.mock.calls.length > 0,
+    hasAppliedTheme: themeApply.mock.calls.length > 0,
+  };
+}
+
+describe("createPresentationQueue areas", () => {
+  it("treats configure as changing everything and updates by their keys", async () => {
+    expect(await appliedBy({}, true)).toEqual({ hasAppliedLocale: true, hasAppliedTheme: true });
+    expect(await appliedBy({ locale: "fr" }, false)).toEqual({
+      hasAppliedLocale: true,
+      hasAppliedTheme: false,
     });
-    expect(changedAreas({ localeOverrides: {} }, false).shouldApplyLocale).toBe(true);
-    expect(changedAreas({ fonts: [] }, false)).toEqual({
-      shouldApplyLocale: false,
-      shouldApplyTheme: true,
+    expect((await appliedBy({ localeOverrides: {} }, false)).hasAppliedLocale).toBe(true);
+    expect(await appliedBy({ fonts: [] }, false)).toEqual({
+      hasAppliedLocale: false,
+      hasAppliedTheme: true,
     });
   });
 });

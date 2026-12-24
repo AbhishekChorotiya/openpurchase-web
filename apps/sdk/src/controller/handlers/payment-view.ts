@@ -4,7 +4,7 @@ import type { SessionEngine } from "@openpurchase/core/session";
 import type { Logger } from "@openpurchase/core/telemetry";
 import type * as z from "zod/mini";
 
-import type { paymentToController } from "../../shared/protocol/messages/controller-payment.js";
+import type { paymentToController } from "../../shared/protocol/messages/sibling/controller-payment.js";
 
 type PaymentViewReply = z.output<
   (typeof paymentToController)["requests"]["payment.view"]["response"]

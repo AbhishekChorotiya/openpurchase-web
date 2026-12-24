@@ -1,7 +1,7 @@
 // The Safari gate against real user agent strings.
 import { describe, expect, it } from "vitest";
 
-import { isSupportedSafari, safariMajor } from "./apple-browser-gate.js";
+import { isSupportedSafari } from "./apple-browser-gate.js";
 
 const AGENTS = {
   "Safari 16 on a Mac":
@@ -24,14 +24,14 @@ const AGENTS = {
     "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148",
 } as const;
 
-describe("safariMajor", () => {
+describe("isSupportedSafari", () => {
   it.each([
-    ["Safari 16 on a Mac", 16],
-    ["Safari 17 on a Mac", 17],
-    ["Safari 18 on an iPhone", 18],
-    ["Safari 26 on an iPad asking for the desktop site", 26],
-  ] as const)("reads the version of %s", (name, major) => {
-    expect(safariMajor(AGENTS[name])).toBe(major);
+    ["Safari 16 on a Mac", false],
+    ["Safari 17 on a Mac", true],
+    ["Safari 18 on an iPhone", true],
+    ["Safari 26 on an iPad asking for the desktop site", true],
+  ] as const)("accepts Safari 17 and later only: %s", (name, isSupported) => {
+    expect(isSupportedSafari(AGENTS[name])).toBe(isSupported);
   });
 
   it.each([
@@ -41,19 +41,10 @@ describe("safariMajor", () => {
     "Chrome on an iPhone",
     "an in-app web view with no Safari token",
   ] as const)("knows %s is not Safari", (name) => {
-    expect(safariMajor(AGENTS[name])).toBeUndefined();
+    expect(isSupportedSafari(AGENTS[name])).toBe(false);
   });
-});
 
-describe("isSupportedSafari", () => {
-  it("accepts Safari 17 and later only", () => {
-    expect(isSupportedSafari(AGENTS["Safari 16 on a Mac"])).toBe(false);
-    expect(isSupportedSafari(AGENTS["Safari 17 on a Mac"])).toBe(true);
-    expect(isSupportedSafari(AGENTS["Safari 18 on an iPhone"])).toBe(true);
-    expect(isSupportedSafari(AGENTS["Safari 26 on an iPad asking for the desktop site"])).toBe(
-      true,
-    );
-    expect(isSupportedSafari(AGENTS["Chrome on a Mac"])).toBe(false);
+  it("refuses an empty user agent", () => {
     expect(isSupportedSafari("")).toBe(false);
   });
 });

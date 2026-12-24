@@ -1,13 +1,14 @@
 // Google Pay on its wallet page: the vendor script, the button and the sheet. The controller decides everything it can
 // decide (availability, request, total, completion); this file only makes the vendor calls and relays what happens.
+import { isRecord } from "@openpurchase/core/lib";
+
 import {
   authorizationSchema,
   type createGoogleWalletLink,
   type SheetRequest,
   type WalletCompletion,
-} from "../../shared/protocol/messages/google-wallet.js";
+} from "../../shared/protocol/messages/wallet/google-wallet.js";
 import type { createWalletPageHostLink } from "../../shared/protocol/host-wallet-links.js";
-import { isRecord } from "../runtime/is-record.js";
 import { createWalletPageShell } from "../runtime/wallet-page-shell.js";
 import { type GooglePaymentsApi, isStyleViolation, type PaymentsClient } from "./google-api.js";
 import { loadGooglePay } from "./load-google-pay.js";

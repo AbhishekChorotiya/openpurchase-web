@@ -55,7 +55,6 @@ function fakeEngine(confirm: SessionEngine["confirm"]): SessionEngine {
     handleNextAction: vi.fn(),
     refresh: vi.fn(),
     destroy: vi.fn(),
-    sdkConfig: () => ({ status: "pending" }),
     consentIntent: () => ({ hasMandate: false, isGuest: false }),
     formSchema: vi.fn(),
     formProjection: vi.fn(),

@@ -1,6 +1,7 @@
 // The part of PayPal's JS SDK v6 (`window.paypal`) the page calls. PayPal ships its own types only through npm, and the page loads
 // the script, so this is the surface read here and nothing more. The script URL is the one place the SDK version is named.
-import { isRecord } from "../runtime/is-record.js";
+
+import { isRecord } from "@openpurchase/core/lib";
 
 // One exact version, from a reviewed bump (ADR-052); the URL path is what the page's header allows (`/web-sdk/` on this build's host).
 const SDK_VERSION = "6.74.0";
@@ -14,7 +15,7 @@ export const PAYPAL_SDK_URL = paypalSdkUrl(__OP_WALLET_ENVIRONMENT__);
 export const PAYPAL_ENVIRONMENT =
   __OP_WALLET_ENVIRONMENT__ === "production" ? "PRODUCTION" : "TEST";
 
-export interface PaypalCallbacks {
+interface PaypalCallbacks {
   readonly onApprove: (data: unknown) => void;
   readonly onCancel: () => void;
   readonly onError: (error: unknown) => void;
@@ -28,7 +29,7 @@ export interface PaypalSession {
   ): Promise<unknown>;
 }
 
-export interface PaypalInstance {
+interface PaypalInstance {
   findEligibleMethods(options: {
     readonly currencyCode: string;
   }): Promise<{ isEligible(method: string): boolean }>;

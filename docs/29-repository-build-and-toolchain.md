@@ -49,8 +49,8 @@ openpurchase-core/                        openpurchase-web/
 │  ├─ assets/      @openpurchase/assets       │  ├─ playground/ demo merchant + mock backend
 │  └─ wire/        backend spec check         │  └─ e2e/        Playwright suite
 ├─ tooling/        tsconfig, ESLint config    ├─ packages/
-│                  + plugin, Vite presets     │  ├─ js/         @openpurchase/js (npm)
-│                                             │  ├─ react/      @openpurchase/react (npm)
+│                  + plugin, Vite presets,    │  ├─ js/         @openpurchase/js (npm)
+│                  structure check            │  ├─ react/      @openpurchase/react (npm)
 ├─ scripts/        contract manifest          │  └─ vue/ · angular/ · svelte/
 │                                             ├─ examples/     nextjs/ · vite/ (reference integrations)
 ├─ fixtures/       shared backend fixtures,   ├─ scripts/      ssr-smoke.js, check-catalog-sync.js
@@ -164,9 +164,9 @@ allowBuilds:                       # the only packages allowed to run install sc
 - `turbo run … --affected` can run tasks only for changed packages and their dependents (R5). CI does not use it: it runs everything, and `pnpm check:affected` plans the local run (ADR-060).
 - Single binary, no runtime dependencies, widely used.
 
-The `turbo.json` files are the source. In the web repo `typecheck`, `lint` and `test` run after `^build`, and `check:package`, `check:chunks` and `size` after `build`. Core has no build step: its `typecheck`, `lint` and `test` depend on `transit`, which puts the dependencies' files into each cache key. `.node-version` is a global input in both repos, and a package whose tests read files outside it and its dependencies lists them as `test` inputs in its own `turbo.json` (`apps/sdk`, `core/packages/assets`).
+The `turbo.json` files are the source. In the web repo `typecheck`, `lint` and `test` run after `^build`, and `check:package`, `check:chunks` and `size` after `build`. Core has no build step: its `typecheck`, `lint` and `test` depend on `transit`, which puts the dependencies' files into each cache key. `.node-version` is a global input in both repos. A package's tests read only its own files and its dependencies', so the cache key covers them (shared test data is a package, `@repo/recorded-responses`); the one other input, the size scripts, is listed in the web repo's `turbo.json`. The structure check is not a turbo task: it reads the whole repo and runs every time.
 
-- `pnpm check` = `turbo run typecheck lint test check:package size` plus core's `test` in the web repo (§3.1), and in the core repo everything its CI runs: Prettier, the root ESLint, `turbo run typecheck lint test`, knip and `pnpm contract:check`. In the web repo `check:full` and `check:affected` also run that core check (`pnpm check:core`); web CI does not, core CI does.
+- `pnpm check` = the structure check, then `turbo run typecheck lint test check:package size` plus core's `test` in the web repo (§3.1), and in the core repo everything its CI runs: Prettier, the structure check, the root ESLint, `turbo run typecheck lint test`, knip and `pnpm contract:check`. In the web repo `check:full` and `check:affected` also run that core check (`pnpm check:core`); web CI does not, core CI does.
 - **Remote cache** (M1): self-hosted (an S3-backed cache server through `TURBO_API`), read-write for `main` and maintainers, read-only for forks. No dependency on a vendor account, which suits an open-source project.
 
 **Considered:** Nx. It is more powerful (generators, project graph rules, distributed execution), but has more configuration and plugin behaviour to learn. We get boundary rules from `eslint-plugin-boundaries` and do not need generators. **Revisit trigger:** CI time above ~15 minutes with caching, which is when distributed task execution would pay off.
@@ -236,16 +236,17 @@ Generated files are committed when they are reviewed as part of a change (spec t
 | E2E | Playwright | Against the playground and examples |
 | Package checks | publint, Are The Types Wrong, API Extractor | `check:package` task |
 | SSR import smoke test | `scripts/ssr-smoke.js` (`pnpm check:ssr`) | Imports each published package's built ESM and CJS entry in plain Node with throwing `window` / `document` / `navigator` / `location` getters; then runs the package's own `scripts/ssr-check.js` (for `js`, `loadOpenPurchase()` must resolve to `null`); a published package without one fails ([27 §9](./27-frameworks-ssr-ssg.md#9-verification-in-ci)) |
+| Folder structure | `tooling/structure-check` (ours) | `check:structure`: declared folders, names, sizes, test names and folder cycles ([03 §1](./03-repository-and-folder-structure.md#folder-rules-checked), ADR-081) |
 | Size | size-limit | [15 §3](./15-performance-and-bundle.md#3-size-tracking-guardrails) |
 | Dead code / unused dependencies | knip | Workspace-aware |
 | Git hooks | Lefthook | pre-commit: Prettier + ESLint on staged files; commit-msg: commitlint. In web, `pnpm install` runs `scripts/setup-hooks.js`, which installs them for web and for the `core/` submodule (setting `core.hooksPath` to each repo's git folder, because a submodule's `.git` is a file). Skipped in CI |
-| Secrets / supply chain | gitleaks, `pnpm audit` | gitleaks in both CIs; `pnpm audit` on a weekly schedule, not as a PR gate. Socket and `pnpm sbom` are planned; no workflow runs them |
+| Secrets / supply chain | gitleaks, `pnpm audit` | gitleaks in both CIs, with no `gitleaks:allow` comment (ADR-082); `pnpm audit` on a weekly schedule, not as a PR gate. Socket and `pnpm sbom` are planned; no workflow runs them |
 
 ## 10. CI (GitHub Actions)
 
 | Workflow | Repo | Trigger | Runs |
 |---|---|---|---|
-| `ci` | both | every PR and push to `main` | Both: `pnpm install --frozen-lockfile`, `commitlint` over the pull request's or the push's commits, and a gitleaks job. Core: `pnpm check` (Prettier, ESLint, config test, typecheck, lint, tests, knip, contract check; no `--affected`). Web: checks out the `core` submodule at the pinned commit, then `check:catalog`, Prettier, the root ESLint, `pnpm check` (includes the size checks), knip and the SSR import smoke test on Node 26 and 22.12; a second job runs the whole Playwright suite. **Web CI does not lint or format `core/`** (nor run `check:core`); core's own CI does |
+| `ci` | both | every PR and push to `main` | Both: `pnpm install --frozen-lockfile`, `commitlint` over the pull request's or the push's commits, and a gitleaks job. Core: `pnpm check` (Prettier, structure check, ESLint, config test, typecheck, lint, tests, knip, contract check; no `--affected`). Web: checks out the `core` submodule at the pinned commit, then `check:catalog`, Prettier, the root ESLint, `pnpm check` (includes the structure and size checks), knip and the SSR import smoke test on Node 26 and 22.12; a second job runs the whole Playwright suite. **Web CI does not lint or format `core/`** (nor run `check:core`); core's own CI does |
 | `audit` | both | weekly, or by hand | `pnpm audit`. Not a PR gate: an advisory with no released fix would block every change |
 | `bump-consumers` | core | every push to `main` | Open or update a PR in each consumer repo that moves its `core` submodule to the new commit. Skipped until the `CONSUMERS_TOKEN` secret is set |
 | `wire-sync` | core | nightly, or by hand with a backend tag | Pin the backend release, regenerate the spec types, open a PR with the check result ([28 §7](./28-contract-evolution-and-changeability.md#7-detecting-backend-changes-early)) |

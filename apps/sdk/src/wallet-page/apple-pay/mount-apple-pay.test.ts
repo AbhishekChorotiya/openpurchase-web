@@ -5,8 +5,8 @@
 import { markSensitive } from "@openpurchase/core/lib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AppleSheetRequest } from "../../shared/protocol/messages/apple-wallet.js";
-import { createAppleWalletLink } from "../../shared/protocol/messages/apple-wallet.js";
+import type { AppleSheetRequest } from "../../shared/protocol/messages/wallet/apple-wallet.js";
+import { createAppleWalletLink } from "../../shared/protocol/messages/wallet/apple-wallet.js";
 import {
   createHostWalletLink,
   createWalletPageHostLink,

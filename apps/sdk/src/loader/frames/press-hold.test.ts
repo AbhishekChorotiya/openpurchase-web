@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createPressHold, type PressHold } from "./press-hold.js";
+import { createPressHold } from "./press-hold.js";
 
 const fire = (type: string, init: MouseEventInit = {}): void => {
   document.body.dispatchEvent(new MouseEvent(type, { bubbles: true, ...init }));
 };
 
-let hold: PressHold;
+let hold: ReturnType<typeof createPressHold>;
 const changes: string[] = [];
 const change = (name: string) => () => {
   changes.push(name);

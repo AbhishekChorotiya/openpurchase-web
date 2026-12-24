@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { FrameBootParams } from "../../shared/protocol/boot-params.js";
 import { PROTOCOL_VERSION } from "../../shared/protocol/envelope.js";
-import { createGoogleWalletLink } from "../../shared/protocol/messages/google-wallet.js";
+import { createGoogleWalletLink } from "../../shared/protocol/messages/wallet/google-wallet.js";
 import { startWalletPage } from "./start-wallet-page.js";
 
 const frameId = `el_${"a".repeat(16)}`;

@@ -2,7 +2,7 @@
 // go. A frame that grows in between (a field shows its error at blur) would move what is under the pointer, and the click
 // would be lost. So a new size waits until the press has ended (docs/07-merchant-api.md "Focus").
 
-export interface PressHold {
+interface PressHold {
   /** Runs `change` now, or once the press in progress has ended; a later one replaces one still waiting. */
   run(change: () => void): void;
   /** Drops a waiting change and stops listening. */

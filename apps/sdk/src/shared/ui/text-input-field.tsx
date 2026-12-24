@@ -20,7 +20,7 @@ const textInputField = tv({
   },
 });
 
-export interface TextInputFieldProps {
+interface TextInputFieldProps {
   /** Visible label; also the input's accessible name. */
   readonly label: string;
   readonly value: string;

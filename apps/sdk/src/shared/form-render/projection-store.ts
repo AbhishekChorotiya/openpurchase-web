@@ -2,7 +2,7 @@
 import { markSensitive } from "@openpurchase/core/lib";
 
 import { createLatestRequest, type LatestRequest } from "../frame/latest-request.js";
-import type { Projection, ProjectReply, ProjectRequest } from "./types.js";
+import type { Projection, ProjectReply, ProjectRequest } from "./projection.js";
 
 const TWO_LETTERS = /^[A-Za-z]{2}$/;
 
@@ -11,7 +11,7 @@ export function toCountryKey(country: string): string | undefined {
   return TWO_LETTERS.test(country) ? country.toUpperCase() : undefined;
 }
 
-export interface ProjectionStoreOptions {
+interface ProjectionStoreOptions {
   request: (payload: ProjectRequest, signal: AbortSignal) => Promise<ProjectReply>;
   enrich: (
     reply: ProjectReply,
