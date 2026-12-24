@@ -36,7 +36,7 @@ const OPENER = `(() => {
 
 const openings = async (page: Page): Promise<Opening[]> => {
   try {
-    return (await walletFrame(page)?.evaluate(() => window.__openings ?? [])) ?? [];
+    return (await (await walletFrame(page))?.evaluate(() => window.__openings ?? [])) ?? [];
   } catch {
     // The page navigated while the poll ran.
     return [];
