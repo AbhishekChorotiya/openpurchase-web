@@ -180,6 +180,12 @@ export interface ExpressCheckoutElement {
 }
 
 // @public
+export interface FetchFormSchemaOptions {
+    readonly billingCountry?: string;
+    readonly savedPaymentMethodId?: string;
+}
+
+// @public
 export type FieldId = string;
 
 // @public
@@ -253,12 +259,6 @@ export interface FormSchema {
 
 // @public
 export type FormValues = Readonly<Record<FieldId, string>>;
-
-// @public
-export interface GetFormSchemaOptions {
-    readonly billingCountry?: string;
-    readonly savedPaymentMethodId?: string;
-}
 
 // @public
 export function getSdkScriptUrl(script?: ScriptOptions): string;
@@ -468,7 +468,7 @@ export interface PaymentSession {
     confirm(params?: ConfirmParams): Promise<ConfirmResult>;
     destroy(): void;
     elements(options?: ElementsOptions): Elements;
-    fetchFormSchema(paymentMethodType: PaymentMethodType, options?: GetFormSchemaOptions): Promise<FormSchema>;
+    fetchFormSchema(paymentMethodType: PaymentMethodType, options?: FetchFormSchemaOptions): Promise<FormSchema>;
     getSnapshot(): PaymentSessionSnapshot;
     handleNextAction(options?: HandleNextActionOptions): Promise<ConfirmResult>;
     readonly id: string;
@@ -487,7 +487,7 @@ export interface PaymentSession {
     readonly savedPaymentMethods: readonly SavedPaymentMethod[];
     readonly state: SessionState;
     subscribe(listener: () => void): () => void;
-    validateForm(paymentMethodType: PaymentMethodType, values: FormValues, options?: Pick<GetFormSchemaOptions, "savedPaymentMethodId">): Promise<FormErrors>;
+    validateForm(paymentMethodType: PaymentMethodType, values: FormValues, options?: Pick<FetchFormSchemaOptions, "savedPaymentMethodId">): Promise<FormErrors>;
 }
 
 // @public

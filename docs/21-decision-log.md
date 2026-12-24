@@ -356,7 +356,7 @@ Format: **Context → Decision → Consequences**. Status: `accepted` | `propose
 
 ### ADR-074 · `session.getFormSchema` is `session.fetchFormSchema` — accepted
 - **Context:** Doc 04 §3 keeps `get*` for cheap, synchronous reads and `fetch*` for a network request. `getFormSchema` returns a promise and waits up to 11 s for the field configuration. Lint could not ban an async `get*` while this public name broke the rule.
-- **Decision (owner, 2026-12-22):** The public method of `PaymentSession` is `fetchFormSchema(paymentMethodType, options?)`. Its parameters, result, errors and behaviour are unchanged, and the hook `useFormSchema` keeps its name. No alias and no deprecated copy. The options type stays `GetFormSchemaOptions`, and the cross-frame message stays `form.schema`.
+- **Decision (owner, 2026-12-22):** The public method of `PaymentSession` is `fetchFormSchema(paymentMethodType, options?)`. Its parameters, result, errors and behaviour are unchanged, and the hook `useFormSchema` keeps its name. No alias and no deprecated copy. Its options type is `FetchFormSchemaOptions` (was `GetFormSchemaOptions`; owner, 2026-12-24). The cross-frame message stays `form.schema`.
 - **Why:** nothing is released, so this is the last time the name can change for free, and the alternative was a lint rule with an exception.
 - **Consequences:** `js.api.md` moves; docs, pending changesets, examples of use and `PaymentSession` fakes use the new name, and the messages of the errors it throws name `fetchFormSchema()`. Earlier ADRs keep the old name. No wire message, confirm body or telemetry change.
 

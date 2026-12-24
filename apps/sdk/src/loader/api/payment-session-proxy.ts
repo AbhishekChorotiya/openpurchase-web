@@ -7,7 +7,7 @@ import {
   type ElementsOptions,
   type FormSchema,
   type FormValues,
-  type GetFormSchemaOptions,
+  type FetchFormSchemaOptions,
   type OpError,
   IntegrationError,
   type PaymentMethodsChangeEvent,
@@ -350,9 +350,9 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> => {
 // Explicit key picking: an unknown key or an empty or non-string value is refused, naming the option, never its value.
 function pickOptions(
   name: string,
-  options: GetFormSchemaOptions | undefined,
-  allowed: readonly (keyof GetFormSchemaOptions)[],
-): GetFormSchemaOptions {
+  options: FetchFormSchemaOptions | undefined,
+  allowed: readonly (keyof FetchFormSchemaOptions)[],
+): FetchFormSchemaOptions {
   if (options === undefined) return {};
   if (!isPlainObject(options)) {
     throw new IntegrationError("invalid_option", `${name}(): options must be an object.`);
