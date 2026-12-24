@@ -3,6 +3,7 @@ import { IntegrationError, type FormSchema, type PaymentStatus } from "@openpurc
 import { afterEach, describe, expect, it, type Mock, vi } from "vitest";
 
 import { createHostLink } from "../../shared/host-link/links.js";
+import type * as ElementFrameModule from "../frames/create-element-frame.js";
 import type { PresentationStore } from "../presentation/presentation-store.js";
 import { initPaymentSession } from "./payment-session-proxy.js";
 import { noWallets } from "./no-wallets.fixtures.js";
@@ -65,7 +66,25 @@ vi.mock("../overlay/create-overlay-frame.js", () => ({
   },
 }));
 
+const elementFrames: { frameId: string; focus: Mock }[] = [];
+vi.mock("../frames/create-element-frame.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof ElementFrameModule>()),
+  findMountTarget: () => ({ nodeType: 1 }),
+  createElementFrame: ({ frameId }: { frameId: string }) => {
+    const frame = { frameId, focus: vi.fn() };
+    elementFrames.push(frame);
+    return Promise.resolve({
+      port: new MessageChannel().port1,
+      resize: vi.fn(),
+      focus: frame.focus,
+      blur: vi.fn(),
+      remove: vi.fn(),
+    });
+  },
+}));
+
 afterEach(() => {
+  elementFrames.length = 0;
   overlayFrames.length = 0;
   controllerRemoves.length = 0;
   overlayPresentations.length = 0;
@@ -1095,5 +1114,173 @@ describe("session.confirm({ fields })", () => {
         warn.mockRestore();
       }
     });
+  });
+});
+
+describe("how long the proxy waits", () => {
+  // Settles nothing before `after - 1000` ms and everything by `after + 1000` ms.
+  async function waitsAbout(pending: Promise<unknown>, after: number): Promise<unknown> {
+    const settled = vi.fn();
+    const outcome = pending.then(
+      (value) => value,
+      (error: unknown) => error,
+    );
+    void outcome.then(settled);
+    await vi.advanceTimersByTimeAsync(after - 1000);
+    expect(settled).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(settled).toHaveBeenCalled();
+    return outcome;
+  }
+
+  it("gives a resumed hold the same 12 min as a confirm", async () => {
+    vi.useFakeTimers();
+    let resume: ((holdId: string) => Promise<unknown>) | undefined;
+    const session = await initPaymentSession(
+      page,
+      { clientSecret: "pay_1_secret_x" },
+      {
+        ...noWallets,
+        createExpress: (dependencies) => {
+          resume = (holdId) => dependencies.resume(holdId);
+          throw new Error("only the deps are read");
+        },
+      },
+    );
+    expect(() => session.elements().create("expressCheckout")).toThrow("only the deps");
+    end().handle("wallet.resume", () => new Promise(() => undefined));
+    await expect(
+      waitsAbout(resume?.("hold_1") ?? Promise.resolve(), 720_000),
+    ).resolves.toMatchObject({ status: "unknown" });
+  });
+
+  it("gives a refresh as long as the session's start", async () => {
+    vi.useFakeTimers();
+    const session = await open();
+    end().handle("session.refresh", () => new Promise(() => undefined));
+    await expect(waitsAbout(session.refresh(), 45_000)).resolves.toMatchObject({
+      error: { isRetryable: true },
+    });
+  });
+});
+
+describe("what the proxy hands on", () => {
+  it("does not start a session for a signal that is already aborted", async () => {
+    const controller = new AbortController();
+    controller.abort(new Error("stop"));
+    await expect(
+      initPaymentSession(
+        page,
+        { clientSecret: "pay_1_secret_x", signal: controller.signal },
+        noWallets,
+      ),
+    ).rejects.toThrow("stop");
+  });
+
+  it("is a frozen object", async () => {
+    expect(Object.isFrozen(await open())).toBe(true);
+  });
+
+  it("sends the type of a method and the save flag only when it is given", async () => {
+    const session = await open();
+    const seen: unknown[] = [];
+    end().handle("session.confirm", (request) => {
+      seen.push(request);
+      return { status: "succeeded", payment };
+    });
+    await session.confirm({ paymentMethod: { type: "card", save: false } });
+    await session.confirm({ paymentMethod: { type: "card" } });
+    expect(seen).toEqual([
+      { paymentMethod: { type: "card", save: false } },
+      { paymentMethod: { type: "card" } },
+    ]);
+  });
+
+  async function mountedField(type: "card" | "cardCvc") {
+    const session = await open();
+    end().handle("frame.expect", () => ({}));
+    const field =
+      type === "card"
+        ? session.elements().create("card")
+        : session.elements().create("cardCvc", { brand: "visa" });
+    field.mount("#field");
+    await vi.waitFor(() => {
+      expect(elementFrames).toHaveLength(1);
+    });
+    return { session, field, frameId: elementFrames[0]?.frameId };
+  }
+
+  it("names a mounted security code element by its frame", async () => {
+    const { session, field, frameId } = await mountedField("cardCvc");
+    const seen: unknown[] = [];
+    end().handle("session.confirm", (request) => {
+      seen.push(request);
+      return { status: "succeeded", payment };
+    });
+    await session.confirm({ paymentMethod: { savedPaymentMethodId: "tok_1", cvc: field } });
+    expect(seen).toEqual([
+      { paymentMethod: { savedPaymentMethodId: "tok_1", cvcFrameId: frameId } },
+    ]);
+  });
+
+  it("focuses the field the controller names", async () => {
+    const { frameId } = await mountedField("card");
+    end().emit("frame.focus", { frameId: frameId ?? "" });
+    await vi.waitFor(() => {
+      expect(elementFrames[0]?.focus).toHaveBeenCalledOnce();
+    });
+  });
+
+  it("destroys its elements with the session", async () => {
+    const session = await open();
+    const card = session.elements().create("card");
+    session.destroy();
+    expectIntegrationError(() => {
+      card.mount("#card");
+    }, "element_destroyed");
+  });
+
+  it("takes options for validateForm that it takes for no other call only", async () => {
+    const session = await open();
+    const handler = vi.fn(() => ({}));
+    end().handle("form.validate", handler);
+    await expect(
+      callUntyped(session, "validateForm", "card", {}, { billingCountry: "DE" }),
+    ).rejects.toMatchObject({ code: "invalid_option" });
+    for (const options of ["x", []]) {
+      await expect(callUntyped(session, "validateForm", "card", {}, options)).rejects.toMatchObject(
+        { code: "invalid_option" },
+      );
+    }
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("refuses fields over the total size itself, before anything is sent", async () => {
+    const session = await open();
+    const wide = Object.fromEntries(
+      [...Array(32).keys()].map((i) => [`k${String(i)}`, '"'.repeat(512)]),
+    );
+    await expect(session.validateForm("card", wide)).rejects.toThrow("fields is too large");
+  });
+
+  it("takes fields up to each limit, and an object without a prototype", async () => {
+    const session = await open();
+    const seen: Record<string, string>[] = [];
+    end().handle("form.validate", ({ values }) => {
+      seen.push(values);
+      return {};
+    });
+    const most = Object.fromEntries([...Array(32).keys()].map((i) => [`k${String(i)}`, "v"]));
+    await session.validateForm("card", most);
+    await session.validateForm("card", { ["k".repeat(64)]: "v".repeat(512) });
+    const bare: Record<string, string> = { email: "x" };
+    Object.setPrototypeOf(bare, null);
+    await session.validateForm("card", bare);
+    expect(seen).toEqual([most, { ["k".repeat(64)]: "v".repeat(512) }, { email: "x" }]);
+    for (const values of [{ ["k".repeat(65)]: "v" }, { k: "v".repeat(513) }]) {
+      await expect(session.validateForm("card", values)).rejects.toMatchObject({
+        code: "invalid_option",
+      });
+    }
   });
 });

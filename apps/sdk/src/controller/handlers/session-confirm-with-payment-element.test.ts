@@ -12,6 +12,7 @@ import { createFormCollect, type FormCollect } from "../providers/form-collect.j
 import { createPaymentCollect } from "../providers/payment-collect.js";
 import { createFrameRegistry } from "../registry/frame-registry.js";
 import { createSelectionContext } from "../state/selection-context.js";
+import { fakeElementLink } from "../fake-element-link.fixtures.js";
 import { fakeEngine } from "../fake-engine.fixtures.js";
 import { fakeFormLink } from "../fake-form-link.fixtures.js";
 import { fakePaymentLink } from "../fake-payment-link.fixtures.js";
@@ -519,6 +520,216 @@ describe("a refusal from the engine", () => {
       },
       { timeoutMs: 2000 },
     );
+    expect(focusFrame).toHaveBeenCalledExactlyOnceWith("el_pay");
+  });
+});
+
+describe("what a stale pick does, in order", () => {
+  const stale = (over: Parameters<typeof setup>[0] = {}) =>
+    setup({
+      snapshot: fixed({ savedPaymentMethods: [savedCard("tok_1", true)] }),
+      collect: selected({ kind: "saved", id: "tok_1" }),
+      ...over,
+    });
+
+  it("asks the frame again, shows the error, focuses it once shown, and only then thaws it", async () => {
+    const steps: string[] = [];
+    const harness = stale();
+    harness.emit.mockImplementation((type: string) => steps.push(type));
+    harness.focusFrame.mockImplementation(() => steps.push("focus"));
+    harness.request.mockImplementation(async (type: string) => {
+      if (type === "payment.collect") {
+        return {
+          selection: { kind: "saved", id: "tok_1" },
+          values: markSensitive({}),
+          edited: [],
+          saveRequested: false,
+        };
+      }
+      await Promise.resolve();
+      steps.push(type);
+      return {};
+    });
+    await harness.handler({});
+    expect(steps).toEqual(["payment.stale", "payment.errors", "focus", "payment.settled"]);
+    expect(harness.logger.log).toHaveBeenCalledWith("payment.confirm.selection_stale", {
+      "openpurchase.payment_method.type": "card",
+      saved: true,
+    });
+  });
+
+  it("forgets the frozen selection before the frame is told to thaw", async () => {
+    const harness = setup({ collect: selected(NEW_CARD) });
+    const atThaw: unknown[] = [];
+    harness.emit.mockImplementation(() => atThaw.push(harness.selections.current()));
+    await harness.handler({});
+    expect(harness.seenSelections).toEqual([{ frameId: "el_pay", key: NEW_CARD }]);
+    expect(atThaw).toEqual([undefined]);
+  });
+
+  it.each([
+    { list: "methods", keep: "saved" },
+    { list: "saved cards", keep: "methods" },
+  ])("is stale when only the list of $list was replaced", async ({ keep }) => {
+    const first = snapshotOf();
+    let snapshot = first;
+    const { handler, confirm } = setup({
+      snapshot: () => snapshot,
+      collect: selected(IDEAL),
+      forms: {
+        collect: () => {
+          snapshot =
+            keep === "saved"
+              ? { ...first, paymentMethods: [...first.paymentMethods] }
+              : { ...first, savedPaymentMethods: [...first.savedPaymentMethods] };
+          return Promise.resolve(undefined);
+        },
+      },
+    });
+    await expect(handler({})).resolves.toMatchObject({
+      error: { code: "payment_method_unavailable" },
+    });
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it("is stale for an explicit choice too, when a list was replaced before the call", async () => {
+    let snapshot = snapshotOf();
+    const { handler, confirm } = setup({
+      snapshot: () => snapshot,
+      collect: selected(NEW_CARD),
+      forms: {
+        collect: () => {
+          snapshot = snapshotOf();
+          return Promise.resolve(undefined);
+        },
+      },
+    });
+    await expect(handler({ paymentMethod: { type: "card" } })).resolves.toMatchObject({
+      error: { code: "payment_method_unavailable" },
+    });
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    {
+      title: "a wallet, which the frame's form cannot pay",
+      methods: [{ ...method("wallet", "google_pay"), kind: "wallet" as const }],
+      selection: { kind: "new", category: "wallet", type: "google_pay" },
+    },
+    {
+      title: "a type listed under another category only",
+      methods: [method("bank_debit", "sepa")],
+      selection: { kind: "new", category: "bank_transfer", type: "sepa" },
+    },
+  ])("is stale for $title", async ({ methods, selection }) => {
+    const { handler, confirm } = setup({
+      snapshot: fixed({ paymentMethods: methods }),
+      collect: selected(selection),
+    });
+    await expect(handler({})).resolves.toMatchObject({
+      error: { code: "payment_method_unavailable" },
+    });
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it("is stale when the frame shows another saved card than the one the host named", async () => {
+    const { handler, confirm } = setup({
+      snapshot: fixed({ savedPaymentMethods: [savedCard("tok_1"), savedCard("tok_2")] }),
+      collect: selected({ kind: "saved", id: "tok_2" }),
+    });
+    await expect(
+      handler({ paymentMethod: { savedPaymentMethodId: "tok_1", cvcFrameId: "el_pay" } }),
+    ).resolves.toMatchObject({ error: { code: "payment_method_unavailable" } });
+    expect(confirm).not.toHaveBeenCalled();
+  });
+});
+
+describe("whose entries are sent and whose frame is asked", () => {
+  it("sends the frame's entries with an explicit choice the frame answers for", async () => {
+    const { handler, confirm } = setup({
+      collect: selected(NEW_CARD, {
+        values: markSensitive({ "billing.email": "a@b.co" }),
+        edited: ["billing.email"],
+      }),
+    });
+    await handler({ paymentMethod: { type: "card" } });
+    expect(valuesOf(confirm)).toEqual({ "billing.email": "a@b.co" });
+  });
+
+  it("keeps what either frame says the customer edited", async () => {
+    const { handler, confirm } = setup({
+      collect: selected(NEW_CARD, {
+        values: markSensitive({ "billing.phone": "" }),
+        edited: ["billing.phone"],
+      }),
+      forms: {
+        collect: () =>
+          Promise.resolve({
+            kind: "values",
+            values: markSensitive({ "billing.address.city": "" }),
+            edited: ["billing.address.city"],
+          }),
+      },
+    });
+    await handler({ fields: { "billing.phone": "1", "billing.address.city": "Berlin" } });
+    expect(valuesOf(confirm)).toEqual({ "billing.phone": "", "billing.address.city": "" });
+    expect(sentOf(confirm)?.forms?.cleared).toEqual(["billing.phone", "billing.address.city"]);
+  });
+
+  it("does not ask the payment frame about a saved card whose code has its own element", async () => {
+    const harness = setup();
+    harness.registry.expect("el_cvc", { type: "cardCvc", isSavedCvc: true });
+    harness.registry.link("el_cvc", fakeElementLink());
+    await harness.handler({
+      paymentMethod: { savedPaymentMethodId: "tok_1", cvcFrameId: "el_cvc" },
+    });
+    expect(harness.request).not.toHaveBeenCalled();
+    expect(harness.seenSelections).toEqual([undefined]);
+  });
+
+  it("returns the first of the frame's errors", async () => {
+    const { handler } = setup({
+      collect: () => ({
+        errors: [
+          { field: "billing.email", code: "field_invalid" },
+          { field: "billing.phone", code: "field_required" },
+        ],
+      }),
+    });
+    await expect(handler({})).resolves.toMatchObject({
+      error: { code: "field_invalid", field: "billing.email" },
+    });
+  });
+});
+
+describe("where a mixed refusal from the engine goes", () => {
+  const address = { field: "billing.address.city", code: "field_required" } as const;
+  const own = { field: "billing.phone", code: "field_required" } as const;
+
+  async function run(errors: (typeof address | typeof own)[]) {
+    const harness = setup({
+      collect: selected(NEW_CARD),
+      forms: { showErrors: vi.fn(() => Promise.resolve("el_addr")) },
+      confirm: (options) => {
+        options.forms?.onRefused?.(errors);
+        return Promise.resolve(succeeded);
+      },
+    });
+    harness.registry.expectForm("el_addr");
+    harness.registry.linkForm("el_addr", fakeFormLink());
+    harness.registry.setClaim("el_addr", [address.field]);
+    await harness.handler({});
+    return harness;
+  }
+
+  it("leaves the payment frame alone when the address frame renders every refused id", async () => {
+    const { request, focusFrame } = await run([address]);
+    expect(typesOf(request)).toEqual(["payment.collect"]);
+    expect(focusFrame).toHaveBeenCalledExactlyOnceWith("el_addr");
+  });
+
+  it("focuses the payment frame when the first refused id is its own", async () => {
+    const { focusFrame } = await run([own, address]);
     expect(focusFrame).toHaveBeenCalledExactlyOnceWith("el_pay");
   });
 });

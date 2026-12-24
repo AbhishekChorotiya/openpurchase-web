@@ -524,3 +524,118 @@ describe("createRpcChannel", () => {
     });
   });
 });
+
+describe("what a channel puts on its port, and what it lets go of", () => {
+  // Every message the peer receives, in order.
+  function received(peer: MessagePort) {
+    const messages: { id: number; type: string }[] = [];
+    peer.onmessage = (event: MessageEvent) => {
+      messages.push(z.parse(sentSchema, event.data));
+    };
+    return messages;
+  }
+
+  it("starts the port it listens on and closes it once", () => {
+    const { port1, port2 } = new MessageChannel();
+    const start = vi.spyOn(port1, "start");
+    const close = vi.spyOn(port1, "close");
+    const channel = createRpcChannel<typeof responderSends, typeof callerSends>(port1, {
+      name: "caller",
+      incoming: responderSends,
+      outgoing: callerSends,
+    });
+    expect(start).toHaveBeenCalledOnce();
+    channel.close();
+    channel.close();
+    expect(close).toHaveBeenCalledOnce();
+    port2.close();
+  });
+
+  it("posts a request in the caller's turn, so what is sent after it arrives after it", async () => {
+    const { channel, peer } = createRawPair();
+    const messages = received(peer);
+    void channel.request("math.add", { a: 1, b: 2 }).catch(() => undefined);
+    channel.emit("note.sent", { text: "after" });
+    await vi.waitFor(() => {
+      expect(messages).toHaveLength(2);
+    });
+    expect(messages.map((message) => message.type)).toEqual(["math.add", "note.sent"]);
+  });
+
+  it("gives every message it sends an id of its own, replies included", async () => {
+    const { channel, peer } = createRawPair();
+    const messages = received(peer);
+    channel.handle("math.add", () => ({ sum: 0 }));
+    channel.emit("note.sent", { text: "one" });
+    peer.postMessage({
+      protocol: PROTOCOL_VERSION,
+      type: "math.add",
+      id: 7,
+      payload: { a: 1, b: 2 },
+    });
+    await vi.waitFor(() => {
+      expect(messages).toHaveLength(2);
+    });
+    void channel.request("math.add", { a: 1, b: 2 }).catch(() => undefined);
+    channel.emit("note.sent", { text: "two" });
+    await vi.waitFor(() => {
+      expect(messages).toHaveLength(4);
+    });
+    const ids = messages.map((message) => message.id);
+    expect(new Set(ids).size).toBe(4);
+  });
+
+  it("sends nothing for a request whose signal is already aborted", async () => {
+    const { channel, peer } = createRawPair();
+    const messages = received(peer);
+    const controller = new AbortController();
+    controller.abort(new Error("too late"));
+    await expect(
+      channel.request("math.add", { a: 1, b: 2 }, { signal: controller.signal }),
+    ).rejects.toThrow("too late");
+    channel.emit("note.sent", { text: "after" });
+    await vi.waitFor(() => {
+      expect(messages).toHaveLength(1);
+    });
+    expect(messages[0]?.type).toBe("note.sent");
+  });
+
+  it("gives a request 30 s when the caller names no time", async () => {
+    vi.useFakeTimers();
+    cleanups.push(() => {
+      vi.useRealTimers();
+    });
+    const { channel } = createRawPair();
+    const settled = vi.fn();
+    const pending = channel
+      .request("math.add", { a: 1, b: 2 })
+      .catch((caughtError: unknown) => caughtError);
+    void pending.then(settled);
+    await vi.advanceTimersByTimeAsync(29_999);
+    expect(settled).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await pending).toMatchObject({ code: "rpc_timeout" });
+  });
+
+  it("clears its timer and stops listening to the signal once the reply is in", async () => {
+    const { caller, responder } = createPair();
+    responder.handle("math.add", ({ a, b }) => ({ sum: a + b }));
+    const controller = new AbortController();
+    const added = vi.spyOn(controller.signal, "addEventListener");
+    const removed = vi.spyOn(controller.signal, "removeEventListener");
+    const setTimer = vi.spyOn(globalThis, "setTimeout");
+    const clearTimer = vi.spyOn(globalThis, "clearTimeout");
+    cleanups.push(() => {
+      setTimer.mockRestore();
+      clearTimer.mockRestore();
+    });
+    await caller.request(
+      "math.add",
+      { a: 1, b: 2 },
+      { signal: controller.signal, timeoutMs: 60_000 },
+    );
+    const armed = setTimer.mock.calls.findIndex(([, ms]) => ms === 60_000);
+    expect(clearTimer).toHaveBeenCalledWith(setTimer.mock.results[armed]?.value);
+    expect(removed.mock.calls[0]?.[1]).toBe(added.mock.calls[0]?.[1]);
+  });
+});

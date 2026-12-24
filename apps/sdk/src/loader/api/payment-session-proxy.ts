@@ -5,44 +5,33 @@ import {
   type ConfirmResult,
   type Elements,
   type ElementsOptions,
-  type FormSchema,
-  type FormValues,
-  type FetchFormSchemaOptions,
   type OpError,
   IntegrationError,
   type PaymentMethodsChangeEvent,
   type PaymentSession,
   type PaymentSessionErrorEvent,
   type PaymentSessionOptions,
+  type PaymentSessionSnapshot,
   type PaymentStatusChangeEvent,
   type PaymentSummary,
   type SavedPaymentMethod,
   type SessionState,
 } from "@openpurchase/core/public";
 
-import { isOneOf } from "@openpurchase/core/lib";
-import { RpcError } from "../../shared/protocol/rpc-channel.js";
 import { createElementFrame } from "../frames/create-element-frame.js";
-import { isNoAnswerError, toErrorResult, toPublicError } from "./controller-errors.js";
+import { isNoAnswerError, toCallError, toErrorResult } from "./controller-errors.js";
+import type { ControllerLink } from "./controller-link.js";
 import { pickCredential } from "./pick-credential.js";
 import { SESSION_INIT_TIMEOUT_MS, startSession } from "./start-session.js";
 import { addListener, createEmitter, type Emitters } from "./emitter.js";
 import { createElements } from "./elements.js";
 import { frameIdOf } from "./field-element.js";
+import { createFormCalls, pickFields, warnIgnoredFields } from "./form-calls.js";
 import type { WalletsExtension } from "./wallets-extension.js";
 
 // Longer than the controller's confirm worst case: the engine's 100 s deadline, which pauses while a 3DS challenge is
 // shown, plus that challenge's 10 min inactivity cap, plus the reconcile after it.
 const CONFIRM_TIMEOUT_MS = 12 * 60_000;
-// SECURITY: the same caps as the controller's schema; a bigger `fields` is refused here, before it is sent.
-const MAX_FIELD_ENTRIES = 32;
-const MAX_FIELD_KEY_LENGTH = 64;
-const MAX_FIELD_VALUE_LENGTH = 512;
-const MAX_FIELDS_BYTES = 24 * 1024;
-// Must stay longer than the engine's SCHEMA_WAIT_MS (11 s, the E2 request timeout plus a margin) plus one hop.
-const FORM_TIMEOUT_MS = 15_000;
-// Dev only: ids that are safe to print; anything else is only counted.
-const PLAIN_FIELD_ID = /^[a-z_.]{1,64}$/;
 const HOLD_ENDED_MESSAGE = "The approval is no longer held. Ask the customer to pay again.";
 const OUTCOME_UNKNOWN_MESSAGE =
   "We could not confirm the result of this payment. Do not pay again until it has been checked.";
@@ -79,7 +68,6 @@ export async function initPaymentSession(
     presentation,
     subscribers,
     snapshot,
-    previous,
     isDestroyed,
     withFlow,
     destroy: destroySession,
@@ -93,32 +81,7 @@ export async function initPaymentSession(
   };
   // Dev only: the ids the merchant has rendered, to warn about `fields` ids that match none.
   const knownFieldIds = new Set<string>();
-  // Sent after the snapshot that carries the change, so the mirror is current; the detail is read from it here.
-  link.on("session.event", ({ type }) => {
-    if (isDestroyed()) return;
-    if (type === "statuschange") {
-      emitters.statuschange.emit({
-        status: snapshot().payment.status,
-        previous: previous().payment.status,
-      });
-    } else if (type === "expire") {
-      emitters.expire.emit(undefined);
-    } else {
-      emitters.paymentmethodschange.emit({
-        paymentMethods: snapshot().paymentMethods,
-        savedPaymentMethods: snapshot().savedPaymentMethods,
-      });
-    }
-  });
-
-  // A payment no merchant `confirm()` carries (an express wallet payment), and a failure no call can report.
-  link.on("session.result", (result) => {
-    if (!isDestroyed()) emitters.confirmresult.emit(result);
-  });
-  link.on("session.error", (event) => {
-    if (!isDestroyed()) emitters.error.emit(event);
-  });
-
+  relaySessionEvents(base, emitters);
   const elements = createElements({
     controller: link,
     controllerId: controllerId,
@@ -141,24 +104,6 @@ export async function initPaymentSession(
   link.on("frame.focus", ({ frameId }) => {
     elements.focusFrame(frameId);
   });
-  const formCall = async <T extends "form.schema" | "form.validate">(
-    name: string,
-    type: T,
-    payload: Parameters<typeof link.request<T>>[1],
-  ) => {
-    try {
-      if (isDestroyed()) {
-        throw new IntegrationError("session_destroyed", `${name}(): the session was destroyed.`);
-      }
-      return await link.request(type, payload, { timeoutMs: FORM_TIMEOUT_MS });
-    } catch (error) {
-      // destroy() closes the link, which rejects a pending request; that is not a retryable failure.
-      if (isDestroyed()) {
-        throw new IntegrationError("session_destroyed", `${name}(): the session was destroyed.`);
-      }
-      throw toCallError(name, error);
-    }
-  };
   const assertLive = (name: string): void => {
     if (isDestroyed()) {
       throw new IntegrationError("session_destroyed", `${name}(): the session was destroyed.`);
@@ -180,17 +125,6 @@ export async function initPaymentSession(
       if (isNoAnswerError(error)) return outcomeUnknownResult(snapshot().payment);
       throw toCallError(name, error);
     }
-  };
-  const warnIgnoredFields = (fields: FormValues) => {
-    if (knownFieldIds.size === 0) return;
-    const ignored = Object.keys(fields).filter((id) => !knownFieldIds.has(id));
-    if (ignored.length === 0) return;
-    const shown = ignored.every((id) => PLAIN_FIELD_ID.test(id))
-      ? ignored.join(", ")
-      : `${String(ignored.length)} ids`;
-    console.warn(
-      `OpenPurchase: confirm() ignores fields that are not in fetchFormSchema(): ${shown}.`,
-    );
   };
   const subscribe = <K extends keyof SessionEvents>(
     type: K,
@@ -246,24 +180,12 @@ export async function initPaymentSession(
       }),
     getSnapshot: snapshot,
     on: subscribe,
-    fetchFormSchema: async (paymentMethodType, options) => {
-      const schema: FormSchema = await formCall("fetchFormSchema", "form.schema", {
-        paymentMethodType,
-        ...pickOptions("fetchFormSchema", options, ["billingCountry", "savedPaymentMethodId"]),
-      });
-      if (__OP_ALLOW_LOCAL_API__) for (const { id } of schema.fields) knownFieldIds.add(id);
-      return schema;
-    },
-    validateForm: async (paymentMethodType, values, options) =>
-      formCall("validateForm", "form.validate", {
-        paymentMethodType,
-        ...pickOptions("validateForm", options, ["savedPaymentMethodId"]),
-        values: pickFields("validateForm", values),
-      }),
+    ...createFormCalls(link, assertLive, knownFieldIds),
     async confirm(params?: ConfirmParams): Promise<ConfirmResult> {
       assertLive("confirm");
       const request = toConfirmRequest(params);
-      if (__OP_ALLOW_LOCAL_API__ && request.fields) warnIgnoredFields(request.fields);
+      if (__OP_ALLOW_LOCAL_API__ && request.fields)
+        warnIgnoredFields(knownFieldIds, request.fields);
       return flowCall("confirm", "session.confirm", request, params?.signal);
     },
     async handleNextAction(options): Promise<ConfirmResult> {
@@ -282,6 +204,46 @@ export async function initPaymentSession(
     },
   };
   return Object.freeze(session);
+}
+
+// What the relay of the controller's events reads.
+interface SessionMirror {
+  readonly link: ControllerLink;
+  readonly snapshot: () => PaymentSessionSnapshot;
+  readonly previous: () => PaymentSessionSnapshot;
+  readonly isDestroyed: () => boolean;
+}
+
+// Relays what the controller reports to the merchant's listeners.
+function relaySessionEvents(
+  { link, isDestroyed, snapshot, previous }: SessionMirror,
+  emitters: Emitters<SessionEvents>,
+): void {
+  // Sent after the snapshot that carries the change, so the mirror is current; the detail is read from it here.
+  link.on("session.event", ({ type }) => {
+    if (isDestroyed()) return;
+    if (type === "statuschange") {
+      emitters.statuschange.emit({
+        status: snapshot().payment.status,
+        previous: previous().payment.status,
+      });
+    } else if (type === "expire") {
+      emitters.expire.emit(undefined);
+    } else {
+      emitters.paymentmethodschange.emit({
+        paymentMethods: snapshot().paymentMethods,
+        savedPaymentMethods: snapshot().savedPaymentMethods,
+      });
+    }
+  });
+
+  // A payment no merchant `confirm()` carries (an express wallet payment), and a failure no call can report.
+  link.on("session.result", (result) => {
+    if (!isDestroyed()) emitters.confirmresult.emit(result);
+  });
+  link.on("session.error", (event) => {
+    if (!isDestroyed()) emitters.error.emit(event);
+  });
 }
 
 // What the controller is sent for `confirm()`: the signal stays here, and a cvc element becomes its frame id.
@@ -332,60 +294,4 @@ function outcomeUnknownResult(payment: PaymentSummary): ConfirmResult {
       isRetryable: false,
     },
   };
-}
-
-// A reply the controller refused as too large means the request was, which is the caller's mistake.
-function toCallError(name: string, error: unknown): unknown {
-  return error instanceof RpcError && error.code === "too_large"
-    ? new IntegrationError("invalid_option", `${name}(): the values are too large.`)
-    : toPublicError(error);
-}
-
-const isPlainObject = (value: unknown): value is Record<string, unknown> => {
-  if (typeof value !== "object" || value === null) return false;
-  const prototype: unknown = Object.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
-};
-
-// Explicit key picking: an unknown key or an empty or non-string value is refused, naming the option, never its value.
-function pickOptions(
-  name: string,
-  options: FetchFormSchemaOptions | undefined,
-  allowed: readonly (keyof FetchFormSchemaOptions)[],
-): FetchFormSchemaOptions {
-  if (options === undefined) return {};
-  if (!isPlainObject(options)) {
-    throw new IntegrationError("invalid_option", `${name}(): options must be an object.`);
-  }
-  const picked: Record<string, string> = {};
-  for (const key of Object.keys(options)) {
-    if (!isOneOf(allowed, key)) {
-      throw new IntegrationError("invalid_option", `${name}(): unknown option.`);
-    }
-    const value: unknown = options[key];
-    if (value === undefined) continue;
-    if (typeof value !== "string" || value === "") {
-      throw new IntegrationError("invalid_option", `${name}(): ${key} must be a non-empty string.`);
-    }
-    picked[key] = value;
-  }
-  return picked;
-}
-
-// SECURITY: values are customer entries; the errors name the option, never a key or a value.
-function pickFields(name: string, values: FormValues): FormValues {
-  const bad = (reason: string) => new IntegrationError("invalid_option", `${name}(): ${reason}`);
-  if (!isPlainObject(values)) throw bad("fields must be a plain object of strings.");
-  const entries = Object.entries(values);
-  if (entries.length > MAX_FIELD_ENTRIES) throw bad("fields has too many entries.");
-  for (const [key, value] of entries) {
-    if (typeof value !== "string") throw bad("every field value must be a string.");
-    if (key === "" || key.length > MAX_FIELD_KEY_LENGTH || value.length > MAX_FIELD_VALUE_LENGTH) {
-      throw bad("a field id or value is too long.");
-    }
-  }
-  // A copy: `fromEntries` keeps an own `__proto__` key as data, and later changes by the caller do not reach the send.
-  const copy = Object.fromEntries(entries);
-  if (JSON.stringify(copy).length > MAX_FIELDS_BYTES) throw bad("fields is too large.");
-  return copy;
 }

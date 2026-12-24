@@ -258,7 +258,8 @@ function effectProblem(value: string): string | undefined {
   let depth = 0;
   let layers = 1;
   for (const char of value) {
-    depth += char === "(" ? 1 : char === ")" ? -1 : 0;
+    if (char === "(") depth += 1;
+    else if (char === ")") depth -= 1;
     if (char === "," && depth === 0) layers += 1;
   }
   if (layers > MAX_LAYERS) return `at most ${MAX_LAYERS} layers`;

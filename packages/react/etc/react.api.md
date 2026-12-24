@@ -48,14 +48,12 @@ export function AddressElement(input: AddressElementProps): ReactElement;
 
 // @public
 export interface AddressElementProps {
-    // (undocumented)
     readonly className?: string | undefined;
     readonly fallbackHeight?: number | undefined;
     readonly onChange?: ((event: AddressElementChangeEvent) => void) | undefined;
     readonly onReady?: (() => void) | undefined;
     readonly options: AddressElementOptions;
     readonly ref?: Ref<AddressElement_2> | undefined;
-    // (undocumented)
     readonly style?: CSSProperties | undefined;
 }
 
@@ -67,14 +65,12 @@ export function CardCvc(props: CardCvcProps): ReactElement;
 
 // @public
 export interface CardCvcProps {
-    // (undocumented)
     readonly className?: string | undefined;
     readonly fallbackHeight?: number | undefined;
     readonly onChange?: ((event: CardFieldChangeEvent) => void) | undefined;
     readonly onReady?: (() => void) | undefined;
     readonly options?: CardCvcOptions | undefined;
     readonly ref?: Ref<CardFieldElement> | undefined;
-    // (undocumented)
     readonly style?: CSSProperties | undefined;
 }
 
@@ -83,14 +79,12 @@ export function CardExpiry(props: CardExpiryProps): ReactElement;
 
 // @public
 export interface CardExpiryProps {
-    // (undocumented)
     readonly className?: string | undefined;
     readonly fallbackHeight?: number | undefined;
     readonly onChange?: ((event: CardFieldChangeEvent) => void) | undefined;
     readonly onReady?: (() => void) | undefined;
     readonly options?: CardFieldOptions | undefined;
     readonly ref?: Ref<CardFieldElement> | undefined;
-    // (undocumented)
     readonly style?: CSSProperties | undefined;
 }
 
@@ -99,14 +93,12 @@ export function CardholderName(props: CardholderNameProps): ReactElement;
 
 // @public
 export interface CardholderNameProps {
-    // (undocumented)
     readonly className?: string | undefined;
     readonly fallbackHeight?: number | undefined;
     readonly onChange?: ((event: CardFieldChangeEvent) => void) | undefined;
     readonly onReady?: (() => void) | undefined;
     readonly options?: CardFieldOptions | undefined;
     readonly ref?: Ref<CardFieldElement> | undefined;
-    // (undocumented)
     readonly style?: CSSProperties | undefined;
 }
 
@@ -115,27 +107,23 @@ export function CardNumber(props: CardNumberProps): ReactElement;
 
 // @public
 export interface CardNumberProps {
-    // (undocumented)
     readonly className?: string | undefined;
     readonly fallbackHeight?: number | undefined;
     readonly onChange?: ((event: CardFieldChangeEvent) => void) | undefined;
     readonly onReady?: (() => void) | undefined;
     readonly options?: CardNumberOptions | undefined;
     readonly ref?: Ref<CardNumberElement> | undefined;
-    // (undocumented)
     readonly style?: CSSProperties | undefined;
 }
 
 // @public
 export interface CardProps {
-    // (undocumented)
     readonly className?: string | undefined;
     readonly fallbackHeight?: number | undefined;
     readonly onChange?: ((event: CardElementChangeEvent) => void) | undefined;
     readonly onReady?: (() => void) | undefined;
     readonly options?: CardElementOptions | undefined;
     readonly ref?: Ref<CardElement> | undefined;
-    // (undocumented)
     readonly style?: CSSProperties | undefined;
 }
 
@@ -144,7 +132,6 @@ export function ExpressCheckoutElement(props: ExpressCheckoutElementProps): Reac
 
 // @public
 export interface ExpressCheckoutElementProps {
-    // (undocumented)
     readonly className?: string | undefined;
     readonly fallbackHeight?: number | undefined;
     readonly onApprove?: ((event: WalletApproveEvent) => void) | undefined;
@@ -153,7 +140,6 @@ export interface ExpressCheckoutElementProps {
     readonly onReady?: ((event: WalletReadyEvent) => void) | undefined;
     readonly options?: WalletOptions | undefined;
     readonly ref?: Ref<ExpressCheckoutElement_2> | undefined;
-    // (undocumented)
     readonly style?: CSSProperties | undefined;
 }
 
@@ -162,7 +148,6 @@ export function OpProvider(input: OpProviderProps): ReactElement;
 
 // @public
 export interface OpProviderProps {
-    // (undocumented)
     readonly children?: ReactNode;
     readonly op: OpenPurchase | null | Promise<OpenPurchase | null>;
 }
@@ -183,7 +168,6 @@ export function PaymentElement(input: PaymentElementProps): ReactElement;
 
 // @public
 export interface PaymentElementProps {
-    // (undocumented)
     readonly className?: string | undefined;
     readonly fallbackHeight?: number | undefined;
     readonly onChange?: ((event: PaymentElementChangeEvent) => void) | undefined;
@@ -194,7 +178,6 @@ export interface PaymentElementProps {
     readonly onWalletsReady?: ((event: WalletReadyEvent) => void) | undefined;
     readonly options?: PaymentElementOptions | undefined;
     readonly ref?: Ref<PaymentElement_2> | undefined;
-    // (undocumented)
     readonly style?: CSSProperties | undefined;
 }
 
@@ -203,7 +186,6 @@ export function PaymentSessionProvider(input: PaymentSessionProviderProps): Reac
 
 // @public
 export interface PaymentSessionProviderProps {
-    // (undocumented)
     readonly children?: ReactNode;
     readonly elementsOptions?: ElementsOptions;
     readonly sessionOptions: SessionCredential;

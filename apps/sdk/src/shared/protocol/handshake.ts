@@ -47,9 +47,11 @@ const linkReady = z.object({
 
 export class HandshakeError extends Error {
   override readonly name = "HandshakeError";
+  readonly code: "frame_handshake_timeout" | "sibling_link_timeout";
 
-  constructor(readonly code: "frame_handshake_timeout" | "sibling_link_timeout") {
+  constructor(code: "frame_handshake_timeout" | "sibling_link_timeout") {
     super("SDK frame did not respond");
+    this.code = code;
   }
 }
 
@@ -156,10 +158,12 @@ export function acceptHostLink(boot: FrameBootParams): Promise<MessagePort> {
 // SECURITY: port posted with targetOrigin = sdkOrigin, so it's delivered only to a document on that origin.
 function postLinkHello(
   boot: FrameBootParams,
-  sdkOrigin: string,
-  linkNonce: string,
-  port: MessagePort,
-  wallet: string | undefined,
+  {
+    sdkOrigin,
+    linkNonce,
+    port,
+    wallet,
+  }: { sdkOrigin: string; linkNonce: string; port: MessagePort; wallet: string | undefined },
 ): void {
   // Named child frames are reachable through a cross-origin parent (HTML WindowProxy rules).
   window.parent[`op-ctl-${boot.controllerId}`]?.postMessage(
@@ -210,7 +214,7 @@ export function connectToController(
         stop(port1);
         resolve(port1);
       };
-      postLinkHello(boot, sdkOrigin, linkNonce, port2, wallet);
+      postLinkHello(boot, { sdkOrigin, linkNonce, port: port2, wallet });
       retryTimer = setTimeout(sayHello, delay);
       delay = Math.min(delay * RETRY_BACKOFF_FACTOR, RETRY_MAX_MS);
     };

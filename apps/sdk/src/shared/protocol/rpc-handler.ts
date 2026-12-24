@@ -28,8 +28,11 @@ export interface ServingChannel<
 
 /** An expected failure thrown by a handler: it crosses the link as the `OpError` value and rejects the caller with it. */
 export class OpFailure extends Error {
-  constructor(readonly opError: OpError) {
+  readonly opError: OpError;
+
+  constructor(opError: OpError) {
     super(opError.message);
+    this.opError = opError;
   }
 }
 

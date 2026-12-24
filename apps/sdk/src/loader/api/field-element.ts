@@ -53,6 +53,36 @@ export function frameIdOf(element: object): string {
   return frameId;
 }
 
+interface FieldEvents<TChange> {
+  readonly ready: undefined;
+  readonly change: TChange;
+}
+
+interface FieldEvents<TChange> {
+  readonly ready: undefined;
+  readonly change: TChange;
+}
+
+interface LinkedFrame<TOptions extends object> {
+  readonly wire: ElementWire<TOptions>;
+  readonly frame: ElementFrame;
+}
+
+// What the element asks of its frames.
+interface FrameSlot {
+  readonly frameId: () => string | undefined;
+  /** Ends the current frame and starts one at `target`. */
+  readonly mount: (target: Element) => void;
+  readonly unmount: () => void;
+  /** The options changed: the linked frame gets them, and a now disabled one gives up the keyboard. */
+  readonly sendOptions: () => void;
+  readonly focus: () => void;
+  readonly blur: () => void;
+  readonly clear: () => void;
+  readonly collapse: () => void;
+  readonly strip: (hint: StripHint) => void;
+}
+
 // The payment element's `collapse()` is on every element built here; only its type exposes it.
 export function createFieldElement<
   TOptions extends object,
@@ -63,34 +93,19 @@ export function createFieldElement<
   initialOptions: TOptions,
   dependencies: FieldElementDependencies,
 ): OpElement<TChange, TUpdate> & { collapse(): void; strip(hint: StripHint): void } {
-  const { controller, controllerId, createFrame, ring, presentation, isSavedCvc, onDestroyed } =
-    dependencies;
-  interface Events {
-    readonly ready: undefined;
-    readonly change: TChange;
-  }
-  const emitters: Emitters<Events> = {
+  const emitters: Emitters<FieldEvents<TChange>> = {
     ready: createEmitter<undefined>(),
     change: createEmitter<TChange>(),
   };
-  // Replaced, never mutated: `start()` and the link compare it by reference to find an `update()` that came in between.
+  // Replaced, never mutated: a mount and its link compare it by reference to find an `update()` that came in between.
   let options = initialOptions;
-  // What reaches the frame once linked; undefined before that and after the frame ended.
-  let live: { wire: ElementWire<TOptions>; frame: ElementFrame } | undefined;
   let isDestroyed = false;
-  // A `focus()` that came before the frame was linked; applied right after linking, dropped when the frame ends.
-  let hasPendingFocus = false;
-  let currentFrameId: string | undefined;
-  // What the payment element's strip last told the payment frame; resent when the frame is linked again.
-  let stripHint: StripHint | undefined;
-  // Ends the current frame, whether it is still being created or already linked.
-  let teardown: (() => void) | undefined;
-  const unmount = (): void => {
-    teardown?.();
-    teardown = undefined;
-  };
+  const slot = createFrameSlot(kind, dependencies, emitters, () => options);
   // A "ready" listener takes no argument: a function with fewer parameters fits `(event: undefined) => void`.
-  function on<K extends keyof Events>(type: K, listener: (event: Events[K]) => void): () => void {
+  function on<K extends keyof FieldEvents<TChange>>(
+    type: K,
+    listener: (event: FieldEvents<TChange>[K]) => void,
+  ): () => void {
     if (typeof listener !== "function") {
       throw new IntegrationError("invalid_option", "on(): the listener must be a function.");
     }
@@ -106,65 +121,71 @@ export function createFieldElement<
       if (node === undefined) {
         throw new IntegrationError("mount_target_not_found", "mount(): the target was not found.");
       }
-      unmount();
-      void start(node);
+      slot.mount(node);
     },
-    unmount,
+    unmount: slot.unmount,
     update(patch: unknown) {
       if (isDestroyed) {
         throw new IntegrationError("element_destroyed", "update(): the element was destroyed.");
       }
       const { next } = applyPatch(options, patch, kind.updatable, kind.parse);
       options = next;
-      if (isDisabled(options)) {
-        hasPendingFocus = false;
-        // A disabled input is inert; the iframe must not keep the keyboard.
-        live?.frame.blur();
-      }
-      sendOptions();
+      slot.sendOptions();
     },
-    focus: focusFrame,
-    blur() {
-      live?.wire.link.emit("element.blur", {});
-      live?.frame.blur();
+    focus() {
+      if (!isDestroyed) slot.focus();
     },
-    clear() {
-      live?.wire.link.emit("element.clear", {});
-    },
+    blur: slot.blur,
+    clear: slot.clear,
     destroy() {
       if (isDestroyed) return;
       isDestroyed = true;
-      unmount();
+      slot.unmount();
       emitters.ready.clear();
       emitters.change.clear();
-      onDestroyed();
+      dependencies.onDestroyed();
     },
     on,
     // Closes the open method; only the payment frame has one.
-    collapse() {
-      live?.wire.collapse?.();
-    },
-    strip(hint: StripHint) {
-      stripHint = hint;
-      live?.wire.strip?.(hint);
-    },
+    collapse: slot.collapse,
+    strip: slot.strip,
   };
-  currentFrameIds.set(element, () => currentFrameId);
+  currentFrameIds.set(element, slot.frameId);
   return element;
+}
+
+// The frame side of one element: at most one frame at a time, a new one for every mount. It also holds what outlives a
+// mount but only the frame reads (the strip's hint); the options and the element's own end stay with the element.
+function createFrameSlot<TOptions extends object, TChange>(
+  kind: ElementKind<TOptions, TChange>,
+  dependencies: FieldElementDependencies,
+  emitters: Emitters<FieldEvents<TChange>>,
+  currentOptions: () => TOptions,
+): FrameSlot {
+  const { controller, controllerId, createFrame, ring, presentation, isSavedCvc } = dependencies;
+  // What reaches the frame once linked; undefined before that and after the frame ended.
+  let live: LinkedFrame<TOptions> | undefined;
+  // A `focus()` that came before the frame was linked; applied right after linking, dropped when the frame ends.
+  let hasPendingFocus = false;
+  let currentFrameId: string | undefined;
+  // What the payment element's strip last told the payment frame; resent when the frame is linked again.
+  let stripHint: StripHint | undefined;
+  // Ends the current frame, whether it is still being created or already linked.
+  let teardown: (() => void) | undefined;
+  const unmount = (): void => {
+    teardown?.();
+    teardown = undefined;
+  };
 
   // A disabled input is inert, so focusing its iframe would only park the keyboard on nothing.
-  function focusFrame(): void {
-    if (isDestroyed || isDisabled(options)) return;
+  function focus(): void {
+    if (isDisabled(currentOptions())) return;
     if (live === undefined) {
       hasPendingFocus = true;
       return;
     }
     live.frame.focus();
     live.wire.link.emit("element.focus", {});
-  }
-
-  function sendOptions(): void {
-    live?.wire.options(options);
   }
 
   // The controller must expect the frame before it exists; otherwise its sibling link is refused.
@@ -180,7 +201,7 @@ export function createFieldElement<
       frameId,
       isSavedCvc,
       get isDisabled() {
-        return isDisabled(options);
+        return isDisabled(currentOptions());
       },
       focus: () => undefined,
     };
@@ -202,7 +223,7 @@ export function createFieldElement<
       await controller.request("frame.expect", { frameId, elementType: kind.type, isSavedCvc });
       if (isEnded()) return;
       // What the frame boots with; an `update()` after this is sent once the link is open.
-      const bootOptions = options;
+      const bootOptions = currentOptions();
       const created = await createFrame({
         frameId,
         controllerId,
@@ -225,16 +246,22 @@ export function createFieldElement<
           ring.advanceFrom(frameId);
         },
       });
-      live = { wire, frame: created };
-      entry.focus = focusFrame;
-      stopListening = linkElementFrame(
-        wire,
-        created,
-        !kind.hasBootOptions || options !== bootOptions,
-      );
+      const linked = { wire, frame: created };
+      live = linked;
+      entry.focus = focus;
+      const isBootStale = !kind.hasBootOptions || currentOptions() !== bootOptions;
+      // An `update()` made while the frame was loading is not in its boot options.
+      const unlink = linkElementFrame(linked, presentation, emitters, () => {
+        if (isBootStale) wire.options(currentOptions());
+        if (stripHint !== undefined) wire.strip?.(stripHint);
+      });
+      stopListening = () => {
+        live = undefined;
+        unlink();
+      };
       if (hasPendingFocus) {
         hasPendingFocus = false;
-        focusFrame();
+        focus();
       }
     } catch {
       // No channel to report it: the element stays blank and confirm() then says to mount it.
@@ -242,39 +269,70 @@ export function createFieldElement<
     }
   }
 
-  // Sends the element its presentation and relays what it reports; returns what stops all of it.
-  function linkElementFrame(
-    wire: ElementWire<TOptions>,
-    frame: ElementFrame,
-    hasNewOptions: boolean,
-  ): () => void {
-    const { link } = wire;
-    // Before any listener: the frame renders only after `element.configure`, and the store state can't change between.
-    link.emit("element.configure", presentation.snapshot());
-    // An `update()` made while the frame was loading is not in its boot options.
-    if (hasNewOptions) sendOptions();
-    if (stripHint !== undefined) wire.strip?.(stripHint);
-    const unsubscribe = [
-      presentation.subscribe((changes) => {
-        link.emit("element.update", changes);
-      }),
-      link.on("element.warnings", ({ warnings }) => {
-        warnAll(warnings);
-      }),
-      link.on("element.ready", () => {
-        emitters.ready.emit(undefined);
-      }),
-      link.on("element.resize", ({ height }) => {
-        frame.resize(height);
-      }),
-      ...wire.off,
-    ];
-    return () => {
-      live = undefined;
-      for (const off of unsubscribe) off();
-      link.close();
-    };
-  }
+  return {
+    frameId: () => currentFrameId,
+    mount(target) {
+      unmount();
+      void start(target);
+    },
+    unmount,
+    sendOptions() {
+      const options = currentOptions();
+      if (isDisabled(options)) {
+        hasPendingFocus = false;
+        // A disabled input is inert; the iframe must not keep the keyboard.
+        live?.frame.blur();
+      }
+      live?.wire.options(options);
+    },
+    focus,
+    blur() {
+      live?.wire.link.emit("element.blur", {});
+      live?.frame.blur();
+    },
+    clear() {
+      live?.wire.link.emit("element.clear", {});
+    },
+    collapse() {
+      live?.wire.collapse?.();
+    },
+    strip(hint) {
+      stripHint = hint;
+      live?.wire.strip?.(hint);
+    },
+  };
+}
+
+// Sends the element its presentation and what it missed while loading, then relays what it reports; returns what stops it.
+function linkElementFrame<TOptions extends object, TChange>(
+  { wire, frame }: LinkedFrame<TOptions>,
+  presentation: PresentationStore,
+  emitters: Emitters<FieldEvents<TChange>>,
+  sendMissed: () => void,
+): () => void {
+  const { link } = wire;
+  // Before any listener: the frame renders only after `element.configure`, and the store state can't change between.
+  link.emit("element.configure", presentation.snapshot());
+  sendMissed();
+  const unsubscribe = [
+    presentation.subscribe((changes) => {
+      link.emit("element.update", changes);
+    }),
+    link.on("element.warnings", ({ warnings }) => {
+      warnAll(warnings);
+    }),
+    link.on("element.ready", () => {
+      emitters.ready.emit(undefined);
+    }),
+    link.on("element.resize", ({ height }) => {
+      frame.resize(height);
+    }),
+    ...wire.off,
+  ];
+  return () => {
+    for (const off of unsubscribe) off();
+    link.close();
+  };
 }
 
 function warnAll(warnings: readonly string[]): void {

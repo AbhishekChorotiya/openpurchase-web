@@ -213,8 +213,14 @@ describe("changeEvent", () => {
   const savedView = view({ saved: [SAVED_DEFAULT, saved("pm_free")] });
   const lists = availableFor(savedView, {});
   const start = stateWith(lists);
-  const change = (state: State, error?: Parameters<typeof changeEvent>[4]) =>
-    changeEvent(state, effectiveSelection(state, savedView, {}), savedView, {}, error);
+  const change = (state: State, error?: Parameters<typeof changeEvent>[0]["error"]) =>
+    changeEvent({
+      state,
+      effective: effectiveSelection(state, savedView, {}),
+      view: savedView,
+      options: {},
+      error,
+    });
 
   it("nothing selected: not complete, empty, no selection", () => {
     const state = { ...start, intent: { tag: "none" as const } };

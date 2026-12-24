@@ -78,6 +78,57 @@ export interface RpcChannel<
 
 const DEFAULT_TIMEOUT_MS = 30_000;
 
+// A request still waiting: `resolve` takes the raw reply payload, which the request parses with its own typed schema.
+interface PendingCall {
+  readonly type: string;
+  readonly resolve: (payload: unknown) => void;
+  readonly reject: (error: unknown) => void;
+}
+
+// Registers one request and sends it. Reply, timeout and abort race; `settle` makes the first one win and cleans up the
+// others. An already aborted signal rejects it unsent.
+function registerRequest(
+  pending: Map<number, PendingCall>,
+  id: number,
+  {
+    type,
+    signal,
+    timeoutMs,
+    resolve,
+    reject,
+    send,
+  }: PendingCall & { signal: AbortSignal | undefined; timeoutMs: number; send: () => void },
+): void {
+  const timer = setTimeout(() => {
+    settle(reject, new RpcError("rpc_timeout", `${type} timed out after ${timeoutMs} ms`));
+  }, timeoutMs);
+  // Like fetch: an aborted request rejects with the signal's reason, whatever it is.
+  const handleAbort = (): void => {
+    settle(reject, signal?.reason);
+  };
+  const settle = <V>(done: (value: V) => void, value: V): void => {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", handleAbort);
+    pending.delete(id);
+    done(value);
+  };
+  if (signal?.aborted) {
+    handleAbort();
+    return;
+  }
+  signal?.addEventListener("abort", handleAbort, { once: true });
+  pending.set(id, {
+    type,
+    resolve: (payload) => {
+      settle(resolve, payload);
+    },
+    reject: (error) => {
+      settle(reject, error);
+    },
+  });
+  send();
+}
+
 export function createRpcChannel<
   In extends RpcMessages,
   Out extends RpcMessages,
@@ -85,11 +136,7 @@ export function createRpcChannel<
 >(port: MessagePort, options: RpcChannelOptions<In, Out>): RpcChannel<In, Out, AllowsSensitive> {
   const { name, incoming, outgoing, maxBytesByType = {}, onReject, reviveError, server } = options;
   const listeners = new Map<string, Set<(payload: never) => void>>();
-  const pending = new Map<
-    number,
-    // `resolve` takes the raw reply payload: the request that owns the entry parses it with its own typed schema.
-    { type: string; resolve: (payload: unknown) => void; reject: (error: unknown) => void }
-  >();
+  const pending = new Map<number, PendingCall>();
   let nextId = 1;
   let isClosed = false;
 
@@ -193,77 +240,46 @@ export function createRpcChannel<
         return;
       }
       const id = nextId++;
-      // Reply, timeout and abort race; `settle` makes the first one win and cleans up the others.
-      const timer = setTimeout(() => {
-        settle(() => {
-          rejectRequest(new RpcError("rpc_timeout", `${type} timed out after ${timeoutMs} ms`));
-        });
-      }, timeoutMs);
-      const handleAbort = (): void => {
-        settle(() => {
-          // Like fetch: an aborted request rejects with the signal's reason, whatever it is.
-          const reason: unknown = signal?.reason;
-          rejectRequest(reason);
-        });
-      };
-      const settle = (done: () => void): void => {
-        clearTimeout(timer);
-        signal?.removeEventListener("abort", handleAbort);
-        pending.delete(id);
-        done();
-      };
-      if (signal?.aborted) {
-        handleAbort();
-        return;
-      }
-      signal?.addEventListener("abort", handleAbort, { once: true });
-      pending.set(id, {
+      registerRequest(pending, id, {
         type,
+        signal,
+        timeoutMs,
         resolve: (replyPayload) => {
-          settle(() => {
-            const spec = outgoing.requests[type];
-            if (spec !== undefined) {
-              const response = z.safeParse<Out["requests"][T]["response"]>(
-                spec.response,
-                replyPayload,
-              );
-              if (response.success) {
-                resolve(response.data);
-                return;
-              }
+          const spec = outgoing.requests[type];
+          if (spec !== undefined) {
+            const response = z.safeParse<Out["requests"][T]["response"]>(
+              spec.response,
+              replyPayload,
+            );
+            if (response.success) {
+              resolve(response.data);
+              return;
             }
-            report(type, "schema");
-            rejectRequest(new RpcError("rpc_invalid_response", `Invalid response to ${type}`));
-          });
+          }
+          report(type, "schema");
+          rejectRequest(new RpcError("rpc_invalid_response", `Invalid response to ${type}`));
         },
-        reject: (error) => {
-          settle(() => {
-            rejectRequest(error);
-          });
+        reject: rejectRequest,
+        send: () => {
+          post({ protocol: PROTOCOL_VERSION, type, id, payload });
         },
       });
-      post({ protocol: PROTOCOL_VERSION, type, id, payload });
     });
   };
-
-  // A listener is typed by its event's schema, which a generic `type` cannot hand to the compiler as a value. The
-  // schema parse in `handleEvent` is what makes the call below safe: `Reflect.apply` passes the parsed payload through.
-  function on<T extends keyof In["events"] & string>(
-    type: T,
-    listener: (payload: Output<In["events"][T]>) => void,
-  ): () => void {
-    const set = listeners.get(type) ?? new Set();
-    set.add(listener);
-    listeners.set(type, set);
-    return () => set.delete(listener);
-  }
 
   return {
     request,
     emit(type, payload) {
       post({ protocol: PROTOCOL_VERSION, type, id: nextId++, payload });
     },
-    on,
+    // A listener is typed by its event's schema, which a generic `type` cannot hand to the compiler as a value. The
+    // schema parse in `handleEvent` is what makes its call safe: `Reflect.apply` passes the parsed payload through.
+    on(type, listener) {
+      const set = listeners.get(type) ?? new Set();
+      set.add(listener);
+      listeners.set(type, set);
+      return () => set.delete(listener);
+    },
     close() {
       if (isClosed) return;
       isClosed = true;
@@ -285,10 +301,10 @@ function lookup<V>(map: Readonly<Record<string, V>>, key: string): V | undefined
 export class RpcError extends Error {
   override readonly name = "RpcError";
 
-  constructor(
-    readonly code: string,
-    message: string,
-  ) {
+  readonly code: string;
+
+  constructor(code: string, message: string) {
     super(message);
+    this.code = code;
   }
 }

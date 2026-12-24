@@ -22,6 +22,51 @@ export interface CompiledTheme {
   readonly issues: readonly string[];
 }
 
+// The four `*Problem` functions, one per section of `Appearance` that is an enum, say what is wrong with the merchant's
+// value, if anything.
+
+function themeProblem(theme: unknown): string | undefined {
+  if (theme === "minimal" || theme === "contrast") {
+    return `appearance.theme: ${theme} is not available yet, using default`;
+  }
+  const isValid = theme === undefined || theme === "default" || theme === "none";
+  return isValid ? undefined : "appearance.theme: invalid value";
+}
+
+function colorSchemeProblem(colorScheme: unknown): string | undefined {
+  if (colorScheme === "dark" || colorScheme === "system") {
+    return `appearance.colorScheme: ${colorScheme} is not available yet, using light`;
+  }
+  const isValid = colorScheme === undefined || colorScheme === "light";
+  return isValid ? undefined : "appearance.colorScheme: invalid value";
+}
+
+function labelsProblem(labels: unknown): string | undefined {
+  if (labels === "floating") return "appearance.labels: floating is not available yet";
+  const isValid = labels === undefined || labels === "above" || labels === "hidden";
+  return isValid ? undefined : "appearance.labels: invalid value";
+}
+
+function densityProblem(density: unknown): string | undefined {
+  const isValid = density === undefined || density === "comfortable" || density === "compact";
+  return isValid ? undefined : "appearance.density: invalid value";
+}
+
+function sheetOf(
+  variables: ReadonlyMap<string, string>,
+  hasHiddenLabels: boolean,
+  partsCss: string,
+): string {
+  let sheet = LAYER_ORDER;
+  if (variables.size > 0) {
+    const declarations = [...variables].map(([name, value]) => `${name}:${value};`).join("");
+    sheet += `@layer op.theme{:root{${declarations}}}`;
+  }
+  if (hasHiddenLabels) sheet += HIDDEN_LABELS;
+  if (partsCss !== "") sheet += `@layer op.merchant{${partsCss}}`;
+  return sheet;
+}
+
 export function compileAppearance(input: unknown): CompiledTheme {
   const issues: string[] = [];
   const appearance = isRecord(input) ? input : {};
@@ -34,36 +79,20 @@ export function compileAppearance(input: unknown): CompiledTheme {
   const colorScheme = ownProperty(appearance, "colorScheme");
   const labels = ownProperty(appearance, "labels");
   const density = ownProperty(appearance, "density");
-  if (theme === "minimal" || theme === "contrast") {
-    issues.push(`appearance.theme: ${theme} is not available yet, using default`);
-  } else if (theme !== undefined && theme !== "default" && theme !== "none") {
-    issues.push("appearance.theme: invalid value");
-  }
-  if (colorScheme === "dark" || colorScheme === "system") {
-    issues.push(`appearance.colorScheme: ${colorScheme} is not available yet, using light`);
-  } else if (colorScheme !== undefined && colorScheme !== "light") {
-    issues.push("appearance.colorScheme: invalid value");
-  }
-  if (labels === "floating") issues.push("appearance.labels: floating is not available yet");
-  else if (labels !== undefined && labels !== "above" && labels !== "hidden") {
-    issues.push("appearance.labels: invalid value");
-  }
-  if (density !== undefined && density !== "comfortable" && density !== "compact") {
-    issues.push("appearance.density: invalid value");
-  }
+  const problems = [
+    themeProblem(theme),
+    colorSchemeProblem(colorScheme),
+    labelsProblem(labels),
+    densityProblem(density),
+  ];
+  issues.push(...problems.filter((problem) => problem !== undefined));
 
   const base = density === "compact" && theme !== "none" ? COMPACT_TOKENS : {};
   const tokens = resolveTokens(ownProperty(appearance, "tokens"), base);
   const parts = compileParts(ownProperty(appearance, "parts"));
   issues.push(...tokens.issues, ...parts.issues);
 
-  let sheet = LAYER_ORDER;
-  if (tokens.variables.size > 0) {
-    const declarations = [...tokens.variables].map(([name, value]) => `${name}:${value};`).join("");
-    sheet += `@layer op.theme{:root{${declarations}}}`;
-  }
-  if (labels === "hidden") sheet += HIDDEN_LABELS;
-  if (parts.css !== "") sheet += `@layer op.merchant{${parts.css}}`;
+  const sheet = sheetOf(tokens.variables, labels === "hidden", parts.css);
   // SECURITY: a last check on the finished text; anything outside this character set is a bug, so nothing is applied.
   if (!SAFE_SHEET.test(sheet)) {
     return {

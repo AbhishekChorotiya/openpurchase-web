@@ -30,7 +30,7 @@ interface InitRequest {
   locale: string;
 }
 
-interface SessionInitDependencies {
+export interface SessionInitDependencies {
   host: Pick<ReturnType<typeof createHostLink>, "emit" | "request">;
   presenter: OverlayPresenter;
   registry: FrameRegistry;

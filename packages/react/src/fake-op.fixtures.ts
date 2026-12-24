@@ -157,8 +157,9 @@ const NAME_FIELDS: readonly FormField[] = [
   },
 ];
 
-/** The P0 methods besides the card, with the fields the engine's method form shows: the card's billing fields, and a name for pay later. */
+/** The card's billing form, and the P0 methods with the fields the engine's method form shows: those fields, and a name for pay later. */
 const METHOD_FIELDS: Readonly<Record<string, readonly FormField[]>> = {
+  card: [EMAIL_FIELD, COUNTRY_FIELD],
   ideal: [EMAIL_FIELD, COUNTRY_FIELD],
   eps: [EMAIL_FIELD, COUNTRY_FIELD],
   przelewy24: [EMAIL_FIELD, COUNTRY_FIELD],
@@ -173,11 +174,9 @@ const METHOD_FIELDS: Readonly<Record<string, readonly FormField[]>> = {
 /** The schema of a type: the card's billing form, a P0 method's form, or an empty form for any other listed type. */
 function fakeSchemaOf(paymentMethodType: string): FormSchema {
   const isCard = paymentMethodType === "card";
-  const fields = isCard
-    ? [EMAIL_FIELD, COUNTRY_FIELD]
-    : Object.hasOwn(METHOD_FIELDS, paymentMethodType)
-      ? (METHOD_FIELDS[paymentMethodType] ?? [])
-      : [];
+  const fields = Object.hasOwn(METHOD_FIELDS, paymentMethodType)
+    ? (METHOD_FIELDS[paymentMethodType] ?? [])
+    : [];
   return {
     version: 1,
     paymentMethodType,

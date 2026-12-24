@@ -1,5 +1,5 @@
 // Maps failures of the controller link to what the merchant sees.
-import { isOpError, type OpError } from "@openpurchase/core/public";
+import { IntegrationError, isOpError, type OpError } from "@openpurchase/core/public";
 
 import { HandshakeError } from "../../shared/protocol/handshake.js";
 import { RpcError } from "../../shared/protocol/rpc-channel.js";
@@ -8,7 +8,7 @@ import { RpcError } from "../../shared/protocol/rpc-channel.js";
 const NO_ANSWER_CODES: readonly string[] = ["rpc_timeout", "rpc_closed"];
 
 /** True when the frame never answered (timeout or closed link). */
-export function isNoAnswerError(error: unknown): error is RpcError {
+export function isNoAnswerError(error: unknown): boolean {
   return error instanceof RpcError && NO_ANSWER_CODES.includes(error.code);
 }
 
@@ -33,4 +33,11 @@ export function toErrorResult(error: unknown): { error: OpError } {
   const mapped = toPublicError(error);
   if (isOpError(mapped)) return { error: mapped };
   throw mapped;
+}
+
+// A reply the controller refused as too large means the request was, which is the caller's mistake.
+export function toCallError(name: string, error: unknown): unknown {
+  return error instanceof RpcError && error.code === "too_large"
+    ? new IntegrationError("invalid_option", `${name}(): the values are too large.`)
+    : toPublicError(error);
 }

@@ -160,6 +160,66 @@ describe("createSessionConfirmHandler", () => {
     expect(onCollecting).not.toHaveBeenCalled();
   });
 
+  it("takes the next confirm once the one before it ended", async () => {
+    const confirm = confirmMock({ status: "succeeded", payment });
+    const handler = handlerOf(() => fakeEngine(confirm), registry);
+    await handler({});
+    await expect(handler({})).resolves.toMatchObject({ status: "succeeded" });
+    expect(confirm).toHaveBeenCalledTimes(2);
+  });
+
+  it("answers flow_in_progress to a second confirm before it reads that confirm's choice", async () => {
+    let finish: (value: ConfirmResult) => void = () => undefined;
+    const handler = handlerOf(
+      () => fakeEngine(() => new Promise((resolve) => (finish = resolve))),
+      registry,
+    );
+    const first = handler({});
+    await expect(handler({ paymentMethod: { type: "unlisted" } })).rejects.toMatchObject({
+      code: "flow_in_progress",
+    });
+    finish({ status: "succeeded", payment });
+    await first;
+  });
+
+  describe("while the session would refuse a start", () => {
+    const refused = () => {
+      const confirm = confirmMock({ status: "succeeded", payment });
+      const startRefusal = vi.fn(() => "sheet" as const);
+      const engine = { ...fakeEngine(confirm), wallets: fakeWallets({ startRefusal }) };
+      return { confirm, handler: handlerOf(() => engine, registry) };
+    };
+
+    it("hands the engine's own refusal none of the request", async () => {
+      const { confirm, handler } = refused();
+      await handler({ returnUrl: "https://m.example/done", fields: { email: "a@b.co" } });
+      expect(confirm).toHaveBeenCalledExactlyOnceWith({});
+    });
+
+    it("still refuses a choice that could never pay, before it asks", async () => {
+      const { confirm, handler } = refused();
+      await expect(handler({ paymentMethod: { type: "unlisted" } })).rejects.toMatchObject({
+        code: "unknown_payment_method",
+      });
+      const listed = { type: "ideal", category: "bank_redirect", kind: "redirect" } as const;
+      const engine = {
+        ...fakeEngine(confirm),
+        wallets: fakeWallets({ startRefusal: () => "sheet" }),
+        snapshot: {
+          getState: () => ({
+            ...snapshot,
+            paymentMethods: [{ ...listed, saveSupport: "no" as const, experience: [] }],
+          }),
+          subscribe: vi.fn(),
+        },
+      };
+      await expect(
+        handlerOf(() => engine, registry)({ paymentMethod: { type: "ideal" } }),
+      ).rejects.toMatchObject({ code: "return_url_required" });
+      expect(confirm).not.toHaveBeenCalled();
+    });
+  });
+
   it("passes no returnUrl key when the request has none", async () => {
     const confirm = confirmMock({ status: "succeeded", payment });
     await handlerOf(() => fakeEngine(confirm), registry)({});

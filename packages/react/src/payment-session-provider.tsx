@@ -29,6 +29,7 @@ export interface PaymentSessionProviderProps {
    * is passed to `elements.update()` as is (an omitted key stays, `{}` resets a key).
    */
   readonly elementsOptions?: ElementsOptions;
+  /** The part of your page that pays this payment: the element components and session hooks work inside it. */
   readonly children?: ReactNode;
 }
 
@@ -122,13 +123,10 @@ export function PaymentSessionProvider({
 
   useEffect(() => {
     if (!op) return;
-    const credential: SessionCredential | null =
-      clientSecret !== undefined
-        ? { clientSecret }
-        : sdkAuthorization !== undefined
-          ? { sdkAuthorization }
-          : null;
-    if (!credential) return;
+    let credential: SessionCredential;
+    if (clientSecret !== undefined) credential = { clientSecret };
+    else if (sdkAuthorization !== undefined) credential = { sdkAuthorization };
+    else return;
 
     let entry = entryRef.current;
     if (entry?.op === op && entry.key === key && !isDisposed(entry)) {
@@ -178,12 +176,13 @@ export function PaymentSessionProvider({
     };
   }, [op, key, clientSecret, sdkAuthorization]);
 
+  const isCurrent =
+    settled?.entry.op === op && settled.entry.key === key && !isDisposed(settled.entry);
+  const started = isCurrent ? settled.value : LOADING;
   const value: PaymentSessionContextValue =
     opContext?.state === "error"
       ? { session: null, elements: null, state: "error", error: opContext.error }
-      : settled?.entry.op === op && settled.entry.key === key && !isDisposed(settled.entry)
-        ? settled.value
-        : LOADING;
+      : started;
   const elements = value.elements;
 
   // A later change of `elementsOptions` goes to core's `elements.update()` unchanged.

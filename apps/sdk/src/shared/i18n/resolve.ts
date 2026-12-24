@@ -14,9 +14,12 @@ export function resolveCatalogLocale(tag: string | undefined): CatalogLocale {
   return SUPPORTED_UI_LOCALES.find((locale) => locale === language) ?? "en";
 }
 
-/** True for a plausible BCP 47 tag; the frames re-check what the loader already validated. */
+/** A plausible BCP 47 tag; the frames re-check what the loader already validated. */
+export const LOCALE_TAG = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}$/;
+
+/** True for a plausible BCP 47 tag. */
 export function isLocaleTag(value: unknown): value is string {
-  return typeof value === "string" && /^[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}$/.test(value);
+  return typeof value === "string" && LOCALE_TAG.test(value);
 }
 
 /** The primary language subtag of `tag` (`ar` for `ar-EG`), in the tag's own case. */

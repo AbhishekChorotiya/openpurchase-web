@@ -118,33 +118,13 @@ export function createExpressElement(
     };
     // A function, not a flag read: `end` runs from other callers while `start` awaits.
     const isEnded = (): boolean => hasEnded;
-    // The controller builds every event from its own state; the loader only routes by frame id and adds the wallet.
-    const stopEvents = [
-      controller.on("wallet.ready", (event) => {
+    const stopReady = relayWalletEvents(dependencies, frameId, {
+      emitters,
+      ready: (wallets) => {
         // In the merchant's order as it is now: `update({ order })` may have changed it since the frame was announced.
-        if (event.frameId === frameId) {
-          emitReady(inOrder(event.wallets, (wallet) => wallet, options.order));
-        }
-      }),
-      controller.on("wallet.click", (event) => {
-        if (event.frameId === frameId) emitters.click.emit({ wallet: event.wallet });
-      }),
-      controller.on("wallet.cancel", (event) => {
-        if (event.frameId !== frameId) return;
-        emitters.cancel.emit({
-          wallet: event.wallet,
-          ...(event.reason !== undefined && { reason: event.reason }),
-        });
-      }),
-      controller.on("wallet.approve", ({ frameId: approvedId, wallet, holdId, requested }) => {
-        if (approvedId !== frameId) return;
-        // `holdId` stays in this closure: the page learns only what the merchant may know.
-        emitters.approve.emit({ wallet, requested, confirm: () => dependencies.resume(holdId) });
-      }),
-    ];
-    const stopReady = (): void => {
-      for (const stopEvent of stopEvents) stopEvent();
-    };
+        emitReady(inOrder(wallets, (wallet) => wallet, options.order));
+      },
+    });
     // What `end` runs: first only the subscriptions, then the frame and its link too.
     let stop = stopReady;
     const end = (): void => {
@@ -210,4 +190,40 @@ export function createExpressElement(
       end();
     }
   }
+}
+
+// The controller builds every event from its own state; the loader only routes by frame id and adds the wallet. Returns what
+// stops all of it.
+function relayWalletEvents(
+  dependencies: ExpressDependencies,
+  frameId: string,
+  {
+    emitters,
+    ready,
+  }: { emitters: Emitters<ExpressEvents>; ready: (wallets: WalletReadyEvent["wallets"]) => void },
+): () => void {
+  const { controller } = dependencies;
+  const stopEvents = [
+    controller.on("wallet.ready", (event) => {
+      if (event.frameId === frameId) ready(event.wallets);
+    }),
+    controller.on("wallet.click", (event) => {
+      if (event.frameId === frameId) emitters.click.emit({ wallet: event.wallet });
+    }),
+    controller.on("wallet.cancel", (event) => {
+      if (event.frameId !== frameId) return;
+      emitters.cancel.emit({
+        wallet: event.wallet,
+        ...(event.reason !== undefined && { reason: event.reason }),
+      });
+    }),
+    controller.on("wallet.approve", ({ frameId: approvedId, wallet, holdId, requested }) => {
+      if (approvedId !== frameId) return;
+      // `holdId` stays in this closure: the page learns only what the merchant may know.
+      emitters.approve.emit({ wallet, requested, confirm: () => dependencies.resume(holdId) });
+    }),
+  ];
+  return () => {
+    for (const stopEvent of stopEvents) stopEvent();
+  };
 }

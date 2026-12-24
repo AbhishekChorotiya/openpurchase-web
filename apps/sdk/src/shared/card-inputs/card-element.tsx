@@ -60,6 +60,48 @@ const NEXT_FIELD: Partial<Record<CardField, CardField>> = {
 
 const EMPTY_CHANGE_KEY = JSON.stringify({ complete: false, empty: true });
 
+// What the parent can ask of the element.
+function useCardHandle(
+  ref: Ref<CardElementHandle> | undefined,
+  {
+    values,
+    setValues,
+    setErrors,
+  }: {
+    values: FieldValues;
+    setValues: (values: FieldValues) => void;
+    setErrors: (errors: FieldErrors) => void;
+  },
+): void {
+  const message = useMessage();
+  useImperativeHandle(
+    ref,
+    () => ({
+      collect() {
+        const outcome = collectCard(values, readClock());
+        if ("card" in outcome) {
+          setErrors({});
+          return { card: markSensitive(outcome.card) };
+        }
+        flushSync(() => {
+          setErrors(Object.fromEntries(outcome.fieldErrors.map((e) => [e.field, e.code])));
+        });
+        focusFirstInvalid(CARD_FIELDS.map((field) => inputOf(field)));
+        announce(message("card.errors.summary"));
+        return outcome;
+      },
+      focus() {
+        inputOf("cardNumber")?.focus();
+      },
+      clear() {
+        setValues(EMPTY_VALUES);
+        setErrors({});
+      },
+    }),
+    [values, message, setValues, setErrors],
+  );
+}
+
 export function CardElement({
   ref,
   onChange,
@@ -98,36 +140,11 @@ export function CardElement({
     // The error text follows the locale, so a locale change re-derives it.
   }, [values, errors, onChange, locale]);
 
-  useImperativeHandle(
-    ref,
-    () => ({
-      collect() {
-        const outcome = collectCard(values, readClock());
-        if ("card" in outcome) {
-          setErrors({});
-          return { card: markSensitive(outcome.card) };
-        }
-        flushSync(() => {
-          setErrors(Object.fromEntries(outcome.fieldErrors.map((e) => [e.field, e.code])));
-        });
-        focusFirstInvalid(CARD_FIELDS.map((field) => inputOf(field)));
-        announce(message("card.errors.summary"));
-        return outcome;
-      },
-      focus() {
-        inputOf("cardNumber")?.focus();
-      },
-      clear() {
-        setValues(EMPTY_VALUES);
-        setErrors({});
-      },
-    }),
-    [values, message],
-  );
+  useCardHandle(ref, { values, setValues, setErrors });
 
   // Masks `raw` with the caret kept in place, then shows an error only once the field is full (the rest wait for blur or collect).
   function update(field: CardField, raw: string, caret: number, { advance = true } = {}): void {
-    const masked = maskPart(field, raw, caret, brand, cvcLengthOf(brand));
+    const masked = maskPart(field, { raw, caret, brand, cvcMaxLength: cvcLengthOf(brand) });
     let next: FieldValues = { ...values, [field]: masked.value };
     // A new brand can take a shorter security code (Amex 4 → Visa 3), so an old longer one would never validate.
     if (field === "cardNumber") {

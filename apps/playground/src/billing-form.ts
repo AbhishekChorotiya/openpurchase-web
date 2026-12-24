@@ -5,6 +5,11 @@ import { elements, showIn } from "./dom.js";
 import { describeError } from "./session.js";
 
 const COUNTRY_ID = "billing.address.country";
+// The input type of a field kind; every other kind renders as text.
+const INPUT_TYPES: Readonly<Partial<Record<FormField["kind"], string>>> = {
+  email: "email",
+  phone: "tel",
+};
 // Demo values for the ids the mock scenarios ask for, filled into empty inputs while "Demo values" is checked.
 // The card name is not here: the card `cardholderName` frame is a separate input (doc 24 §6).
 const DEMO_VALUES: Readonly<Record<string, string>> = {
@@ -57,7 +62,7 @@ const buildControl = (field: FormField): HTMLInputElement | HTMLSelectElement =>
   let control: HTMLInputElement | HTMLSelectElement;
   if (field.options === undefined) {
     control = document.createElement("input");
-    control.type = field.kind === "email" ? "email" : field.kind === "phone" ? "tel" : "text";
+    control.type = INPUT_TYPES[field.kind] ?? "text";
     if (field.placeholder !== undefined) control.placeholder = field.placeholder;
     if (field.maxLength !== undefined) control.maxLength = field.maxLength;
   } else {

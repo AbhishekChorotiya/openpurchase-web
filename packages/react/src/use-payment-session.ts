@@ -53,6 +53,6 @@ export function usePaymentSession(): {
     getNoSnapshot,
   );
   // A provider `error` (elements failed, `elements.update` failed) outranks the session's live state.
-  const state = context.state === "error" ? "error" : session ? live : context.state;
+  const state = context.state === "error" ? "error" : live;
   return { session, state, snapshot, error: context.error };
 }

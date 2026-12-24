@@ -70,7 +70,8 @@ describe("spec map", () => {
     const context = { specMap, allSpecs: specs };
     const specsOf = (file) => {
       const result = classify(file, context);
-      return result.kind === "full" ? specs : result.kind === "area" ? result.specs : [];
+      if (result.kind === "full") return specs;
+      return result.kind === "area" ? result.specs : [];
     };
     const exists = new Set(tracked);
     const importPattern = /(?:from\s+|import\()"(\.\.?\/[^"]+)"/g;

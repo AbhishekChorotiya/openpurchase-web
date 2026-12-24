@@ -1,4 +1,4 @@
-// TypeScript config for server/: Node runs these files directly, so only erasable syntax and `.ts` imports.
+// TypeScript config for server/: Node runs these files directly, so `.ts` imports.
 {
   "extends": "@repo/tsconfig/base.json",
   "compilerOptions": {
@@ -6,8 +6,7 @@
     "moduleResolution": "nodenext",
     "types": ["node"],
     "noEmit": true,
-    "allowImportingTsExtensions": true,
-    "erasableSyntaxOnly": true
+    "allowImportingTsExtensions": true
   },
   "include": ["${configDir}"]
 }

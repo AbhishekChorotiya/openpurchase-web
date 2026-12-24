@@ -2,11 +2,12 @@
 // a later block that replaces the rule, an import the resolver cannot follow) fails `pnpm check`. The presets' own cases are in
 // core/eslint.config.test.js.
 import assert from "node:assert/strict";
-import { globSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 
 import { createLinter, restrictionIds } from "@repo/eslint-config/linter.fixtures";
+import ts from "typescript";
 
 const root = join(import.meta.dirname, "..");
 const at = (directory) => createLinter(join(root, directory));
@@ -73,6 +74,14 @@ const VENDOR_GLOBALS = globals([
   "WebSocket",
 ]);
 
+// Banned on any object: a page, a frame and a popup all have it. No object, so the id reads `undefined.`.
+const FIXED_WAIT = {
+  "no-restricted-properties undefined.waitForTimeout": [
+    "page.waitForTimeout(500);",
+    "popup.waitForTimeout(500);",
+  ],
+};
+
 const SERVER_GLOBALS = globals(["window", "self", "document", "navigator", "location"]);
 const REACT_DOM = {
   "no-restricted-imports react-dom react-dom/*": [
@@ -112,7 +121,15 @@ test("every lint root is listed and applies the preset", async () => {
 
 test("every declared restriction has a snippet here or in core", async () => {
   const preset = restrictionIds(await load("core"));
-  const tables = [PRESET, LISTENER, NAVIGATION, VENDOR_GLOBALS, SERVER_GLOBALS, REACT_DOM];
+  const tables = [
+    PRESET,
+    LISTENER,
+    NAVIGATION,
+    VENDOR_GLOBALS,
+    SERVER_GLOBALS,
+    REACT_DOM,
+    FIXED_WAIT,
+  ];
   const tested = new Set([...preset, ...tables.flatMap(Object.keys)]);
   const configs = await Promise.all(Object.keys(ROOTS).map(load));
   const untested = restrictionIds(configs).filter((id) => !tested.has(id));
@@ -200,6 +217,42 @@ test("sdk: stories and the Storybook config may only add default exports", async
     await sdk.fires(file, "no-restricted-syntax", "export enum Color { Red }");
   }
   await sdk.fires("src/overlay/overlay-view.tsx", "no-restricted-syntax", "export default 1;");
+});
+
+test("e2e: no spec or support file waits a fixed time", async () => {
+  const e2e = at("apps/e2e");
+  for (const file of ["support/card.ts", "specs/playground.spec.ts"]) {
+    await e2e.restricts(file, FIXED_WAIT);
+  }
+});
+
+// Vitest has no lint rule for it: the shared test options make a test that runs no assertion fail.
+test("every vitest package requires its tests to assert", async () => {
+  const configs = {
+    "apps/sdk": "vitest.config.js",
+    "packages/js": "vite.config.js",
+    "packages/react": "vitest.config.js",
+  };
+  const manifests = globSync("{apps,examples,packages}/*/package.json", { cwd: root });
+  const tested = manifests.filter((manifest) => {
+    const { scripts } = JSON.parse(readFileSync(join(root, manifest), "utf8"));
+    return scripts?.test?.startsWith("vitest");
+  });
+  assert.deepEqual(tested.map(dirname).sort(), Object.keys(configs));
+  for (const [directory, file] of Object.entries(configs)) {
+    const { default: config } = await import(`../${directory}/${file}`);
+    assert.equal(config.test.expect.requireAssertions, true, directory);
+  }
+});
+
+// API Extractor runs only in `check:package`; a report setting that was dropped would leave it green.
+test("an undocumented public export fails the API report", () => {
+  for (const directory of ["packages/js", "packages/react"]) {
+    const file = join(root, directory, "api-extractor.json");
+    const { config } = ts.readConfigFile(file, ts.sys.readFile);
+    const { logLevel } = config.messages.extractorMessageReporting["ae-undocumented"];
+    assert.equal(logLevel, "error", directory);
+  }
 });
 
 test("a TypeScript config file keeps typed lint", async () => {

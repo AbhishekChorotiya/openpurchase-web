@@ -139,11 +139,8 @@ function partToText(value: unknown, type: string): string | undefined {
   if (typeof value === "string") return value;
   if (typeof value === "number") {
     if (!Number.isFinite(value)) return undefined;
-    return type === "fontWeight"
-      ? String(value)
-      : type === "dimension" || type === "shadow"
-        ? `${value}px`
-        : undefined;
+    if (type === "fontWeight") return String(value);
+    return type === "dimension" || type === "shadow" ? `${value}px` : undefined;
   }
   if (!isRecord(value)) return undefined;
   const hex = ownProperty(value, "hex");

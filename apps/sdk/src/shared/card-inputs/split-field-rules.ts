@@ -83,9 +83,11 @@ export function isPartFull(part: CardPart, value: string, cvcLength: CvcLength):
 export function toPartChange(
   part: CardPart,
   value: string,
-  error: FieldErrorCode | undefined,
-  cvcLength: CvcLength,
-  now: number,
+  {
+    error,
+    cvcLength,
+    now,
+  }: { error: FieldErrorCode | undefined; cvcLength: CvcLength; now: number },
 ): CardChange {
   const brand = part === "cardNumber" ? brandOf({ ...EMPTY_VALUES, cardNumber: value }) : undefined;
   return {

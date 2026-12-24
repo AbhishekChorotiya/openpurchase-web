@@ -56,12 +56,16 @@ export function sendInvalidReturnUrl(res: Response): void {
   res.status(400).type("text").send("Invalid return_url");
 }
 
+interface PaymentLookup {
+  readonly paymentId: string;
+  readonly clientSecret: unknown;
+  readonly checkSecret?: boolean;
+}
+
 export function findPayment(
   req: Request,
   res: Response,
-  paymentId: string,
-  clientSecret: unknown,
-  { checkSecret = true }: { checkSecret?: boolean } = {},
+  { paymentId, clientSecret, checkSecret = true }: PaymentLookup,
 ): Payment | undefined {
   // A payment-method session's token is the other scope: the backend refuses it on a payment's routes.
   if (

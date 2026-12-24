@@ -92,13 +92,19 @@ function evaluate(query: Readonly<Record<string, unknown>>): Record<string, unkn
   return flat;
 }
 
-function requiredWritePaths(
-  connector: string,
-  type: "Credit" | "Debit",
-  country: string,
-  mandate: "mandate" | "non_mandate",
-  hasIntentEmail: boolean,
-): Set<string> {
+function requiredWritePaths({
+  connector,
+  type,
+  country,
+  mandate,
+  hasIntentEmail,
+}: {
+  connector: string;
+  type: "Credit" | "Debit";
+  country: string;
+  mandate: "mandate" | "non_mandate";
+  hasIntentEmail: boolean;
+}): Set<string> {
   const flat = evaluate({
     connector,
     payment_method: "Card",
@@ -158,7 +164,13 @@ function referenceFor(
   ] as const) {
     for (const connector of eligible(wire)) {
       if (!connectors.includes(connector)) continue;
-      for (const path of requiredWritePaths(connector, type, country, mandate, hasIntentEmail)) {
+      for (const path of requiredWritePaths({
+        connector,
+        type,
+        country,
+        mandate,
+        hasIntentEmail,
+      })) {
         union.add(path);
       }
     }

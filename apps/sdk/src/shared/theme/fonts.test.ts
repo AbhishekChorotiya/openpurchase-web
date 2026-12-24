@@ -92,7 +92,10 @@ describe("loadFonts", () => {
     vi.stubGlobal(
       "FontFace",
       class {
-        constructor(readonly family: string) {}
+        readonly family: string;
+        constructor(family: string) {
+          this.family = family;
+        }
         load() {
           return this.family === "Broken"
             ? Promise.reject(new Error("net"))

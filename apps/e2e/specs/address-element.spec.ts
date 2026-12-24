@@ -268,7 +268,8 @@ test.describe("accessibility", () => {
     await start(page, { scenario: "billing-required" });
     await ready(page);
     await fillAddress(addressFrame(page), { [COUNTRY]: "US" });
-    await expect(field(page, STATE)).toBeVisible();
+    // The swap to the select drops the focus, so the Tab walk starts after it.
+    await expect(await stateSelect(page)).toBeVisible();
     const frame = addressFrame(page);
     await expect(frame.getByRole("group", { name: "Address" })).toBeVisible();
     const controls = frame.locator("input, select");

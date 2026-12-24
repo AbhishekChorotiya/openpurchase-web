@@ -38,6 +38,16 @@ export const countListRequests = (page: Page): (() => number) =>
 export const countSdkConfigRequests = (page: Page): (() => number) =>
   countGets(page, (pathname) => pathname === E2_PATH);
 
+/** The poll ids whose status (E8, `/poll/status/<id>`) the page and its frames asked the mock backend for. */
+export function polledIds(page: Page): () => string[] {
+  const ids: string[] = [];
+  page.on("request", (request) => {
+    const [, id] = /^\/poll\/status\/([^/]+)$/.exec(new URL(request.url()).pathname) ?? [];
+    if (request.method() === "GET" && id !== undefined) ids.push(id);
+  });
+  return () => [...ids];
+}
+
 export interface PageProblems {
   readonly consoleErrors: string[];
   readonly pageErrors: string[];

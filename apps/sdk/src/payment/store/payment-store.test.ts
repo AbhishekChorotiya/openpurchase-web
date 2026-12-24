@@ -1,13 +1,14 @@
 import { markSensitive, revealSensitive } from "@openpurchase/core/lib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { field, projection, reply } from "../../shared/form-render/projection.fixtures.js";
+import { COUNTRY, field, projection, reply } from "../../shared/form-render/projection.fixtures.js";
 import type { ProjectReply } from "../../shared/form-render/types.js";
 import type { PaymentChange, PaymentView } from "../selection/selection-view.js";
 import {
   CARD,
   IDEAL,
   KLARNA,
+  PAYPAL,
   ref,
   SAVED_DEFAULT,
   SAVED_OTHER,
@@ -25,6 +26,8 @@ const NAME = field("billing.first_name", { kind: "name", label: "First name" });
 interface ProjectCall {
   category: string;
   type: string;
+  country: string | undefined;
+  signal: AbortSignal;
   resolve: (value: ProjectReply) => void;
   reject: (reason: unknown) => void;
 }
@@ -39,18 +42,24 @@ function setup(initial: PaymentView = makeView()) {
   const cvcCollect = vi.fn(() => ({ parts: markSensitive({}) }));
   const clearCard = vi.fn();
   const clearCvc = vi.fn();
+  const viewSignals: AbortSignal[] = [];
+  const locale = { tag: "en" };
   const dependencies: PaymentStoreDependencies = {
-    requestView: () =>
-      new Promise((resolve) => {
+    requestView: (signal) => {
+      viewSignals.push(signal);
+      return new Promise((resolve) => {
         viewCalls.push(resolve);
-      }),
-    requestProject: (payload) =>
+      });
+    },
+    requestProject: (payload, signal) =>
       new Promise((resolve, reject) => {
-        projectCalls.push({ category: payload.category, type: payload.type, resolve, reject });
+        const { category, type } = payload;
+        const country = payload.country && revealSensitive(payload.country);
+        projectCalls.push({ category, type, country, signal, resolve, reject });
       }),
     enrich: (answer) =>
       Promise.resolve(projection(answer.schema.fields, {}, { complete: answer.schema.complete })),
-    locale: () => "en",
+    locale: () => locale.tag,
     report,
     announce: (text) => announced.push(text),
     emitChange: (change) => changes.push(change),
@@ -78,6 +87,8 @@ function setup(initial: PaymentView = makeView()) {
     model,
     projectCalls,
     viewCalls,
+    viewSignals,
+    locale,
     changes,
     announced,
     report,
@@ -470,5 +481,245 @@ describe("dispose", () => {
     await settle();
     model.dispose();
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe("what the frame is told and when", () => {
+  async function withIdealChosen(fields = [EMAIL]) {
+    const harness = setup();
+    await harness.loadView();
+    harness.model.dispatch({ type: "select.method", method: ref(IDEAL) });
+    await harness.answerProject(fields);
+    return harness;
+  }
+
+  it("reports a view that could not load by name only", async () => {
+    const report = vi.fn();
+    const model = createPaymentStore({
+      requestView: () => Promise.reject(new Error("boom with sentinel")),
+      requestProject: () => Promise.reject(new Error("unused")),
+      enrich: () => Promise.reject(new Error("unused")),
+      locale: () => "en",
+      report,
+      announce: vi.fn(),
+      emitChange: vi.fn(),
+      cardInputs: { card: { current: null }, cvc: { current: null } },
+    });
+    model.refresh();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(report).toHaveBeenCalledExactlyOnceWith(["payment: methods unavailable"]);
+    model.dispose();
+  });
+
+  it("notifies of options set before the view arrived", () => {
+    const { model } = setup();
+    const listener = vi.fn();
+    model.subscribe(listener);
+    model.setOptions({ layout: "tabs" });
+    expect(listener).toHaveBeenCalled();
+    expect(model.getSnapshot().options).toEqual({ layout: "tabs" });
+  });
+
+  it("shows the merchant's options as given, and keeps PayPal to the strip through a later change", async () => {
+    const { model, loadView } = setup();
+    await loadView(makeView({ methods: [CARD, PAYPAL] }));
+    model.setStrip({ state: "shown", wallets: ["paypal"] });
+    model.setOptions({ layout: "tabs" });
+    expect(model.getSnapshot().options).toEqual({ layout: "tabs" });
+    expect(model.getSnapshot().methods.map(({ type }) => type)).toEqual(["card"]);
+  });
+
+  it("emits no change for a view with nothing to select, and none that repeats the last", async () => {
+    const { loadView, changes } = setup();
+    await loadView(makeView({ methods: [] }));
+    expect(changes).toEqual([]);
+    const other = setup(makeView({ saved: [SAVED_DEFAULT] }));
+    await other.loadView();
+    const count = other.changes.length;
+    await other.loadView();
+    expect(other.changes).toHaveLength(count);
+  });
+
+  it("announces a saved card the customer picked", async () => {
+    const { model, loadView, announced } = setup();
+    await loadView(makeView({ saved: [SAVED_DEFAULT, SAVED_OTHER] }));
+    model.dispatch({ type: "select.saved", id: "pm_other" });
+    expect(announced).toHaveLength(1);
+    expect(announced[0]).toContain("4242");
+  });
+
+  it("calls a listener added during a notification from the next one, and none that left", async () => {
+    const { model, loadView } = setup();
+    await loadView();
+    const late = vi.fn();
+    const left = vi.fn(() => {
+      leave();
+      model.subscribe(late);
+    });
+    const leave = model.subscribe(left);
+    model.dispatch({ type: "select.method", method: ref(IDEAL) });
+    expect(late).not.toHaveBeenCalled();
+    model.dispatch({ type: "select.method", method: ref(KLARNA) });
+    expect(late).toHaveBeenCalledOnce();
+    expect(left).toHaveBeenCalledOnce();
+  });
+
+  it("says nothing more once disposed, and aborts what it asked for", async () => {
+    const { model, loadView, projectCalls, viewSignals, changes } = setup();
+    await loadView();
+    model.dispatch({ type: "select.method", method: ref(IDEAL) });
+    model.refresh();
+    const listener = vi.fn();
+    model.subscribe(listener);
+    model.dispose();
+    expect(viewSignals.at(-1)?.aborted).toBe(true);
+    expect(projectCalls.at(-1)?.signal.aborted).toBe(true);
+    const count = changes.length;
+    model.dispatch({ type: "select.method", method: ref(KLARNA) });
+    expect(changes).toHaveLength(count);
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it("publishes an error shown on a field, and its removal", async () => {
+    const { model, changes } = await withIdealChosen();
+    model.values.edit(EMAIL, "a@b.co");
+    model.showErrors([{ field: "billing.email", code: "field_invalid", message: "Not valid" }]);
+    expect(changes.at(-1)).toMatchObject({ complete: true, error: { code: "field_invalid" } });
+    model.values.edit(EMAIL, "b@b.co");
+    expect(changes.at(-1)).not.toHaveProperty("error");
+  });
+
+  it("is not empty once one of two required fields is filled", async () => {
+    const { model, changes } = await withIdealChosen([EMAIL, NAME]);
+    model.values.edit(EMAIL, "a@b.co");
+    expect(changes.at(-1)).toMatchObject({ complete: false, empty: false });
+  });
+
+  it("asks for the fields of the country the customer typed", async () => {
+    const { model, projectCalls } = await withIdealChosen([COUNTRY]);
+    model.values.edit(COUNTRY, "DE");
+    await vi.advanceTimersByTimeAsync(200);
+    expect(projectCalls.at(-1)).toMatchObject({ type: "ideal", country: "DE" });
+  });
+
+  it("reports what was typed while it was frozen once it thaws", async () => {
+    const { model, settle, changes } = await withIdealChosen();
+    model.values.edit(EMAIL, "a@b.co");
+    const pending = model.collect();
+    await settle();
+    await pending;
+    model.values.edit(EMAIL, "");
+    expect(changes.at(-1)).toMatchObject({ complete: true });
+    model.settled();
+    expect(changes.at(-1)).toMatchObject({ complete: false, empty: true });
+  });
+
+  it("reports a returning method's form from the entries it kept", async () => {
+    const { model, loadView, changes } = await withIdealChosen();
+    model.values.edit(EMAIL, "a@b.co");
+    await loadView(makeView({ methods: [CARD, KLARNA] }));
+    await loadView();
+    model.dispatch({ type: "select.method", method: ref(IDEAL) });
+    expect(changes.at(-1)).toMatchObject({ complete: true, selected: { type: "ideal" } });
+  });
+
+  it("restarts the safety time with every freeze", async () => {
+    for (const isThawed of [true, false]) {
+      const { model, settle } = await withIdealChosen();
+      model.values.edit(EMAIL, "a@b.co");
+      const freeze = async (): Promise<void> => {
+        const pending = model.collect();
+        await settle();
+        await pending;
+      };
+      await freeze();
+      await vi.advanceTimersByTimeAsync(FREEZE_SAFETY_MS / 2);
+      if (isThawed) model.settled();
+      await freeze();
+      await vi.advanceTimersByTimeAsync(FREEZE_SAFETY_MS - 1);
+      expect(model.getSnapshot().isFrozen).toBe(true);
+    }
+  });
+
+  it("clear() empties the entries and the card inputs", async () => {
+    const { model, clearCard, clearCvc } = await withIdealChosen();
+    model.values.edit(EMAIL, "a@b.co");
+    model.clear();
+    expect(model.values.valueOf("billing.email")).toBe("");
+    expect(clearCard).toHaveBeenCalledOnce();
+    expect(clearCvc).toHaveBeenCalledOnce();
+  });
+
+  it("asks for the forms again when the locale changed", async () => {
+    const { model, projectCalls, locale } = await withIdealChosen();
+    const count = projectCalls.length;
+    model.relocalize();
+    expect(projectCalls).toHaveLength(count);
+    locale.tag = "ar";
+    model.relocalize();
+    expect(projectCalls.length).toBeGreaterThan(count);
+  });
+
+  it("releases nothing for a redirect method, even the frozen one", async () => {
+    const { model, settle, cardCollect } = await withIdealChosen([]);
+    const pending = model.collect();
+    await settle();
+    await pending;
+    const selection = { kind: "new" as const, category: "bank_redirect", type: "ideal" };
+    expect(model.collectCardParts({ flowId: "f", parts: ["cardNumber"], selection })).toEqual({
+      notReady: true,
+    });
+    expect(cardCollect).not.toHaveBeenCalled();
+  });
+
+  it("releases no code once a list moved the selection off the frozen card", async () => {
+    const { model, loadView, settle, cvcCollect } = setup();
+    await loadView(makeView({ saved: [SAVED_DEFAULT, SAVED_OTHER] }));
+    const pending = model.collect();
+    await settle();
+    await pending;
+    await loadView(makeView({ saved: [SAVED_OTHER] }));
+    const selection = { kind: "saved" as const, id: "pm_default" };
+    expect(model.collectCardParts({ flowId: "f", parts: ["cardCvc"], selection })).toEqual({
+      notReady: true,
+    });
+    expect(cvcCollect).not.toHaveBeenCalled();
+  });
+
+  it("marks no field it does not render", async () => {
+    const { model } = await withIdealChosen();
+    model.showErrors([{ field: "billing.phone", code: "field_required", message: "Required" }]);
+    expect(model.values.errorOf("billing.phone")).toBeUndefined();
+  });
+
+  it("asks the customer to select for an error without a field, and publishes it", async () => {
+    const { model, loadView, changes } = setup();
+    await loadView(makeView({ methods: [] }));
+    model.showErrors([{ code: "field_required", message: "Required" }]);
+    expect(model.getSnapshot().issue).toBe("select");
+    expect(changes.at(-1)).toMatchObject({ error: { code: "field_required" } });
+  });
+
+  it("announces nothing for no errors", async () => {
+    const { model, announced } = await withIdealChosen();
+    const count = announced.length;
+    model.showErrors([]);
+    expect(announced).toHaveLength(count);
+  });
+
+  it.each(["another pick", "a confirm"] as const)("drops the generic error at %s", async (next) => {
+    const { model, answerProject, settle } = await withIdealChosen();
+    model.values.edit(EMAIL, "a@b.co");
+    model.showErrors([{ field: "billing.phone", code: "field_required", message: "Required" }]);
+    expect(model.getSnapshot().issue).toBe("summary");
+    await answerProject([EMAIL]);
+    if (next === "another pick") {
+      model.dispatch({ type: "select.method", method: ref(KLARNA) });
+    } else {
+      const pending = model.collect();
+      await settle();
+      await pending;
+    }
+    expect(model.getSnapshot().issue).toBeUndefined();
   });
 });

@@ -7,6 +7,7 @@ import { createControllerLink, createHostLink } from "../../shared/host-link/lin
 import type * as ElementFrameModule from "../frames/create-element-frame.js";
 import type { CreateElementFrame } from "../frames/create-element-frame.js";
 import { createField } from "./create-field.fixtures.js";
+import { frameIdOf } from "./field-element.js";
 import { createPresentationStore } from "../presentation/presentation-store.js";
 import { createElements } from "./elements.js";
 import { noWallets } from "./no-wallets.fixtures.js";
@@ -56,15 +57,20 @@ function setup(onCreateFrame?: () => void, wallets: WalletsExtension = noWallets
     blurred: number;
     messages: { type: string; payload: unknown }[];
     presented: { type: string; payload: unknown }[];
+    signal: AbortSignal;
+    isClosed: () => boolean;
   }[] = [];
-  const createFrame: CreateElementFrame = ({ frameId, elementType, boot }) => {
+  const createFrame: CreateElementFrame = ({ frameId, elementType, boot, signal }) => {
     log.push(`iframe:${frameId}`);
     onCreateFrame?.();
     const channel = new MessageChannel();
     const heights: number[] = [];
     const messages: { type: string; payload: unknown }[] = [];
     const presented: { type: string; payload: unknown }[] = [];
+    const close = vi.spyOn(channel.port1, "close");
     const frame = {
+      signal,
+      isClosed: () => close.mock.calls.length > 0,
       frameId,
       elementEnd: createElementHostLink(channel.port2),
       heights,
@@ -756,5 +762,151 @@ describe("the express checkout element's slot", () => {
     elements.destroy();
     expect(created[0]?.destroy).toHaveBeenCalledOnce();
     expect(() => elements.create("expressCheckout")).not.toThrow();
+  });
+});
+
+describe("what unmounting a field ends", () => {
+  async function mountedCard(harness = setup()) {
+    const element = createField(harness.elements, "card");
+    element.mount("#card");
+    await vi.waitFor(() => {
+      expect(harness.frames[0]?.presented).toHaveLength(1);
+    });
+    return { ...harness, element };
+  }
+
+  it("aborts the frame's creation signal, removes it, closes its link and tells the controller once", async () => {
+    const { element, frames, gone, expects } = await mountedCard();
+    element.unmount();
+    element.unmount();
+    expect(frames[0]?.signal.aborted).toBe(true);
+    expect(frames[0]?.removed).toBe(true);
+    expect(frames[0]?.isClosed()).toBe(true);
+    element.blur();
+    expect(frames[0]?.blurred).toBe(0);
+    await vi.waitFor(() => {
+      expect(gone).toEqual([expects[0]?.frameId]);
+    });
+  });
+
+  it("takes the old frame down when the element is mounted again", async () => {
+    const { element, frames } = await mountedCard();
+    element.mount("#card");
+    expect(frames[0]?.removed).toBe(true);
+    await vi.waitFor(() => {
+      expect(frames).toHaveLength(2);
+    });
+    expect(frames[1]?.removed).toBe(false);
+  });
+
+  it("removes a frame that was still being made", async () => {
+    const held: { element?: CardFieldElement } = {};
+    const harness = setup(() => held.element?.unmount());
+    held.element = createField(harness.elements, "card");
+    held.element.mount("#card");
+    await vi.waitFor(() => {
+      expect(harness.frames[0]?.removed).toBe(true);
+      expect(harness.gone).toHaveLength(1);
+    });
+  });
+
+  it.each([
+    { title: "on its own", isUnmounted: false },
+    { title: "after the element was unmounted", isUnmounted: true },
+  ])("tells the controller once when the frame fails $title", async ({ isUnmounted }) => {
+    const held: { element?: CardFieldElement } = {};
+    const harness = setup(() => {
+      if (isUnmounted) held.element?.unmount();
+      throw new Error("blocked");
+    });
+    held.element = createField(harness.elements, "card");
+    held.element.mount("#card");
+    await vi.waitFor(() => {
+      expect(harness.gone).toHaveLength(1);
+    });
+    // A port keeps its order: once the next field is announced, everything the first one sent has arrived.
+    createField(harness.elements, "cardCvc", { brand: "visa" }).mount("#cvc");
+    await vi.waitFor(() => {
+      expect(harness.expects).toHaveLength(2);
+    });
+    const [first] = harness.expects;
+    expect(harness.gone.filter((frameId) => frameId === first?.frameId)).toHaveLength(1);
+  });
+
+  it("knows the frame of a mounted element, and none once unmounted", async () => {
+    const { element, expects } = await mountedCard();
+    expect(frameIdOf(element)).toBe(expects[0]?.frameId);
+    element.unmount();
+    expectIntegrationError(() => frameIdOf(element), "required_field_missing");
+    expectIntegrationError(() => frameIdOf({}), "invalid_option");
+  });
+
+  it("drops a focus() that waited for the frame it unmounted, or that a disable overtook", async () => {
+    for (const cancel of [
+      (element: CardFieldElement) => {
+        element.unmount();
+        element.mount("#card");
+      },
+      (element: CardFieldElement) => {
+        element.update({ disabled: true });
+        element.update({ disabled: false });
+      },
+    ]) {
+      const harness = setup();
+      const element = createField(harness.elements, "card");
+      element.mount("#card");
+      element.focus();
+      cancel(element);
+      await vi.waitFor(() => {
+        expect(harness.frames.at(-1)?.presented).toHaveLength(1);
+      });
+      expect(harness.frames.map((frame) => frame.focused)).toEqual(harness.frames.map(() => 0));
+    }
+  });
+
+  it("is passed over when the field before it advances", async () => {
+    const harness = setup();
+    const [number, expiry, cvc] = (["cardNumber", "cardExpiry", "cardCvc"] as const).map((type) =>
+      createField(harness.elements, type),
+    );
+    number?.mount("#a");
+    expiry?.mount("#b");
+    cvc?.mount("#c");
+    await vi.waitFor(() => {
+      expect(harness.frames.map((frame) => frame.presented.length)).toEqual([1, 1, 1]);
+    });
+    expiry?.unmount();
+    harness.frames[0]?.elementEnd.emit("element.advance", {});
+    await vi.waitFor(() => {
+      expect(harness.frames[2]?.focused).toBe(1);
+    });
+    expect(harness.frames[1]?.focused).toBe(0);
+  });
+
+  it("frees its slot once, however often it is destroyed", () => {
+    const { elements } = setup();
+    const first = elements.create("card");
+    first.destroy();
+    elements.create("card");
+    first.destroy();
+    expectIntegrationError(() => elements.create("card"), "element_conflict");
+  });
+});
+
+describe("what a field's frame reports", () => {
+  it("prints the frame's warnings for the merchant", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    cleanups.push(() => {
+      warn.mockRestore();
+    });
+    const { elements, frames } = setup();
+    elements.create("card").mount("#card");
+    await vi.waitFor(() => {
+      expect(frames).toHaveLength(1);
+    });
+    frames[0]?.elementEnd.emit("element.warnings", { warnings: ["bad colour"] });
+    await vi.waitFor(() => {
+      expect(warn).toHaveBeenCalledWith("OpenPurchase: bad colour");
+    });
   });
 });

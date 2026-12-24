@@ -3,7 +3,8 @@
 import { CheckboxButton, CheckboxField } from "react-aria-components";
 
 import { methodLabel, type PaymentMessageKey, usePaymentMessage } from "../payment-text.js";
-import type { PaymentStore, PaymentSnapshot } from "../store/payment-store.js";
+import type { PaymentSnapshot } from "../store/payment-snapshot.js";
+import type { PaymentStore } from "../store/payment-store.js";
 
 export interface ConsentProps {
   readonly model: PaymentStore;
@@ -28,11 +29,11 @@ export function Consent({ model, snapshot, isDisabled }: ConsentProps) {
       </p>
     );
   }
-  const text: PaymentMessageKey = isCard
-    ? "payment.consent.save.card"
-    : consent.support === "some-connectors"
+  const methodText: PaymentMessageKey =
+    consent.support === "some-connectors"
       ? "payment.consent.save.partial"
       : "payment.consent.save.method";
+  const text: PaymentMessageKey = isCard ? "payment.consent.save.card" : methodText;
   return (
     <CheckboxField
       isSelected={snapshot.isSaveRequested}

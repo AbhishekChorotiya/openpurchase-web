@@ -30,12 +30,15 @@ const EMPTY_WALLET = {
 // `entries` are the chunks every frame page loads; `pages` overrides that for single pages. Chunks they import follow by the graph.
 // `built` replaces the loader file, which sits beside the pages in a real build.
 function run(files, entries = [], pages = {}, built = {}) {
-  return runBoth(files, entries, pages, built).result;
+  return runBoth(files, { entries, pages, built }).result;
 }
 
 // `wallet` is the wallet build's chunks and pages ({ page: [chunk, ...] }). Each page also loads a control chunk with every
 // sentinel it may carry, except those in `without`, so the positive control passes; `without: null` writes no control chunk.
-function runBoth(files, entries = [], pages = {}, built = {}, wallet = EMPTY_WALLET, without = []) {
+function runBoth(
+  files,
+  { entries = [], pages = {}, built = {}, wallet = EMPTY_WALLET, without = [] } = {},
+) {
   const dist = mkdtempSync(join(tmpdir(), "check-chunks-"));
   const walletDist = mkdtempSync(join(tmpdir(), "check-chunks-wallet-"));
   directories.push(dist, walletDist);
@@ -238,10 +241,10 @@ describe("check-chunks", () => {
     it("lets the wallet page carry vendor and link C code, and nothing from the SDK origin's frames", () => {
       const clean = runBoth(
         { "other-a.js": "x()" },
-        ["other-a.js"],
-        {},
-        {},
-        wallet({ "gp-a.js": 'x("pay.google.com","wallet.authorize")' }),
+        {
+          entries: ["other-a.js"],
+          wallet: wallet({ "gp-a.js": 'x("pay.google.com","wallet.authorize")' }),
+        },
       );
       expect(clean.result.status).toBe(0);
       for (const sentinel of [
@@ -255,10 +258,7 @@ describe("check-chunks", () => {
       ]) {
         const { result } = runBoth(
           { "other-a.js": "x()" },
-          ["other-a.js"],
-          {},
-          {},
-          wallet({ "gp-a.js": `x("${sentinel}")` }),
+          { entries: ["other-a.js"], wallet: wallet({ "gp-a.js": `x("${sentinel}")` }) },
         );
         expect(result.status).toBe(1);
         expect(result.stderr).toContain(`google-pay.html gp-a.js: ${sentinel}`);
@@ -266,7 +266,7 @@ describe("check-chunks", () => {
     });
 
     it("fails when a wallet page is among the SDK origin's pages, or one is missing from either side", () => {
-      const planted = runBoth({ "other-a.js": "x()" }, ["other-a.js"], {}, {}, undefined);
+      const planted = runBoth({ "other-a.js": "x()" }, { entries: ["other-a.js"] });
       writeFileSync(join(planted.dist, "google-pay.html"), "");
       const onSdkOrigin = spawnSync(process.execPath, [script, planted.dist], {
         encoding: "utf8",
@@ -275,22 +275,25 @@ describe("check-chunks", () => {
       expect(onSdkOrigin.stderr).toContain("unexpected google-pay.html");
       const apart = runBoth(
         { "other-a.js": "x()" },
-        ["other-a.js"],
-        {},
-        {},
-        wallet(
-          { "gp-a.js": "x()" },
-          {
-            "google-pay.html": ["gp-a.js"],
-            "apple-pay.html": [],
-            "paypal.html": [],
-            "element.html": ["gp-a.js"],
-          },
-        ),
+        {
+          entries: ["other-a.js"],
+          wallet: wallet(
+            { "gp-a.js": "x()" },
+            {
+              "google-pay.html": ["gp-a.js"],
+              "apple-pay.html": [],
+              "paypal.html": [],
+              "element.html": ["gp-a.js"],
+            },
+          ),
+        },
       );
       expect(apart.result.status).toBe(1);
       expect(apart.result.stderr).toContain("unexpected element.html");
-      const missing = runBoth({ "other-a.js": "x()" }, ["other-a.js"], {}, {}, wallet({}, {}));
+      const missing = runBoth(
+        { "other-a.js": "x()" },
+        { entries: ["other-a.js"], wallet: wallet({}, {}) },
+      );
       expect(missing.result.status).toBe(1);
       expect(missing.result.stderr).toContain("missing google-pay.html");
       expect(missing.result.stderr).toContain("missing apple-pay.html");
@@ -301,17 +304,17 @@ describe("check-chunks", () => {
       const both = (google, apple, paypal = "x()") =>
         runBoth(
           { "other-a.js": "x()" },
-          ["other-a.js"],
-          {},
-          {},
-          wallet(
-            { "gp-a.js": google, "ap-a.js": apple, "pp-a.js": paypal },
-            {
-              "google-pay.html": ["gp-a.js"],
-              "apple-pay.html": ["ap-a.js"],
-              "paypal.html": ["pp-a.js"],
-            },
-          ),
+          {
+            entries: ["other-a.js"],
+            wallet: wallet(
+              { "gp-a.js": google, "ap-a.js": apple, "pp-a.js": paypal },
+              {
+                "google-pay.html": ["gp-a.js"],
+                "apple-pay.html": ["ap-a.js"],
+                "paypal.html": ["pp-a.js"],
+              },
+            ),
+          },
         ).result;
       expect(
         both('x("pay.google.com")', 'x("ApplePaySession")', 'x("paypal-button","paypal.com")')
@@ -344,17 +347,17 @@ describe("check-chunks", () => {
       const both = (google, apple, paypal = "x()") =>
         runBoth(
           { "other-a.js": "x()" },
-          ["other-a.js"],
-          {},
-          {},
-          wallet(
-            { "gp-a.js": google, "ap-a.js": apple, "pp-a.js": paypal },
-            {
-              "google-pay.html": ["gp-a.js"],
-              "apple-pay.html": ["ap-a.js"],
-              "paypal.html": ["pp-a.js"],
-            },
-          ),
+          {
+            entries: ["other-a.js"],
+            wallet: wallet(
+              { "gp-a.js": google, "ap-a.js": apple, "pp-a.js": paypal },
+              {
+                "google-pay.html": ["gp-a.js"],
+                "apple-pay.html": ["ap-a.js"],
+                "paypal.html": ["pp-a.js"],
+              },
+            ),
+          },
         ).result;
       expect(both("x()", 'x("wallet.validate")', 'x("wallet.order")').status).toBe(0);
       const onGoogle = both('x("wallet.validate","wallet.order")', "x()");
@@ -372,7 +375,7 @@ describe("check-chunks", () => {
 
   it("fails when a sentinel occurs on no page that may carry it", () => {
     for (const sentinel of ["form.validate", "PaymentsClient", "secure_input.collect"]) {
-      const { result } = runBoth({}, [], {}, {}, undefined, [sentinel]);
+      const { result } = runBoth({}, { without: [sentinel] });
       expect(result.status).toBe(1);
       expect(result.stderr).toContain(
         `their ban proves nothing (chunk-sentinels.js):\n${sentinel}`,
@@ -381,7 +384,7 @@ describe("check-chunks", () => {
   });
 
   it("fails when there is nothing to scan", () => {
-    const { result } = runBoth({ "controller-a.js": "x()" }, [], {}, {}, undefined, null);
+    const { result } = runBoth({ "controller-a.js": "x()" }, { without: null });
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("no frame chunks found");
   });

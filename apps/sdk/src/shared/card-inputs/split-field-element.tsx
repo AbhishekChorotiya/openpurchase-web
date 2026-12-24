@@ -91,7 +91,7 @@ export function SplitFieldElement({
   }, [caretRequest, part]);
 
   useEffect(() => {
-    const change = toPartChange(part, value, error, cvcLength, readClock());
+    const change = toPartChange(part, value, { error, cvcLength, now: readClock() });
     const key = JSON.stringify(change);
     if (key === lastChangeKey.current) return;
     lastChangeKey.current = key;
@@ -129,7 +129,7 @@ export function SplitFieldElement({
   );
 
   function update(raw: string, caret: number, isAdvanceAllowed = true): void {
-    const masked = maskPart(part, raw, caret, brand, maxCvcLength(cvcLength));
+    const masked = maskPart(part, { raw, caret, brand, cvcMaxLength: maxCvcLength(cvcLength) });
     const now = readClock();
     const code = validatePart(part, masked.value, cvcLength, now);
     setCaretRequest(masked.caret);

@@ -85,11 +85,14 @@ function installFakeApple(userAgent = SAFARI_17): Fake {
     rejectValidation: false,
   };
   class ApplePayError {
-    constructor(
-      readonly code: string,
-      readonly field: undefined,
-      readonly message: string,
-    ) {}
+    readonly code: string;
+    readonly field: undefined;
+    readonly message: string;
+    constructor(code: string, field: undefined, message: string) {
+      this.code = code;
+      this.field = field;
+      this.message = message;
+    }
   }
   class ApplePaySession implements FakeSession {
     static canMakePayments() {
@@ -105,10 +108,11 @@ function installFakeApple(userAgent = SAFARI_17): Fake {
     onvalidatemerchant: (() => void) | null = null;
     onpaymentauthorized: ((event: { payment: unknown }) => void) | null = null;
     oncancel: (() => void) | null = null;
-    constructor(
-      readonly version: number,
-      readonly request: unknown,
-    ) {
+    readonly version: number;
+    readonly request: unknown;
+    constructor(version: number, request: unknown) {
+      this.version = version;
+      this.request = request;
       if (fake.constructorError) throw new Error("bad request");
       fake.sessions.push(this);
     }

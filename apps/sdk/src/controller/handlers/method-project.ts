@@ -37,9 +37,7 @@ export function createMethodProjectHandler(
         type,
         ...(country !== undefined && { country: revealSensitive(country) }),
       },
-      labels,
-      messages,
-      (id) => claimed.has(id),
+      { labels, messages, isClaimed: (id) => claimed.has(id) },
     );
   };
 }

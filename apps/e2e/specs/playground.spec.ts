@@ -15,7 +15,7 @@ import {
   startSession,
   type MockScenario,
 } from "../support/playground.js";
-import { countSdkConfigRequests, watchProblems } from "../support/watch.js";
+import { countSdkConfigRequests, polledIds, watchProblems } from "../support/watch.js";
 
 const pay = async (page: Page): Promise<void> => {
   await page.locator("#pay").click();
@@ -60,18 +60,23 @@ test.describe("3DS challenge overlay", () => {
   });
 
   test("three-ds-invoke-acs-poll ignores the rogue poll message", async ({ page }) => {
+    const polled = polledIds(page);
     await startSession(page, { scenario: "three-ds-invoke-acs-poll" });
     await fillCombinedCard(cardFrame(page));
     await pay(page);
-    const complete = acsFrame(page).getByRole("button", { name: "Complete" });
-    await expect(complete).toBeVisible();
-    // A negative check needs real time: the rogue poll (1 s frequency) must not settle the payment.
-    // No event marks "ignored", so this is a timed negative check.
-    await page.waitForTimeout(2500);
+    // The ACS page posts its rogue poll_status from an inline script, so a loaded document has posted it.
+    const acs = acsFrame(page).locator("body");
+    await expect.poll(() => acs.evaluate((body) => body.ownerDocument.readyState)).toBe("complete");
+    expect(await acs.locator("script").textContent()).toContain("poll_rogue");
     await expect(overlayDialog(page)).toBeVisible();
     await expect(confirmResult(page)).not.toContainText('"status"');
-    await complete.click();
+    // The marker: Complete leads to the backend's page, whose poll_status is posted after the rogue one. The SDK takes the first
+    // one it accepts, so a payment that succeeds with the rogue id never asked for means the rogue one was ignored.
+    await acsFrame(page).getByRole("button", { name: "Complete" }).click();
     await expect(confirmResult(page)).toContainText('"status": "succeeded"');
+    expect(polled()).not.toContain("poll_rogue");
+    // The watcher does see polls: the backend page's one.
+    expect(polled()).not.toEqual([]);
   });
 
   test("Escape dismisses the challenge: failed, authentication_cancelled", async ({ page }) => {

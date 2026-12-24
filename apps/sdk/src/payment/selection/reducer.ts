@@ -175,33 +175,39 @@ function switchTo(state: State, intent: Intent, key: SelectionKey | undefined): 
 
 const none = (state: State): Step => ({ state, effects: [] });
 
+function selectMethod(state: State, method: MethodRef): Step {
+  if (!hasMethod(state.available, method)) return none(state);
+  if (state.intent.tag === "method" && sameMethod(state.intent.method, method)) {
+    return none(state);
+  }
+  return {
+    state: {
+      ...switchTo(state, { tag: "method", method }, selectionKeyOf(method)),
+      lastMethod: method,
+    },
+    effects: SELECTED,
+  };
+}
+
+function selectSaved(state: State, id: string): Step {
+  if (!state.available.saved.includes(id)) return none(state);
+  if (state.intent.tag === "saved" && state.intent.id === id) return none(state);
+  return {
+    state: switchTo(state, { tag: "saved", id }, { kind: "saved", id }),
+    effects: SELECTED,
+  };
+}
+
 export function reduce(state: State, event: Event): Step {
   // A frozen frame takes no edit: its answers are for the selection it froze.
   const isFrozen = state.frozen !== undefined;
   switch (event.type) {
     case "list":
       return applyList(state, event.available);
-    case "select.method": {
-      if (isFrozen || !hasMethod(state.available, event.method)) return none(state);
-      if (state.intent.tag === "method" && sameMethod(state.intent.method, event.method)) {
-        return none(state);
-      }
-      return {
-        state: {
-          ...switchTo(state, { tag: "method", method: event.method }, selectionKeyOf(event.method)),
-          lastMethod: event.method,
-        },
-        effects: SELECTED,
-      };
-    }
-    case "select.saved": {
-      if (isFrozen || !state.available.saved.includes(event.id)) return none(state);
-      if (state.intent.tag === "saved" && state.intent.id === event.id) return none(state);
-      return {
-        state: switchTo(state, { tag: "saved", id: event.id }, { kind: "saved", id: event.id }),
-        effects: SELECTED,
-      };
-    }
+    case "select.method":
+      return isFrozen ? none(state) : selectMethod(state, event.method);
+    case "select.saved":
+      return isFrozen ? none(state) : selectSaved(state, event.id);
     case "collapse":
       if (isFrozen || state.intent.tag === "none") return none(state);
       return { state: switchTo(state, { tag: "none" }, undefined), effects: CHANGE };

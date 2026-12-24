@@ -11,10 +11,12 @@ import { brandOf, digitsOf, EMPTY_VALUES } from "./card-field-rules.js";
  */
 export function maskPart(
   part: CardPart,
-  raw: string,
-  caret: number,
-  brand: CardBrand | undefined,
-  cvcMaxLength: number,
+  {
+    raw,
+    caret,
+    brand,
+    cvcMaxLength,
+  }: { raw: string; caret: number; brand: CardBrand | undefined; cvcMaxLength: number },
 ) {
   switch (part) {
     case "cardNumber":

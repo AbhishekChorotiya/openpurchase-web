@@ -29,7 +29,9 @@ export interface ExpressCheckoutElementProps {
   readonly onApprove?: ((event: WalletApproveEvent) => void) | undefined;
   /** Receives the element handle once mounted (object or callback ref). */
   readonly ref?: Ref<ExpressCheckoutHandle> | undefined;
+  /** Class of the `div` the element is mounted into: it styles the box around the SDK's frame, not what is inside it. */
   readonly className?: string | undefined;
+  /** Inline style of that `div`. A `minHeight` here wins over `fallbackHeight` while the element loads. */
   readonly style?: CSSProperties | undefined;
   /** Height in px reserved until ready. No default: the element is 0 px high until a wallet can pay. */
   readonly fallbackHeight?: number | undefined;

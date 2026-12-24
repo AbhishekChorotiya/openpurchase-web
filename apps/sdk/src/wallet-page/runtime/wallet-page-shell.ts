@@ -55,20 +55,7 @@ export interface WalletPageShell<Sheet> {
   destroy: () => void;
 }
 
-export function createWalletPageShell<Sheet, Vendor, Api = never>({
-  wallet,
-  pageWindow,
-  wrapper,
-  controller,
-  host,
-  isAllowed = true,
-  blockedReason,
-  vendor,
-  start,
-  script,
-  onViolation,
-  createButton,
-}: {
+interface WalletPageShellOptions<Sheet, Vendor, Api> {
   wallet: WalletType;
   /** The window of the container's document, the only door to the page's globals. */
   pageWindow: Window;
@@ -106,14 +93,95 @@ export function createWalletPageShell<Sheet, Vendor, Api = never>({
     height: number;
     onClick: () => void;
   }) => HTMLElement | undefined;
-}): WalletPageShell<Sheet> {
-  const abort = new AbortController();
+}
+
+// The button's place on the page: the button in it, whether it takes clicks, and what was announced about it.
+function createButtonSlot({
+  wallet,
+  wrapper,
+  pageWindow,
+  controller,
+  host,
+  createButton,
+}: Pick<
+  WalletPageShellOptions<unknown, unknown, unknown>,
+  "wallet" | "wrapper" | "pageWindow" | "controller" | "host" | "createButton"
+>) {
   const slot = pageWindow.document.createElement("div");
   wrapper.append(slot);
-  let options: Options = {};
-  let isWanted: boolean | undefined;
   // The button on the page, if any.
   let button: HTMLElement | undefined;
+  let announced: { wallets: boolean; height: number } | undefined;
+  // The page's own freeze (a flow it started) and the controller's `wallet.busy` (the session cannot start one) each keep the slot inert.
+  let isFrozen = false;
+  let isSessionBusy = false;
+  const syncInert = (): void => {
+    slot.toggleAttribute("inert", isFrozen || isSessionBusy);
+  };
+
+  return {
+    get button() {
+      return button;
+    },
+    /** Replaces the button (with none unless `isOffered`) and announces what changed. */
+    show({
+      options,
+      isOffered,
+      onClick,
+    }: {
+      options: Options;
+      isOffered: boolean;
+      onClick: () => void;
+    }): void {
+      button?.remove();
+      button = undefined;
+      const height = options.buttons?.height ?? DEFAULT_HEIGHT;
+      if (isOffered) {
+        button = createButton({ options, height, onClick });
+        if (button !== undefined) slot.append(button);
+      }
+      const isShown = button !== undefined;
+      const visibleHeight = isShown ? height : 0;
+      slot.style.height = `${visibleHeight}px`;
+      if (announced?.wallets !== isShown)
+        controller.emit("wallet.ready", { wallets: isShown ? [wallet] : [] });
+      if (announced?.height !== visibleHeight)
+        host.emit("element.resize", { height: visibleHeight });
+      announced = { wallets: isShown, height: visibleHeight };
+    },
+    setFrozen(isNowFrozen: boolean): void {
+      isFrozen = isNowFrozen;
+      syncInert();
+    },
+    setSessionBusy(isNowBusy: boolean): void {
+      isSessionBusy = isNowBusy;
+      syncInert();
+    },
+    remove(): void {
+      button?.remove();
+      slot.remove();
+    },
+  };
+}
+
+export function createWalletPageShell<Sheet, Vendor, Api = never>({
+  wallet,
+  pageWindow,
+  wrapper,
+  controller,
+  host,
+  isAllowed = true,
+  blockedReason,
+  vendor,
+  start,
+  script,
+  onViolation,
+  createButton,
+}: WalletPageShellOptions<Sheet, Vendor, Api>): WalletPageShell<Sheet> {
+  const abort = new AbortController();
+  const slot = createButtonSlot({ wallet, wrapper, pageWindow, controller, host, createButton });
+  let options: Options = {};
+  let isWanted: boolean | undefined;
   let isReported = false;
   // The page did not answer within the limit: no button shows later.
   let isLate = false;
@@ -122,11 +190,7 @@ export function createWalletPageShell<Sheet, Vendor, Api = never>({
   let loading: Promise<Api | undefined> | undefined;
   // A click's flow is going on: a second click would start a second one.
   let isBusy = false;
-  // The page's own freeze (a flow it started) and the controller's `wallet.busy` (the session cannot start one) each keep the slot inert.
-  let isFrozen = false;
-  let isSessionBusy = false;
   let generation = 0;
-  let announced: { wallets: boolean; height: number } | undefined;
 
   // Counted once per page whatever the reason: the controller logs the enum only, and a later failure adds nothing.
   function report(reason: Reason): void {
@@ -138,20 +202,8 @@ export function createWalletPageShell<Sheet, Vendor, Api = never>({
   // Shows or hides the button as the state says, and announces what changed. Nothing is announced before the host knows.
   function render() {
     if (!shell.isDecided || isWanted === undefined) return;
-    button?.remove();
-    button = undefined;
-    const height = options.buttons?.height ?? DEFAULT_HEIGHT;
-    if (isWanted && shell.isReady && !isLate) {
-      button = createButton({ options, height, onClick: handleClick });
-      if (button !== undefined) slot.append(button);
-    }
-    const isShown = button !== undefined;
-    const visibleHeight = isShown ? height : 0;
-    slot.style.height = `${visibleHeight}px`;
-    if (announced?.wallets !== isShown)
-      controller.emit("wallet.ready", { wallets: isShown ? [wallet] : [] });
-    if (announced?.height !== visibleHeight) host.emit("element.resize", { height: visibleHeight });
-    announced = { wallets: isShown, height: visibleHeight };
+    const isOffered = isWanted && shell.isReady && !isLate;
+    slot.show({ options, isOffered, onClick: handleClick });
   }
 
   // One sheet at a time; a click with no sheet or no vendor opens nothing and says so.
@@ -165,10 +217,6 @@ export function createWalletPageShell<Sheet, Vendor, Api = never>({
     }
     start(ready, current);
   }
-
-  const syncInert = (): void => {
-    slot.toggleAttribute("inert", isFrozen || isSessionBusy);
-  };
 
   // Mutable here, read-only for the page where the interface says so.
   const shell: {
@@ -212,19 +260,16 @@ export function createWalletPageShell<Sheet, Vendor, Api = never>({
       isBusy = true;
     },
     freeze() {
-      isFrozen = true;
-      syncInert();
+      slot.setFrozen(true);
     },
     release() {
       isBusy = false;
-      isFrozen = false;
-      syncInert();
+      slot.setFrozen(false);
     },
     destroy() {
       abort.abort();
       pageWindow.clearTimeout(lateTimer);
       generation += 1;
-      button?.remove();
       slot.remove();
     },
   };
@@ -253,15 +298,14 @@ export function createWalletPageShell<Sheet, Vendor, Api = never>({
   // The controller's gate: the button is off while the session cannot start a flow, and back when it can. Not at the click: the
   // click's own flow is what turns the session busy.
   controller.on("wallet.busy", ({ isBusy: isNowBusy }) => {
-    isSessionBusy = isNowBusy;
-    syncInert();
+    slot.setSessionBusy(isNowBusy);
   });
   // The violation is reported after the vendor acts (from an element it made, in the document); it bubbles to the document.
   if (onViolation !== undefined)
     pageWindow.document.addEventListener(
       "securitypolicyviolation",
       (event) => {
-        const reason = onViolation(event, button);
+        const reason = onViolation(event, slot.button);
         if (reason === undefined) return;
         isFailed = true;
         generation += 1;

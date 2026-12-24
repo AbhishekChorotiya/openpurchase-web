@@ -9,5 +9,8 @@
     "outDir": "dist/core-types"
   },
   "include": ["../../core/packages/core/src"],
-  "exclude": ["../../core/packages/core/src/**/*.test.ts"]
+  "exclude": [
+    "../../core/packages/core/src/**/*.test.ts",
+    "../../core/packages/core/src/**/*.test-d.ts"
+  ]
 }

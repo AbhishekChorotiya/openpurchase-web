@@ -1,24 +1,17 @@
 // Hidden controller frame: owns the credential and the session engine.
-import { retrievePayment } from "@openpurchase/core/session";
 import { createLogger, type Logger, safe } from "@openpurchase/core/telemetry";
 import { createIdGenerator } from "@openpurchase/core/runtime";
 
 import { acceptHostLink } from "../shared/protocol/handshake.js";
 import { type FrameBootParams, parseBootParams } from "../shared/protocol/boot-params.js";
-import { isAllowedApiOrigin } from "../shared/url/api-origin.js";
 import type { RejectedMessage } from "../shared/protocol/rpc-channel.js";
 import { createHostLink } from "../shared/host-link/links.js";
-import { createBasePorts } from "./ports/base-ports.js";
-import { createClientInfo } from "./state/client-info.js";
 import { createEngineHolder } from "./state/engine-holder.js";
 import { browserClock, browserRandom } from "./ports/browser-ports.js";
-import { createCredentialClaim } from "./handlers/credential-claim.js";
+import { handleCredentialMessages } from "./handlers/credential-messages.js";
 import { createFormSchemaHandler } from "./handlers/form-schema.js";
 import { createFormValidateHandler } from "./handlers/form-validate.js";
-import { createPaymentRetrieveHandler } from "./handlers/payment-retrieve.js";
 import { createSessionConfirmHandler } from "./handlers/session-confirm.js";
-import { createSessionInitHandler } from "./handlers/session-init.js";
-import { createSessionInitMethodHandler } from "./handlers/session-init-method.js";
 import { requireEngine } from "./handlers/require-engine.js";
 import { createSessionNextActionHandler } from "./handlers/session-next-action.js";
 import { createSessionRefreshHandler } from "./handlers/session-refresh.js";
@@ -50,7 +43,6 @@ function startController(boot: FrameBootParams): void {
   const overlayRegistry = createOverlayRegistry();
   const cvcContext = createCvcContext(registry);
   const selections = createSelectionContext();
-  const claimCredential = createCredentialClaim();
   const engineHolder = createEngineHolder();
 
   const reportRejection = ({ channel, type, reason }: RejectedMessage): void => {
@@ -99,59 +91,22 @@ function startController(boot: FrameBootParams): void {
     let formMessages = createFormLabels("en");
     let errorMessages = createErrorMessages("en");
     let sheetLabels = createSheetLabels("en");
-    const initSession = createSessionInitHandler({
-      host,
+    handleCredentialMessages(host, {
       presenter,
       registry,
       selections,
       engineHolder,
-      claimCredential,
       nextId,
       logger,
       sdkOrigin,
       hostOrigin: boot.hostOrigin,
       formMessages: (code) => formMessages.error(code),
+      onSessionLocale: (locale) => {
+        formMessages = createFormLabels(locale);
+        errorMessages = createErrorMessages(locale);
+        sheetLabels = createSheetLabels(locale);
+      },
     });
-    host.handle("session.init", async (request) => {
-      const snapshot = await initSession(request);
-      formMessages = createFormLabels(request.locale);
-      errorMessages = createErrorMessages(request.locale);
-      sheetLabels = createSheetLabels(request.locale);
-      return snapshot;
-    });
-
-    host.handle(
-      "session.initMethod",
-      createSessionInitMethodHandler({
-        host,
-        registry,
-        selections,
-        engineHolder,
-        claimCredential,
-        nextId,
-        logger,
-      }),
-    );
-
-    // SECURITY: a credential-carrying message like session.init; the shared claim keeps it to one use per frame.
-    host.handle(
-      "payment.retrieve",
-      createPaymentRetrieveHandler({
-        claimCredential: () => {
-          claimCredential(
-            "payment.retrieve needs a fresh frame: this one already took a credential.",
-          );
-        },
-        isAllowedApiOrigin,
-        retrieve: retrievePayment,
-        base: {
-          client: createClientInfo(boot.hostOrigin),
-          ports: createBasePorts(),
-          nextId,
-          logger,
-        },
-      }),
-    );
 
     host.handle("overlay.expect", ({ frameId }) => {
       overlayRegistry.expect(frameId);

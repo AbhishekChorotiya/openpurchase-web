@@ -89,6 +89,14 @@ What lint checks (`openpurchase/function-naming`):
 
 A name that starts with a verb such as `create` or `get` is a function (`unicorn/no-non-function-verb-prefix`, TypeScript only): a request body is `requestBody`, not `createBody`.
 
+**Splitting a function that hits a limit** ([03 §4](./03-repository-and-folder-structure.md#4-inside-a-feature-folder)):
+- Split where there is a seam: a named step with its own inputs and outputs. Not a helper that exists only to lower a number, a bag of closures passed around, a flag parameter, or a condition moved behind a vague name.
+- More than four parameters become one object with named fields, not a tuple.
+- A function that is one honest `switch` stays one.
+- A split keeps every `await` where it was: an extra `async` layer adds a microtask, which matters on the payment path and around user activation.
+- Instead of a nested ternary, return early or look up in a table.
+- If only worse code meets the limit, stop and ask ([30](./30-structure-over-exceptions.md)).
+
 ## 4. Types
 
 | Kind | Convention | Example |
@@ -139,7 +147,7 @@ The merchant API follows **web platform conventions** first (they are what every
 
 ## 8. Telemetry names (OpenTelemetry semantic conventions)
 
-- Event names: two or three segments, `<domain>.<action>` or `<domain>.<object>.<action>`, lowercase with dots and underscores. Examples: `session.expired`, `payment.confirm.started`, `three_ds.challenge.completed`. `exception` is OpenTelemetry's own event name. The full list is the typed catalog in [08 §5](./08-observability.md#5-event-catalog). A type test (core `telemetry/catalog.test.ts`) rejects an event name or an attribute key of another shape.
+- Event names: two or three segments, `<domain>.<action>` or `<domain>.<object>.<action>`, lowercase with dots and underscores. Examples: `session.expired`, `payment.confirm.started`, `three_ds.challenge.completed`. `exception` is OpenTelemetry's own event name. The full list is the typed catalog in [08 §5](./08-observability.md#5-event-catalog). A type test (core `telemetry/catalog.test-d.ts`) rejects an event name or an attribute key of another shape.
 - Attribute keys use OTel registry names where one exists: `http.request.method`, `http.response.status_code`, `url.template` (the route template, never the URL), `error.type`, `user_agent.original` (**never sent**, see doc 08), `browser.brands`, `browser.platform`, `session.id`.
 - An attribute that belongs to its event is a **bare** `snake_case` key: `duration_ms`, `reason`, `field_count`. It means what it means only under that event name.
 - The `openpurchase.*` namespace is for identifiers shared across events: `openpurchase.payment.id`, `openpurchase.element.type`, `openpurchase.wallet.type`. Some keys emitted today carry it although one event has them (`openpurchase.session.from`, `openpurchase.backend.code`); a telemetry name changes only by decision, so they stay.

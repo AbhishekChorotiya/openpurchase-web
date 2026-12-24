@@ -371,3 +371,26 @@ Format: **Context → Decision → Consequences**. Status: `accepted` | `propose
   6. **Not adopted.** A rule that module string and number constants are `UPPER_CASE`: doc 04 only says where `CONSTANT_CASE` may be used.
 - **Why:** a convention that only review enforces drifts, and where the code and the doc disagreed, changing the doc costs nothing while renaming 32 type parameters or 53 telemetry keys (a collector contract) buys little.
 - **Consequences:** Internal identifiers, internal property names and two file names are renamed; the only public rename is ADR-074. The `get*` rule covers part of doc 04 §3: it sees `async` and a written `Promise` return type, not an inferred one. `no-non-function-verb-prefix` and the boolean prefixes need types, so plain `.js` and declaration files are outside them. Removing side-effect-only type imports and longer names move bundle sizes by small amounts; no limit or baseline changes.
+
+### ADR-076 · Function limits in lint, and the other rules of hardening round 3 — accepted
+- **Context:** The tooling audit of 2026-12-22 found no limit on the shape of one function (`runWalletFlow` had a complexity of 37, `createPaymentStore` 295 lines), nested ternaries, type guards called where the type was already proven, constructs that only the TypeScript compiler can run, two fixed waits in e2e specs against doc 18, public exports without TSDoc, and nothing that fails a test which asserts nothing.
+- **Decision (owner and lead, 2026-12-22 and 2026-12-24):**
+  1. **Limits**, in the shared preset for both repos, with no per-file override: `complexity` 20 (variant `modified`, so a `switch` counts once), `max-depth` 4, `max-params` 4 and `no-nested-ternary` in every file, tests included; `max-lines-per-function` 150 (blank and comment lines skipped) outside tests. The last reuses the size category of `max-lines` ([30 §5](./30-structure-over-exceptions.md#5-what-is-allowed-decided-once-by-category)). The table is in [03 §4](./03-repository-and-folder-structure.md#4-inside-a-feature-folder), how to split in [04 §3](./04-naming-conventions.md#3-functions-and-methods).
+  2. **Types.** `no-unnecessary-condition` checks type predicates. The base tsconfig sets `erasableSyntaxOnly`.
+  3. **E2E.** `waitForTimeout` is a lint error in `apps/e2e`; a negative is proven by awaiting a marker sent after the moment the thing would have happened.
+  4. **API reports.** API Extractor's `ae-undocumented` is an error for `js` and `react`.
+  5. **Tests assert.** Every Vitest package takes `testDefaults` (`expect.requireAssertions`) from `tooling/vite-config`, and each repo's config test checks it. Tests of types alone moved to `*.test-d.ts` (core's public types, telemetry catalog and session snapshot): `typecheck` enforces them, and a runtime assertion added only to satisfy the setting would prove nothing. The type test of ADR-075 is now `telemetry/catalog.test-d.ts`.
+- **Why:** a long or deeply branched function is where a change to the payment path goes wrong unseen, and a limit that only review holds drifts. The limits are the loosest ones that still caught the functions above.
+- **Consequences:** The functions over a limit are split at named steps, with the same awaits, abort checks, telemetry and error mapping; missing tests for the payment path and the regex guard were written first and passed against the unchanged code. No public API (doc comments aside), wire, message, telemetry or behaviour change. No new dependency: `apps/sdk` and core's package gain a workspace link to `tooling/vite-config`. Type tests no longer count in a core test run. Bundles grow; no limit or baseline changes.
+- **Bundle sizes** (kB brotli, before → after this round):
+
+  | Artifact | Size | Change | Where the bytes come from |
+  |---|---|---|---|
+  | loader | 21.63 → 21.83 | +0.20 | session proxy split (`form-calls.ts`), the field element's frame slot, controller errors, RPC channel, express element |
+  | controller | 78.57 → 79.45 | +0.88 | confirm handler split (`confirm-selection.ts`, `credential-messages.ts`), wallet flow and sheet, `confirm-form.ts`, `refresh-session.ts` |
+  | payment | 163.04 → 163.66 | +0.62 | the payment store split into five more modules |
+  | element | 123.60 → 123.78 | +0.18 | RPC channel, handshake, card element, theme compile |
+  | form | 123.41 → 123.57 | +0.16 | the regex guard, and the shared chunks above |
+  | wallet pages | 12.89–13.21 → 13.00–13.31 | +0.10 to +0.11 | wallet page shell, RPC channel |
+
+  The express page and the overlay grow by 0.05, `react` by 0.02 and `js` not at all. The growth is the cost of the splits themselves: more function boundaries, and parameter and result objects whose property names do not minify. No dependency and no module other than the split-out ones joins a bundle. **The loader has 0.17 kB left under its 22 kB limit.**

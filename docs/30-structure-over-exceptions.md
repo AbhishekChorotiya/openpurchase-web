@@ -52,7 +52,7 @@ These are not exceptions, because they apply to a file **category** in the share
 - framework-mandated files (Next.js app router files, Storybook stories and config: default exports);
 - build, config and scripts (`*.config.{js,ts}`, `scripts/**`) and declaration files (`**/*.d.ts`); of these only a `*.config.{js,ts}` may add a default export;
 - plain JavaScript (`**/*.js`) and declaration files have no type information, so the naming selectors that need types (the boolean prefixes) do not apply; declaration files also leave variable names free (platform globals) (ADR-075);
-- the size limit (`max-lines`) covers code, not tests: the test files above, e2e specs (`**/*.spec.ts`) and script tests (`**/*.test.js`) are outside it (ADR-073);
+- the size limits (`max-lines`, `max-lines-per-function`) cover code, not tests: the test files above, e2e specs (`**/*.spec.ts`) and script tests (`**/*.test.js`) are outside them (ADR-073, ADR-076). Complexity, depth and parameter limits cover tests too ([03 §4](./03-repository-and-folder-structure.md#4-inside-a-feature-folder));
 - `no-console` (`console.warn` stays) covers source trees (`**/src/**`); scripts and demo servers print (ADR-073);
 - a rule scoped to the area that owns the capability (message listeners in `shared/protocol/**`, navigation in `loader/navigation/**`, wire types imported only in core's `api/{wire,readers,requests,methods}` and exported only by `api/wire`);
 - code that also renders on a server (the `ssrSafe` preset, used by `packages/react`): no browser global and no `react-dom`, in every file but the test files above (ADR-073);

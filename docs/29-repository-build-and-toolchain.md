@@ -222,8 +222,8 @@ Generated files are committed when they are reviewed as part of a change (spec t
   - The same run writes the `.d.ts` roll-up `dist/openpurchase.d.ts` (and a `.d.cts` copy) with those types inlined. `exports` points at it, because core is not on npm (§3.1).
   - After changing a public type, run `pnpm --filter @openpurchase/js api:update` and commit the report. `api:check` (part of `check:package`) fails when the report differs, so CI fails on drift.
   - `ae-forgotten-export` is an error: every type merchants see must be exported (fix it in `@openpurchase/core/public`). Release tags (`@public`, `@beta`) are not used yet.
-  - Every public symbol has TSDoc; `(undocumented)` in the report is a review finding.
-- Shared presets live in `tooling/tsconfig` (`base`, `library`, `dom`, `core` with `lib: ["ES2022"]` and no DOM, [17 §3](./17-shared-core-and-react-native.md#3-rules-for-core-compatibility)).
+  - Every public symbol has TSDoc; API Extractor fails on an undocumented one (`ae-undocumented`).
+- Shared presets live in `tooling/tsconfig` (`base`, `library`, `dom`, `core` with `lib: ["ES2022"]` and no DOM, [17 §3](./17-shared-core-and-react-native.md#3-rules-for-core-compatibility)). `base` sets `erasableSyntaxOnly`: no enum, namespace or parameter property, so a type stripper can run any file (ADR-076).
 - **Moving to TypeScript 7** (native, ~10× faster type checking): our configs avoid options that TS 7 removed, so the move is a catalog change once typescript-eslint and API Extractor support 7.x. Until then, contributors may use the native preview in their editor.
 
 ## 9. Quality tooling

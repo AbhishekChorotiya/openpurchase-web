@@ -49,12 +49,17 @@ export function emptyReply(
   };
 }
 
+interface ReplyOptions {
+  labels: FormMessages;
+  messages: FormProjectReply["messages"];
+  /** Whether another element renders this id. */
+  isClaimed?: (id: string) => boolean;
+}
+
 export async function project(
   engine: SessionEngine,
   request: FormProjectionRequest,
-  labels: FormMessages,
-  messages: FormProjectReply["messages"],
-  isClaimed: (id: string) => boolean = () => false,
+  { labels, messages, isClaimed = () => false }: ReplyOptions,
 ): Promise<FormProjectReply> {
   const projection = await engine.formProjection(request);
   const schema = localizeProjectionSchema(projection.schema, labels);

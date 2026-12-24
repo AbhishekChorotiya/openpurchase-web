@@ -17,7 +17,15 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function setup(settings: { failFrame?: boolean; options?: object } = {}) {
+function setup(
+  settings: {
+    failFrame?: boolean;
+    options?: object;
+    locale?: string;
+    // Runs inside frame creation, before the frame is handed back.
+    onCreateFrame?: () => void;
+  } = {},
+) {
   const { port1, port2 } = new MessageChannel();
   const controller = createControllerLink(port1);
   const controllerEnd = createHostLink(port2);
@@ -61,6 +69,7 @@ function setup(settings: { failFrame?: boolean; options?: object } = {}) {
   const focus = vi.fn();
   const blur = vi.fn();
   const createFrame: CreateElementFrame = (input) => {
+    settings.onCreateFrame?.();
     if (settings.failFrame === true) return Promise.reject(new Error("blocked"));
     const channel = new MessageChannel();
     cleanups.push(() => {
@@ -88,7 +97,7 @@ function setup(settings: { failFrame?: boolean; options?: object } = {}) {
       controller,
       controllerId: `ctl_${"0".repeat(16)}`,
       createFrame,
-      presentation: createPresentationStore({ requestedLocale: "en" }),
+      presentation: createPresentationStore({ requestedLocale: settings.locale ?? "en" }),
       resume: resumeHold,
       onDestroyed: destroyed,
     },
@@ -399,5 +408,153 @@ describe("createExpressElement", () => {
     expectIntegrationError(() => {
       element.update({});
     }, "element_destroyed");
+  });
+});
+
+describe("what an unmount ends", () => {
+  async function mounted(harness = setup()) {
+    harness.element.mount(harness.target);
+    await vi.waitFor(() => {
+      expect(harness.options).toHaveLength(1);
+    });
+    return { ...harness, frameId: harness.expects[0]?.frameId ?? "" };
+  }
+  // A round trip of the controller link: what the loader and the controller sent before it has arrived.
+  const roundTrip = async (harness: ReturnType<typeof setup>): Promise<void> => {
+    const before = harness.expects.length;
+    harness.element.mount(harness.target);
+    await vi.waitFor(() => {
+      expect(harness.frames.length).toBeGreaterThan(before);
+    });
+  };
+
+  it("stops everything the old frame and the controller could still reach", async () => {
+    const harness = await mounted();
+    const { element, frameId, frameEnds, heights, focus, blur, options, controllerEnd } = harness;
+    const click = vi.fn();
+    const ready = vi.fn();
+    element.on("click", click);
+    element.on("ready", ready);
+    element.unmount();
+    element.focus();
+    element.blur();
+    element.update({ buttons: { height: 44 } });
+    expect(focus).not.toHaveBeenCalled();
+    expect(blur).not.toHaveBeenCalled();
+    frameEnds[0]?.emit("element.resize", { height: 48 });
+    frameEnds[0]?.emit("element.failed", {});
+    controllerEnd.emit("wallet.click", { frameId, wallet: "google_pay" });
+    controllerEnd.emit("wallet.ready", { frameId, wallets: ["google_pay"] });
+    await roundTrip(harness);
+    expect(heights).toEqual([]);
+    expect(click).not.toHaveBeenCalled();
+    expect(ready).not.toHaveBeenCalled();
+    expect(options.slice(1)).toEqual([{ buttons: { height: 44 } }]);
+  });
+
+  it("takes the old frame down when the element is mounted again", async () => {
+    const { element, target, removed, frames } = await mounted();
+    element.mount(target);
+    expect(removed).toHaveBeenCalledOnce();
+    expect(frames[0]?.signal.aborted).toBe(true);
+  });
+
+  it("creates no frame for an element unmounted before the controller expected it", async () => {
+    const harness = setup();
+    harness.element.mount(harness.target);
+    harness.element.unmount();
+    await roundTrip(harness);
+    expect(harness.frames).toHaveLength(1);
+    expect(harness.expects).toHaveLength(2);
+  });
+
+  it("removes a frame that was still being made, and says nothing for it", async () => {
+    let unmount: () => void = () => undefined;
+    const harness = setup({
+      onCreateFrame: () => {
+        unmount();
+      },
+    });
+    unmount = () => {
+      harness.element.unmount();
+    };
+    harness.element.mount(harness.target);
+    await vi.waitFor(() => {
+      expect(harness.removed).toHaveBeenCalledOnce();
+    });
+    expect(harness.options).toEqual([]);
+  });
+
+  it("reports no wallets for a frame that failed after the element was unmounted", async () => {
+    let unmount: () => void = () => undefined;
+    const harness = setup({
+      failFrame: true,
+      onCreateFrame: () => {
+        unmount();
+      },
+    });
+    unmount = () => {
+      harness.element.unmount();
+    };
+    const ready = vi.fn();
+    harness.element.on("ready", ready);
+    harness.element.mount(harness.target);
+    await vi.waitFor(() => {
+      expect(harness.gone).toHaveLength(1);
+    });
+    expect(ready).not.toHaveBeenCalled();
+    expect(harness.gone).toHaveLength(1);
+  });
+
+  it("tells its session once, however often it is destroyed", () => {
+    const { element, destroyed } = setup();
+    element.destroy();
+    element.destroy();
+    expect(destroyed).toHaveBeenCalledOnce();
+  });
+});
+
+describe("what a later change reaches", () => {
+  it("tells the controller of a collect only for a mounted element and only when collect changed", async () => {
+    const harness = setup();
+    const { element, target, expects, collects, options } = harness;
+    element.update({ collect: { email: true } });
+    element.mount(target);
+    await vi.waitFor(() => {
+      expect(options).toHaveLength(1);
+    });
+    element.update({ buttons: { height: 44 } });
+    element.update({ collect: { email: false } });
+    await vi.waitFor(() => {
+      expect(collects).not.toHaveLength(0);
+    });
+    expect(collects).toEqual([{ frameId: expects[0]?.frameId, collect: { email: false } }]);
+  });
+
+  it("puts ready's wallets in the order as it is now", async () => {
+    const { element, target, expects, controllerEnd, frames } = setup();
+    const ready = vi.fn();
+    element.on("ready", ready);
+    element.mount(target);
+    await vi.waitFor(() => {
+      expect(frames).toHaveLength(1);
+    });
+    element.update({ order: ["paypal", "google_pay"] });
+    controllerEnd.emit("wallet.ready", {
+      frameId: expects[0]?.frameId ?? "",
+      wallets: ["google_pay", "paypal"],
+    });
+    await vi.waitFor(() => {
+      expect(ready).toHaveBeenCalledWith({ wallets: ["paypal", "google_pay"] });
+    });
+  });
+
+  it("boots the frame in the session's locale", async () => {
+    const { element, target, frames } = setup({ locale: "ar" });
+    element.mount(target);
+    await vi.waitFor(() => {
+      expect(frames).toHaveLength(1);
+    });
+    expect(frames[0]?.locale).toBe("ar");
   });
 });

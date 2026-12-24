@@ -142,6 +142,11 @@ export interface ConsentView {
   readonly isTermsShown: boolean;
 }
 
+function consentMethodOf(effective: Exclude<Effective, { kind: "none" }>): ConsentMethod {
+  if (effective.kind === "saved") return "savedCard";
+  return isNewCard(effective.method) ? "newCard" : "method";
+}
+
 /** One decision for what to show and what core sends: `consentFor`, narrowed by the merchant's options. */
 export function consentView(
   effective: Effective,
@@ -149,13 +154,11 @@ export function consentView(
   options: PaymentOptions,
 ): ConsentView {
   if (effective.kind === "none") return { consent: { kind: "none" }, isTermsShown: false };
-  const method: ConsentMethod =
-    effective.kind === "saved" ? "savedCard" : isNewCard(effective.method) ? "newCard" : "method";
   const decided = consentFor({
     hasMandate: view.hasMandate,
     isGuest: view.isGuest,
     saveSupport: effective.kind === "method" ? effective.method.saveSupport : "no",
-    method,
+    method: consentMethodOf(effective),
   });
   // `hidden` removes the checkbox and never overrides a mandate.
   const consent: Consent =
@@ -177,13 +180,19 @@ type ShownError = NonNullable<PaymentChange["error"]>;
  * The public change: it never holds a value, a brand or the last four digits (doc 09). `complete` is false until the
  * selected method's projection has settled, which is when its form reports.
  */
-export function changeEvent(
-  state: State,
-  effective: Effective,
-  view: PaymentView,
-  options: PaymentOptions,
-  error: ShownError | undefined,
-): PaymentChange {
+export function changeEvent({
+  state,
+  effective,
+  view,
+  options,
+  error,
+}: {
+  readonly state: State;
+  readonly effective: Effective;
+  readonly view: PaymentView;
+  readonly options: PaymentOptions;
+  readonly error: ShownError | undefined;
+}): PaymentChange {
   const shown = consentView(effective, view, options);
   const base = { saveRequested: isSaveRequested(state, effective, shown) };
   const withError = (change: Omit<PaymentChange, "error">): PaymentChange =>

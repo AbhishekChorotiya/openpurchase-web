@@ -2,14 +2,9 @@
 // Four modes, decided here and never by a flag from the page: an explicit `paymentMethod` (headless), the payment
 // element's selection, the card elements (a new card), or nothing mounted (the engine refuses).
 import { toOpError } from "@openpurchase/core/api";
-import {
-  markSensitive,
-  revealSensitive,
-  type Sensitive,
-  toSecureFieldRef,
-} from "@openpurchase/core/lib";
+import { markSensitive, revealSensitive, type Sensitive } from "@openpurchase/core/lib";
 import { type ConfirmResult, IntegrationError, type OpErrorCode } from "@openpurchase/core/public";
-import type { ConfirmOptions, SessionEngine, SessionSnapshot } from "@openpurchase/core/session";
+import type { ConfirmOptions, SessionEngine } from "@openpurchase/core/session";
 import type { FormError } from "@openpurchase/core/forms";
 import { type Logger, safe } from "@openpurchase/core/telemetry";
 
@@ -17,17 +12,18 @@ import type { SelectionKey } from "../../shared/protocol/messages/controller-pay
 import type { CollectedForm, FormCollect } from "../providers/form-collect.js";
 import type { CollectedPayment, PaymentCollect } from "../providers/payment-collect.js";
 import type { FrameRegistry } from "../registry/frame-registry.js";
-import type { PaymentFrameSelection, SelectionContext } from "../state/selection-context.js";
+import type { SelectionContext } from "../state/selection-context.js";
+import {
+  type ConfirmRequest,
+  isOutdatedPick,
+  isSameLists,
+  listsOf,
+  planExplicit,
+  requireReturnUrl,
+  type Selected,
+  withAnswer,
+} from "./confirm-selection.js";
 import { requireEngine } from "./require-engine.js";
-
-interface ConfirmRequest {
-  returnUrl?: string | undefined;
-  paymentMethod?:
-    | { savedPaymentMethodId: string; cvcFrameId?: string | undefined }
-    | { type: string; save?: boolean | undefined }
-    | undefined;
-  fields?: Record<string, string> | undefined;
-}
 
 interface SessionConfirmDependencies {
   getEngine: () => SessionEngine | undefined;
@@ -49,32 +45,6 @@ interface SessionConfirmDependencies {
    */
   onCollecting?: (isCollecting: boolean) => void;
 }
-
-// What the confirm pays with and where its entries come from.
-interface Selected {
-  readonly kind: "newCard" | "savedCard" | "method";
-  readonly paymentMethod?: ConfirmOptions["paymentMethod"];
-  readonly saveConsent?: { readonly isChecked: boolean };
-  /** The payment frame that answers the card parts, and the selection it answers for. */
-  readonly owner?: PaymentFrameSelection;
-  /** What the payment frame answered, and the lists it was asked against, when it supplied the selection. */
-  readonly from?: PaymentFrameSelection & { readonly lists: Lists };
-  /** The payment frame's own entries, when it supplied the selection. */
-  readonly entries?: Pick<Extract<CollectedForm, { kind: "values" }>, "values" | "edited">;
-}
-
-const NEW_CARD_KEY: SelectionKey = { kind: "new", category: "card", type: "card" };
-
-// What the lists were when the payment frame was asked; a refresh in between makes the answer stale (identity, like the store's).
-interface Lists {
-  readonly methods: SessionSnapshot["paymentMethods"];
-  readonly saved: SessionSnapshot["savedPaymentMethods"];
-}
-
-const listsOf = ({ paymentMethods, savedPaymentMethods }: SessionSnapshot): Lists => ({
-  methods: paymentMethods,
-  saved: savedPaymentMethods,
-});
 
 export function createSessionConfirmHandler(
   dependencies: SessionConfirmDependencies,
@@ -114,19 +84,10 @@ export function createSessionConfirmHandler(
         }
         if (paid !== undefined) {
           // The host named the key; the frame verifies it is the one on screen.
-          const isOther =
-            explicit?.owner !== undefined && !isSameKey(explicit.owner.key, paid.selection);
-          if (isOther || isStale(paid.selection, engine.snapshot.getState())) {
+          if (isOutdatedPick(explicit, paid.selection, engine.snapshot.getState())) {
             return await staleSelection(paid.frameId, paid.selection);
           }
-          selected =
-            explicit === undefined
-              ? fromFrame(paid, lists)
-              : {
-                  ...explicit,
-                  from: { frameId: paid.frameId, key: paid.selection, lists },
-                  entries: { values: paid.values, edited: paid.edited },
-                };
+          selected = withAnswer(explicit, paid, lists);
         }
       }
       requireReturnUrl(selected, request.returnUrl, engine.snapshot.getState());
@@ -136,21 +97,18 @@ export function createSessionConfirmHandler(
       // Neither are they for a method with its own form: the address element is checked for a new card only.
       const isSaved = selected.kind === "savedCard";
       const collected = await forms.collect({ validate: selected.kind === "newCard" });
-      if (collected?.kind === "errors") {
-        // The frame refused its own entries (a cleared prefilled field fails there, not in the engine, which would refill it).
-        const first = collected.errors[0];
-        if (first !== undefined) {
-          focusFrame(collected.frameId);
-          return refusal(engine, first, messages, formMessages);
-        }
-      }
-      if (collected?.kind === "unavailable" && !isSaved) {
-        // The customer's entries are unknown; paying with the server's defaults would drop them silently.
-        focusFrame(collected.frameId);
-        return unavailable(engine, messages, formMessages);
+      const problem = addressProblem(collected, isSaved);
+      if (problem !== undefined) {
+        focusFrame(problem.frameId);
+        return problem.error === undefined
+          ? unavailable(engine, messages, formMessages)
+          : refusal(engine, problem.error, messages, formMessages);
       }
       const entries = combineEntries(selected.entries, collected);
-      const { merged, cleared } = mergeEntries(request.fields, entries, isSaved);
+      let refused: readonly FormError[] = [];
+      const sealed = formsToSend(request.fields, entries, isSaved, (errors) => {
+        refused = errors;
+      });
       // SECURITY: no await between this check and the call into the engine, whose prefix up to `flow.start` is synchronous too.
       if (
         selected.from !== undefined &&
@@ -158,22 +116,7 @@ export function createSessionConfirmHandler(
       ) {
         return await staleSelection(selected.from.frameId, selected.from.key);
       }
-      let refused: readonly FormError[] = [];
-      const result = await engine.confirm({
-        ...(request.returnUrl !== undefined && { returnUrl: request.returnUrl }),
-        ...(selected.paymentMethod !== undefined && { paymentMethod: selected.paymentMethod }),
-        ...(selected.saveConsent !== undefined && { saveConsent: selected.saveConsent }),
-        ...((entries !== undefined || request.fields !== undefined) && {
-          // SECURITY: customer data; sealed here, revealed only by the form engine.
-          forms: {
-            values: markSensitive(merged),
-            cleared,
-            onRefused: (errors) => {
-              refused = errors;
-            },
-          },
-        }),
-      });
+      const result = await engine.confirm(toConfirmOptions(request.returnUrl, selected, sealed));
       // The page gets the result only after the frame shows the errors, so Pay never re-enables with nothing shown.
       if (refused.length > 0) await showRefused(refused);
       return result;
@@ -232,141 +175,6 @@ export function createSessionConfirmHandler(
   }
 }
 
-// The explicit choice of a headless caller (or of a page that renders its own buttons); undefined when there is none.
-// It bypasses the payment frame for the selection: the host names it, and the frame verifies the key it is asked for.
-function planExplicit(
-  { paymentMethod, returnUrl }: ConfirmRequest,
-  snapshot: SessionSnapshot,
-  registry: FrameRegistry,
-): Selected | undefined {
-  if (paymentMethod === undefined) return undefined;
-  const selected =
-    "savedPaymentMethodId" in paymentMethod
-      ? planSaved(paymentMethod, registry)
-      : planByType(paymentMethod, snapshot, registry);
-  requireReturnUrl(selected, returnUrl, snapshot);
-  return selected;
-}
-
-function planSaved(
-  {
-    savedPaymentMethodId,
-    cvcFrameId,
-  }: { savedPaymentMethodId: string; cvcFrameId?: string | undefined },
-  registry: FrameRegistry,
-): Selected {
-  const cvc = cvcFrameId === undefined ? undefined : checkSavedCvcFrame(registry, cvcFrameId);
-  return {
-    kind: "savedCard",
-    paymentMethod: {
-      savedPaymentMethodId,
-      ...(cvc !== undefined && { cvc: toSecureFieldRef(cvc) }),
-    },
-    // A payment frame answers the security code only for the saved card it is asked for.
-    ...(cvc !== undefined &&
-      registry.isPayment(cvc) && {
-        owner: { frameId: cvc, key: { kind: "saved", id: savedPaymentMethodId } },
-      }),
-  };
-}
-
-// A type alone names a method only when the list holds it once (`sepa` exists under two categories).
-function planByType(
-  { type, save }: { type: string; save?: boolean | undefined },
-  snapshot: SessionSnapshot,
-  registry: FrameRegistry,
-): Selected {
-  if (type === "card") {
-    // With a payment element mounted its card panel answers; otherwise the card elements do.
-    const [payment] = registry.linkedPayments();
-    return {
-      kind: "newCard",
-      ...(save !== undefined && { saveConsent: { isChecked: save } }),
-      ...(payment !== undefined && { owner: { frameId: payment.frameId, key: NEW_CARD_KEY } }),
-    };
-  }
-  const listed = snapshot.paymentMethods.filter((method) => method.type === type);
-  const [only] = listed;
-  if (only === undefined || listed.length !== 1) {
-    throw new IntegrationError(
-      "unknown_payment_method",
-      "confirm(): the payment method type is not in this session's list.",
-    );
-  }
-  return { kind: "method", paymentMethod: { category: only.category, type } };
-}
-
-function fromFrame(paid: Extract<CollectedPayment, { kind: "selected" }>, lists: Lists): Selected {
-  const { selection, values, edited, saveRequested: isSaveRequested, frameId } = paid;
-  const entries = { values, edited };
-  const from = { frameId, key: selection, lists };
-  if (selection.kind === "saved") {
-    return {
-      kind: "savedCard",
-      paymentMethod: {
-        savedPaymentMethodId: selection.id,
-        cvc: toSecureFieldRef(frameId),
-      },
-      owner: { frameId, key: selection },
-      from,
-      entries,
-    };
-  }
-  if (selection.category === "card" && selection.type === "card") {
-    return {
-      kind: "newCard",
-      saveConsent: { isChecked: isSaveRequested },
-      owner: { frameId, key: selection },
-      from,
-      entries,
-    };
-  }
-  return {
-    kind: "method",
-    paymentMethod: { category: selection.category, type: selection.type },
-    from,
-    entries,
-  };
-}
-
-// A redirect method cannot pay without a return URL; checked before any collect so a missing one never costs a form collect (the engine checks again for a headless caller).
-function requireReturnUrl(
-  selected: Selected,
-  returnUrl: string | undefined,
-  snapshot: SessionSnapshot,
-): void {
-  if (selected.kind !== "method" || (returnUrl ?? snapshot.payment.returnUrl) !== undefined) return;
-  throw new IntegrationError(
-    "return_url_required",
-    "confirm(): this payment method redirects, so pass returnUrl or set it on the payment.",
-  );
-}
-
-// The key must still name a listed, usable choice: a saved card that is gone or expired, a method the list no longer holds or the SDK cannot confirm.
-function isStale(
-  key: SelectionKey,
-  { paymentMethods, savedPaymentMethods }: SessionSnapshot,
-): boolean {
-  if (key.kind === "saved") {
-    return !savedPaymentMethods.some(
-      ({ id, card }) => id === key.id && card !== undefined && !card.isExpired,
-    );
-  }
-  const listed = paymentMethods.find(
-    ({ category, type }) => category === key.category && type === key.type,
-  );
-  return listed?.kind !== "card" && listed?.kind !== "redirect";
-}
-
-function isSameKey(a: SelectionKey, b: SelectionKey): boolean {
-  if (a.kind === "saved") return b.kind === "saved" && a.id === b.id;
-  return b.kind === "new" && a.category === b.category && a.type === b.type;
-}
-
-function isSameLists(a: Lists, b: Lists): boolean {
-  return a.methods === b.methods && a.saved === b.saved;
-}
-
 // The payment frame's entries and the address frames' entries are one set; the address element wins for the ids it renders (ADR-044),
 // and the payment frame's schema leaves them out, so the two overlap only when an address frame rendered an id after the projection.
 function combineEntries(
@@ -405,6 +213,47 @@ function mergeEntries(
     .map(([id]) => id);
   // `fromEntries` keeps an own `__proto__` key as data.
   return { merged: Object.fromEntries([...taken, ...frameEntries]), cleared };
+}
+
+// SECURITY: customer data; sealed here, revealed only by the form engine. Nothing goes with the confirm when no frame
+// answered and the page passed no `fields`.
+function formsToSend(
+  fields: Record<string, string> | undefined,
+  entries: CollectedForm | undefined,
+  isSaved: boolean,
+  onRefused: (errors: readonly FormError[]) => void,
+): ConfirmOptions["forms"] {
+  if (entries === undefined && fields === undefined) return undefined;
+  const { merged, cleared } = mergeEntries(fields, entries, isSaved);
+  return { values: markSensitive(merged), cleared, onRefused };
+}
+
+function toConfirmOptions(
+  returnUrl: string | undefined,
+  { paymentMethod, saveConsent }: Selected,
+  forms: ConfirmOptions["forms"],
+): ConfirmOptions {
+  return {
+    ...(returnUrl !== undefined && { returnUrl }),
+    ...(paymentMethod !== undefined && { paymentMethod }),
+    ...(saveConsent !== undefined && { saveConsent }),
+    ...(forms !== undefined && { forms }),
+  };
+}
+
+// What the address frames answered that ends the confirm, and the frame the customer is taken to; `error` is absent
+// when the frame's entries are unknown.
+function addressProblem(
+  collected: CollectedForm | undefined,
+  isSaved: boolean,
+): { readonly frameId: string; readonly error?: FormError } | undefined {
+  if (collected?.kind === "errors") {
+    // The frame refused its own entries (a cleared prefilled field fails there, not in the engine, which would refill it).
+    const [first] = collected.errors;
+    if (first !== undefined) return { frameId: collected.frameId, error: first };
+  }
+  // The customer's entries are unknown; paying with the server's defaults would drop them silently.
+  return collected?.kind === "unavailable" && !isSaved ? { frameId: collected.frameId } : undefined;
 }
 
 function unavailable(
@@ -454,26 +303,4 @@ function paymentRefusal(
       ...(field !== undefined && { field }),
     },
   };
-}
-
-// SECURITY: the host names the frame; only one announced as a saved-card security code field (or as the payment frame) and linked may answer.
-function checkSavedCvcFrame(registry: FrameRegistry, frameId: string): string {
-  const isPayment = registry.isPayment(frameId);
-  const frame = registry.get(frameId);
-  if (!isPayment && (frame?.type !== "cardCvc" || !frame.isSavedCvc)) {
-    throw new IntegrationError(
-      "invalid_option",
-      "confirm(): `paymentMethod.cvc` must be a security code element created with `brand`, or the payment element.",
-    );
-  }
-  const isLinked = isPayment
-    ? registry.linkedPayments().some((linked) => linked.frameId === frameId)
-    : registry.linked().some((linked) => linked.frameId === frameId);
-  if (!isLinked) {
-    throw new IntegrationError(
-      "required_field_missing",
-      "confirm(): mount the security code element first.",
-    );
-  }
-  return frameId;
 }

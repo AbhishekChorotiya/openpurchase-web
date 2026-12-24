@@ -1,4 +1,5 @@
 // Vitest config for @openpurchase/react: Node by default; component tests opt into jsdom per file.
+import { testDefaults } from "@repo/vite-config";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
@@ -7,6 +8,7 @@ const productionTests = "src/**/*.production.test.tsx";
 export default defineConfig({
   plugins: [react()],
   test: {
+    ...testDefaults,
     projects: [
       {
         extends: true,

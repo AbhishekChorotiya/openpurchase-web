@@ -1,7 +1,13 @@
 // A form built from the form hooks: the fields of `useFormSchema`, the errors of `useFormValidation` and a submit button.
-import type { FormValues, PaymentMethodType } from "@openpurchase/js";
+import type { FormField, FormValues, PaymentMethodType } from "@openpurchase/js";
 import { useFormSchema, useFormValidation } from "@openpurchase/react";
 import { useRef, useState, type ReactNode } from "react";
+
+// The input type of a field kind; every other kind, an unknown one too, renders as text.
+const INPUT_TYPES: Readonly<Partial<Record<FormField["kind"], string>>> = {
+  email: "email",
+  phone: "tel",
+};
 
 interface HeadlessFormProps {
   readonly type: PaymentMethodType;
@@ -68,8 +74,7 @@ export function HeadlessForm({
               {field.options === undefined ? (
                 <input
                   data-field={field.id}
-                  // An unknown kind renders as text.
-                  type={field.kind === "email" ? "email" : field.kind === "phone" ? "tel" : "text"}
+                  type={INPUT_TYPES[field.kind] ?? "text"}
                   autoComplete={field.autocomplete}
                   maxLength={field.maxLength}
                   placeholder={field.placeholder}

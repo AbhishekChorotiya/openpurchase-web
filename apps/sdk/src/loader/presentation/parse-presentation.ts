@@ -45,17 +45,7 @@ export function parsePresentation(options: unknown, source: string): ParsedPrese
     if (depth > MAX_DEPTH || nodes > MAX_NODES) return fail("the options are too large");
     if (value === null || typeof value === "string" || typeof value === "boolean") return value;
     if (typeof value === "number" && Number.isFinite(value)) return value;
-    if (Array.isArray(value)) {
-      // SECURITY: the length is capped before any iteration, and holes and accessors fail.
-      if (value.length > MAX_NODES) return fail("the options are too large");
-      const items: unknown[] = [];
-      for (let index = 0; index < value.length; index += 1) {
-        const item = Object.getOwnPropertyDescriptor(value, index);
-        if (!item || !("value" in item)) return fail("not plain data");
-        items.push(copy(item.value, depth + 1));
-      }
-      return items;
-    }
+    if (Array.isArray(value)) return copyList(value, depth);
     if (!isObject(value)) return fail("not plain data");
     const prototype: unknown = Object.getPrototypeOf(value);
     if (prototype !== Object.prototype && prototype !== null) return fail("not plain data");
@@ -69,6 +59,18 @@ export function parsePresentation(options: unknown, source: string): ParsedPrese
     }
     return result;
   };
+
+  // SECURITY: the length is capped before any iteration, and holes and accessors fail.
+  function copyList(list: readonly unknown[], depth: number): unknown {
+    if (list.length > MAX_NODES) return fail("the options are too large");
+    const items: unknown[] = [];
+    for (let index = 0; index < list.length; index += 1) {
+      const item = Object.getOwnPropertyDescriptor(list, index);
+      if (!item || !("value" in item)) return fail("not plain data");
+      items.push(copy(item.value, depth + 1));
+    }
+    return items;
+  }
 
   const input = copy(options, 0);
   if (!isObject(input)) return fail("pass an options object");

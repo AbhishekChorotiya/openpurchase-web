@@ -38,6 +38,7 @@
     "@openpurchase/js": "workspace:*",
     "@repo/eslint-config": "workspace:*",
     "@repo/tsconfig": "workspace:*",
+    "@repo/vite-config": "workspace:*",
     "@size-limit/file": "catalog:",
     "@storybook/addon-a11y": "catalog:",
     "@storybook/react-vite": "catalog:",

@@ -15,6 +15,7 @@ export interface OpProviderProps {
    * with `useMemo`), because a new promise per render restarts the wait.
    */
   readonly op: OpenPurchase | null | Promise<OpenPurchase | null>;
+  /** The part of your page that uses the instance: `useOpenPurchase()` and `PaymentSessionProvider` work inside it. */
   readonly children?: ReactNode;
 }
 

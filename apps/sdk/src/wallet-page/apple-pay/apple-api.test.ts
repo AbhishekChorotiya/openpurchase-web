@@ -62,11 +62,14 @@ describe("toApplePayError", () => {
       window,
       "ApplePayError",
       class {
-        constructor(
-          readonly code: string,
-          readonly field: undefined,
-          readonly message: string,
-        ) {}
+        readonly code: string;
+        readonly field: undefined;
+        readonly message: string;
+        constructor(code: string, field: undefined, message: string) {
+          this.code = code;
+          this.field = field;
+          this.message = message;
+        }
       },
     );
     expect(toApplePayError(window, "Failed")).toMatchObject({ code: "unknown", message: "Failed" });

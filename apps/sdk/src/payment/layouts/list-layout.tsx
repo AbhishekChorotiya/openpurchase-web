@@ -31,11 +31,9 @@ export function ListLayout({
   savedRow,
 }: ListLayoutProps) {
   const message = usePaymentMessage();
-  const selectedKey: SelectionKey | undefined = selected
-    ? selectionKeyOf(selected)
-    : selectedSavedId === undefined
-      ? undefined
-      : { kind: "saved", id: selectedSavedId };
+  const savedKey: SelectionKey | undefined =
+    selectedSavedId === undefined ? undefined : { kind: "saved", id: selectedSavedId };
+  const selectedKey = selected ? selectionKeyOf(selected) : savedKey;
   return (
     <RadioGroup
       aria-label={message("payment.group.label")}

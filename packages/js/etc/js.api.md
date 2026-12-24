@@ -34,7 +34,6 @@ export type AllowedCssProperty = "color" | "backgroundColor" | "caretColor" | "a
 // @public
 export interface Appearance {
     readonly colorScheme?: "light" | "dark" | "system";
-    // (undocumented)
     readonly density?: "comfortable" | "compact";
     readonly labels?: "above" | "floating" | "hidden";
     readonly parts?: Readonly<Partial<Record<PartSelector, PartStyle>>>;
@@ -589,7 +588,6 @@ export interface TokenizedCard {
     readonly brand?: string;
     readonly expiryMonth: string;
     readonly expiryYear: string;
-    // (undocumented)
     readonly last4: string;
 }
 

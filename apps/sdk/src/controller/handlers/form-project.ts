@@ -30,8 +30,7 @@ export function createFormProjectHandler(
     const reply = await project(
       engine,
       { mode, ...(country !== undefined && { country: revealSensitive(country) }) },
-      labels,
-      messages,
+      { labels, messages },
     );
     onProjected(reply.schema.fields.map((field) => field.id));
     return reply;

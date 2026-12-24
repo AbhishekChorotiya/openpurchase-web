@@ -39,6 +39,13 @@ import { createFocusRing } from "./focus-ring.js";
 import type { StripHint } from "../../shared/protocol/messages/host-payment.js";
 import type { WalletsExtension } from "./wallets-extension.js";
 
+// What `element_conflict` says the session already has; any other slot is a card field or the payment element.
+const TAKEN_SLOTS: Readonly<Partial<Record<Slot, string>>> = {
+  savedCvc: "a saved-card security code element",
+  address: "an address element",
+  expressCheckout: "an express checkout element",
+};
+
 interface PaymentParts {
   wallets: WalletsExtension;
   /** The payment's methods as the session mirror has them now. */
@@ -183,15 +190,7 @@ export function createElements(dependencies: {
     if (isCardSetTaken || slots.has(slot)) {
       throw new IntegrationError(
         "element_conflict",
-        `elements.create(): this session already has ${
-          slot === "savedCvc"
-            ? "a saved-card security code element"
-            : slot === "address"
-              ? "an address element"
-              : slot === "expressCheckout"
-                ? "an express checkout element"
-                : "that field or a conflicting card or payment element"
-        }. Destroy it first.`,
+        `elements.create(): this session already has ${TAKEN_SLOTS[slot] ?? "that field or a conflicting card or payment element"}. Destroy it first.`,
       );
     }
   }

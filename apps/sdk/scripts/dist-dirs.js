@@ -11,12 +11,14 @@ const versionDirs = (root) =>
 /** The SDK-origin folders and the wallet-origin folders to check, from the script's arguments. */
 export function distFolders(args) {
   const [dist, walletDist] = args;
+  if (!dist) {
+    return {
+      directories: versionDirs(resolve("dist")),
+      walletDirectories: versionDirs(resolve("dist-wallet")),
+    };
+  }
   return {
-    directories: dist ? [resolve(dist)] : versionDirs(resolve("dist")),
-    walletDirectories: dist
-      ? walletDist
-        ? [resolve(walletDist)]
-        : []
-      : versionDirs(resolve("dist-wallet")),
+    directories: [resolve(dist)],
+    walletDirectories: walletDist ? [resolve(walletDist)] : [],
   };
 }

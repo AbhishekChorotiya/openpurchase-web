@@ -6,6 +6,7 @@ import { expect, test } from "../support/csp-guard.js";
 
 import { fillCombinedCard } from "../support/card.js";
 import { cardFrame, confirmResult, startSession } from "../support/playground.js";
+import { initSession, sessionReady } from "../support/tokenize.js";
 
 const events = (page: Page) => page.locator("#session-events");
 const state = (page: Page) => page.locator("#session-state");
@@ -54,7 +55,12 @@ test.describe("session events", () => {
     await page.locator("#destroy").click();
     await expect(state(page)).toHaveText("destroyed");
     const settled = await events(page).textContent();
-    await page.waitForTimeout(500);
+    // The marker: a payment-method session started after destroy(), which has its own panel. It is ready only once its new frame has
+    // loaded, called the backend and answered the page, so a late notification of the destroyed session would be in the log by then.
+    await page.locator("#pm-create").click();
+    await expect(page.locator("#pm-form [name=sdkAuthorization]")).not.toHaveValue("");
+    await initSession(page);
+    await sessionReady(page);
     expect(await events(page).textContent()).toBe(settled);
     expect(settled).toContain('subscribe {"state":"destroyed"}');
   });
