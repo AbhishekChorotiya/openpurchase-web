@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { enrichProjection } from "./enrich.js";
 import { COUNTRY, field, reply, STATE } from "./projection.fixtures.js";
-import type { Projection } from "./types.js";
+import type { Projection } from "./projection.js";
 
 const phoneCode = field("code", { kind: "phone_country_code" });
 

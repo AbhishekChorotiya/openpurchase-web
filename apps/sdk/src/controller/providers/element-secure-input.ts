@@ -12,7 +12,7 @@ import type {
   CardParts,
 } from "@openpurchase/core/ports";
 
-import type { SelectionKey } from "../../shared/protocol/messages/controller-payment.js";
+import type { SelectionKey } from "../../shared/protocol/messages/sibling/controller-payment.js";
 import { RpcError } from "../../shared/protocol/rpc-channel.js";
 import type { FrameRegistry, LinkedFrame, LinkedPaymentFrame } from "../registry/frame-registry.js";
 import type { PaymentFrameSelection, SelectionContext } from "../state/selection-context.js";

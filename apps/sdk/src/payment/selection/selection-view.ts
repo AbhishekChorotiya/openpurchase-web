@@ -6,9 +6,9 @@ import type * as z from "zod/mini";
 import type {
   paymentToController,
   SelectionKey,
-} from "../../shared/protocol/messages/controller-payment.js";
-import type { paymentToHost, StripHint } from "../../shared/protocol/messages/host-payment.js";
-import type { paymentOptionsSchema } from "../../shared/protocol/messages/payment-options.js";
+} from "../../shared/protocol/messages/sibling/controller-payment.js";
+import type { paymentToHost, StripHint } from "../../shared/protocol/messages/host/host-payment.js";
+import type { paymentOptionsSchema } from "../../shared/protocol/messages/host/payment-options.js";
 import {
   type Available,
   selectionKeyOf,

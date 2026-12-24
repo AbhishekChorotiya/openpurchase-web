@@ -2,20 +2,23 @@
 // Tests the frame URL check and the DOM-built POST form.
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { isFrameUrl, navigateFrameTo, postFormToFrame } from "./post-form.js";
+import { navigateFrameTo, postFormToFrame } from "./post-form.js";
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("isFrameUrl", () => {
+describe("navigateFrameTo", () => {
+  const isAccepted = (url: string): boolean =>
+    navigateFrameTo(document.createElement("iframe"), url);
+
   it("accepts http and https only", () => {
-    expect(isFrameUrl("https://acs.example.test/challenge")).toBe(true);
-    expect(isFrameUrl("http://127.0.0.1:5252/acs")).toBe(true);
-    expect(isFrameUrl("javascript:alert(1)")).toBe(false);
-    expect(isFrameUrl("data:text/html,x")).toBe(false);
-    expect(isFrameUrl("not a url")).toBe(false);
-    expect(isFrameUrl(`${location.origin}/v1/element.html`)).toBe(false);
+    expect(isAccepted("https://acs.example.test/challenge")).toBe(true);
+    expect(isAccepted("http://127.0.0.1:5252/acs")).toBe(true);
+    expect(isAccepted("javascript:alert(1)")).toBe(false);
+    expect(isAccepted("data:text/html,x")).toBe(false);
+    expect(isAccepted("not a url")).toBe(false);
+    expect(isAccepted(`${location.origin}/v1/element.html`)).toBe(false);
   });
 });
 

@@ -5,8 +5,8 @@ import * as z from "zod/mini";
 
 import type { MockScenario } from "./playground.js";
 
-const MOCK_PUBLISHABLE_KEY = "pk_snd_0123456789abcdef0123456789abcdef"; // gitleaks:allow
-const MOCK_SECRET_KEY = "snd_mockPlaygroundSecretKey0001"; // gitleaks:allow
+const MOCK_PUBLISHABLE_KEY = "pk_snd_00000000000000000000000000000000";
+const MOCK_SECRET_KEY = "snd_mockPlaygroundSecretKey0001";
 const BACKEND = "http://localhost:5252";
 
 export interface MockPayment {

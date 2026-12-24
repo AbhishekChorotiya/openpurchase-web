@@ -10,6 +10,7 @@ import {
   MOCK_ORGANIZATION_ID,
   MOCK_PROFILE_ID,
   MOCK_PUBLISHABLE_KEY,
+  RECORDED_RESPONSES,
   SDK_ORIGIN,
 } from "./playground-constants.ts";
 
@@ -164,8 +165,6 @@ const write = (file: URL, value: unknown): void => {
   writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
 };
 
-const fixtures = new URL("./fixtures/", import.meta.url);
-
 // The three browser calls the SDK makes about a payment, recorded under the fixture file names.
 async function fetchResponses(
   paymentId: string,
@@ -219,7 +218,7 @@ function writeSdkConfig(
   if (!sdkConfigs.has(configText)) {
     const file = `sdk-config-${sdkConfigs.size + 1}.json`;
     sdkConfigs.set(configText, file);
-    write(new URL(file, fixtures), JSON.parse(configText));
+    write(new URL(file, RECORDED_RESPONSES), JSON.parse(configText));
   }
   write(new URL("sdk-config.json", folder), { file: sdkConfigs.get(configText) });
 }
@@ -240,7 +239,7 @@ async function captureScenario(
   });
 
   const replacements = buildReplacements(name, payment, config);
-  const folder = new URL(`${name}/`, fixtures);
+  const folder = new URL(`${name}/`, RECORDED_RESPONSES);
   mkdirSync(folder, { recursive: true });
   for (const [file, response] of Object.entries(responses)) {
     write(new URL(`${file}.json`, folder), scrub(response, replacements));
@@ -249,7 +248,7 @@ async function captureScenario(
   console.log(`captured ${name}`);
 }
 
-rmSync(fixtures, { recursive: true, force: true });
+rmSync(RECORDED_RESPONSES, { recursive: true, force: true });
 await ensureSavedCard();
 
 const sdkConfigs = new Map<string, string>();

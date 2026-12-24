@@ -5,7 +5,7 @@ import { basename, join } from "node:path";
 import { minify } from "terser";
 import { defineConfig } from "vite";
 
-import { OUT_DIRECTORY, sdkDefines } from "./build-config.js";
+import { OUT_DIRECTORY, sdkBuildConfig } from "./build-config.js";
 
 // Terser makes openpurchase.js smaller than Vite's default (oxc) minifier. It runs on the written file:
 // Vite's `minify: "terser"` runs before Rolldown finishes the chunk and gives a larger bundle.
@@ -35,11 +35,10 @@ function minifyWrittenLoader() {
   };
 }
 
-export default defineConfig(({ mode, isPreview }) => ({
-  define: sdkDefines(mode),
+export default defineConfig(({ isPreview }) => ({
   // The preview server is the local SDK origin (scripts/dev.js sets its port from `OP_SDK_ORIGIN`); it serves every version folder in dist/.
   preview: { strictPort: true, cors: true },
-  plugins: [minifyWrittenLoader()],
+  plugins: [sdkBuildConfig(), minifyWrittenLoader()],
   build: {
     outDir: isPreview ? "dist" : OUT_DIRECTORY,
     // The frames build runs first and empties the folder.

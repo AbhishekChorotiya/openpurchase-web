@@ -6,8 +6,8 @@ import * as z from "zod/mini";
 import { typeInto } from "./card.js";
 import { PLAYGROUND } from "./playground.js";
 
-const MOCK_PUBLISHABLE_KEY = "pk_snd_0123456789abcdef0123456789abcdef"; // gitleaks:allow
-const MOCK_SECRET_KEY = "snd_mockPlaygroundSecretKey0001"; // gitleaks:allow
+const MOCK_PUBLISHABLE_KEY = "pk_snd_00000000000000000000000000000000";
+const MOCK_SECRET_KEY = "snd_mockPlaygroundSecretKey0001";
 const MOCK_PROFILE_ID = "pro_mockPlayground0001";
 
 /** The API version segment the mock serves the session routes under, and the SDK asks for. */

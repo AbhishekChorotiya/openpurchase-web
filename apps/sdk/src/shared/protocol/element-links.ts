@@ -3,15 +3,15 @@ import {
   controllerToElement,
   elementToController,
   SESSION_VIEW_MAX_BYTES,
-} from "./messages/controller-element.js";
+} from "./messages/sibling/controller-element.js";
 import {
   controllerToOverlay,
   overlayToController,
   VIEW_SHOW_MAX_BYTES,
-} from "./messages/controller-overlay.js";
-import { elementToHost, hostToElement } from "./messages/host-element.js";
-import { hostToOverlay, overlayToHost } from "./messages/host-overlay.js";
-import { PRESENTATION_MAX_BYTES } from "./messages/presentation.js";
+} from "./messages/sibling/controller-overlay.js";
+import { elementToHost, hostToElement } from "./messages/host/host-element.js";
+import { hostToOverlay, overlayToHost } from "./messages/host/host-overlay.js";
+import { PRESENTATION_MAX_BYTES } from "./messages/host/presentation.js";
 import { createRpcChannel, type RejectedMessage, type RpcChannel } from "./rpc-channel.js";
 import { reviveError } from "./rpc-errors.js";
 import { createServingChannel } from "./rpc-handler.js";

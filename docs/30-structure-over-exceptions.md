@@ -10,8 +10,9 @@ Every exception we removed so far (ADR-042 and the exception audit) existed beca
 
 ## 2. What counts as an exception
 
-- **Inline directives:** `eslint-disable*`, `eslint-enable`, `/* eslint rule: ... */`, `/* global */`, `prettier-ignore`, `c8`/`v8`/`istanbul ignore`, `@ts-ignore`, `@ts-nocheck`, `@ts-expect-error` in non-test code.
+- **Inline directives:** `eslint-disable*`, `eslint-enable`, `/* eslint rule: ... */`, `/* global */`, `prettier-ignore`, `c8`/`v8`/`istanbul ignore`, `gitleaks:allow`, `@ts-ignore`, `@ts-nocheck`, `@ts-expect-error` in non-test code.
 - **Lint config for one place:** boundaries `policies`; `files: ["src/foo.ts"]` overrides; `allowedFiles` naming one file outside the capability's home area; `ignores` for hand-written source.
+- **Tests that do not run:** `skip`, `only`, `todo`, `fixme`, a condition on whether a test runs, or a test expected to fail.
 - **Type escapes:** `as unknown as X`, `as any as X`, `any` used to get past a type.
 - **Tool ignores for hand-written code:** knip `ignore` / `ignoreIssues`, tsconfig `exclude` of source, vitest or size-limit carve-outs.
 - **Logic special cases standing in for missing structure:** branching on string shape (`id.includes(".")`, `endsWith(".country")`), the same fact in two places kept in step by a test or a comment, test seams or flags in production code, chunk or file naming used to steer a tool.
@@ -59,6 +60,8 @@ These are not exceptions, because they apply to a file **category** in the share
 - the core entries a package or area may import (`openpurchase/core-entries`): the preset's list, narrowed to `lib` and `public` for the loader, express and wallet pages, and `api` and `api/wire/*` for the spec check's package;
 - a test importing its own package by name (`no-relative-index-import`, option `allowOwnName`, set by the preset's test block);
 - a test assigning `innerHTML` to hydrate server output (`no-html-sinks`, option `allowedSinks: ["htmlProperty"]`, set by the preset's test block; every other sink stays banned there);
+- an e2e test of something only one browser has: it carries a capability tag, and the projects of the other browsers leave the tag out with `grepInvert`, so no run reports a skipped test. One tag exists, `@webkit` (Apple Pay: the SDK offers it only where the browser has `ApplePaySession`), left out by the `chromium` and `firefox` projects, while `webkit` runs every tagged test wherever it is (`apps/e2e/playwright.config.ts`);
+- the folder rules ([03 §1](./03-repository-and-folder-structure.md#folder-rules-checked)): the limit of 20 files counts shipped files (tests, fixtures, stories and `__name__/` folders do not count), and `scripts/` and `tooling/` folders outside a source root obey the name rules only;
 - code owned by another repository (the `core/` submodule): core's own CI lints and checks it, so web tooling scopes it out (knip `ignoreWorkspaces` and `ignore` for `core/**`, and `ignoreIssues` for the catalog entries only core packages use);
 - a global rule option that encodes a codebase-wide decision, with an ADR.
 
@@ -66,7 +69,10 @@ If you want to change this list, that is an ADR, not a PR comment.
 
 ## 6. Enforcement
 
-- `openpurchase/no-eslint-directives` reports every eslint directive comment, `prettier-ignore` and `c8`/`v8`/`istanbul ignore`.
+- `openpurchase/no-eslint-directives` reports every eslint directive comment, `prettier-ignore`, `c8`/`v8`/`istanbul ignore` and `gitleaks:allow`. A fake key that the scanner flags is written, or built in its package, so that the default rules do not match it; a finding in generated code is reported to the owner.
+- `openpurchase/no-skipped-tests` reports `skip`, `only`, `todo`, `fixme`, `skipIf`, `runIf`, `fails` and Playwright's `fail`, as a member, a test option or a call on the test context, also under another name for the test function (an import alias, a constant made from it).
+- `openpurchase/core-entries` reports a relative path into `core/`, so core is imported by its package name only.
+- `check:structure` (`tooling/structure-check`, ADR-081) holds the folder rules and fails on a cycle between sibling folders; `check:chunks` fails when a build holds two copies of a package.
 - `@typescript-eslint/ban-ts-comment` bans `ts-ignore`, `ts-nocheck` and `ts-check` everywhere; `ts-expect-error` only in tests and type tests, with a description.
 - `openpurchase/no-double-assertion` reports `as unknown as T` and the same through `any`, `never`, `object`, `{}` and `satisfies`, and `<T><unknown>x`. No allowlist. It is syntactic: a generic `cast<T>(value: unknown): T` helper is not detected, so review any new function that returns a type parameter it did not receive.
 - `openpurchase/no-type-assertion` reports every `x as T` and `<T>x` except `as const`, in every TypeScript file including tests, fixtures, stories and scripts (ADR-053). `@typescript-eslint/no-non-null-assertion` bans `x!`. Parse the value with a schema, narrow it with a type guard over the declared list (`isOneOf`), use `instanceof` for DOM nodes, mint a brand through the one brand module (`lib/brand.ts`), or type a test value with a typed helper or `satisfies`. A brand that cannot be minted without an assertion is an open question, not an exception.
@@ -81,6 +87,7 @@ Run in both repos; each must return nothing except generated code, the rule impl
 ```sh
 git grep -nE "eslint-disable|eslint-enable|@ts-ignore|@ts-nocheck| as unknown as | as any as | as never as " -- '*.ts' '*.tsx' '*.js'
 git grep -n "policies" -- '**/eslint.config.js'
+git grep -n "gitleaks:allow" -- ':!*.md' ':!*no-eslint-directives*'
 git grep -nE '"ignore(Issues|Dependencies|Binaries|Workspaces)?"' -- 'knip.json'
 git grep -nE 'files: \["(src|apps|packages)/[^*]*\.(ts|tsx)"\]' -- '**/eslint.config.js'
 git grep -nE "includes\(\"\.\"\)|endsWith\(\"\.[a-z]+\"\)" -- apps packages ':!*.test.ts' ':!*/scripts/*'

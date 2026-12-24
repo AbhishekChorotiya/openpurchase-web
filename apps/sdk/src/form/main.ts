@@ -11,12 +11,12 @@ import { openFrameLinks } from "../shared/frame/open-frame-links.js";
 import { createVisibleFrame } from "../shared/frame/visible-frame.js";
 import { type FrameBootParams, parseBootParams } from "../shared/protocol/boot-params.js";
 import { createControllerFormLink, createFormHostLink } from "../shared/protocol/form-links.js";
-import type { addressOptionsSchema } from "../shared/protocol/messages/address-options.js";
+import type { addressOptionsSchema } from "../shared/protocol/messages/host/address-options.js";
 import { AddressForm, type AddressFormHandle } from "../shared/form-render/address-form.jsx";
 import { setAddressLocale } from "../shared/form-render/address-catalog.js";
 import { enrichProjection } from "../shared/form-render/enrich.js";
 import { createProjectionStore } from "../shared/form-render/projection-store.js";
-import type { AddressChange } from "../shared/form-render/types.js";
+import type { AddressChange } from "../shared/form-render/projection.js";
 import type * as z from "zod/mini";
 import { withReactAriaPressableStyle } from "../shared/workarounds/with-react-aria-pressable-style.js";
 

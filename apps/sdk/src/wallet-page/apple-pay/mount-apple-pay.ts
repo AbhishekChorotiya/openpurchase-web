@@ -6,7 +6,7 @@ import type {
   AppleSheetRequest,
   AppleWalletCompletion,
   createAppleWalletLink,
-} from "../../shared/protocol/messages/apple-wallet.js";
+} from "../../shared/protocol/messages/wallet/apple-wallet.js";
 import type { createWalletPageHostLink } from "../../shared/protocol/host-wallet-links.js";
 import {
   type ApplePayApi,

@@ -2,14 +2,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createDeferred } from "./deferred.js";
 import {
-  attempt,
   capWarnings,
   createPresentationApplier,
-  FIRST_CONFIGURE_TIMEOUT_MS,
-  MAX_WARNING_LENGTH,
-  MAX_WARNINGS,
   waitForFirstPresentation,
 } from "./presentation-apply.js";
+
+// The wire schema's caps, and how long the first presentation is waited for.
+const MAX_WARNINGS = 20;
+const MAX_WARNING_LENGTH = 120;
+const FIRST_CONFIGURE_TIMEOUT_MS = 1000;
 
 afterEach(() => {
   vi.useRealTimers();
@@ -23,14 +24,6 @@ describe("capWarnings", () => {
     const capped = capWarnings(issues);
     expect(capped).toHaveLength(MAX_WARNINGS);
     expect(capped.every((warning) => warning.length === MAX_WARNING_LENGTH)).toBe(true);
-  });
-});
-
-describe("attempt", () => {
-  it("names the area when the step throws", async () => {
-    expect(await attempt(() => Promise.reject(new Error("boom")), "i18n")).toEqual([
-      "i18n: not applied",
-    ]);
   });
 });
 
@@ -65,6 +58,16 @@ describe("createPresentationApplier", () => {
       "i18n: not applied",
     ]);
     expect(createTheme).not.toHaveBeenCalled();
+  });
+
+  it("names the area of a theme step that throws", async () => {
+    const apply = createPresentationApplier({
+      applyLocale: () => Promise.resolve([]),
+      createTheme: () => Promise.reject(new Error("chunk")),
+    });
+    expect(await apply({ fonts: [] }, { shouldApplyLocale: true, shouldApplyTheme: true })).toEqual(
+      ["appearance: not applied"],
+    );
   });
 
   it("creates the theme once, reuses it and skips areas that did not change", async () => {

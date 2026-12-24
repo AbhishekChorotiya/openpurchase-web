@@ -4,7 +4,7 @@ import { readPresentation } from "../i18n/presentation.js";
 import type {
   sharedElementToHostEvents,
   sharedHostToElementEvents,
-} from "../protocol/messages/host-element.js";
+} from "../protocol/messages/host/host-element.js";
 import type { RpcMessages } from "../protocol/messages/rpc-specs.js";
 import type { RpcChannel } from "../protocol/rpc-channel.js";
 import { observeHeight } from "./observe-height.js";

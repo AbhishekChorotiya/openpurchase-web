@@ -1,10 +1,10 @@
 // The links of the form frame (the address element). Kept apart from links.ts so the form messages land in the chunks of the loader, the controller and the form frame only, not in the chunk the card frame loads.
-import { controllerToForm, formToController } from "./messages/controller-form.js";
+import { controllerToForm, formToController } from "./messages/sibling/controller-form.js";
 import { FORM_REQUEST_MAX_BYTES } from "./messages/field-values.js";
 import { FORM_SCHEMA_MAX_BYTES } from "./messages/form-field.js";
-import { formToHost, hostToForm } from "./messages/host-form.js";
-import { SESSION_VIEW_MAX_BYTES } from "./messages/controller-element.js";
-import { PRESENTATION_MAX_BYTES } from "./messages/presentation.js";
+import { formToHost, hostToForm } from "./messages/host/host-form.js";
+import { SESSION_VIEW_MAX_BYTES } from "./messages/sibling/controller-element.js";
+import { PRESENTATION_MAX_BYTES } from "./messages/host/presentation.js";
 import { createRpcChannel, type RejectedMessage } from "./rpc-channel.js";
 import { reviveError } from "./rpc-errors.js";
 import { createServingChannel, type ServingChannel } from "./rpc-handler.js";

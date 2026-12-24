@@ -4,7 +4,6 @@ import { available, CARD, IDEAL, KLARNA, ref, stateWith, PAYPAL } from "./select
 import {
   type Effect,
   type Event,
-  type Intent,
   selectionKeyOf,
   panelKey,
   reduce,
@@ -22,7 +21,7 @@ const SELECTED: Effect = { type: "announce", what: "selected" };
 const UNAVAILABLE: Effect = { type: "announce", what: "unavailable" };
 
 // One row per intent: the seven cases of the state-by-event table.
-const INTENTS: Record<string, { intent: Intent; lists: typeof LISTS }> = {
+const INTENTS: Record<string, { intent: State["intent"]; lists: typeof LISTS }> = {
   auto: { intent: { tag: "auto" }, lists: LISTS },
   "method, valid": { intent: { tag: "method", method: ideal }, lists: LISTS },
   "method, gone": {

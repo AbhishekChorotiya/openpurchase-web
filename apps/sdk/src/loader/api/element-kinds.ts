@@ -17,13 +17,13 @@ import type { ElementRuntime } from "../frames/create-element-frame.js";
 import { createHostFormLink } from "../../shared/protocol/form-links.js";
 import { createHostElementLink } from "../../shared/protocol/element-links.js";
 import { createHostPaymentLink } from "../../shared/protocol/payment-links.js";
-import { addressOptionsSchema } from "../../shared/protocol/messages/address-options.js";
+import { addressOptionsSchema } from "../../shared/protocol/messages/host/address-options.js";
 import type {
   sharedElementToHostEvents,
   sharedHostToElementEvents,
-} from "../../shared/protocol/messages/host-element.js";
-import type { StripHint } from "../../shared/protocol/messages/host-payment.js";
-import { paymentOptionsSchema } from "../../shared/protocol/messages/payment-options.js";
+} from "../../shared/protocol/messages/host/host-element.js";
+import type { StripHint } from "../../shared/protocol/messages/host/host-payment.js";
+import { paymentOptionsSchema } from "../../shared/protocol/messages/host/payment-options.js";
 
 /** The card elements share one set (combined or split); the payment element is the other way to take a new card and cannot be combined with it; the address element and the express checkout element are independent of both. */
 export const ELEMENT_KINDS = {

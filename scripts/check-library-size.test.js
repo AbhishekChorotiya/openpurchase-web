@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { after, describe, it } from "node:test";
 
 const script = resolve(import.meta.dirname, "check-library-size.js");
@@ -17,7 +17,10 @@ function createPackage({ files, ...manifest } = {}) {
   mkdirSync(join(root, "dist"));
   writeFileSync(join(root, "package.json"), JSON.stringify({ name: "@t/library", ...manifest }));
   const built = files ?? { "a.js": randomBytes(1000), "b.js": randomBytes(2000) };
-  for (const [name, bytes] of Object.entries(built)) writeFileSync(join(root, "dist", name), bytes);
+  for (const [name, bytes] of Object.entries(built)) {
+    mkdirSync(dirname(join(root, "dist", name)), { recursive: true });
+    writeFileSync(join(root, "dist", name), bytes);
+  }
   const baselineFile = join(root, "size-baseline.json");
   return {
     baselineFile,
@@ -41,6 +44,14 @@ describe("check-library-size", () => {
       result.stdout,
       /@t\/library 3\.0\d kB, baseline 3\.0\d kB, \+0\.00 kB \(\+0\.0%\)/,
     );
+  });
+
+  it("measures the modules in subfolders too", () => {
+    const library = createPackage({
+      files: { "a.js": randomBytes(1000), "elements/b.js": randomBytes(2000) },
+    });
+    assert.equal(library.check("--update").status, 0);
+    assert.ok(library.baseline() > 3000);
   });
 
   it("prints a shrunk package's delta and passes", () => {

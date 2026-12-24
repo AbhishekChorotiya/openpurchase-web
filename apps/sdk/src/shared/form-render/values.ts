@@ -1,5 +1,5 @@
 // Form values: the value a field starts with, the check that a value is one of its options, and the option a typed text names.
-import type { Projection, RenderField } from "./types.js";
+import type { Projection, RenderField } from "./projection.js";
 
 export const isOption = (field: RenderField, value: string): boolean =>
   field.options?.some((option) => option.value === value) === true;

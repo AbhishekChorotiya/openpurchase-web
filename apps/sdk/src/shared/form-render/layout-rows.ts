@@ -1,5 +1,5 @@
 // Groups consecutive fields into rows from the projection's layout, and maps a row to a static class.
-import type { RenderField } from "./types.js";
+import type { RenderField } from "./projection.js";
 
 export interface Row {
   readonly key: string;

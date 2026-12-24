@@ -1,7 +1,7 @@
 // What the payment frame's UI reads, derived from the lists, the options and the selection state; nothing here is stored
 // apart from its inputs.
-import type { SelectionKey } from "../../shared/protocol/messages/controller-payment.js";
-import type { StripHint } from "../../shared/protocol/messages/host-payment.js";
+import type { SelectionKey } from "../../shared/protocol/messages/sibling/controller-payment.js";
+import type { StripHint } from "../../shared/protocol/messages/host/host-payment.js";
 import {
   type ConsentView,
   consentView,

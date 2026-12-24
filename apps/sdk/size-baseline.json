@@ -1,12 +1,12 @@
 {
-  "google-pay": 13205,
-  "apple-pay": 12895,
-  "paypal": 13127,
-  "loader": 21622,
-  "controller": 78411,
-  "element": 123598,
-  "overlay": 116003,
-  "form": 123399,
-  "payment": 163027,
-  "express": 13831
+  "google-pay": 13327,
+  "apple-pay": 13012,
+  "paypal": 13257,
+  "loader": 23755,
+  "controller": 80722,
+  "element": 123975,
+  "overlay": 116154,
+  "form": 125557,
+  "payment": 165786,
+  "express": 14034
 }

@@ -22,7 +22,7 @@ afterEach(() => {
   for (const cleanup of cleanups.splice(0)) cleanup();
 });
 
-const CARD = { number: "4242424242424242", expiryMonth: "12", expiryYear: "2030", cvc: "123" }; // gitleaks:allow
+const CARD = { number: "4242424242424242", expiryMonth: "12", expiryYear: "2030", cvc: "123" };
 const NEW_CARD = ["cardNumber", "cardExpiry", "cardCvc"] as const;
 
 type Element = ReturnType<typeof createControllerSiblingLink>;

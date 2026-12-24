@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { specMap } from "../apps/e2e/scripts/spec-map.js";
+import { specMap } from "./spec-map.js";
 import { buildPlan } from "./affected-plan.js";
 
 const root = resolve(import.meta.dirname, "..");

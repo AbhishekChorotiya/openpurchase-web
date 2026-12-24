@@ -1,8 +1,8 @@
 // Presentation plumbing shared by the element and overlay frames: the first-configure wait, locale and theme application, and warning caps.
 // The frame renders after the loader's first configure; this only bounds the wait if it never comes.
-export const FIRST_CONFIGURE_TIMEOUT_MS = 1000;
-export const MAX_WARNINGS = 20;
-export const MAX_WARNING_LENGTH = 120;
+const FIRST_CONFIGURE_TIMEOUT_MS = 1000;
+const MAX_WARNINGS = 20;
+const MAX_WARNING_LENGTH = 120;
 
 /** Which parts of a presentation a message changed and so need applying. */
 export interface AppliedAreas {
@@ -11,7 +11,7 @@ export interface AppliedAreas {
 }
 
 // A failure in one part of the presentation never stops the frame; it is reported by name.
-export async function attempt(run: () => Promise<string[]>, area: string): Promise<string[]> {
+async function attempt(run: () => Promise<string[]>, area: string): Promise<string[]> {
   try {
     return await run();
   } catch {

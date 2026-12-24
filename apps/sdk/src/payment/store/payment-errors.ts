@@ -2,7 +2,7 @@
 import type * as z from "zod/mini";
 
 import type { FormModel } from "../../shared/form-render/form-model.js";
-import type { controllerToPayment } from "../../shared/protocol/messages/controller-payment.js";
+import type { controllerToPayment } from "../../shared/protocol/messages/sibling/controller-payment.js";
 import { paymentMessage } from "../payment-text.js";
 import type { PaymentChange } from "../selection/selection-view.js";
 import type { MethodProjections } from "./method-projections.js";

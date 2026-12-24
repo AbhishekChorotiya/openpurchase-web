@@ -2,7 +2,7 @@
 // Tests catalog resolution, text direction and the lang and dir attributes.
 import { describe, expect, it } from "vitest";
 
-import { directionOf, isLocaleTag, resolveCatalogLocale, setDocumentLocale } from "./resolve.js";
+import { isLocaleTag, resolveCatalogLocale, setDocumentLocale } from "./resolve.js";
 
 describe("resolveCatalogLocale", () => {
   it.each([
@@ -29,14 +29,20 @@ describe("isLocaleTag", () => {
   });
 });
 
-describe("directionOf", () => {
+// The direction the document gets for a tag.
+function directionSetFor(tag: string): string | null {
+  setDocumentLocale(document, tag);
+  return document.documentElement.getAttribute("dir");
+}
+
+describe("setDocumentLocale direction", () => {
   it("is right to left for Arabic and Hebrew, left to right otherwise", () => {
-    expect(directionOf("ar")).toBe("rtl");
-    expect(directionOf("ar-EG")).toBe("rtl");
-    expect(directionOf("he")).toBe("rtl");
-    expect(directionOf("en")).toBe("ltr");
-    expect(directionOf("fr-CA")).toBe("ltr");
-    expect(directionOf("not a tag")).toBe("ltr");
+    expect(directionSetFor("ar")).toBe("rtl");
+    expect(directionSetFor("ar-EG")).toBe("rtl");
+    expect(directionSetFor("he")).toBe("rtl");
+    expect(directionSetFor("en")).toBe("ltr");
+    expect(directionSetFor("fr-CA")).toBe("ltr");
+    expect(directionSetFor("not a tag")).toBe("ltr");
   });
 });
 

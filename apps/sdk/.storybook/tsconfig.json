@@ -1,6 +1,7 @@
 // Type-check and lint scope for Storybook's own config files (the app tsconfig only covers src/).
 {
   "extends": "../tsconfig.json",
-  "compilerOptions": { "types": ["vite/client"] },
+  // The catalog plugin is plain JavaScript, shared with the Vite and Vitest configs.
+  "compilerOptions": { "allowJs": true },
   "include": ["./*.ts"]
 }

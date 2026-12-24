@@ -179,7 +179,7 @@ describe("session snapshot with saved payment methods", () => {
   const saved = {
     id: "tok_1",
     type: "card",
-    card: { brand: "visa", last4: "4242", expiryMonth: 12, expiryYear: 2030, isExpired: false }, // gitleaks:allow
+    card: { brand: "visa", last4: "4242", expiryMonth: 12, expiryYear: 2030, isExpired: false },
     isDefault: true,
     requiresCvc: true,
   };
@@ -395,7 +395,7 @@ describe("frame id patterns and limits", () => {
     const saved = {
       id: "tok_1",
       type: "card",
-      card: { last4: "4242", expiryMonth: 12, expiryYear: 2030, isExpired: false }, // gitleaks:allow
+      card: { last4: "4242", expiryMonth: 12, expiryYear: 2030, isExpired: false },
       isDefault: true,
       requiresCvc: true,
     };

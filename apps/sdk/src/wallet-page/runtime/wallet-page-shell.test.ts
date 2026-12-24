@@ -7,7 +7,10 @@ import {
   createHostWalletLink,
   createWalletPageHostLink,
 } from "../../shared/protocol/host-wallet-links.js";
-import { commonFromWallet, commonToWallet } from "../../shared/protocol/messages/wallet-common.js";
+import {
+  commonFromWallet,
+  commonToWallet,
+} from "../../shared/protocol/messages/wallet/wallet-common.js";
 import { createRpcChannel, RpcError } from "../../shared/protocol/rpc-channel.js";
 import { WALLET_ANSWER_LIMIT_MS } from "../../shared/wallets/wallet-pages.js";
 import { createWalletPageShell } from "./wallet-page-shell.js";

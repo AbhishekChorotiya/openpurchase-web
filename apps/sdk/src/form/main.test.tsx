@@ -8,7 +8,7 @@ import * as z from "zod/mini";
 import type * as BootParamsModule from "../shared/protocol/boot-params.js";
 import type * as HandshakeModule from "../shared/protocol/handshake.js";
 import type * as PresentationApplyModule from "../shared/frame/presentation-apply.js";
-import { controllerToForm } from "../shared/protocol/messages/controller-form.js";
+import { controllerToForm } from "../shared/protocol/messages/sibling/controller-form.js";
 import { COUNTRY, FIRST, reply } from "../shared/form-render/projection.fixtures.js";
 
 type Handler = (payload: unknown) => unknown;

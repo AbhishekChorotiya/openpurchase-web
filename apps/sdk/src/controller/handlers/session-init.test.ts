@@ -34,7 +34,7 @@ vi.mock("../registry/session-views.js", () => ({
 
 const request = {
   publishableKey: "pk_snd_x",
-  clientSecret: "pay_1_secret_x", // gitleaks:allow
+  clientSecret: "pay_1_secret_x",
   apiBaseUrl: "https://sandbox.hyperswitch.io",
   locale: "en",
 };
@@ -59,7 +59,6 @@ function fakeEngine() {
     confirm: vi.fn(),
     handleNextAction: vi.fn(),
     refresh: vi.fn(),
-    sdkConfig: vi.fn(),
     consentIntent: vi.fn(),
     destroy: vi.fn(),
     formSchema: vi.fn(),
@@ -319,7 +318,7 @@ describe("session-init with the real engine", () => {
       }),
     );
     const { handler, host, engineHolder } = setup();
-    await handler({ ...request, clientSecret: "pay_1_secret_x" }); // gitleaks:allow
+    await handler({ ...request, clientSecret: "pay_1_secret_x" });
     const engine = engineHolder.get();
     if (!engine) throw new Error("expected an engine");
     return {

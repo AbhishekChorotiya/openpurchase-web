@@ -8,7 +8,7 @@ import { selectionId } from "../selection/selection-id.js";
 import { methodLabel, usePaymentMessage } from "../payment-text.js";
 import type { ViewSaved } from "../selection/selection-view.js";
 import { selectionKeyOf } from "../selection/reducer.js";
-import type { SelectionKey } from "../../shared/protocol/messages/controller-payment.js";
+import type { SelectionKey } from "../../shared/protocol/messages/sibling/controller-payment.js";
 import type { MethodsLayoutProps } from "./methods-layout-props.js";
 
 export interface ListLayoutProps extends MethodsLayoutProps {

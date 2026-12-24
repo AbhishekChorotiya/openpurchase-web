@@ -36,7 +36,7 @@ import {
 } from "./element-kinds.js";
 import { createFieldElement } from "./field-element.js";
 import { createFocusRing } from "./focus-ring.js";
-import type { StripHint } from "../../shared/protocol/messages/host-payment.js";
+import type { StripHint } from "../../shared/protocol/messages/host/host-payment.js";
 import type { WalletsExtension } from "./wallets-extension.js";
 
 // What `element_conflict` says the session already has; any other slot is a card field or the payment element.

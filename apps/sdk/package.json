@@ -37,6 +37,7 @@
     "@formatjs/icu-messageformat-parser": "catalog:",
     "@openpurchase/js": "workspace:*",
     "@repo/eslint-config": "workspace:*",
+    "@repo/recorded-responses": "workspace:*",
     "@repo/tsconfig": "workspace:*",
     "@repo/vite-config": "workspace:*",
     "@size-limit/file": "catalog:",

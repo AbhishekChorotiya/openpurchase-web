@@ -7,6 +7,7 @@
   "devDependencies": {
     "@playwright/test": "catalog:",
     "@repo/eslint-config": "workspace:*",
+    "@repo/recorded-responses": "workspace:*",
     "@repo/tsconfig": "workspace:*",
     "@types/node": "catalog:",
     "eslint": "catalog:",

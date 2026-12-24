@@ -6,9 +6,9 @@ import type * as z from "zod/mini";
 
 import { createLatestRequest, type LatestRequest } from "../../shared/frame/latest-request.js";
 import { toCountryKey } from "../../shared/form-render/projection-store.js";
-import type { Projection, ProjectReply, RenderField } from "../../shared/form-render/types.js";
+import type { Projection, ProjectReply, RenderField } from "../../shared/form-render/projection.js";
 import { optionValue } from "../../shared/form-render/values.js";
-import type { paymentToController } from "../../shared/protocol/messages/controller-payment.js";
+import type { paymentToController } from "../../shared/protocol/messages/sibling/controller-payment.js";
 import { type MethodRef, panelKey, type Panel } from "../selection/reducer.js";
 
 type ProjectRequest = z.input<(typeof paymentToController)["requests"]["form.project"]["request"]>;

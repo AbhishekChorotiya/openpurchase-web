@@ -224,7 +224,7 @@ test.describe("a credential made for something else", () => {
     await startTokenize(page);
     const paymentToken = encodeToken({
       profile_id: "pro_mockPlayground0001",
-      publishable_key: "pk_snd_0123456789abcdef0123456789abcdef", // gitleaks:allow
+      publishable_key: "pk_snd_00000000000000000000000000000000",
       client_secret: "pay_x_secret_y",
       payment_id: "pay_x",
     });
@@ -248,7 +248,7 @@ test.describe("a credential made for something else", () => {
     const fields = decodeToken(await sdkAuthorizationOf(page));
     await setSdkAuthorization(
       page,
-      encodeToken({ ...fields, publishable_key: "pk_snd_other00000000000000000000000000" }), // gitleaks:allow
+      encodeToken({ ...fields, publishable_key: "pk_snd_other00000000000000000000000000" }),
     );
     await initSession(page);
     await expect(field(page)).toContainText("IntegrationError credential_key_mismatch");

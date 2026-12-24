@@ -2,7 +2,7 @@
 // SECURITY: the entries are customer data on a sibling link; they are revealed once by the confirm handler and sealed again for the engine. The selection key can hold a payment token: nothing is logged.
 import type { Sensitive } from "@openpurchase/core/lib";
 
-import type { SelectionKey } from "../../shared/protocol/messages/controller-payment.js";
+import type { SelectionKey } from "../../shared/protocol/messages/sibling/controller-payment.js";
 import type { FrameRegistry } from "../registry/frame-registry.js";
 
 // The frame waits once for a projection in flight (3 s) and then answers, so a slower answer means a broken frame.

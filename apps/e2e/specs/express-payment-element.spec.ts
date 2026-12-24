@@ -282,12 +282,7 @@ test.describe("a card-only merchant", () => {
   });
 });
 
-test.describe("Apple Pay in the strip (fake ApplePaySession)", () => {
-  test.skip(
-    ({ browserName }) => browserName !== "webkit",
-    "the Apple Pay page runs in Safari only",
-  );
-
+test.describe("Apple Pay in the strip (fake ApplePaySession)", { tag: "@webkit" }, () => {
   test("is hidden when the merchant says wallets.wallets.apple_pay 'hide'", async ({ page }) => {
     await installFakeApplePay(page);
     await startStrip(page, { wallets: { wallets: { apple_pay: "hide" } } });

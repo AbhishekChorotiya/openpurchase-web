@@ -1,4 +1,5 @@
 // Structural gate for `elements(options)` and `elements.update(options)`; the frames do the full validation.
+import { isRecord } from "@openpurchase/core/lib";
 import { type ElementsOptions, IntegrationError } from "@openpurchase/core/public";
 
 export type ParsedPresentation = { -readonly [Key in keyof ElementsOptions]: ElementsOptions[Key] };
@@ -10,25 +11,22 @@ const MAX_NODES = 4000;
 // Keys that would reach a prototype if a receiver assigned them.
 const FORBIDDEN_KEYS = ["__proto__", "constructor", "prototype"];
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
 const isOverrides = (value: unknown): boolean =>
-  isObject(value) &&
+  isRecord(value) &&
   Object.keys(value).length <= 8 &&
   Object.entries(value).every(
     ([tag, messages]) =>
       tag.length > 1 &&
       tag.length < 36 &&
-      isObject(messages) &&
+      isRecord(messages) &&
       Object.keys(messages).length <= 64 &&
       Object.values(messages).every((text) => typeof text === "string" && text.length <= 256),
   );
 
 // Shape caps per key; anything not listed is an unknown option.
 const SHAPES: Readonly<Record<string, (value: unknown) => boolean>> = {
-  appearance: isObject,
-  fonts: (value) => Array.isArray(value) && value.length <= 8 && value.every(isObject),
+  appearance: isRecord,
+  fonts: (value) => Array.isArray(value) && value.length <= 8 && value.every(isRecord),
   locale: (value) => typeof value === "string" && value.length > 1 && value.length < 36,
   localeOverrides: isOverrides,
 };
@@ -46,7 +44,7 @@ export function parsePresentation(options: unknown, source: string): ParsedPrese
     if (value === null || typeof value === "string" || typeof value === "boolean") return value;
     if (typeof value === "number" && Number.isFinite(value)) return value;
     if (Array.isArray(value)) return copyList(value, depth);
-    if (!isObject(value)) return fail("not plain data");
+    if (!isRecord(value)) return fail("not plain data");
     const prototype: unknown = Object.getPrototypeOf(value);
     if (prototype !== Object.prototype && prototype !== null) return fail("not plain data");
     const result: Record<string, unknown> = {};
@@ -73,7 +71,7 @@ export function parsePresentation(options: unknown, source: string): ParsedPrese
   }
 
   const input = copy(options, 0);
-  if (!isObject(input)) return fail("pass an options object");
+  if (!isRecord(input)) return fail("pass an options object");
   // A Proxy cannot be cloned, which is how one is told from a plain object.
   try {
     structuredClone(options);

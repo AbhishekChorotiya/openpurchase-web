@@ -11,7 +11,8 @@ pnpm dev        # SDK runtimes on http://localhost:9050 (SDK origin)
                 # playground on http://localhost:5252 (merchant origin; different origin on purpose)
                 # mock backend on the same server (apps/playground/server/mock-backend.ts)
                 # sandbox payments: copy apps/playground/.env.example to .env (apps/playground/README.md)
-pnpm check      # typecheck + lint + tests + package checks (publint, attw, API report) + chunk placement + size limits
+pnpm check      # folder rules + typecheck + lint + tests + package checks (publint, attw, API report) + chunk placement + size limits
+pnpm check:structure  # the folder rules and folder cycles alone (doc 03 §1); core has the same command
 pnpm check:ssr  # import every built package in plain Node (after pnpm build)
 pnpm check:affected [--base <ref>]  # the round command: all static checks, unit tests and e2e specs only where the change reaches (default base origin/main); prints why
 pnpm check:full  # everything CI runs plus the whole e2e suite; run it before a merge to main
@@ -63,6 +64,7 @@ pnpm example <name>   # run an example app (next-app-router, nuxt, sveltekit, �
 | API Extractor | public API report and docs |
 | Changesets | versioning |
 | knip | unused code and import cycles |
+| structure check (ours, `tooling/structure-check`) | declared folders, names, sizes, test names and folder cycles ([03 §1](./03-repository-and-folder-structure.md#folder-rules-checked)) |
 | gitleaks, pnpm audit (weekly); Socket planned | supply chain |
 | commitlint (Conventional Commits) | history and changelogs |
 
@@ -80,10 +82,11 @@ pnpm example <name>   # run an example app (next-app-router, nuxt, sveltekit, �
 | `short-names` | no one-letter name at module scope or in a scope over 10 lines; imports are free | on in every package |
 | `no-negated-names` | no `isNot*` or `hasNo*` | on in every package |
 | `navigation-only-in-loader` | `location.assign`, `location.href =` and `window.open` only in `loader/navigation` and overlay popup views | on in `apps/sdk` |
-| `core-entries` | only the listed `@openpurchase/core/…` entries, so a new one is banned until listed; `lib` and `public` in the loader, express and wallet pages | on in every package |
+| `core-entries` | only the listed `@openpurchase/core/…` entries, so a new one is banned until listed; `lib` and `public` in the loader, express and wallet pages; no relative path into `core/` | on in every package |
 | `no-wire-type-leak` | wire types stay in core's readers, request builders and registries ([28 §2](./28-contract-evolution-and-changeability.md#2-architecture-an-anti-corruption-layer)) | on in `packages/core` |
 | `no-relative-index-import` | no relative `/index.js` import and no import of the package's own name (option `allowOwnName` for tests) | on in every package |
-| `no-eslint-directives` | no comment that switches a check off: eslint directives, `prettier-ignore`, `c8`/`v8`/`istanbul ignore` ([30 §6](./30-structure-over-exceptions.md#6-enforcement)) | on in every package |
+| `no-eslint-directives` | no comment that switches a check off: eslint directives, `prettier-ignore`, `c8`/`v8`/`istanbul ignore`, `gitleaks:allow` ([30 §6](./30-structure-over-exceptions.md#6-enforcement)) | on in every package |
+| `no-skipped-tests` | no test that is skipped, runs alone or is expected to fail, in Vitest, Playwright and `node:test` | on in every package |
 | `no-fixture-import` | only tests, stories and fixtures import `*.fixtures.*` | on in every package |
 | `no-double-assertion`, `no-type-assertion` | no `as T`, `<T>x` or double assertion (ADR-053) | on in every package |
 | `no-brand-outside-module` | brands are minted only in `lib/brand.ts` | on in every package |
@@ -100,6 +103,7 @@ pnpm example <name>   # run an example app (next-app-router, nuxt, sveltekit, �
 
 - [ ] One concern; the description explains *why*.
 - [ ] Layering respected; core stays pure.
+- [ ] A new folder has its line in `folders.txt` and doc 03's block is regenerated.
 - [ ] Naming per [04](./04-naming-conventions.md).
 - [ ] Normal flow first; deviations in `with*` wrappers.
 - [ ] Security checklist ([09 §10](./09-security-and-privacy.md#10-pr-security-checklist)) if frames, protocol, URLs, telemetry, builders or forms are touched.
@@ -116,7 +120,7 @@ pnpm example <name>   # run an example app (next-app-router, nuxt, sveltekit, �
 
 ### Running the e2e suite
 
-`pnpm --filter @repo/e2e e2e` (or `npx playwright test` in `apps/e2e`; add `--project=chromium` or a spec file for a part). Tests (not only files) run in parallel across N workers: set the count with `OP_E2E_WORKERS=<n>` (default: 2 on CI, else the smaller of 6 and half the cores; `OP_E2E_WORKERS=1` runs serially). `pnpm check:affected` picks the specs from the map in `apps/e2e/scripts/spec-map.js` ([18 §4](./18-testing-readiness.md#4-choosing-what-to-run-adr-060)); a new spec must be added to it, or `pnpm test:scripts` fails. A new spec must not share mock state with another test: create its own payment and key everything by that session (doc 18).
+`pnpm --filter @repo/e2e e2e` (or `npx playwright test` in `apps/e2e`; add `--project=chromium` or a spec file for a part). Tests (not only files) run in parallel across N workers: set the count with `OP_E2E_WORKERS=<n>` (default: 2 on CI, else the smaller of 6 and half the cores; `OP_E2E_WORKERS=1` runs serially). `pnpm check:affected` picks the specs from the map in `scripts/spec-map.js` ([18 §4](./18-testing-readiness.md#4-choosing-what-to-run-adr-060)); a new spec must be added to it, or `pnpm test:scripts` fails. A new spec must not share mock state with another test: create its own payment and key everything by that session (doc 18).
 
 ## 5. How-to guides (in `CONTRIBUTING.md`)
 

@@ -7,10 +7,13 @@ import {
   createWalletPageHostLink,
 } from "../../shared/protocol/host-wallet-links.js";
 import { createWalletSiblingLink } from "../../shared/protocol/controller-wallet-links.js";
-import { createPaypalWalletLink } from "../../shared/protocol/messages/paypal-wallet.js";
+import { createPaypalWalletLink } from "../../shared/protocol/messages/wallet/paypal-wallet.js";
 import { WALLET_ANSWER_LIMIT_MS } from "../../shared/wallets/wallet-pages.js";
 import { mountPaypal } from "./mount-paypal.js";
-import type { PaypalCallbacks } from "./paypal-api.js";
+import type { PaypalApi } from "./paypal-api.js";
+
+type PaypalInstance = Awaited<ReturnType<PaypalApi["createInstance"]>>;
+type PaypalCallbacks = Parameters<PaypalInstance["createPayPalOneTimePaymentSession"]>[0];
 
 const sheet = {
   id: "sheet_1",

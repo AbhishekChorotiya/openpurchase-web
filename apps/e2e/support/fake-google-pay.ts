@@ -8,7 +8,7 @@ export const WALLET_ORIGIN = "http://127.0.0.1:9051";
 
 /** Strings only the customer's wallet holds; none may reach the merchant page, an event or the console. */
 export const SENTINEL = {
-  token: "tok_SENTINEL_9f3a",
+  token: "tok_SENTINEL_0000",
   email: "sentinel.contact@example.invalid",
   name: "Sentinel Customer",
   street: "77 Sentinel Street",

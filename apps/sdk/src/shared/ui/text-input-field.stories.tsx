@@ -1,15 +1,15 @@
 // Storybook stories for TextInputField, BrandBadge and FieldGroup.
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import { expect, userEvent, within } from "storybook/test";
 
 import { message } from "../i18n/intl.js";
 import { BrandBadge } from "./brand-badge.jsx";
 import { FieldGroup } from "./field-group.jsx";
-import { TextInputField, type TextInputFieldProps } from "./text-input-field.jsx";
+import { TextInputField } from "./text-input-field.jsx";
 
 // Stories type into the field, so it keeps its own value like the card element will.
-function ControlledField(args: TextInputFieldProps) {
+function ControlledField(args: ComponentProps<typeof TextInputField>) {
   const [value, setValue] = useState(args.value);
   return <TextInputField {...args} value={value} onChange={setValue} />;
 }

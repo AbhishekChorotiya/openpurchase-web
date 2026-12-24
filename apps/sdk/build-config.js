@@ -117,6 +117,17 @@ export function sdkDefines(mode) {
   };
 }
 
+/**
+ * The Vite plugin that sets the `define` map for the mode being built. The environment is read when Vite resolves the config, not
+ * when the config file is loaded, so a tool that only reads the file (knip) needs no SDK build environment.
+ */
+export function sdkBuildConfig() {
+  return {
+    name: "op:build-config",
+    config: (userConfig, { mode }) => ({ define: sdkDefines(mode) }),
+  };
+}
+
 function isLocalhost(origin) {
   const { hostname } = new URL(origin);
   return hostname === "localhost" || hostname === "127.0.0.1";

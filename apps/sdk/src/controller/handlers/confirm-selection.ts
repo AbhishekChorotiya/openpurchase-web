@@ -5,7 +5,7 @@ import { toSecureFieldRef } from "@openpurchase/core/lib";
 import { IntegrationError } from "@openpurchase/core/public";
 import type { ConfirmOptions, SessionSnapshot } from "@openpurchase/core/session";
 
-import type { SelectionKey } from "../../shared/protocol/messages/controller-payment.js";
+import type { SelectionKey } from "../../shared/protocol/messages/sibling/controller-payment.js";
 import type { CollectedForm } from "../providers/form-collect.js";
 import type { CollectedPayment } from "../providers/payment-collect.js";
 import type { FrameRegistry } from "../registry/frame-registry.js";

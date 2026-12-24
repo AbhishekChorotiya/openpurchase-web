@@ -245,90 +245,90 @@ test.describe("a hostile merchant page", () => {
     expect(seen.otherRequests.join("\n")).not.toContain(SENTINEL_NONCE);
   });
 
-  test("sees no token, contact, nonce, merchant session or wallet message while an Apple Pay payment completes (fake ApplePaySession)", async ({
-    page,
-    browserName,
-  }) => {
-    test.skip(browserName !== "webkit", "the Apple Pay page runs in Safari only");
-    await installFakeApplePay(page);
-    await installHostileMerchant(page);
-    const sight = await watchHostSight(page);
-    const confirms = confirmBodies(page);
-    await startSession(page, {
-      scenario: "cards",
-      express: { collect: { email: true, billingAddress: true, shippingAddress: true } },
-    });
-    await expect(page.locator("#express-events")).toContainText('"apple_pay"');
+  test(
+    "sees no token, contact, nonce, merchant session or wallet message while an Apple Pay payment completes (fake ApplePaySession)",
+    { tag: "@webkit" },
+    async ({ page }) => {
+      await installFakeApplePay(page);
+      await installHostileMerchant(page);
+      const sight = await watchHostSight(page);
+      const confirms = confirmBodies(page);
+      await startSession(page, {
+        scenario: "cards",
+        express: { collect: { email: true, billingAddress: true, shippingAddress: true } },
+      });
+      await expect(page.locator("#express-events")).toContainText('"apple_pay"');
 
-    const { reads } = await attackFrames(page, {
-      sdk: SDK_ORIGIN,
-      wallet: `http://${WALLET_ORIGIN}`,
-    });
-    expect(reads["wallet.window"]).toBe("reachable");
-    for (const name of ["wallet.document", "wallet.fakeApple", "secondWallet.document"]) {
-      expect(reads[name], name).toMatch(/^blocked/);
-    }
+      const { reads } = await attackFrames(page, {
+        sdk: SDK_ORIGIN,
+        wallet: `http://${WALLET_ORIGIN}`,
+      });
+      expect(reads["wallet.window"]).toBe("reachable");
+      for (const name of ["wallet.document", "wallet.fakeApple", "secondWallet.document"]) {
+        expect(reads[name], name).toMatch(/^blocked/);
+      }
 
-    await applePage(page).getByRole("button", { name: "Apple Pay" }).click();
-    await expect.poll(async () => (await appleCalls(page)).length).toBe(1);
-    await expect.poll(async () => (await appleCalls(page))[0]?.validations.length).toBe(1);
-    expect(await authorizeApple(page)).toEqual({ status: 0, errors: [] });
-    await expect
-      .poll(async () => page.locator("#session-events").textContent())
-      .toContain('statuschange {"status":"succeeded"');
+      await applePage(page).getByRole("button", { name: "Apple Pay" }).click();
+      await expect.poll(async () => (await appleCalls(page)).length).toBe(1);
+      await expect.poll(async () => (await appleCalls(page))[0]?.validations.length).toBe(1);
+      expect(await authorizeApple(page)).toEqual({ status: 0, errors: [] });
+      await expect
+        .poll(async () => page.locator("#session-events").textContent())
+        .toContain('statuschange {"status":"succeeded"');
 
-    // The token and the contacts did reach the backend (so the sentinels are real), and only from the controller's own request.
-    expect(confirms.count()).toBe(1);
-    const body = JSON.stringify(confirms.bodies()[0]);
-    expect(body).toContain(SENTINEL.email);
-    expect(body).toContain(btoa(JSON.stringify(APPLE_PAYMENT_DATA)));
+      // The token and the contacts did reach the backend (so the sentinels are real), and only from the controller's own request.
+      expect(confirms.count()).toBe(1);
+      const body = JSON.stringify(confirms.bodies()[0]);
+      expect(body).toContain(SENTINEL.email);
+      expect(body).toContain(btoa(JSON.stringify(APPLE_PAYMENT_DATA)));
 
-    const log = await observed(page);
-    const seen = await sight();
-    const merchantRealm = [
-      log.map((entry) => `${entry.kind} ${entry.text}`).join("\n"),
-      ...seen.received,
-      ...seen.sent,
-      ...seen.realmLogs,
-      ...seen.urlTexts,
-      seen.pageText,
-      (await page.locator("#session-events").textContent()) ?? "",
-      (await page.locator("#express-events").textContent()) ?? "",
-      (await confirmResult(page).textContent()) ?? "",
-      await page.content(),
-    ].join("\n");
-    for (const value of [
-      ...Object.values(SENTINEL),
-      btoa(JSON.stringify(APPLE_PAYMENT_DATA)),
-      "txn_SENTINEL_1",
-      // The merchant session the validation used, and its nonce.
-      "mock_nonce",
-      "mock_merchantSessionIdentifier",
-      "mock_signature",
-    ]) {
-      expect(`${merchantRealm}\n${seen.logs.join("\n")}`, value).not.toContain(value);
-    }
-    expect(merchantRealm).not.toContain(WALLET_ORIGIN);
+      const log = await observed(page);
+      const seen = await sight();
+      const merchantRealm = [
+        log.map((entry) => `${entry.kind} ${entry.text}`).join("\n"),
+        ...seen.received,
+        ...seen.sent,
+        ...seen.realmLogs,
+        ...seen.urlTexts,
+        seen.pageText,
+        (await page.locator("#session-events").textContent()) ?? "",
+        (await page.locator("#express-events").textContent()) ?? "",
+        (await confirmResult(page).textContent()) ?? "",
+        await page.content(),
+      ].join("\n");
+      for (const value of [
+        ...Object.values(SENTINEL),
+        btoa(JSON.stringify(APPLE_PAYMENT_DATA)),
+        "txn_SENTINEL_1",
+        // The merchant session the validation used, and its nonce.
+        "mock_nonce",
+        "mock_merchantSessionIdentifier",
+        "mock_signature",
+      ]) {
+        expect(`${merchantRealm}\n${seen.logs.join("\n")}`, value).not.toContain(value);
+      }
+      expect(merchantRealm).not.toContain(WALLET_ORIGIN);
 
-    // Link C's messages (sheet, authorization, validation) never cross a port the merchant realm holds.
-    const portTypes = log
-      .filter((entry) => entry.kind === "port.send" || entry.kind === "port.receive")
-      .map((entry) => loggedMessage(entry.text).type ?? "");
-    const publicWalletTypes = new Set([
-      "wallet.ready",
-      "wallet.flow",
-      "wallet.click",
-      "wallet.cancel",
-      "wallet.approve",
-    ]);
-    expect(
-      portTypes.filter((type) => type.startsWith("wallet.") && !publicWalletTypes.has(type)),
-    ).toEqual([]);
-    expect(portTypes).toContain("wallet.flow");
-    expect(await attackerReceived(page)).toEqual([]);
-    expect(log.some((entry) => entry.kind === "nonce.applied")).toBe(true);
-    expect(seen.otherRequests.join("\n")).not.toContain(SENTINEL_NONCE);
-  });
+      // Link C's messages (sheet, authorization, validation) never cross a port the merchant realm holds.
+      const portTypes = log
+        .filter((entry) => entry.kind === "port.send" || entry.kind === "port.receive")
+        .map((entry) => loggedMessage(entry.text).type ?? "");
+      const publicWalletTypes = new Set([
+        "wallet.ready",
+        "wallet.flow",
+        "wallet.click",
+        "wallet.cancel",
+        "wallet.approve",
+      ]);
+      expect(
+        portTypes.filter((type) => type.startsWith("wallet.") && !publicWalletTypes.has(type)),
+      ).toEqual([]);
+      expect(portTypes).toContain("wallet.flow");
+      expect(await attackerReceived(page)).toEqual([]);
+      expect(log.some((entry) => entry.kind === "nonce.applied")).toBe(true);
+      expect(seen.otherRequests.join("\n")).not.toContain(SENTINEL_NONCE);
+    },
+  );
 
   for (const walletRuntime of ["google-pay", "apple-pay", "paypal"] as const) {
     test(`cannot make the ${walletRuntime} wallet page run by framing it directly`, async ({

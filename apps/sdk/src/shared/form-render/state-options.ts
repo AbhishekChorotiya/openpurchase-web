@@ -1,5 +1,5 @@
 // The state or province list of a country the frame knows, loaded when needed; the switch keeps every import path a literal.
-import type { FieldOption } from "./types.js";
+import type { FieldOption } from "./projection.js";
 
 const toOptions = (names: Readonly<Record<string, string>>): FieldOption[] =>
   Object.entries(names).map(([value, label]) => ({ value, label }));

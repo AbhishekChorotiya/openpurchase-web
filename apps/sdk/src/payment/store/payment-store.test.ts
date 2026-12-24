@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { enrichProjection } from "../../shared/form-render/enrich.js";
 import { COUNTRY, field, projection, reply } from "../../shared/form-render/projection.fixtures.js";
-import type { ProjectReply } from "../../shared/form-render/types.js";
+import type { ProjectReply } from "../../shared/form-render/projection.js";
 import type { PaymentChange, PaymentView } from "../selection/selection-view.js";
 import {
   CARD,
@@ -15,11 +15,7 @@ import {
   SAVED_OTHER,
   view as makeView,
 } from "../selection/selection.fixtures.js";
-import {
-  FREEZE_SAFETY_MS,
-  createPaymentStore,
-  type PaymentStoreDependencies,
-} from "./payment-store.js";
+import { createPaymentStore } from "./payment-store.js";
 
 const EMAIL = field("billing.email", { kind: "email", label: "Email" });
 const NAME = field("billing.first_name", { kind: "name", label: "First name" });
@@ -32,6 +28,11 @@ interface ProjectCall {
   resolve: (value: ProjectReply) => void;
   reject: (reason: unknown) => void;
 }
+
+// How long a frozen frame waits for `payment.settled` before it thaws by itself.
+const FREEZE_SAFETY_MS = 150_000;
+
+type PaymentStoreDependencies = Parameters<typeof createPaymentStore>[0];
 
 function setup(initial: PaymentView = makeView(), enrich?: PaymentStoreDependencies["enrich"]) {
   const projectCalls: ProjectCall[] = [];

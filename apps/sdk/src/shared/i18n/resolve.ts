@@ -45,7 +45,7 @@ function textInfoDirection(tag: string): "ltr" | "rtl" | undefined {
   return undefined;
 }
 
-export function directionOf(tag: string): "ltr" | "rtl" {
+function directionOf(tag: string): "ltr" | "rtl" {
   const direction = textInfoDirection(tag);
   if (direction !== undefined) return direction;
   return RTL_LANGUAGES.has(languageOf(tag).toLowerCase()) ? "rtl" : "ltr";

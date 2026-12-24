@@ -5,7 +5,7 @@ import { IntegrationError } from "@openpurchase/core/public";
  * Calls `listener` and reports a throw to the page's error handler instead of unwinding the caller.
  * SECURITY: only the error is reported; the data a listener received is never logged.
  */
-export function callSafely<T>(listener: (data: T) => void, data: T): void {
+function callSafely<T>(listener: (data: T) => void, data: T): void {
   try {
     listener(data);
   } catch (error) {

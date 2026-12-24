@@ -1,9 +1,15 @@
 // Values shared by the playground server, the mock backend and capture.ts.
-export const MOCK_PUBLISHABLE_KEY = "pk_snd_0123456789abcdef0123456789abcdef"; // gitleaks:allow
-export const MOCK_SECRET_KEY = "snd_mockPlaygroundSecretKey0001"; // gitleaks:allow
+export const MOCK_PUBLISHABLE_KEY = "pk_snd_00000000000000000000000000000000";
+export const MOCK_SECRET_KEY = "snd_mockPlaygroundSecretKey0001";
 export const MOCK_PROFILE_ID = "pro_mockPlayground0001";
 export const MOCK_MERCHANT_ID = "merchant_mock_0001";
 export const MOCK_ORGANIZATION_ID = "org_mockOrganization01";
+
+// The folder of the recorded backend responses: the mock backend serves them and capture.ts rewrites them.
+export const RECORDED_RESPONSES = new URL(
+  ".",
+  import.meta.resolve("@repo/recorded-responses/sdk-config-1.json"),
+);
 
 // The origins `pnpm dev:https` overrides (scripts/dev-https.js); plain `pnpm dev` uses the http defaults.
 export const SDK_ORIGIN = process.env["OP_SDK_ORIGIN"] ?? "http://localhost:9050";

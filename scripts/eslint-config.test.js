@@ -22,7 +22,7 @@ const ROOTS = {
   "examples/nextjs": "proxy.ts",
   "examples/vite": "src/op.ts",
   "packages/js": "src/index.ts",
-  "packages/react": "src/use-open-purchase.ts",
+  "packages/react": "src/providers/use-open-purchase.ts",
 };
 
 const globals = (names) =>
@@ -186,6 +186,17 @@ test("no web package imports the raw wire types", async () => {
   }
 });
 
+test("react and js: core is imported by its package name, never by a path", async () => {
+  for (const directory of ["packages/react", "packages/js"]) {
+    const up = directory === "packages/react" ? "../../../.." : "../../..";
+    await at(directory).fires(
+      ROOTS[directory],
+      "openpurchase/core-entries",
+      `import "${up}/core/packages/core/src/lib/base64.js";`,
+    );
+  }
+});
+
 test("sdk: a folder under src/ that is no area holds no file", async () => {
   await at("apps/sdk").fires(
     "src/new-area/module.js",
@@ -286,7 +297,7 @@ const AREAS = {
   a11y: ["src/shared/a11y/focus.ts", ""],
   shared: ["src/shared/url/api-origin.ts", "locales"],
   ambient: ["src/ambient/build-config.d.ts", ""],
-  html: ["src/html/frame-assets.test.ts", ""],
+  html: ["src/html/html.frame-assets.test.ts", ""],
 };
 
 test("sdk: an area imports only the areas its boundary allows", async () => {
@@ -309,7 +320,7 @@ test("sdk: an area imports only the areas its boundary allows", async () => {
 
 test("react: bindings read no browser global and never import react-dom", async () => {
   const react = at("packages/react");
-  for (const file of ["src/use-open-purchase.ts", "src/secure-element.tsx"]) {
+  for (const file of ["src/providers/use-open-purchase.ts", "src/elements/secure-element.tsx"]) {
     await react.restricts(file, { ...SERVER_GLOBALS, ...REACT_DOM });
     // Through a global object, the same browser.
     for (const code of ["globalThis.document;", 'globalThis["navigator"];']) {
@@ -320,7 +331,7 @@ test("react: bindings read no browser global and never import react-dom", async 
 
 test("react: tests and fixtures may read the browser and use react-dom", async () => {
   const react = at("packages/react");
-  for (const file of ["src/hydration.test.tsx", "src/wait.fixtures.ts"]) {
+  for (const file of ["src/index.hydration.test.tsx", "src/wait.fixtures.ts"]) {
     await react.silent(file, "no-restricted-globals", "document;");
     await react.silent(file, "no-restricted-imports", 'import "react-dom/client";');
   }
@@ -328,8 +339,8 @@ test("react: tests and fixtures may read the browser and use react-dom", async (
 
 test("hooks rules and component names apply where React code is", async () => {
   const react = at("packages/react");
-  await react.restricts("src/use-open-purchase.ts", { ...HOOKS, ...REACT_NAMES });
-  await react.restricts("src/secure-element.tsx", { ...HOOKS, ...REACT_NAMES });
+  await react.restricts("src/providers/use-open-purchase.ts", { ...HOOKS, ...REACT_NAMES });
+  await react.restricts("src/elements/secure-element.tsx", { ...HOOKS, ...REACT_NAMES });
   const sdk = at("apps/sdk");
   await sdk.restricts("src/overlay/overlay-view.tsx", { ...HOOKS, ...REACT_NAMES });
   await sdk.restricts("src/shared/url/api-origin.ts", HOOKS);

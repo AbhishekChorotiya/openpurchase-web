@@ -1,7 +1,7 @@
 // The payment frame's selection: a pure `(state, event) -> { state, effects }`. The frame owns the selection (doc 06);
 // the engine keeps none. A switch over `event.type` with a `never` check, and no value that is written after an await.
 // The effective selection (the default saved card, the first method) is derived in selection-view.ts and never stored here.
-import type { SelectionKey } from "../../shared/protocol/messages/controller-payment.js";
+import type { SelectionKey } from "../../shared/protocol/messages/sibling/controller-payment.js";
 
 export interface MethodRef {
   readonly category: string;
@@ -15,7 +15,7 @@ const sameMethod = (a: MethodRef, b: MethodRef): boolean =>
 export const panelKey = (method: MethodRef): string =>
   JSON.stringify([method.category, method.type]);
 
-export type Intent =
+type Intent =
   /** The customer has chosen nothing yet. */
   | { readonly tag: "auto" }
   | { readonly tag: "method"; readonly method: MethodRef }

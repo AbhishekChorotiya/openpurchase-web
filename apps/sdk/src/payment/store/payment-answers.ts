@@ -8,7 +8,7 @@ import type { FormModel } from "../../shared/form-render/form-model.js";
 import type {
   controllerToPayment,
   SelectionKey,
-} from "../../shared/protocol/messages/controller-payment.js";
+} from "../../shared/protocol/messages/sibling/controller-payment.js";
 import type { CardElementHandle } from "../../shared/card-inputs/card-element.jsx";
 import type { SplitFieldHandle } from "../../shared/card-inputs/split-field-element.jsx";
 import { paymentMessage } from "../payment-text.js";

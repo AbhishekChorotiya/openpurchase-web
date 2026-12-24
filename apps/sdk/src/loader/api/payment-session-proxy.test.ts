@@ -30,7 +30,7 @@ const savedMethod = {
     expiryMonth: 12,
     expiryYear: 2030,
     isExpired: false,
-  }, // gitleaks:allow
+  },
   isDefault: true,
   requiresCvc: true,
 };

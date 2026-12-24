@@ -1,7 +1,7 @@
 // Tests for the emitter: order, removal during a call, and where a listener's error goes.
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { callSafely, createEmitter } from "./emitter.js";
+import { createEmitter } from "./emitter.js";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -55,15 +55,22 @@ describe("createEmitter during an emit", () => {
   });
 });
 
-describe("callSafely", () => {
+// One emit to one listener that throws `error`.
+function emitToThrower(error: Error): void {
+  const emitter = createEmitter<undefined>();
+  emitter.add(() => {
+    throw error;
+  });
+  emitter.emit(undefined);
+}
+
+describe("createEmitter with a listener that throws", () => {
   it("reports a throw with reportError", () => {
     const reportError = vi.fn();
     vi.stubGlobal("reportError", reportError);
     const error = new Error("boom");
     expect(() => {
-      callSafely(() => {
-        throw error;
-      }, undefined);
+      emitToThrower(error);
     }).not.toThrow();
     expect(reportError).toHaveBeenCalledWith(error);
   });
@@ -72,9 +79,7 @@ describe("callSafely", () => {
     vi.stubGlobal("reportError", undefined);
     const queued: (() => void)[] = [];
     vi.stubGlobal("queueMicrotask", (task: () => void) => queued.push(task));
-    callSafely(() => {
-      throw new Error("late");
-    }, undefined);
+    emitToThrower(new Error("late"));
     expect(queued).toHaveLength(1);
     expect(() => queued[0]?.()).toThrow("late");
   });

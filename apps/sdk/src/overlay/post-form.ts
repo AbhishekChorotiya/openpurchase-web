@@ -2,7 +2,7 @@
 import { frameUrlRejection } from "../shared/url/frame-url.js";
 
 /** Whether a URL may load in a nested frame: http(s) only, never this (the SDK's) origin. */
-export function isFrameUrl(url: string): boolean {
+function isFrameUrl(url: string): boolean {
   return frameUrlRejection(url, location.origin) === undefined;
 }
 

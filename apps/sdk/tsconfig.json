@@ -2,6 +2,8 @@
 {
   "extends": "@repo/tsconfig/dom.json",
   "compilerOptions": {
-    "jsx": "react-jsx"
+    "jsx": "react-jsx",
+    // Vite's own module declarations: a stylesheet a module imports.
+    "types": ["vite/client"]
   }
 }

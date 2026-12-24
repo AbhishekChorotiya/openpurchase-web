@@ -3,10 +3,10 @@
 // controller from here: `payment.collect` freezes it for the selection it answers, and the card or the security code is
 // released only for that same key.
 import { createFormModel, type FormModel } from "../../shared/form-render/form-model.js";
-import type { Projection, ProjectReply } from "../../shared/form-render/types.js";
+import type { Projection, ProjectReply } from "../../shared/form-render/projection.js";
 import type { LatestRequest } from "../../shared/frame/latest-request.js";
-import type { SelectionKey } from "../../shared/protocol/messages/controller-payment.js";
-import type { StripHint } from "../../shared/protocol/messages/host-payment.js";
+import type { SelectionKey } from "../../shared/protocol/messages/sibling/controller-payment.js";
+import type { StripHint } from "../../shared/protocol/messages/host/host-payment.js";
 import { paymentMessage } from "../payment-text.js";
 import {
   availableFor,
@@ -39,7 +39,7 @@ import { derivePaymentSnapshot, type PaymentSnapshot } from "./payment-snapshot.
 import { createViewStore } from "./view-store.js";
 
 /** The longest a frozen frame waits for `payment.settled`; a confirm that never reports must not lock it for good. */
-export const FREEZE_SAFETY_MS = 150_000;
+const FREEZE_SAFETY_MS = 150_000;
 
 type ProjectRequest = Parameters<Parameters<typeof createMethodProjections>[0]["request"]>[0];
 
@@ -49,7 +49,7 @@ type UiEvent = Extract<
   { type: "select.method" | "select.saved" | "consent" | "cvc" | "card" }
 >;
 
-export interface PaymentStoreDependencies {
+interface PaymentStoreDependencies {
   requestView: (signal: AbortSignal) => Promise<PaymentView>;
   requestProject: (payload: ProjectRequest, signal: AbortSignal) => Promise<ProjectReply>;
   enrich: (

@@ -9,7 +9,7 @@ import type {
   PaymentElementUpdateOptions,
 } from "@openpurchase/core/public";
 
-import type { StripHint } from "../../shared/protocol/messages/host-payment.js";
+import type { StripHint } from "../../shared/protocol/messages/host/host-payment.js";
 import type { CreateElementFrame } from "../frames/create-element-frame.js";
 import type { ControllerLink } from "./controller-link.js";
 import type { PresentationStore } from "../presentation/presentation-store.js";

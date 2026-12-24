@@ -10,7 +10,7 @@ import { CardElement, type CardElementHandle } from "./card-element.jsx";
 
 afterEach(cleanup);
 
-const VISA = "4242424242424242"; // gitleaks:allow
+const VISA = "4242424242424242";
 const YEAR = String((new Date().getUTCFullYear() + 2) % 100).padStart(2, "0");
 
 function setup(props: { showBrandIcon?: boolean; disabled?: boolean } = {}) {
@@ -69,7 +69,7 @@ describe("CardElement inputs", () => {
 
   it("trims the security code when the brand changes to one with a shorter code", () => {
     const { number, cvc, type } = setup();
-    type(number, "378282246310005"); // gitleaks:allow
+    type(number, "378282246310005");
     type(cvc, "1234");
     type(number, VISA);
     expect(cvc.value).toBe("123");

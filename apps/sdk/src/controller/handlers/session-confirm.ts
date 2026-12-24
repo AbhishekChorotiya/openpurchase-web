@@ -8,7 +8,7 @@ import type { ConfirmOptions, SessionEngine } from "@openpurchase/core/session";
 import type { FormError } from "@openpurchase/core/forms";
 import { type Logger, safe } from "@openpurchase/core/telemetry";
 
-import type { SelectionKey } from "../../shared/protocol/messages/controller-payment.js";
+import type { SelectionKey } from "../../shared/protocol/messages/sibling/controller-payment.js";
 import type { CollectedForm, FormCollect } from "../providers/form-collect.js";
 import type { CollectedPayment, PaymentCollect } from "../providers/payment-collect.js";
 import type { FrameRegistry } from "../registry/frame-registry.js";

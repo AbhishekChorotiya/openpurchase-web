@@ -7,5 +7,5 @@ export const LOCAL_MOCK_API = "http://localhost:5252";
 // The local SDK build serves dist/v<version>/; same source as apps/sdk/build-config.js.
 export const LOCAL_SDK_VERSION = jsPkg.version;
 // Public test value, copied from apps/playground/server/playground-constants.ts.
-export const MOCK_PUBLISHABLE_KEY = "pk_snd_0123456789abcdef0123456789abcdef"; // gitleaks:allow
+export const MOCK_PUBLISHABLE_KEY = "pk_snd_00000000000000000000000000000000";
 export const APP_ORIGIN = "http://localhost:5173";

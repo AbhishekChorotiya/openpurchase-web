@@ -31,7 +31,7 @@ These are the patterns of unidirectional data flow (Flux/Elm architecture) and s
 
 ```ts
 // Lifecycles: a pure table plus the runtime/machine.ts runtime
-// (core/session/state/session-machine.ts)
+// (core/session/state/session-table.ts)
 export function sessionTable(now: () => number) {
   return { transition(state: SessionState, event: SessionEvent): Moved<SessionState, Refusal> { /* switch on state.type, then event.type */ }, timers };
 }
