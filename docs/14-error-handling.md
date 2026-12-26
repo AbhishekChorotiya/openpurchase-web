@@ -59,7 +59,7 @@ class IntegrationError extends Error {   // thrown / rejected
 | `next_action_not_pending` | payment_error | generic, not retryable (`handleNextAction()` on a payment that has no pending action) |
 | `authentication_failed` / `authentication_cancelled` | authentication_error | specific |
 | `session_expired` / `session_completed` | session_error | specific |
-| `wallet_unavailable` / `wallet_denied` / `wallet_cancelled` / `wallet_amount_mismatch` / `wallet_requires_button` | wallet_error | specific |
+| `wallet_unavailable` / `wallet_denied` / `wallet_cancelled` / `wallet_amount_mismatch` / `wallet_requires_button` / `wallet_setup_failed` | wallet_error | specific |
 | `network_timeout` / `network_offline` | network_error | generic network |
 | `api_unexpected_response` / `next_action_loop_exceeded` / `internal_error` | api_error | generic |
 | `payment_outcome_unknown` (confirm's outcome could not be checked; not retryable) | api_error | specific: check before paying again |
@@ -75,7 +75,7 @@ Each code has a docs page (`/sdk/errors#<code>`) and a locale key `error.<code>`
 | Backend code | Result |
 |---|---|
 | `IR_01` | `IntegrationError('invalid_publishable_key')` |
-| `IR_04`, `IR_05`, `IR_06`, `IR_07` | `internal_error` (`api_error`; an SDK bug) |
+| `IR_04`, `IR_05`, `IR_06`, `IR_07` | `internal_error` (`api_error`; an SDK bug). An `IR_04` that names a billing, shipping or email path the SDK can write is `field_required` with `field` ([10 §4](./10-backend-api-contracts.md)) |
 | `IR_08`, `IR_52` | `session_expired` |
 | `IR_09` | `IntegrationError('invalid_credential')` |
 | `IR_14` | reconcile: retrieve and return the current state |
@@ -109,6 +109,8 @@ Each code has a docs page (`/sdk/errors#<code>`) and a locale key `error.<code>`
 **A controller link that closes** (`destroy()`, or the frame being lost) settles every waiting call at once: `confirm()`, `handleNextAction()` and a held wallet approval resolve `unknown` with `payment_outcome_unknown`, never `failed`, because the POST may have left; `tokenize()` resolves `payment_outcome_unknown`; `refresh()`, `retrievePayment()` and the two session inits report `internal_error` (retryable); `fetchFormSchema()` and `validateForm()` reject with `session_destroyed`. A wallet payment that no merchant call carries goes to `confirmresult` as `unknown`.
 
 ## 6. Boundaries
+
+Planned; neither wrapper is built. Today each public method and protocol handler reports its failures itself, as the table in §5 says.
 
 ```ts
 // Each public method is wrapped once

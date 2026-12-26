@@ -90,13 +90,20 @@ test.describe("3DS challenge overlay", () => {
     await expect(overlayDialog(page)).toBeHidden();
   });
 
-  test("iframe-redirect shows the redirect page in the overlay", async ({ page }) => {
-    await startSession(page, { scenario: "iframe-redirect" });
-    await fillCombinedCard(cardFrame(page));
-    await pay(page);
-    await expect(confirmResult(page)).toContainText('"status": "succeeded"');
-    await expect(overlayFrame(page).getByRole("dialog")).toBeHidden();
-  });
+  for (const scenario of ["iframe-redirect", "redirect-inside-popup"] as const) {
+    test(`${scenario} shows the redirect page in the overlay`, async ({ page }) => {
+      const framedPages: string[] = [];
+      page.on("framenavigated", (frame) => {
+        if (frame.parentFrame() !== null) framedPages.push(new URL(frame.url()).pathname);
+      });
+      await startSession(page, { scenario });
+      await fillCombinedCard(cardFrame(page));
+      await pay(page);
+      await expect(confirmResult(page)).toContainText('"status": "succeeded"');
+      expect(framedPages).toContain("/mock-redirect-frame");
+      await expect(overlayFrame(page).getByRole("dialog")).toBeHidden();
+    });
+  }
 });
 
 test.describe("redirects that leave the page", () => {

@@ -1,6 +1,6 @@
 # @openpurchase/react
 
-React bindings for OpenPurchase: `OpProvider`, `PaymentSessionProvider`, the card elements and `usePaymentSession()`. See the docs in the repository (`docs/27-frameworks-ssr-ssg.md`).
+React bindings for OpenPurchase: `OpProvider`, `PaymentSessionProvider`, the card elements, `PaymentElement`, `ExpressCheckoutElement`, `AddressElement`, and hooks such as `usePaymentSession()`. See the docs in the repository (`docs/27-frameworks-ssr-ssg.md`).
 
 ## Address element
 
@@ -12,7 +12,7 @@ React bindings for OpenPurchase: `OpProvider`, `PaymentSessionProvider`, the car
 
 ## Billing fields (headless)
 
-There is no form hook yet. Read the schema from the session in an effect, render your own inputs, and pass the values to `confirm`:
+`useFormSchema(type, options?)` and `useFormValidation(type, options?)` read and check the form for you. The example below does the same with the session calls: read the schema in an effect, render your own inputs, and pass the values to `confirm`:
 
 ```tsx
 function BillingFields({

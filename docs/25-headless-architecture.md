@@ -59,10 +59,15 @@ The public `PaymentSession` interface ([07 §5](./07-merchant-api.md#5-sessions)
 ```ts
 interface SecureInputProvider {
   /** Collect sensitive parts from the inputs bound to this request; never exposes values to callers outside the engine. */
-  collect(request: { flowId: FlowId; parts: CardPart[] }): Promise<Result<Sensitive<CardParts>, FieldErrors>>;
+  collect(request: CollectRequest): Promise<Result<Sensitive<CardParts>, FieldErrors | OpError>>;
 }
-// Today (core/session/confirm/confirm.ts): collect() returns the whole card or a validation_error OpError.
-// `parts` and FieldErrors arrive with the card fields and saved card + CVC (M1).
+// core/ports/secure-input.ts. An OpError (not FieldErrors) means the elements did not answer.
+interface CollectRequest {
+  flowId: string;
+  required: CardPart[];                      // every one must be answered
+  optional: CardPart[];                      // answered when the element is mounted
+  bindings?: { cardCvc?: SecureFieldRef };   // a saved card's security code element
+}
 type CardPart = 'cardNumber' | 'cardExpiry' | 'cardCvc' | 'cardholderName';
 ```
 
@@ -110,7 +115,7 @@ The merchant can still control *placement*: they can mount the challenge iframe 
 
 ### 4.3 `WalletProvider`
 
-Described in [12 §2](./12-wallets-and-express-checkout.md#2-wallet-provider-interface). Headless access goes through `session.wallets`:
+Described in [12 §2](./12-wallets-and-express-checkout.md#2-wallet-provider-interface). **Headless wallet access is not built:** the public `PaymentSession` has no `wallets` member, and wallets are paid through the express checkout buttons. The plan is that headless access goes through `session.wallets`:
 
 ```ts
 interface Wallets {
@@ -203,12 +208,12 @@ created ──init──► loading ──► ready ⇄ busy(flow) ──► com
 Headless support then comes for free.
 
 **New next action:**
-1. Resolver in `core/next-action/resolvers/<type>.ts` that returns a `NextActionView` (a new view type if needed).
+1. Read the type in `core/api/readers/next-action.ts`, resolve it in `core/session/next-action/resolve.ts` and run its step in `run-next-actions.ts` (a new `NextActionView` type if it needs a screen).
 2. Overlay screen.
 3. RN screen.
 4. Document the view in the public `NextActionView` union.
 
-**New wallet:** a `WalletProvider` ([12](./12-wallets-and-express-checkout.md)).
+**New wallet:** a `WalletProvider` ([12](./12-wallets-and-express-checkout.md)). That interface is not built: today a wallet is a row in the method registry, an adapter in `core/session/wallets/adapters/wallet-adapters.ts` and a wallet page in `apps/sdk/src/wallet-page`.
 
 ## 9. Why the ReScript SDK headless design was not reused
 

@@ -25,6 +25,7 @@ const cardsModes = [
   ...threeDsInvokeModes,
   "hidden-iframe",
   "iframe-redirect",
+  "redirect-inside-popup",
   ...sdkConfigModes,
 ];
 // Same recorded payment as `cards`, but E2 keeps every recorded connector (the others serve Stripe only).
