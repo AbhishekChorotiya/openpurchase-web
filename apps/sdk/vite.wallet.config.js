@@ -8,8 +8,9 @@ import { minify } from "terser";
 
 import { defineConfig } from "vite";
 
-import { VERSION, WALLET_OUT_DIRECTORY, sdkBuildConfig } from "./build-config.js";
+import { sdkBuildConfig } from "./build-config.js";
 import { pagesOf, WALLET_SITE } from "./headers/page-headers.js";
+import { VERSION, WALLET_OUT_DIRECTORY } from "./out-directories.js";
 
 // Terser on the written chunks, as for the loader: smaller than the default (oxc) minifier. The chunks are modules, so exports keep their names.
 function minifyWrittenChunks() {

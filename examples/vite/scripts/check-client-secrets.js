@@ -1,8 +1,8 @@
 // Fails the build when the built client output contains the mock secret key or any client secret.
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
-const root = new URL("..", import.meta.url).pathname;
+const root = resolve(import.meta.dirname, "..");
 const source = readFileSync(join(root, "server/payments-plugin.ts"), "utf8");
 const secretKey = /MOCK_SECRET_KEY = "([^"]+)"/.exec(source)?.[1];
 if (!secretKey) throw new Error("Mock secret key constant not found in server/payments-plugin.ts.");

@@ -24,9 +24,9 @@ These are measured with telemetry spans ([08 §9](./08-observability.md#9-perfor
 
 ## 3. Size tracking (guardrails)
 
-`size-limit` measures `openpurchase.js` only (`apps/sdk/package.json`); the frames, the controller and the wallet pages are measured by `scripts/check-sizes.js` against `frameBudgets` and `walletBudgets` in the same file (one entry per page of the table in `headers/page-headers.js`; a test keeps them in step), and `@openpurchase/react` and `@openpurchase/js` by the root `scripts/check-library-size.js`. `pnpm check` fails when any of them is over its limit or has outgrown its committed baseline (below), and prints every artifact's size and delta. `scripts/check-chunks.js` (task `check:chunks`) is separate: it checks which code each page's graph holds, not its size, and that every string it bans is still built into a page that may carry it, so a renamed message cannot leave a ban that never fires. A PR comment with the diff against `main` comes later.
+`size-limit` measures `openpurchase.js` only (`apps/sdk/size-limit.config.js`); the frames, the controller and the wallet pages are measured by `scripts/check-sizes.js` against `frameBudgets` and `walletBudgets` in `apps/sdk/package.json` (one entry per page of the table in `headers/page-headers.js`; a test keeps them in step), and `@openpurchase/react` and `@openpurchase/js` by the root `scripts/check-library-size.js`. `pnpm check` fails when any of them is over its limit or has outgrown its committed baseline (below), and prints every artifact's size and delta. `scripts/check-chunks.js` (task `check:chunks`) is separate: it checks which code each page's graph holds, not its size, and that every string it bans is still built into a page that may carry it, so a renamed message cannot leave a ban that never fires. A PR comment with the diff against `main` comes later.
 
-Sizes are brotli-compressed, as size-limit measures them (`"brotli": true` is set on the loader entry; size-limit 14 defaults to brotli, and the loader measures 19.64 kB).
+Sizes are brotli-compressed, as size-limit measures them (`brotli: true` is set on the loader entry; size-limit 14 defaults to brotli, and the loader measures 19.64 kB).
 
 | Artifact | Guardrail | Notes |
 |---|---|---|

@@ -8,7 +8,7 @@
   "scripts": {
     "build": "vite build --config vite.frames.config.js --mode development && vite build --config vite.wallet.config.js --mode development && vite build --config vite.loader.config.js --mode development",
     "build:release": "pnpm build:release:wallet && vite build --config vite.frames.config.js --mode production && vite build --config vite.loader.config.js --mode production",
-    "build:release:wallet": "vite build --config vite.wallet.config.js --mode production",
+    "build:release:wallet": "turbo run build --filter=\"@openpurchase/sdk^...\" && vite build --config vite.wallet.config.js --mode production",
     "dev": "node scripts/dev.js",
     "dev:https": "node ../../scripts/dev-https.js node scripts/dev.js",
     "dev:sdk": "node scripts/dev.js sdk",
@@ -16,8 +16,8 @@
     "typecheck": "tsc -p tsconfig.json && tsc -p .storybook",
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
-    "size": "size-limit && node scripts/check-sizes.js",
-    "size:update": "size-limit && node scripts/check-sizes.js --update",
+    "size": "size-limit --config size-limit.config.js && node scripts/check-sizes.js",
+    "size:update": "size-limit --config size-limit.config.js && node scripts/check-sizes.js --update",
     "check:chunks": "node scripts/check-chunks.js",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build --quiet"
@@ -60,14 +60,6 @@
     "vite": "catalog:",
     "vitest": "catalog:"
   },
-  "size-limit": [
-    {
-      "name": "openpurchase.js (loader, merchant page)",
-      "path": "dist/v*/openpurchase.js",
-      "brotli": true,
-      "limit": "25 kB"
-    }
-  ],
   "frameBudgets": {
     "controller": 90,
     "element": 140,

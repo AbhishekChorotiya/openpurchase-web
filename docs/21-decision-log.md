@@ -461,3 +461,14 @@ Format: **Context → Decision → Consequences**. Status: `accepted` | `propose
 - **Context:** After a lost confirm response the SDK retrieved the payment and mapped its status as if the confirm had answered. A payment still in `requires_payment_method` was reported as `card_declined`, and one in `requires_confirmation` as `failed` with `api_unexpected_response`. The backend sets `processing` when a confirm starts and `failed` after a decline, so both statuses mean that no confirm has taken effect: the request was lost on the way, or has not arrived yet.
 - **Decision:** While the payment is in one of those two statuses the outcome stays open and the five retrieves go on (about 15 s). If it still is at the end, `confirm()` resolves `requires_payment_method` with the lost call's own retryable error. The POST is still never sent again by the SDK (ADR-010). Rejected: `unknown`, which tells the customer not to pay again although nothing was charged.
 - **Consequences:** A customer whose connection drops waits up to about 15 s before the message. If the first request lands after all and the customer pays again, the backend refuses the second confirm (`IR_16`) and the SDK reports what the payment became. No new error code or public type.
+
+### ADR-085 · Builds and checks do not depend on what a checkout holds from before — accepted
+- **Context:** A first `pnpm install` left core's packages linked to core's own `node_modules`, so the SDK bundled zod twice (controller 86.7 kB, not 80.9). CI skips that script and never saw it. A search for the same kind of problem found more results that depended on the machine: line endings, old build folders, built files that nothing rebuilt, and personal files.
+- **Decision (owner, 2026-12-26):**
+  1. **Core inside web installs its root only.** `setup-hooks.js` installs with `--filter .`, and core sets `verifyDepsBeforeRun: false`, so no script there installs by itself. Turborepo's cache does not see how packages are linked, so the repair ends with `pnpm build --force` (CONTRIBUTING.md).
+  2. **LF everywhere.** `.gitattributes` in both repos (`* text=auto eol=lf`).
+  3. **What uses built files builds them first.** `build:release` builds the SDK's dependencies, `pnpm e2e` builds `packages/` and core's packages.
+  4. **The size and chunk checks read the current version's folder only.** size-limit's entry moved from `package.json` to `size-limit.config.js` for that.
+  5. **`check:affected` runs a changed package's tests whole** (amends ADR-060, point 2). `vitest --changed` follows imports and left out the test that reads the React package's source from disk.
+  6. **Root ESLint does not read `.claude/`.** It holds personal files that are not in the repo, so this hides no code of ours (ADR-043).
+- **Consequences:** Tooling only; no public API, wire or bundle change. `check:affected` takes longer when the SDK or core changes. A CRLF checkout made before this needs its files checked out again.

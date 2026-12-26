@@ -1,7 +1,7 @@
 // Build check: the brotli size of each frame page's JavaScript graph against its budget, and of every page and the
 // loader against `size-baseline.json` beside package.json (doc 15 §3).
-// Usage: node scripts/check-sizes.js [--update] [dist-dir [wallet-dist-dir [package-json]]] (default: every dist/v* and
-// dist-wallet/v*, and this app's package.json). `--update` rewrites the baseline from what was built.
+// Usage: node scripts/check-sizes.js [--update] [dist-dir [wallet-dist-dir [package-json]]] (default: the current
+// version's folders, and this app's package.json). `--update` rewrites the baseline from what was built.
 // A page's size is the brotli q11 total of every script it loads, lazy chunks included (see frame-graph.js), in kB
 // of 1000 bytes. Budgets come from `frameBudgets` (SDK origin pages) and `walletBudgets` (wallet pages) in package.json.
 // The loader's hard limit is size-limit's. Stylesheets are reported, not budgeted.

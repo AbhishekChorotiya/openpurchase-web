@@ -5,7 +5,8 @@ import { basename, join } from "node:path";
 import { minify } from "terser";
 import { defineConfig } from "vite";
 
-import { OUT_DIRECTORY, sdkBuildConfig } from "./build-config.js";
+import { sdkBuildConfig } from "./build-config.js";
+import { OUT_DIRECTORY } from "./out-directories.js";
 
 // Terser makes openpurchase.js smaller than Vite's default (oxc) minifier. It runs on the written file:
 // Vite's `minify: "terser"` runs before Rolldown finishes the chunk and gives a larger bundle.

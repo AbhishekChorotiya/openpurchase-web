@@ -70,6 +70,7 @@ export const specMap = {
   "apps/sdk/headers/": FULL,
   "apps/sdk/scripts/": FULL,
   "apps/sdk/build-config": FULL,
+  "apps/sdk/out-directories": FULL,
   "apps/sdk/src/": FULL,
   "apps/sdk/src/ambient/": [],
   "apps/sdk/src/controller/": FULL,

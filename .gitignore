@@ -16,3 +16,6 @@ storybook-static/
 next-env.d.ts
 test-results/
 playwright-report/
+
+# Personal Claude Code workflows
+.claude/workflows/

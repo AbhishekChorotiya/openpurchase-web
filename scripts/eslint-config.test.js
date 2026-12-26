@@ -3,13 +3,15 @@
 // core/eslint.config.test.js.
 import assert from "node:assert/strict";
 import { globSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, sep } from "node:path";
 import { test } from "node:test";
 
 import { createLinter, restrictionIds } from "@repo/eslint-config/linter.fixtures";
 import ts from "typescript";
 
 const root = join(import.meta.dirname, "..");
+// The folder of a globbed file, with `/` on Windows too.
+const folderOf = (file) => dirname(file).replaceAll(sep, "/");
 const at = (directory) => createLinter(join(root, directory));
 const load = async (directory) => (await import(`../${directory}/eslint.config.js`)).default;
 
@@ -112,7 +114,7 @@ const REACT_NAMES = {
 
 test("every lint root is listed and applies the preset", async () => {
   const roots = globSync("{apps,examples,packages}/*/eslint.config.js", { cwd: root });
-  assert.deepEqual([".", ...roots.map(dirname)].sort(), Object.keys(ROOTS).sort());
+  assert.deepEqual([".", ...roots.map(folderOf)].sort(), Object.keys(ROOTS).sort());
   for (const [directory, file] of Object.entries(ROOTS)) {
     await at(directory).fires(file, "openpurchase/no-html-sinks", 'eval("1");');
   }
@@ -249,7 +251,7 @@ test("every vitest package requires its tests to assert", async () => {
     const { scripts } = JSON.parse(readFileSync(join(root, manifest), "utf8"));
     return scripts?.test?.startsWith("vitest");
   });
-  assert.deepEqual(tested.map(dirname).sort(), Object.keys(configs));
+  assert.deepEqual(tested.map(folderOf).sort(), Object.keys(configs));
   for (const [directory, file] of Object.entries(configs)) {
     const { default: config } = await import(`../${directory}/${file}`);
     assert.equal(config.test.expect.requireAssertions, true, directory);

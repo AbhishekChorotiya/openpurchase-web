@@ -4,10 +4,13 @@ Playwright (Chromium; WebKit and Firefox for the specs `playwright.config.ts` li
 manual browser checks: every mock scenario, split fields, saved cards, locale, and both examples.
 
 ```sh
-pnpm e2e                                    # repo root: starts the servers, runs the suite
+pnpm e2e                                    # repo root: builds the packages, starts the servers, runs the suite
 pnpm --filter @repo/e2e exec playwright install chromium webkit firefox   # once
 pnpm --filter @repo/e2e exec playwright test playground -g "challenge"
 ```
+
+`pnpm e2e` builds `packages/` first, because the playground and the examples use their built files. `playwright test` alone does not: run
+`pnpm build` before it after a change there.
 
 Playwright starts four servers (and stops them): the SDK on `:9050` (the same process also serves the wallet pages on `127.0.0.1:9051`, another site, so the express element runs on three origins: merchant `localhost:5252`, SDK `localhost:9050`, wallet `127.0.0.1:9051`), the playground and mock backend on
 `:5252`, the Next.js example built and run with `next start` on `:3000` (the production CSP has no
