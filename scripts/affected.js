@@ -81,8 +81,8 @@ const readSpecs = (repoRoot) =>
     .sort();
 
 /**
- * The plan for the working tree against `base`, and the refs each repository was compared with (the web repo's merge base
- * and the core commit that merge base records). A base or core commit that cannot be found makes the run full.
+ * The plan for the working tree against `base`: the web repo is compared with the merge base, core with the commit that merge
+ * base records. A base or core commit that cannot be found makes the run full.
  */
 export function detect(base = DEFAULT_BASE, repoRoot = root) {
   const packages = readWorkspace(repoRoot);
@@ -91,7 +91,7 @@ export function detect(base = DEFAULT_BASE, repoRoot = root) {
   const from =
     tryGit(repoRoot, ["merge-base", base, "HEAD"]) ??
     tryGit(repoRoot, ["rev-parse", "--verify", `${base}^{commit}`]);
-  if (from === undefined) return { plan: plan([], [`base ${base} not found`]), refs: {} };
+  if (from === undefined) return plan([], [`base ${base} not found`]);
   const web = changedFiles(repoRoot, from).filter((file) => file !== "core");
   const recorded = lines(git(repoRoot, ["ls-tree", from, "core"]))[0]?.split(/\s+/)[2];
   const core = resolve(repoRoot, "core");
@@ -99,19 +99,16 @@ export function detect(base = DEFAULT_BASE, repoRoot = root) {
     recorded === undefined ||
     tryGit(core, ["cat-file", "-e", `${recorded}^{commit}`]) === undefined
   ) {
-    return {
-      plan: plan(web, [`core commit recorded at ${base} is not in core/`]),
-      refs: { web: from },
-    };
+    return plan(web, [`core commit recorded at ${base} is not in core/`]);
   }
   const files = [...web, ...changedFiles(core, recorded).map((file) => `core/${file}`)];
-  return { plan: plan(files, []), refs: { web: from, core: recorded } };
+  return plan(files, []);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const args = process.argv.slice(2);
   const base = baseArgument(args);
-  const { plan } = detect(base);
+  const plan = detect(base);
   if (args.includes("--json")) console.log(JSON.stringify(plan, null, 2));
   else {
     console.log(plan.full ? "FULL run, because:" : "Affected run, because:");

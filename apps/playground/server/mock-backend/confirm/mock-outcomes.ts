@@ -75,6 +75,17 @@ const iframeRedirectOutcome = (pageQuery: string): Outcome => ({
   },
 });
 
+// What the backend answers since it names the framed redirect: the same page, with the URL it returns to.
+const redirectInsidePopupOutcome = (payment: Payment, pageQuery: string): Outcome => ({
+  status: "requires_customer_action",
+  is_iframe_redirection_enabled: true,
+  next_action: {
+    type: "redirect_inside_popup",
+    popup_url: `${PLAYGROUND_ORIGIN}/mock-redirect-frame?${pageQuery}`,
+    redirect_response_url: `${PLAYGROUND_ORIGIN}/payments/${payment.id}/mock_merchant/redirect/response/mock`,
+  },
+});
+
 const ddcOutcome = (payment: Payment, pageQuery: string): Outcome =>
   requiresCustomerAction({
     type: "invoke_ddc",
@@ -99,6 +110,8 @@ export function outcomeOf(payment: Payment): Outcome {
     return threeDsInvokeOutcome(payment, pageQuery);
   if (payment.scenario === "hidden-iframe") return hiddenIframeOutcome(pageQuery);
   if (payment.scenario === "iframe-redirect") return iframeRedirectOutcome(pageQuery);
+  if (payment.scenario === "redirect-inside-popup")
+    return redirectInsidePopupOutcome(payment, pageQuery);
   if (ddcModes.includes(payment.scenario)) return ddcOutcome(payment, pageQuery);
   return { status: "succeeded" };
 }

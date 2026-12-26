@@ -54,6 +54,16 @@ async function ready(): Promise<void> {
   });
 }
 
+/**
+ * Waits until the rendered hooks listen to the first session. Their text is in the DOM before the effects that subscribe have run,
+ * and a change published in between shows only once they do, so a test that reads right after a change waits for this first.
+ */
+async function subscribed(fake: FakeOp): Promise<void> {
+  await waitFor(() => {
+    expect(fake.sessions[0]?.listenerCount()).toBeGreaterThan(0);
+  });
+}
+
 function mutedErrors(): MockInstance<Console["error"]> {
   return vi.spyOn(console, "error").mockImplementation(() => undefined);
 }
@@ -71,6 +81,7 @@ describe("usePaymentSessionSelector", () => {
     await waitFor(() => {
       expect(screen.getByTestId("probe").textContent).toBe("ready");
     });
+    await subscribed(fake);
     await act(async () => {
       await Promise.resolve();
     });
@@ -248,6 +259,7 @@ describe("usePaymentSessionSelector", () => {
       await waitFor(() => {
         expect(screen.getByTestId("probe").textContent).toBe("ready");
       });
+      await subscribed(fake);
       // Settle the provider's own follow-up renders before counting.
       await act(async () => {
         await Promise.resolve();
@@ -277,6 +289,7 @@ describe("usePaymentSessionSelector", () => {
       await waitFor(() => {
         expect(screen.getByTestId("probe").textContent).toBe("ready");
       });
+      await subscribed(fake);
       // Settle the provider's own follow-up renders before counting.
       await act(async () => {
         await Promise.resolve();
@@ -492,6 +505,7 @@ describe("usePaymentSessionSelector", () => {
       await waitFor(() => {
         expect(screen.getByTestId("probe").textContent).toBe("ready");
       });
+      await subscribed(fake);
       act(() => {
         fake.sessions[0]?.destroy();
       });
@@ -510,6 +524,7 @@ describe("usePaymentSessionSelector", () => {
         expect(screen.getByTestId("probe").textContent).toBe("pay_fake:ready");
       });
       const first = fake.sessions[0];
+      await subscribed(fake);
       act(() => {
         first?.setState("busy");
       });

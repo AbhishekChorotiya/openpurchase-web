@@ -15,6 +15,7 @@ export type MockScenario =
   | "three-ds-invoke-acs-poll"
   | "hidden-iframe"
   | "iframe-redirect"
+  | "redirect-inside-popup"
   | "sdk-config-error"
   | "sdk-config-malformed"
   | "sdk-config-slow"

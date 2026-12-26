@@ -69,7 +69,7 @@ const MAX_LISTED = 5;
 /**
  * @param {{ files: string[], packages: { name: string, dir: string, deps: string[] }[], allSpecs: string[],
  *   specMap: Record<string, string | string[]>, forced?: string[] }} input `forced` are reasons that already make the run full
- * @returns {{ full: boolean, reasons: string[], packages: string[], changedPackages: string[], e2eSpecs: string[] }}
+ * @returns {{ full: boolean, reasons: string[], packages: string[], e2eSpecs: string[] }}
  */
 export function buildPlan({ files, packages, allSpecs, specMap, forced = [] }) {
   const fullReasons = [...forced];
@@ -95,7 +95,6 @@ export function buildPlan({ files, packages, allSpecs, specMap, forced = [] }) {
       full: true,
       reasons: listed,
       packages: names,
-      changedPackages: names,
       e2eSpecs: [...allSpecs],
     };
   }
@@ -107,7 +106,6 @@ export function buildPlan({ files, packages, allSpecs, specMap, forced = [] }) {
     full: false,
     reasons: reasons.length > 0 ? reasons : ["no source change (documentation only, or nothing)"],
     packages: [...withDependents(changed, packages)].sort(),
-    changedPackages: [...changed].sort(),
     e2eSpecs: allSpecs.filter((spec) => specs.has(spec)),
   };
 }

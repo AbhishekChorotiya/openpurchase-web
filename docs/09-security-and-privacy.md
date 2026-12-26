@@ -7,7 +7,7 @@ Security is the top priority. The code is open source, so we assume attackers re
 | Data | Class | Allowed locations |
 |---|---|---|
 | PAN, CVC, expiry, card holder name | **CHD** (cardholder data, PCI) | Secure-field component state → controller (`Sensitive`) → request body. Never: loader, telemetry, storage, URLs, merchant events. |
-| Wallet tokens (Apple Pay `paymentData`, Google Pay `tokenizationData`, Samsung credential, PayPal order id) | **Sensitive** | Element or wallet bridge → controller → request body. The bridge treats them as opaque and never logs them (ADR-017). |
+| Wallet tokens (Apple Pay `paymentData`, Google Pay `tokenizationData`, Samsung credential, PayPal order id) | **Sensitive** | Wallet page → controller (link C) → request body. The planned headless wallet bridge (not built) treats them as opaque and never logs them (ADR-017). |
 | `client_secret`, `sdk_authorization` | **Secret** | Merchant (created server-side) → controller memory |
 | 3DS `creq`, ACS payloads | **Sensitive** | Overlay / controller |
 | Billing, shipping, email, phone, documents, IBAN, VPA, server prefill | **PII** | Elements and controller. Wallet shipping and contact data goes to the merchant on purpose (they need it for fulfilment). |
@@ -65,13 +65,13 @@ default-src 'none';
 script-src 'self';
 style-src 'self';                                   # constructable stylesheets, no inline styles
 font-src 'self' <allowlisted font origins>;
-img-src 'self' data: <PM/bank icon CDN>;
+img-src 'self' data: <PM/bank icon CDN>;            # the icon CDN is planned, not in the table yet
 connect-src <api origins> <telemetry endpoint>;
 frame-src <api origins> https:;                     # ACS/DDC/PSP pages are arbitrary HTTPS origins
 form-action https:;                                 # 3DS creq POST
 base-uri 'none'; object-src 'none';
 require-trusted-types-for 'script'; trusted-types openpurchase;
-report-to csp;
+report-to csp;                                      # planned, not in the table yet
 ```
 
 **Verification status:** the header is sent only by the SDK dev preview servers (`apps/sdk/scripts/dev.js`, from the table), with local http origins added and Trusted Types now enforced (the e2e suite passes under it; the frames create no `openpurchase` policy yet), so a violation shows in the browser console while developing. The frames' sheets, adopted stylesheets, fonts and catalog chunks have not been checked against it in a real browser yet, and Trusted Types is not tested in other browsers. The production header (CDN) is unchanged and unverified.
@@ -79,7 +79,7 @@ report-to csp;
 - `frame-src https:` cannot be narrowed because ACS and connector pages are on arbitrary domains. These frames are nested only in the overlay or controller, which hold no CHD, and their messages are checked by origin, source and schema.
 - **Overlay and 3DS frames:** the 3DS method, hidden authorize and hidden iframe steps run in frames nested in the controller; the challenge and frame redirect run in frames nested in the overlay. Neither holds card data: the card is collected only in element frames and sent from the controller. The creq is `Sensitive`: it reaches the overlay only on the controller-overlay sibling link, is not logged and is not in any telemetry field. Nested frames are sandboxed `allow-scripts allow-same-origin allow-forms` (never top navigation or popups). **CSP for the 3DS pages is not verified:** the playground mock sets no CSP header, so `frame-src` and `form-action` have only been reasoned about.
 - `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(self)`.
-- `Cross-Origin-Opener-Policy: same-origin-allow-popups` (overlay); `Cross-Origin-Resource-Policy: cross-origin` (assets).
+- `Cross-Origin-Opener-Policy: same-origin-allow-popups` (overlay); `Cross-Origin-Resource-Policy: cross-origin` (assets). Both are planned: `page-headers.js` does not declare them yet.
 - `Referrer-Policy: strict-origin-when-cross-origin`; `no-referrer` on nested third-party frames. The SDK's own frames (controller, element, overlay, express and the wallet iframes) are `referrerpolicy="strict-origin"`: Firefox reports `location.ancestorOrigins` as `"null"` under `no-referrer`, which would turn the host-origin check into a refusal of every frame. `strict-origin` sends the origin only (no path or query), and nothing over HTTP from HTTPS; it adds no sandbox, CSP or Permissions-Policy entry (doc 05 §3).
 
 **The wallet pages and the express frame** are declared in the same table (each page's entry is tested alone in `page-headers.test.js`; a page that needs more than the strict policy says so in its own entry and nowhere else):
@@ -101,11 +101,11 @@ The PayPal page ([ADR-052](./21-decision-log.md)) is the one wallet page that ru
 script-src  https://checkout.hyperswitch.io
 frame-src   https://checkout.hyperswitch.io
 connect-src https://checkout.hyperswitch.io
-# Only when using headless session.wallets.start():
+# Only when using headless session.wallets.start() (planned, not built yet):
 script-src  https://applepay.cdn-apple.com https://pay.google.com
 ```
 
-**Express checkout with Google Pay** needs nothing more from the merchant: the wallet scripts run on the wallet page, nested inside the SDK's own frame, so the merchant's CSP names only the SDK origin (`frame-src` for the express and card frames, `script-src` for the loader). It does **not** need `https://pay.google.com`, a nonce or `'unsafe-inline'` styles, and it must not list the wallet origin (the merchant page never references it; `frame-src` applies to direct children only). A merchant with `Cross-Origin-Embedder-Policy: require-corp` is not supported (the nested wallet page and Google's script would have to comply; not measured). The headless `session.wallets.start()` bridge is still a merchant-page flow (the `script-src` line above).
+**Express checkout with Google Pay** needs nothing more from the merchant: the wallet scripts run on the wallet page, nested inside the SDK's own frame, so the merchant's CSP names only the SDK origin (`frame-src` for the express and card frames, `script-src` for the loader). It does **not** need `https://pay.google.com`, a nonce or `'unsafe-inline'` styles, and it must not list the wallet origin (the merchant page never references it; `frame-src` applies to direct children only). A merchant with `Cross-Origin-Embedder-Policy: require-corp` is not supported (the nested wallet page and Google's script would have to comply; not measured). The headless `session.wallets.start()` bridge is not built yet; it is planned as a merchant-page flow (the `script-src` line above).
 
 - **Apple Pay** needs the same CSP as Google Pay (nothing: its page loads no script) plus three things from the merchant: its checkout page is the top-level page on a host registered with Apple (framed checkouts are not supported, doc 12 §9), every page above it is HTTPS, and no `Permissions-Policy: payment=()` or `frame-src` blocks the chain (doc 20). Apple verifies only that top-level host (ADR-051).
 - Google's own requirements (its payment popup, `isReadyToPay` in a nested frame, whether Google validates the wallet frame's domain against the merchant's Google console in PRODUCTION) are owner gates, doc 22.

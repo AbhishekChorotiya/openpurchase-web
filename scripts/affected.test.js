@@ -62,32 +62,30 @@ function createRepos(name, { recordCore }) {
 describe("detect", () => {
   it("makes the run full when the base cannot be found", () => {
     const { web } = createRepos("no-base", {});
-    const { plan } = detect("no-such-ref", web);
+    const plan = detect("no-such-ref", web);
     assert.equal(plan.full, true);
     assert.match(plan.reasons[0], /base no-such-ref not found/);
   });
 
   it("makes the run full when the core commit the base records is not in core/", () => {
     const { web, base } = createRepos("no-core-commit", { recordCore: "1".repeat(40) });
-    const { plan } = detect(base, web);
+    const plan = detect(base, web);
     assert.equal(plan.full, true);
     assert.match(plan.reasons[0], /core commit recorded at .* is not in core\//);
   });
 
   it("selects the specs of a web change and diffs core against the recorded commit", () => {
     const { web, core, base } = createRepos("changes", {});
-    const recorded = git(web, "ls-tree", base, "core").split(/\s+/)[2];
     write(web, "examples/vite/main.ts", "export {};\n");
-    const { plan, refs } = detect(base, web);
+    const plan = detect(base, web);
     assert.equal(plan.full, false);
     assert.deepEqual(plan.e2eSpecs, ["vite.spec.ts"]);
-    assert.deepEqual(refs, { web: base, core: recorded });
 
     write(core, "packages/core/src/lib/a.ts", "export const a = 2;\n");
     commitAll(core);
     const withCore = detect(base, web);
-    assert.equal(withCore.plan.full, true);
-    assert.match(withCore.plan.reasons.join("\n"), /core\/packages\/core\/src\/lib\/a\.ts/);
+    assert.equal(withCore.full, true);
+    assert.match(withCore.reasons.join("\n"), /core\/packages\/core\/src\/lib\/a\.ts/);
   });
 });
 

@@ -4,8 +4,8 @@
 
 1. **One provider per wallet behind one interface.** No wallet-specific branches in the engine or UI.
 2. **Run the sheet where the user gesture happens.**
-   - An SDK-rendered button runs the sheet in the element iframe.
-   - A headless `session.wallets.start()` runs it in the merchant page via the loader's wallet bridge, and the token goes to the controller sealed (ADR-017).
+   - An SDK-rendered button runs the sheet in its wallet page, on the wallet origin (§8 to §10).
+   - Planned, not built yet: a headless `session.wallets.start()` runs it in the merchant page via the loader's wallet bridge, and the token goes to the controller sealed (ADR-017).
 3. **The server decides availability and the next step.** A wallet is available when:
    - it is enabled in the method list, **and**
    - a session token exists where one is needed (`no_session_token_received` means unavailable), **and**
@@ -39,15 +39,17 @@ interface SheetHooks {
 
 The pure parts are shared with React Native. The runtimes are platform-specific.
 
+The sketch above is the plan; there are no `WalletProvider` or `WalletRuntime` types in the code. What differs per wallet is declared in the core's `WALLET_ADAPTERS` table (`session/wallets/adapters/wallet-adapters.ts`), and the three wallet pages share one lifecycle, `createWalletPageShell` (`apps/sdk/src/wallet-page/runtime/`).
+
 ## 3. Sequence
 
 ```
-click (element button or merchant button → session.wallets.start)
+click (element button; merchant button → session.wallets.start is planned, not built)
   → merchant 'click' handler (element only; ≤ 1 s, may add line items/shipping options)
   → runtime.open(sheet)                       [synchronously within activation]
       ↔ merchant validation (Apple Pay): controller returns session_token_data / delayed fetch
       ↔ shipping change → merchant event → calculate_tax (if enabled) → SheetUpdate
-  → authorization → controller (sibling link, or sealed via bridge)
+  → authorization → controller (link C from the wallet page; sealed via the bridge is planned)
   → engine by sdk_next_action:
         confirm               → POST /confirm with wallet payment_method_data (+ contacts)
         post_session_tokens   → POST /post_session_tokens → next_action invoke_sdk_client → continue
@@ -68,7 +70,7 @@ click (element button or merchant button → session.wallets.start)
 | Klarna (P1) | `klarna`: `session_token`, `session_id` | `pay_later.klarna_sdk { token }` | |
 | Amazon Pay (P2) | `amazon_pay` | `amazon_pay { checkout_session_id }` | |
 
-**Status (M3 step 2b; Apple Pay is §9).** The controller prepares Google Pay when the host links, sends it `wallet.sheet` (Google's request built from E3 and the E5 charge total) or `wallet.unavailable`, and runs `wallet.authorize` through core's `runWalletFlow`. The loader counts that flow through `wallet.flow`, so a 3DS after the sheet can navigate. The host renders nothing until step 2c.
+**Status (M3 step 2b; Apple Pay is §9).** The controller prepares Google Pay when the host links, sends it `wallet.sheet` (Google's request built from E3 and the E5 charge total) or `wallet.unavailable`, and runs `wallet.authorize` through core's `runWalletFlow`. The loader counts that flow through `wallet.flow`, so a 3DS after the sheet can navigate. Since step 2c the wallet page renders Google's button (§8).
 
 ## 5. Express checkout element
 
@@ -82,7 +84,7 @@ elements.create('expressCheckout', {
 });
 ```
 
-- **Layout:** a responsive grid. Buttons that don't fit go behind "More options". Unavailable wallets are omitted. `ready` fires exactly once per mount (once more after a remount, and again each time the express frame is loaded again, [05 §4.1](./05-iframe-communication.md)), with the list of available wallets in the merchant's `order` (wallets it does not list follow in table order), so merchants can hide an empty section. The controller sends it when every wallet page has answered (available, unavailable or failed) or when a page's time limit of 5 seconds has passed, counted from the page's link; a page that never links is counted from the announcement. A wallet that becomes available after that does not fire `ready` again: its button appears, but the merchant's list is not updated (no new event; a merchant that needs it remounts the element). `order` also sets the button order in the express frame, done with CSS `order` because moving an iframe would reload it; `update({ order })` reorders the buttons live.
+- **Layout:** one column, one frame for each wallet. A responsive grid where buttons that don't fit go behind "More options" is planned, not built. Unavailable wallets are omitted. `ready` fires exactly once per mount (once more after a remount, and again each time the express frame is loaded again, [05 §4.1](./05-iframe-communication.md)), with the list of available wallets in the merchant's `order` (wallets it does not list follow in table order), so merchants can hide an empty section. The controller sends it when every wallet page has answered (available, unavailable or failed) or when a page's time limit of 5 seconds has passed, counted from the page's link; a page that never links is counted from the announcement. A wallet that becomes available after that does not fire `ready` again: its button appears, but the merchant's list is not updated (no new event; a merchant that needs it remounts the element). `order` also sets the button order in the express frame, done with CSS `order` because moving an iframe would reload it; `update({ order })` reorders the buttons live.
 - **Contact collection:**
   - The merchant `collect` option **or** the server flags (`collect_*_details_from_wallets`, `always_collect_*`) turn on the corresponding sheet fields. `collect` has `email`, `billingAddress` and `shippingAddress`; no phone (its format is unverified, doc 22).
   - Contacts feed the form schema targets ([24 §6](./24-form-builder.md#6-prefill-and-visibility)), so required billing fields are satisfied by the wallet. Besides, what the merchant asked for with `collect` is written into the confirm even where the form does not list it: `email` to root `email`, `billingAddress` to `payment_method_data.billing` (address and name), `shippingAddress` to root `shipping` (address and name), because the backend accepts them on a client-authenticated confirm (checked in the backend source). The form wins any target it already writes (ADR-046); nothing is written for `customer_id`.
@@ -121,7 +123,7 @@ Decided in [ADR-064](./21-decision-log.md#adr-064--saved-apple-pay-and-google-pa
 
 ## 7. Script loading
 
-- `loadScript(url, { integrity?, timeoutMs: 10_000, signal })` checks the URL against a runtime allowlist as well as the CSP.
+- `createScriptLoader(url, read)` (`wallet-page/runtime/load-vendor-script.ts`) loads the one fixed URL of its wallet page, with a 10 s timeout, an abort signal and, under Trusted Types, a policy that allows only that URL. The page's CSP is the allowlist. Planned, not built: a `loadScript(url, { integrity?, timeoutMs, signal })` that also checks a runtime allowlist and takes an SRI hash.
 - Scripts are preloaded once the session token says the wallet is usable.
 - A failed load (ad-blocker, Brave Shields, no network) leaves that wallet out of the element's `ready` list and counts it in telemetry (`wallet.script.load_failed`); it raises no session `error`, because a merchant cannot act on it. Other wallets are not affected.
 
@@ -129,7 +131,7 @@ Decided in [ADR-064](./21-decision-log.md#adr-064--saved-apple-pay-and-google-pa
 
 The wallet page `google-pay.html` ([ADR-049](./21-decision-log.md), served from the wallet origin and nested under the SDK-origin express frame) runs Google's script and button on its own document; the controller decides everything else. The page makes only vendor calls and relays what happens over link C, which only the page and the controller hold (doc 05). The runtime is the one built in step 2c, unchanged except that it renders into the page's document instead of a closed shadow root and takes no nonce.
 
-- **Script:** `https://pay.google.com/gp/p/js/pay.js` is the only URL the host loads, with a 10 s timeout and an abort on destroy. No nonce is used: the page's own CSP (`script-src 'self' https://pay.google.com`, `style-src 'self' 'unsafe-inline'`) admits Google's script and styles, so the merchant's nonce is never read, passed on or seen by any SDK frame. Where Trusted Types is enforced, the URL goes through a policy named `openpurchase-wallet` that allows only that URL.
+- **Script:** `https://pay.google.com/gp/p/js/pay.js` is the only URL the host loads, with a 10 s timeout and an abort on destroy. No nonce is used: the page's own CSP (`script-src 'self' https://pay.google.com`, `style-src 'self' 'unsafe-inline'`) admits Google's script and styles, so the merchant's nonce is never read, passed on or seen by any SDK frame. Where Trusted Types is enforced, the URL goes through a policy named `openpurchase` that allows only that URL.
 - **Button:** `createButton` into the wallet page's document (`buttonRootNode` is that document), so Google's styles never reach the merchant's page. Nothing is shown until Google answered `isReadyToPay` for the request the controller sent; `ready` then lists the wallets that can really pay, and the element is resized to the button height.
 - **Click:** `loadPaymentData` is called synchronously inside Google's `onClick`, with no `await`, timer or link round trip before it, because the browser's popup rules need the user activation. The request is therefore cached beforehand from `wallet.sheet`. A click with no cached request opens nothing and reports `wallet.failed` `not_ready`. `wallet.click` is sent after the call.
 - **Authorization:** `onPaymentAuthorized` sends `wallet.authorize` (Sensitive) and returns the controller's completion to Google. The host answers with an error itself after 25 s, below Google's limit; the controller's own deadline is shorter. The authorization is read, sent and forgotten.

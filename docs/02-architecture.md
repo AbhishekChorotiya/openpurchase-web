@@ -41,7 +41,7 @@ The browser's only real isolation boundary is the **origin**. So secrets and car
 │ openpurchase.js (Loader)                                                                               │
 │  • public API objects (OpenPurchase, PaymentSession proxy, Elements, Element)                          │
 │  • creates/positions iframes, emits merchant events, performs validated top-level navigation           │
-│  • wallet sheet bridge for headless `session.wallets.start()` (Apple Pay / Google Pay)                 │
+│  • wallet sheet bridge for headless `session.wallets.start()` (planned, not built)                     │
 │                                                                                                        │
 │  ┌──────── SDK origin ────────┐    ┌──────── SDK origin ─────────┐    ┌──────── SDK origin ────────┐   │
 │  │ Controller (hidden)        │◄══►│ Element iframe(s)           │    │ Overlay (lazy, fullscreen) │   │
@@ -77,7 +77,7 @@ The browser's only real isolation boundary is the **origin**. So secrets and car
 | Boundary | Rule |
 |---|---|
 | Host ↔ Loader | Merchant input is validated at runtime. Outputs never contain card data, credentials or server prefill PII. |
-| Loader ↔ SDK frames | Authenticated handshake, then a `MessagePort`. Exact `targetOrigin` only. The host link carries **public data only**, plus two controlled exceptions: the credential (inbound to the controller) and sealed wallet tokens (headless bridge, ADR-017). |
+| Loader ↔ SDK frames | Authenticated handshake, then a `MessagePort`. Exact `targetOrigin` only. The host link carries **public data only**, plus two controlled exceptions: the credential (inbound to the controller) and sealed wallet tokens (headless bridge, ADR-017; not built). |
 | SDK frame ↔ SDK frame | Direct same-origin `MessageChannel`; may carry sensitive data |
 | SDK frame ↔ backend | TLS + publishable key + session credential; schema-checked responses |
 | SDK frame ↔ third-party frames (ACS, DDC, PSP, backend redirect pages) | Accept only from the exact window **and** origin; schema-checked; URLs pass the URL policy |
@@ -119,7 +119,7 @@ The promise resolves once the method list is loaded. Wallet tokens and SDK confi
 ### 6.2 Mount an element
 
 ```
-elements.create('payment') ─► Loader creates element iframe (hidden until mount)
+elements.create('payment') ─► Loader builds the element handle ─► mount() creates the element iframe
 Element ═ link.hello (sibling) ═► Controller ═ session view + FormSchemas ═► Element renders ─► 'ready'
 ```
 
@@ -209,11 +209,11 @@ Full reasoning: [26](./26-tech-stack.md). SSR / SSG / framework support: [27](./
 
 | NFR | Target |
 |---|---|
-| `openpurchase.js` (merchant page) | ≤ 20 kB compressed (other artifacts are tracked, not capped: [15 §3](./15-performance-and-bundle.md#3-size-tracking-guardrails)) |
+| `openpurchase.js` (merchant page) | ≤ 25 kB compressed (other artifacts are tracked, not capped: [15 §3](./15-performance-and-bundle.md#3-size-tracking-guardrails)) |
 | SSR / SSG | All npm packages import safely on the server; zero hydration mismatches ([27](./27-frameworks-ssr-ssg.md)) |
 | Session ready (p75, warm CDN, 4G) | ≤ 800 ms after `initPaymentSession` |
 | Element ready after mount (p75) | ≤ 1.2 s cold, ≤ 400 ms when the session is already ready |
 | SDK overhead on confirm (excluding network) | ≤ 50 ms |
-| Browsers | SDK frames: Chrome/Edge ≥ 111, Firefox ≥ 128, Safari/iOS ≥ 16.4 (the Tailwind v4 baseline: cascade layers, `@property`, `color-mix()`; also gives constructable stylesheets everywhere). The loader runs on older browsers too and reports `loaderror { code: 'browser_unsupported' }` instead of failing silently |
+| Browsers | SDK frames: Chrome/Edge ≥ 111, Firefox ≥ 128, Safari/iOS ≥ 16.4 (the Tailwind v4 baseline: cascade layers, `@property`, `color-mix()`; also gives constructable stylesheets everywhere). The loader runs on older browsers too. Planned, not built (M5): it reports `loaderror { code: 'browser_unsupported' }` instead of failing silently |
 | Accessibility | WCAG 2.2 AA |
 | Privacy | Zero PII/CHD in telemetry |

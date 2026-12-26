@@ -86,14 +86,12 @@ describe("buildPlan", () => {
   it("selects the packages, their dependents and the specs of the changed areas", () => {
     const result = plan(["core/packages/core/src/forms/x.ts", "apps/sdk/src/form/y.ts"]);
     assert.equal(result.full, false);
-    assert.deepEqual(result.changedPackages, ["core", "sdk"]);
     assert.deepEqual(result.packages, ["core", "sdk"]);
     assert.deepEqual(result.e2eSpecs, ["a.spec.ts", "c.spec.ts"]);
   });
 
   it("adds dependents of a changed package, and keeps unrelated packages out", () => {
     const result = plan(["packages/js/src/x.test.ts"]);
-    assert.deepEqual(result.changedPackages, ["js"]);
     assert.deepEqual(result.packages, ["js", "react"]);
     assert.deepEqual(result.e2eSpecs, []);
   });

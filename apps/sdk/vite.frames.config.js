@@ -6,8 +6,9 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-import { OUT_DIRECTORY, VERSION, sdkBuildConfig } from "./build-config.js";
+import { sdkBuildConfig } from "./build-config.js";
 import { pagesOf, SDK_SITE } from "./headers/page-headers.js";
+import { OUT_DIRECTORY, VERSION } from "./out-directories.js";
 import { precompiledCatalogs } from "./precompiled-catalogs.js";
 
 // The React Aria modules only the payment frame uses (tabs, disclosure, radio group, checkbox and what they pull in), matched by module path: the packages are consolidated (`react-aria`, `react-stately`, `react-aria-components`), so no `@react-aria/<name>` paths exist. Each part is listed, never a whole directory: `collections/Hidden` is also used by the text fields in `ui`, and claiming it would make `ui` import this chunk and leak it into the element, overlay and form frames.

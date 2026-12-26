@@ -3,11 +3,9 @@
 ## 1. Principles
 
 1. **The server is the source of truth.** After any customer action the engine **reconciles** by retrieving the payment.
-2. **Next actions are data.** `resolveNextAction(response)` is a pure function in core. It returns a `NextActionPlan`, which has two parts:
-   - a **view**: what to show, a platform-neutral `NextActionView` ([25 §4.2](./25-headless-architecture.md#42-nextactionpresenter))
-   - an **engine plan**: what to do after, such as poll, call a follow-up endpoint, or reconcile.
+2. **Next actions are data.** `resolveNextAction(response)` is a pure function in core. It returns a `NextActionPlan`: one tagged step for the engine to run. A step the customer sees builds a platform-neutral `NextActionView` ([25 §4.2](./25-headless-architecture.md#42-nextactionpresenter)) in the module that runs it (`redirect.ts`, `three-ds.ts`).
    Presenters show views. The engine runs plans.
-3. **Exhaustive.** Every `NextActionData` variant has a resolver. Unknown types produce a safe failure.
+3. **Exhaustive.** Every `NextActionData` variant gets a resolver (§3 lists those built). Unknown types produce a safe failure.
 4. **Bounded.** Every wait has a timeout, every poll has a maximum, and everything is abortable.
 5. **One engine** for payments, setup payments, tokenization and headless.
 
@@ -39,7 +37,7 @@ Source: `NextActionData` in `api_models/src/payments.rs`, tagged by `type`.
 | `type` | Payload | View | Engine plan |
 |---|---|---|---|
 | `redirect_to_url` | `redirect_to_url` | `redirect { target: 'page' }`, or `redirect { target: 'frame' }` when the payment response has `is_iframe_redirection_enabled: true` and a presenter exists (§6.2) | Implemented. Page target: navigate the page (§6.1); the promise does not settle normally, and a 30 s fallback returns `unknown` if the page is still alive. Frame target: overlay, then the retrieve poll (§6.2) |
-| `redirect_inside_popup` | `popup_url`, `redirect_response_url` | `popup` (behind a gate button for user activation) | watch the popup and poll the payment → reconcile |
+| `redirect_inside_popup` | `popup_url`, `redirect_response_url` | `redirect { target: 'frame' }` when a presenter exists, else a page redirect to `popup_url` | Implemented (ADR-083). What the backend answers instead of `redirect_to_url` when the payment has `is_iframe_redirection_enabled`. Despite its name it is the frame redirect of §6.2: no popup window opens. `redirect_response_url` is not read |
 | `three_ds_invoke` | `three_ds_data` | `three_ds_challenge` (only when `trans_status` is `C`) | Implemented, §5 |
 | `invoke_hidden_iframe` | `iframe_data { three_ds_method_url, three_ds_method_data_submission, three_ds_method_data?, method_key, directory_server_id, message_version? }` | none (hidden) | Implemented. 3DS method in a hidden controller frame (same runner as §5 step 1) → `POST complete_authorize { client_secret, threeds_method_comp_ind }` (E7) → the response goes back into the hop loop (it may bring a 3DS challenge) |
 | `invoke_ddc` | `ddc_data { iframe_url, timeout_ms? }` | none (hidden) | Implemented. Hidden frame nested in the controller (§4). Wait for the backend message `{ next_action: { type: 'redirect_to_url', url, redirect_mode } }`. `if_required`, timeout or frame error → bounded poll (§4); `required` with a URL that passes the check → navigate (`ddc_redirect`) |
@@ -53,9 +51,9 @@ Source: `NextActionData` in `api_models/src/payments.rs`, tagged by `type`.
 | `third_party_sdk_session_token` | `session_token` | none | wallet provider continuation (delayed Apple Pay / Google Pay token) → confirm again |
 | `invoke_sdk_client` | `next_action_data { next_action, order_id? }` | none | the PayPal provider receives `order_id` → approval → confirm |
 | `collect_otp` | `consent_data_required` | – | `unsupported` (no client submit endpoint; B3) |
-| any type not implemented, and unknown types | – | – | **Deviation:** fails immediately with `failed` + `next_action_unsupported`; no reconcile first (the plan was "reconcile once"). Only `redirect_to_url`, `invoke_ddc`, `three_ds_invoke` and `invoke_hidden_iframe` are implemented today |
+| any type not implemented, and unknown types | – | – | **Deviation:** fails immediately with `failed` + `next_action_unsupported`; no reconcile first (the plan was "reconcile once"). Only `redirect_to_url`, `redirect_inside_popup`, `invoke_ddc`, `three_ds_invoke` and `invoke_hidden_iframe` are implemented today |
 
-Implemented resolvers live in `core/packages/core/src/session/next-action/resolve.ts` (hop loop in `run-next-actions.ts`). The api reader `readNextAction` (`api/readers/next-action.ts`) turns the backend payload into the SDK union `NextAction` (`redirect`, `deviceDataCollection`, `threeDs`, `hiddenIframe`, plus `unsupported` and `invalid`, which keep only the backend's type label for telemetry), so `session` reads no wire names or payload fields; every other type is `unsupported`. The list of types is open-ended and is not checked against the spec: a type the backend adds later is `unsupported` until a reader case is written. A missing `next_action` on an action-required status is `unsupported`; a known type with a bad payload is `failed` + `api_unexpected_response`. The hop cap is 5 (`next_action_loop_exceeded`), and the whole confirm has a 100 s deadline (`CONFIRM_DEADLINE_MS`) that returns `unknown` + `payment_outcome_unknown`. **The deadline pauses while the presenter is showing a view** (`pausableTimeoutSignal` in `core/runtime/async.ts`): the customer is busy with a challenge, not the SDK. Each pause is bounded by an inactivity cap, 10 min for a 3DS challenge and 60 s for a frame redirect that has sent no message; at the cap a challenge ends `unknown` + `payment_outcome_unknown` and a frame redirect reconciles with the retrieve poll (§4). The loader's `CONFIRM_TIMEOUT_MS` is therefore 12 min (10 min cap + the 100 s deadline + margin), not 120 s. The DDC `timeout_ms` is clamped to 1 s to 15 s (default 10 s). The effective `returnUrl` is validated before the confirm request; an invalid one throws `IntegrationError('return_url_invalid')`.
+Implemented resolvers live in `core/packages/core/src/session/next-action/resolve.ts` (hop loop in `run-next-actions.ts`). The api reader `readNextAction` (`api/readers/next-action.ts`) turns the backend payload into the SDK union `NextAction` (`redirect`, `framedRedirect`, `deviceDataCollection`, `threeDs`, `hiddenIframe`, plus `unsupported` and `invalid`, which keep only the backend's type label for telemetry), so `session` reads no wire names or payload fields; every other type is `unsupported`. The list of types is open-ended and is not checked against the spec: a type the backend adds later is `unsupported` until a reader case is written. A missing `next_action` on an action-required status is `unsupported`; a known type with a bad payload is `failed` + `api_unexpected_response`. The hop cap is 5 (`next_action_loop_exceeded`), and the whole confirm has a 100 s deadline (`FLOW_DEADLINE_MS`) that returns `unknown` + `payment_outcome_unknown`. **The deadline pauses while the presenter is showing a view** (`pausableTimeoutSignal` in `core/runtime/async.ts`): the customer is busy with a challenge, not the SDK. Each pause is bounded by an inactivity cap, 10 min for a 3DS challenge and 60 s for a frame redirect that has sent no message; at the cap a challenge ends `unknown` + `payment_outcome_unknown` and a frame redirect reconciles with the retrieve poll (§4). The loader's `CONFIRM_TIMEOUT_MS` is therefore 12 min (10 min cap + the 100 s deadline + margin), not 120 s. The DDC `timeout_ms` is clamped to 1 s to 15 s (default 10 s). The effective `returnUrl` is validated before the confirm request; an invalid one throws `IntegrationError('return_url_invalid')`.
 
 ## 4. Poll policies
 
@@ -66,8 +64,7 @@ Implemented resolvers live in `core/packages/core/src/session/next-action/resolv
 | QR | – | retrieve every 3 s until `display_to_timestamp` (cap 15 min) |
 | After DDC, a hidden authorize frame, or a 3DS failure (`if_required` message, timeout, frame error, or a `required` message whose URL fails the check) | – | 1 s with ×1.5 backoff, 8 attempts, the last with `force_sync=true`. Stops when the status leaves `requires_customer_action`. The same `invoke_ddc` / `three_ds_invoke` is not re-run (an identity guard, `planIdentity()`, ends a repeat with `next_action_loop_exceeded`); a new next action continues the hop loop; still action-required after 8 attempts → `unknown` + `payment_outcome_unknown` |
 | After a frame redirect (no message in 60 s, `openurl_if_required`, a message that is not a poll) | – | same as after DDC |
-| After a popup | – | same (not implemented yet) |
-| After a confirm network error | – | 1 s with ×2 backoff, 5 attempts |
+| After a confirm network error | – | 1 s with ×2 backoff, 5 attempts, all with `force_sync=true`. Stops when the status leaves `requires_payment_method` / `requires_confirmation`: until then the lost request may still arrive (ADR-084) |
 
 - Polling **pausing while the page is hidden** (`VisibilityPort`) is planned and **not implemented**: polls run on the clock regardless of visibility.
 - Every poll stops on its `AbortSignal`.
@@ -121,15 +118,15 @@ The engine flushes telemetry (`isUnloading`), then the host sends `navigate.requ
 
 ### 6.2 Frame redirect (`is_iframe_redirection_enabled`, set by the merchant server)
 
-Implemented. The engine reads `is_iframe_redirection_enabled` from the confirm, retrieve and E7 responses (kept only when `true`). With the flag and a presenter, the resolver gives `navigate { target: 'frame' }`; otherwise the target is `'page'` (the flag is advisory, so a platform without a presenter still redirects the page). The two targets are never the same plan for the identity guard.
+Implemented. The backend names this redirect `redirect_inside_popup` (its `popup_url` is the page); a `redirect_to_url` with the payment flag set is handled the same way. The engine reads `is_iframe_redirection_enabled` from the confirm, retrieve and E7 responses (kept only when `true`). With the flag and a presenter, the resolver gives `navigate { target: 'frame' }`; otherwise the target is `'page'` (the flag is advisory, so a platform without a presenter still redirects the page). The two targets are never the same plan for the identity guard.
 
 The page loads in a nested frame in the overlay (sandbox `allow-scripts allow-same-origin allow-forms`, `referrerpolicy="no-referrer"`). Backend messages (`openurl_if_required`, `poll_status`, `next_action`) are accepted only from that frame's window and from `[apiOrigin]`. Then the engine reconciles with the bounded retrieve poll (§4); a `redirect` message with `redirect_mode: 'required'` whose URL passes the check navigates the page with reason `frame_redirect`.
 
 - **No automatic fallback to a page redirect.** A load failure, or 60 s with no message, reconciles (retrieve poll); the customer is never silently moved to a full-page redirect.
 - Close and Escape dismiss, then reconcile as in §5. After 60 s without a message the overlay also shows a status hint that it is taking longer and the customer can close the window.
-- Verified against the playground mock (`iframe-redirect`) only.
+- Verified against the playground mock (`iframe-redirect`, `redirect-inside-popup`) only.
 
-### 6.3 `redirect` parameter
+### 6.3 `redirect` parameter (planned, not built)
 
 - `'if-required'` (default): navigate only when the method needs it. Otherwise resolve the promise with the result.
 - `'always'`: after the flow ends, navigate to `returnUrl?payment_id=…&status=…`, which is useful for MPA checkouts.
@@ -143,11 +140,12 @@ The page loads in a nested frame in the overlay (sandbox `allow-scripts allow-sa
 | display view dismissed (voucher, bank transfer) | `{ status: 'requires_customer_action', payment }` |
 | `failed` | `{ status: 'failed' \| 'requires_payment_method', error, payment }` (`requires_payment_method` returns the session to `ready` for a retry with another method; `failed` is terminal) |
 | `closed` | `{ status: 'expired', error: session_error }` |
+| lost confirm response, and the payment still waits for a confirm after the last retrieve (§4) | `{ status: 'requires_payment_method', error, payment }`: `error` is the lost call's own retryable one (`network_timeout`, `network_offline`, or `internal_error` for a 5xx, `IR_14` or `IR_16`), never a decline; the customer can press pay again (ADR-084) |
 | lost confirm response, and retrieving the payment failed too | `{ status: 'unknown', error: payment_outcome_unknown, payment }`: it may have gone through, so the customer must not pay again until the merchant has checked |
 
 ## 7a. `handleNextAction` and PM-session tokenize (M4a, ADR-066, ADR-067)
 
-- **`PaymentSession.handleNextAction(options?)`** continues a payment the merchant server confirmed (v1, status `requires_customer_action`). It retrieves the payment, runs the same `resolveNextAction` pipeline and hop limit as §2 (3DS method, challenge, redirect, polling, display views), and returns a `ConfirmResult`. If no next action is pending it fails with `next_action_not_pending`; an action type the SDK cannot run fails with `next_action_unsupported`. The return URL is validated as a value ([09 §7](./09-security-and-privacy.md)) before any redirect. A server confirm without `browser_info` is sandbox gate G6.
+- **`PaymentSession.handleNextAction(options?)`** continues a payment the merchant server confirmed (v1, status `requires_customer_action`). It retrieves the payment, runs the same `resolveNextAction` pipeline and hop limit as §2 (3DS method, challenge, redirect, polling; display views are not built), and returns a `ConfirmResult`. A payment in `requires_payment_method` fails with `next_action_not_pending`; one in any other status without a pending action returns its normal result (for example `succeeded`); an action type the SDK cannot run fails with `next_action_unsupported`. The return URL is validated as a value ([09 §7](./09-security-and-privacy.md)) before any redirect. A server confirm without `browser_info` is sandbox gate G6.
 - **`PaymentMethodSession.tokenize(params)` never runs a next action.** The PM-session confirm returns no `next_action` in this backend version (G7), so the engine does one confirm and returns the token, the card summary and `storage`. If a `next_action` ever appears, the SDK raises `next_action_unsupported` and its TSDoc states the method was stored. There is no SDK-side 3DS for tokenization until M4b.
 - **Lost response:** one retrieve of the session; a new token proves the write, and the result is the non-retryable `payment_outcome_unknown`. Confirm replaces `associated_payment_methods`, and the SDK never reads it at load.
 

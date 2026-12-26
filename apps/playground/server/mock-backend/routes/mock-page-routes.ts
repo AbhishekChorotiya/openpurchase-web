@@ -149,7 +149,7 @@ export function registerPageRoutes(router: Router): void {
   });
 
   router.get("/mock-redirect-frame", (req, res) => {
-    const payment = mockPayment(req, res, ["iframe-redirect"]);
+    const payment = mockPayment(req, res, ["iframe-redirect", "redirect-inside-popup"]);
     if (payment === undefined) return;
     const target = returnTargetOrReject(res, payment);
     if (target === undefined) return;

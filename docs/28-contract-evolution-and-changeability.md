@@ -65,12 +65,12 @@ Every fallback emits `contract.unknown_value { location, value }`. Enum values a
 
 The SDK's wire types (`core/api/wire/*.ts`, `snake_case`, suffix `Wire`) are **written by hand** and list only the fields the SDK reads or sends. They are the source of truth for the SDK. The backend OpenAPI spec is a **check** (ADR-025):
 
-- `@openpurchase/hyperswitch-wire` (private, never published) generates types from the spec pinned in `packages/wire/backend.json`, and `packages/wire/src/checks/` compares every SDK wire type and every endpoint with them. `pnpm check` runs it.
+- `@openpurchase/hyperswitch-wire` (private, never published) generates types from the spec pinned in `packages/wire/backend.json`, and `packages/wire/src/checks/` compares the SDK's wire types and endpoints with them (which ones: see below). `pnpm check` runs it.
 - A field whose spec type does not fit the SDK type fails: `differs: intent_data.amount`. This covers renamed, retyped and newly nullable fields.
 - A field the spec does not have must be **optional** and listed in the type's `…NotInSpec` list with the backend PR, for example `| "intent_data.routed_connector" // juspay/hyperswitch#9876`. A missing entry fails (`not in spec, add it…`).
 - When the spec gets the field, the check fails until the entry is removed (`in spec now, remove it…`). So the list is always exactly "what we use that is not released yet, or missing from the spec".
 - Endpoints work the same way: `ENDPOINTS` paths and methods are checked, and `EndpointsNotInSpec` lists the others (for example the SDK config, E2).
-- **What is really checked today:** three response types (`ClientPaymentMethodsListWire`, `PaymentsResponseWire`, `ErrorResponseWire`) and the endpoint list. Request types (e.g. `PaymentsConfirmRequestWire`) and `SdkConfigWire` are hand-written and verified by tests, recorded fixtures and the backend source only. `SdkConfigWire`'s route is not in the spec (B11).
+- **What is really checked today** (`packages/wire/src/checks/`): the v1 and v2 endpoint lists; the response types `ClientPaymentMethodsListWire`, `PaymentsResponseWire`, `ErrorResponseWire`, the session token and `post_session_tokens` types and `PaymentMethodSessionWire` (v2); and the confirm requests (`PaymentsConfirmRequestWire` with its variants, and the v2 `PaymentMethodSessionConfirmRequestWire`). Other wire types, such as `SdkConfigWire`, are hand-written and verified by tests, recorded fixtures and the backend source only. `SdkConfigWire`'s route is not in the spec (B11).
 - **Field ids (ADR-061).** The OpenAPI spec does not describe the Superposition config (E2), so a moved form write path is not seen by the checks above. `checkPinnedFieldIds` derives the public field ids from a recorded config and reports a pinned id whose write path moved or disappeared (doc 24 §5). `recorded-field-ids.test.ts` runs it over the recordings kept for the playground, so refreshing a recording on a backend bump runs the check with the normal tests; it reads files only.
 
 **Working ahead of the backend.** To build against a backend change that is not deployed yet: add the optional field to the wire type and its `…NotInSpec` list, add it to the reader, return it from the mock backend, and guard the feature with a capability (§5). Nothing is generated or patched. Once the backend release is pinned, the check says to remove the list entry.
@@ -80,20 +80,21 @@ The SDK's wire types (`core/api/wire/*.ts`, `snake_case`, suffix `Wire`) are **w
 The backend rejects unknown request fields (`deny_unknown_fields`), so requests must be exact. Instead of one large builder, each request is assembled from small **contributors**:
 
 ```ts
-interface RequestContributor<Ctx, Req> {
-  readonly id: string;                                   // 'browser_info', 'customer_acceptance', …
-  appliesTo(ctx: Ctx): boolean;
-  contribute(ctx: Ctx): DeepPartial<Req>;
+interface ConfirmContributor<Context = ConfirmContext> {
+  readonly name: string;
+  readonly mergeKeys?: readonly string[];                // top-level keys shared with other contributors
+  build(context: Context): Partial<PaymentsConfirmRequestWire> | undefined;   // undefined: does not apply
 }
 
-export const confirmContributors = [
-  base, newCard, savedCard, methodBody, formPatch, paymentExperience, customerAcceptance, mandateConsent,   // built through M2 step 4
+export const CONFIRM_CONTRIBUTORS: readonly ConfirmContributor[] = [
+  baseContributor, newCardContributor, savedCardContributor, methodBodyContributor, formPatchContributor,
+  paymentExperienceContributor, walletBodyContributor, customerAcceptanceContributor, mandateConsentContributor,
   // shipping and email are not contributors: formPatch writes every config-driven target (billing, shipping, root email)
-  // planned (M3): walletContact for the wallet sheet's contact data
-] as const satisfies readonly RequestContributor<ConfirmContext, PaymentsRequestWire>[];
+  // the wallet sheet's contact data has no contributor of its own: it goes through formPatch (collected-writes.ts)
+];
 ```
 
-`buildConfirmRequest` merges the fragments of the contributors that apply. **Merge rule (ADR-046):** two plain objects merge recursively, key by key, and anything else on one path (two leaves, two arrays, an object against a leaf) throws with the full key path; a top-level key shared by two contributors must be listed in both contributors' `mergeKeys`. This replaces the one-level rule so a method's skeleton (`{ bank_redirect: { ideal: {} } }`) and the form's own write (`{ bank_redirect: { ideal: { bank_name } } }`) can share `payment_method_data` while a real duplicate still fails. After the merge the builder asserts exactly one family key holding the selected variant.
+`buildConfirmRequest` merges the fragments the contributors return. **Merge rule (ADR-046):** two plain objects merge recursively, key by key, and anything else on one path (two leaves, two arrays, an object against a leaf) throws with the full key path; a top-level key shared by two contributors must be listed in both contributors' `mergeKeys`. This replaces the one-level rule so a method's skeleton (`{ bank_redirect: { ideal: {} } }`) and the form's own write (`{ bank_redirect: { ideal: { bank_name } } }`) can share `payment_method_data` while a real duplicate still fails. After the merge the builder asserts exactly one family key holding the selected variant.
 
 - **Typed against the request wire type** (hand-written, checked against the spec, §3.1). If the backend removes or renames a request field, the spec check fails on the wire type, and after the fix the contributor that writes it stops compiling. The compiler points to the exact file.
 - **One contributor = one rule from [10](./10-backend-api-contracts.md).** A new required field is one new file plus one line in the list. Removing behaviour is deleting a line.
@@ -113,8 +114,9 @@ export const confirmContributors = [
 - Lifecycles (session, wallet sheet) are **transition tables** (doc 04 §13) and flows (confirm, tokenize, next action) are async functions whose steps are named small functions (ADR-057).
 - To add, remove or reorder a step, you edit the table or the flow function (one file).
 
+The snippet shows the idea; `session/confirm/confirm.ts` writes these steps as one async function.
+
 ```ts
-// confirm-machine.ts: only the shape of the flow
 states: {
   validating:  { invoke: { src: 'validateInput',  onDone: 'collecting', onError: 'failed' } },
   collecting:  { invoke: { src: 'collectInputs',  onDone: 'preflight',  onError: 'failed' } },
@@ -128,14 +130,14 @@ states: {
 | Change | Where | Typical size |
 |---|---|---|
 | New payment method | one row in `core/api/methods/registry.ts` (ADR-062); the form provider contract carries the method's `kind` (`FieldConfigRequest.kind`) | 1 file |
-| New next action | `next-action/resolvers/<type>.ts` + one view per platform | 2–3 files |
-| New wallet | `WalletProvider` + `WalletRuntime` | 2 files |
-| New form field kind / rule | `forms/field-kinds/*`, `forms/rules/*` | 1–2 files |
+| New next action | reader (`api/readers/next-action.ts`) + `session/next-action/resolve.ts` and `run-next-actions.ts`, + one view per platform if it needs a screen | 3–4 files |
+| New wallet | registry row + adapter (`session/wallets/adapters/wallet-adapters.ts`) + wallet page (the `WalletProvider` + `WalletRuntime` interfaces are not built) | several files |
+| New form field kind / rule | `forms/types.ts`, `forms/semantics.ts`, `forms/validate.ts` and the provider's decode table | a few files |
 | New source of required fields (another backend, v2 `required_fields`) | a `FieldConfigProvider` in `field-config/<name>/`; the session engine is given it at construction | 1 folder, no change to `forms/` |
 | New request field | one contributor (§4) | 1 file |
 | New response field to expose | wire type + reader + domain type | 3 small edits |
 | New header / auth change | `core/api/http/api-client.ts` (§6.3) | 1 file |
-| New poll policy | `next-action/poll-policy.ts` | 1 entry |
+| New poll policy | `session/next-action/poll.ts` | 1 entry |
 
 Registries are typed as `Record<Name, Definition>`, so a missing entry is a compile error.
 
@@ -166,7 +168,7 @@ Registries are typed as `Record<Name, Definition>`, so a missing entry is a comp
 |---|---|---|
 | **Wire sync bot** | nightly + on each backend release tag | Pins the latest backend release, regenerates the spec types in `@openpurchase/hyperswitch-wire`, and opens a PR "chore(wire): sync to backend X". **The spec check (§3.1) names every SDK wire type that no longer matches**, and every `…NotInSpec` entry that has landed. v1 today; v2 when the SDK uses it |
 | **Relevant-change filter** (planned) | same PR | An `oasdiff` changelog filtered to the **contract manifest**: the endpoints and fields the SDK actually uses |
-| **Contract manifest** | generated at build | JSON Schema of every reader schema (Zod v4 `z.toJSONSchema`) + every contributor's output type + endpoint list. Source: `CONTRACT` in `core/api/contract.ts`. Committed as `packages/wire/src/generated/contract-manifest.json` (`pnpm contract`); CI fails when it is stale (`pnpm contract:check`). Contributors are added with the request composer's first real contributors (M1) |
+| **Contract manifest** | generated at build | JSON Schema of every reader schema (Zod v4 `z.toJSONSchema`) + the error envelope + endpoint list. Source: `CONTRACT` in `core/api/contract.ts`. Committed as `packages/wire/src/generated/contract-manifest.json` (`pnpm contract`); CI fails when it is stale (`pnpm contract:check`). Adding every contributor's output type is planned, not built |
 | **Live contract smoke test** | nightly | Runs the readers against the backend sandbox, including endpoints missing from the OpenAPI spec (SDK config, `calculate_tax`). Catches undocumented changes |
 | **Compatibility matrix** | every release | Example flows against: latest backend release, backend `main` (non-blocking), oldest supported release (§5) |
 | **Production signal** | always | `contract.unknown_value`, `contract.schema_mismatch` and `api_unexpected_response` rates per backend version |

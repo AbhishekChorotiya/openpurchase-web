@@ -13,7 +13,7 @@
     "test": "turbo run test --filter=./apps/* --filter=./packages/* --filter=./core/packages/* --filter=./core/tooling/*",
     "size": "turbo run size --filter=./apps/* --filter=./packages/*",
     "size:update": "turbo run size:update --filter=./apps/* --filter=./packages/*",
-    "e2e": "pnpm --filter @repo/e2e e2e",
+    "e2e": "turbo run build --filter=./packages/* --filter=./core/packages/* && pnpm --filter @repo/e2e e2e",
     "check": "pnpm check:matrix && pnpm check:structure && pnpm test:scripts && turbo run typecheck lint test check:package check:chunks size build build-storybook --filter=./apps/* --filter=./packages/* --filter=./examples/* && turbo run test --filter=./core/packages/* --filter=./core/tooling/*",
     "check:core": "pnpm --dir core check",
     "check:matrix": "node scripts/check-coverage-matrix.js",

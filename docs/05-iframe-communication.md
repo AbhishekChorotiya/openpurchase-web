@@ -29,7 +29,7 @@ Standards used: HTML **`postMessage` / `MessageChannel` / `MessagePort`** (trans
 
 | Channel | Peers | Created by | Allowed data |
 |---|---|---|---|
-| **Host link** | Loader ↔ each SDK frame | Loader, after a verified hello | **Public** (`NoSensitive<T>`). Two typed exceptions, each a named message: `session.init` (credential → controller) and `wallet.sealed_token` (headless wallet bridge → controller, ADR-017) |
+| **Host link** | Loader ↔ each SDK frame | Loader, after a verified hello | **Public** (`NoSensitive<T>`). The typed exceptions are named messages that carry the credential to the controller: `session.init`, `session.initMethod` and `payment.retrieve`. Planned, not built: `wallet.sealed_token` (headless wallet bridge → controller, ADR-017) |
 | **Sibling link** | Element / Overlay ↔ Controller | The element or overlay creates the channel and posts the port to the controller window with `targetOrigin = SDK_ORIGIN` | Any, including `Sensitive<T>` |
 | **Wallet links** (ADR-049) | Express checkout element: Wallet page ↔ Controller (**link C**), Wallet page ↔ Loader (**link H**, relayed by the express frame) | The express frame (SDK origin) is the loader's host link peer (H). It makes link C itself, as a sibling link to the controller, and hands the port whole to the wallet page in one window message, `wallet.link`, with `targetOrigin = WALLET_ORIGIN`. Link C never passes through the merchant page | C: any, including `Sensitive<T>`; the ends are the wallet page and the controller, no code of the express frame reads it. H: public (`NoSensitive<T>`), options, focus and height only |
 | **Foreign window** | Overlay or Controller ↔ nested third-party frame | – (plain window messages) | Inbound only, schema-checked, exact source window + origin |
@@ -45,17 +45,21 @@ Standards used: HTML **`postMessage` / `MessageChannel` / `MessagePort`** (trans
 ```ts
 interface FrameBootParams {
   protocol: 1;
-  runtime: 'controller' | 'element' | 'overlay' | 'form';
+  runtime: 'controller' | 'element' | 'overlay' | 'form' | 'payment' | 'express' | 'apple-pay' | 'google-pay' | 'paypal';
   frameId: string;          // ctl_…, el_…, ov_…
   controllerId: string;
   hostOrigin: string;       // location.origin of the host page
   bootNonce: string;        // 128-bit random; binds hello to this iframe
-  // Added with elements and telemetry in M1:
-  elementType?: ElementType;
+  // Added with elements in M1:
+  elementType?: ElementType; // card element types only
+  options?: { placeholder?, disabled?, autoAdvance?, showBrandIcon?, brand? }; // card element options
   locale?: string;           // best-fit catalog locale ('en' | 'ar'), so lang/dir are right before first paint
-  telemetry?: { sessionId: string; level: TelemetryLevel };
+  title?: string;            // express and wallet pages: accessible name, already localized
+  // Not built: telemetry?: { sessionId: string; level: TelemetryLevel };
 }
 ```
+
+The schema is strict: an unknown key fails the boot.
 
 - **Why the fragment:** it is never sent to servers, never appears in Referer, and is not in CDN logs.
 - **Host-origin pinning:**
@@ -80,7 +84,7 @@ Loader                                                        Frame (SDK origin 
   ◄════════════════════ all traffic on ports ═══════════════════════►
 ```
 
-- 10 s timeout after the iframe `load` event → `loaderror { code: 'frame_handshake_timeout' }`.
+- 10 s timeout after the iframe `load` event (`frame_handshake_timeout`): an element's iframe is removed and the element stays blank. Reporting it as `loaderror` is not built (M5).
 - One `frame.init` per document. Duplicates are ignored and logged.
 - **A reloaded element frame is linked again.** Moving its mount container in the DOM, even appending it to the same parent, loads the iframe's document again, and it says hello again. The loader takes that hello on the same checks as the first one (this iframe's window, the SDK origin, the frame id and `bootNonce` of this frame), posts a new port, closes the old host port and sends the frame what its URL does not say or says as it was at creation: `element.configure`, `element.options` and, for a payment frame, `element.strip`. The frame keeps its id, so its place in the focus order, its saved-card role and the handle the merchant passes to `confirm()` stay as they are; the controller takes the new sibling link in place of the old (§4.2) and forgets the card brand a number field had reported. What was typed is gone: the loader reports `change` with empty and not complete if the frame had reported a change, then the new document's `element.ready` fires `ready` again. An iframe that had the focus is focused again.
 - The controller and overlay frames, and a wallet page, are not linked again. One iframe is answered again at most 20 times. The hello after that is not answered and no later one is heard: the loader ends the element as it ends a frame that failed (`frame.gone`, the iframe removed), so a frame that reloads for ever ends blank until the next `mount()`. It takes back the reported `change`, and the express frame reports `ready` with no wallets (after a running wallet payment or held approval, as below). `unmount()` and `destroy()` stop the listener.
@@ -147,7 +151,7 @@ interface Envelope<Type extends string, Payload> {
 interface ErrorPayload { error: { code: string; message: string; name?: string; opError?: OpError } }
 ```
 
-- `createRpcChannel(port, { name, incoming, outgoing, timeoutMs?, maxBytesByType?, onReject? })` (`shared/protocol/rpc-channel.ts`) gives typed `request(type, payload, { signal })`, `emit(type, payload)`, `handle(type, handler)`, `on(type, listener)` and `close()`. `incoming` and `outgoing` are `{ requests, events }` message sets (files under `messages/`, one per direction, for example `hostToController`): this side answers and accepts `incoming`, sends `outgoing`, and checks the peer's responses against `outgoing.requests`.
+- `createRpcChannel(port, { name, incoming, outgoing, maxBytesByType?, onReject? })` (`shared/protocol/rpc-channel.ts`) gives typed `request(type, payload, { signal, timeoutMs })`, `emit(type, payload)`, `on(type, listener)` and `close()`. `createServingChannel` (`shared/protocol/rpc-handler.ts`) adds `handle(type, handler)` for the side that answers requests. `incoming` and `outgoing` are `{ requests, events }` message sets (files under `messages/`, one per direction, for example `hostToController`): this side answers and accepts `incoming`, sends `outgoing`, and checks the peer's responses against `outgoing.requests`.
 - **Sensitivity in the type system** (`Sensitive` / `NoSensitive` live in `@openpurchase/core/lib`, declared in the one brand module `lib/brand.ts`, doc 30):
 
 ```ts
@@ -184,12 +188,12 @@ Implemented: `session.init`, `payment.retrieve`, `session.snapshot`, `session.co
 | `form.schema` | L→C | `{ paymentMethodType, billingCountry?, savedPaymentMethodId? }` (strict) → `FormSchema` (headless; no value of any kind, labels already localized). Reply capped at 64 kB, at most 512 options in total and 400 per field. The controller waits for the SDK config (E2) up to `SCHEMA_WAIT_MS` (11 s); the loader waits `FORM_TIMEOUT_MS` (15 s, tied to it) and a timeout rejects with `internal_error`. Renamed from the earlier `session.form_schema` |
 | `form.validate` | L→C | `{ paymentMethodType, values, savedPaymentMethodId? }` → `FormErrors` (ids, codes and generic localized messages; never a value). `values` has at most 32 entries, keys up to 64 and values up to 512 characters, 24 KiB serialized (the loader checks first, the schema repeats the caps). Renamed from `session.validate_form` |
 | `session.confirm` | L→C | Today `{ returnUrl?, fields?, paymentMethod?: { savedPaymentMethodId ≤ 200, cvcFrameId? } \| { type ≤ 64, save? } }` (the second shape names a new method by type: headless, or a page with its own method buttons; it is never a payment-frame key) (`fields` is the same capped string map as `form.validate` `values`; it carries merchant-collected billing values, never card data) (strict, `returnUrl` max 2048 characters) → `ConfirmResult` (the public type; `error` is an `OpError`). The controller reads the new card from the card elements' sibling links, so no card data crosses this link. `cvcFrameId` must be a frame announced as a saved-card CVC (`isSavedCvc`) with a live link, else `invalid_option` (or `required_field_missing` when it has no link yet) The loader waits up to 12 min (`CONFIRM_TIMEOUT_MS`: the engine pauses its 100 s deadline while the overlay is shown, with a 10 min inactivity cap, [11 §3](./11-payment-flow-and-next-actions.md#3-next-action-catalog)); a timeout or closed link becomes `status: 'unknown'` with `payment_outcome_unknown`. An oversized request that has an envelope `id` gets a `too_large` error reply from the channel; the loader maps it to `IntegrationError('invalid_option')` for `fields`, `form.schema` and `form.validate`, never to `payment_outcome_unknown`. Later: `ConfirmCommand` with form values for non-card methods and redirect |
-| `session.handle_next_action` | L→C | → `ConfirmResult` |
+| `session.nextAction` | L→C | → `ConfirmResult` |
 | `session.tokenize` | L→C | → `TokenizeResult` |
-| `wallets.availability` | L→C | → `Record<WalletType, WalletAvailability>` |
-| `wallets.payment_request` | L→C | `{ walletType }` → wallet sheet request (amounts, networks, merchant ids; public) for the headless bridge |
-| `wallet.sealed_token` | L→C | `{ walletType, sealed: string, contacts? }` → continues confirm (**wallet exception**, ADR-017) |
-| `wallet.merchant_validation` | L↔C | Apple Pay `onvalidatemerchant` → merchant session (the session itself is fine to give to the host) |
+| `wallets.availability` (not built) | L→C | → `Record<WalletType, WalletAvailability>` |
+| `wallets.payment_request` (not built) | L→C | `{ walletType }` → wallet sheet request (amounts, networks, merchant ids; public) for the headless bridge |
+| `wallet.sealed_token` (not built) | L→C | `{ walletType, sealed: string, contacts? }` → continues confirm (**wallet exception**, ADR-017) |
+| `wallet.merchant_validation` (not built) | L↔C | Apple Pay `onvalidatemerchant` → merchant session (the session itself is fine to give to the host) |
 | `frame.expect` | L→C | `{ frameId, elementType, isSavedCvc }` → `{}` (request: the loader creates the iframe, for `expressCheckout` the express frame, after the reply). Strict; `frameId` is `el_` + hex, `elementType` is `'card'`, `'cardNumber'`, `'cardExpiry'`, `'cardCvc'`, `'cardholderName'`, `'address'` (the form frame, `form.html`), `'payment'` (the payment frame, `payment.html`; a registry kind like `form`, not a card field type) or `'expressCheckout'` (no iframe: the wallet host runs on the merchant page, see the wallet-host section), `isSavedCvc` is true only for a branded `cardCvc`. The controller takes the element type only from here, never from the element's hello. Overlay frames use `overlay.expect` instead |
 | `overlay.expect` | L→C | `{ frameId }` → `{}` (request, 10 s). Strict; `frameId` is `ov_` + 16 to 32 hex characters. The loader announces before it creates the frame; the controller's overlay registry then accepts one sibling link for that id (§4.2) |
 | `frame.gone` | L→C | `{ frameId }` (event) |
@@ -314,14 +318,15 @@ The controller treats every reply as untrusted input (bounded strings, at most 3
 
 Events only, public and free of card data and credentials: `overlay.configure` (L→O, the same loose presentation object as `element.configure`, capped at 32 KiB; sent when the link opens, before the wait for `overlay.ready`, and again after every `Elements.update` while the overlay lives, always as the whole presentation; the overlay renders after the first apply, or after 1 s as a failure path), `overlay.ready` (O→L, sent once the overlay's controller link is up and its `view.show` listener is registered; the loader shows the dialog and answers `overlay.request` after it), `overlay.shown` (L→O) and `overlay.escape` (L→O). The loader owns the dialog: top layer, scroll lock, focus capture and restore. The `<dialog>` `cancel` event is not prevented; the dialog closes, the loader forwards `overlay.escape`, and the overlay turns it into `dismissed { reason: 'escape' }`. `overlay.hidden` is not a message: the loader hides the dialog itself.
 
-The overlay message maps (`controllerToOverlay`, `overlayToController`) live in modules the loader does not import, so the loader bundle (13.8 kB brotli at that time; the limit is 20 kB since M2 step 2, [15 §3](./15-performance-and-bundle.md#3-size-tracking-guardrails)) carries only the host-overlay events.
+The overlay message maps (`controllerToOverlay`, `overlayToController`) live in modules the loader does not import, so the loader bundle (13.8 kB brotli at that time; the limit became 20 kB in M2 step 2 and is 25 kB now, [15 §3](./15-performance-and-bundle.md#3-size-tracking-guardrails)) carries only the host-overlay events.
 
 ## 7. User activation (gestures)
 
 - Wallet sheets and popups need **transient user activation** in the frame that calls the API.
 - **Element-rendered wallet buttons:** the click happens in the document that holds the vendor's button, so the sheet opens there. For the express checkout element that is the wallet page, nested two frames under the merchant page; `allow="payment"` and the popup sandbox flags are on both hops. Whether Google's popup and `isReadyToPay` work in that nesting (and in a zero-height wallet frame) on every engine is checked in Chromium only (doc 22 owner gates).
-- **Headless `session.wallets.start()`:** the click happens in the host page. The loader's **wallet bridge** opens the Apple Pay or Google Pay sheet **synchronously** in the click handler (no `await` before the call). It gets merchant validation and payment request data from the controller, which were prefetched by `wallets.availability()` (required before `start`). Any delay over the activation window (~5 s) means the merchant did not prefetch, so it fails with `wallet_activation_lost`.
-- **`redirect_inside_popup` and UPI app links:** the overlay shows a `popup-gate` view with a button. The customer's click inside the overlay opens the popup.
+- **Headless `session.wallets.start()` (not built):** the click happens in the host page. The loader's **wallet bridge** opens the Apple Pay or Google Pay sheet **synchronously** in the click handler (no `await` before the call). It gets merchant validation and payment request data from the controller, which were prefetched by `wallets.availability()` (required before `start`). Any delay over the activation window (~5 s) means the merchant did not prefetch, so it fails with `wallet_activation_lost`.
+- **`redirect_inside_popup`:** no `popup-gate` and no popup window. The overlay frame loads `popup_url`, as for a framed redirect, so no click is needed.
+- **UPI app links (not built):** the overlay shows a `popup-gate` view with a button. The customer's click inside the overlay opens the link.
 - Clipboard (copy buttons) needs `allow="clipboard-write"` on the overlay.
 
 ## 8. Iframe attributes

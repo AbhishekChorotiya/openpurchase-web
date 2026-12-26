@@ -1,7 +1,7 @@
 // Validates OP_* build env vars with zod and produces the Vite `define` map for all SDK runtimes.
 import { z } from "zod";
 
-import jsPkg from "@openpurchase/js/package.json" with { type: "json" };
+import { VERSION } from "./out-directories.js";
 
 const httpsUrl = z
   .url({ protocol: /^https?$/ })
@@ -84,12 +84,6 @@ const DEVELOPMENT_DEFAULTS = {
     prd: "https://api.hyperswitch.io",
   }),
 };
-
-// The `@openpurchase/js` release version; this package itself is never published or bumped.
-export const VERSION = jsPkg.version;
-export const OUT_DIRECTORY = `dist/v${VERSION}`;
-// The wallet pages are served from the wallet origin; a release sync of `dist/` must never publish them on the SDK origin.
-export const WALLET_OUT_DIRECTORY = `dist-wallet/v${VERSION}`;
 
 export function sdkDefines(mode) {
   const input = {

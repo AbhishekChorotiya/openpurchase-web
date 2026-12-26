@@ -216,12 +216,12 @@ describe("check-sizes baseline", () => {
     expect(result.stderr).toContain("google-pay: measured nothing");
   });
 
-  it("fails when there is no build folder at all", () => {
+  it("fails when the current version is not built, whatever older versions left", () => {
     const empty = mkdtempSync(join(tmpdir(), "check-sizes-empty-"));
     directories.push(empty);
-    mkdirSync(join(empty, "dist"));
-    mkdirSync(join(empty, "dist-wallet"));
-    // No arguments: the script scans `dist/v*` and `dist-wallet/v*`, against the app's own budgets.
+    mkdirSync(join(empty, "dist", "v0.0.0-older"), { recursive: true });
+    mkdirSync(join(empty, "dist-wallet", "v0.0.0-older"), { recursive: true });
+    // No arguments: the script scans the current version's folders, against the app's own budgets.
     const result = spawnSync(process.execPath, [script], { cwd: empty, encoding: "utf8" });
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("loader: measured nothing");

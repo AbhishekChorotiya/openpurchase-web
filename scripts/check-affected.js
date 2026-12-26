@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import { baseArgument, detect, readWorkspace } from "./affected.js";
 
 const args = process.argv.slice(2);
-const { plan, refs } = detect(baseArgument(args));
+const plan = detect(baseArgument(args));
 
 console.log(plan.full ? "Plan: FULL run, because:" : "Plan: affected run, because:");
 for (const reason of plan.reasons) console.log(`  - ${reason}`);
@@ -15,53 +15,27 @@ const web = ["--filter=./apps/*", "--filter=./packages/*", "--filter=./examples/
 const unitFilters = [...web, "--filter=./core/packages/*", "--filter=./core/tooling/*"];
 const run = (label, command) => ({ label, command });
 
-/** Unit tests: a changed package runs vitest on the files that import a changed file; its dependents run whole. */
+/**
+ * Unit tests: the changed packages and their dependents, each whole. Not `vitest --changed`: it follows imports, so it leaves out a
+ * test that reads the changed source from disk.
+ */
 function unitSteps() {
   if (plan.full)
     return [run("unit tests (all)", ["pnpm", "exec", "turbo", "run", "test", ...unitFilters])];
-  const packages = readWorkspace().filter(
-    (one) => plan.packages.includes(one.name) && one.test !== "",
-  );
-  const steps = [];
-  for (const [repo, ref] of [
-    ["web", refs.web],
-    ["core", refs.core],
-  ]) {
-    const inRepo = packages.filter((one) => one.dir.startsWith("core/") === (repo === "core"));
-    const selected = inRepo.filter(
-      (one) => plan.changedPackages.includes(one.name) && one.test.startsWith("vitest"),
-    );
-    const whole = inRepo.filter((one) => !selected.includes(one));
-    if (selected.length > 0) {
-      steps.push(
-        run(`unit tests (${repo}, changed files: ${selected.map((one) => one.name).join(", ")})`, [
-          "pnpm",
-          "exec",
-          "turbo",
-          "run",
-          "test",
-          ...selected.map((one) => `--filter=${one.name}`),
-          "--",
-          "--changed",
-          ref,
-          "--passWithNoTests",
-        ]),
-      );
-    }
-    if (whole.length > 0) {
-      steps.push(
-        run(`unit tests (${repo}, whole: ${whole.map((one) => one.name).join(", ")})`, [
-          "pnpm",
-          "exec",
-          "turbo",
-          "run",
-          "test",
-          ...whole.map((one) => `--filter=${one.name}`),
-        ]),
-      );
-    }
-  }
-  return steps;
+  const names = readWorkspace()
+    .filter((one) => plan.packages.includes(one.name) && one.test !== "")
+    .map((one) => one.name);
+  if (names.length === 0) return [];
+  return [
+    run(`unit tests (${names.join(", ")})`, [
+      "pnpm",
+      "exec",
+      "turbo",
+      "run",
+      "test",
+      ...names.map((name) => `--filter=${name}`),
+    ]),
+  ];
 }
 
 function e2eSteps() {
@@ -109,8 +83,8 @@ if (!plan.full && plan.e2eSpecs.length === 0)
 
 for (const [index, step] of steps.entries()) {
   console.log(`\n[${index + 1}/${steps.length}] ${step.label}`);
-  const [command, ...rest] = step.command;
-  const result = spawnSync(command, rest, { stdio: "inherit" });
+  // Through a shell: on Windows pnpm is a `.cmd` file, which only a shell can start.
+  const result = spawnSync(step.command.join(" "), { shell: true, stdio: "inherit" });
   if (result.status !== 0) {
     console.error(`\ncheck:affected failed at: ${step.label}`);
     process.exit(result.status ?? 1);

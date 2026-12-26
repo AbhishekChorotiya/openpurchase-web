@@ -128,11 +128,11 @@ Clamps keep the UI usable: the focus ring (`color.focus.ring`) cannot be transpa
 3. Apply through **constructable stylesheets** (built) (`adoptedStyleSheets`), so CSP can stay `style-src 'self'`. The HTML never contains `style` attributes (the build checks prerendered shells). React's `style` prop, which React Aria uses for positioning and visually hidden text, is applied through the CSSOM, which `style-src 'self'` allows.
 4. **Cascade layers** fix the order: `@layer op.base, op.components, op.utilities, op.theme, op.merchant`. Tailwind utilities live in `op.utilities`; token variables in `op.theme`; sanitized merchant `parts` in `op.merchant`, so they win without `!important`.
 5. Components use only semantic and component variables. Tailwind's `@theme inline` block maps the token variables to utilities (written by hand in `tailwind.css` today; generating it from the DTCG files is planned), so utilities such as `bg-surface` resolve to `var(--op-color-surface-default)`, never raw values.
-6. `forced-colors: active` → tokens map to system colours (`CanvasText`, `Field`, `Highlight`) automatically.
+6. Planned, not built: `forced-colors: active` → tokens map to system colours (`CanvasText`, `Field`, `Highlight`) automatically.
 
 ### 3.4 Built-in themes
 
-These are token files, not code: `core/packages/assets/tokens/themes/{default,minimal,contrast}.{light,dark}.tokens.json`. `none` gives an unstyled baseline with only semantic defaults, for merchants who bring all the tokens.
+These are token files, not code: `core/packages/assets/tokens/themes/{default,minimal,contrast}.{light,dark}.tokens.json`. Only `default.light.tokens.json` exists today; the others are planned. `none` gives an unstyled baseline with only semantic defaults, for merchants who bring all the tokens.
 
 ### 3.5 Fonts
 
@@ -160,11 +160,11 @@ fonts?: Array<
 | **ECMA-402 `Intl`** | Numbers, currency (`Intl.NumberFormat`), dates, country and region names (`Intl.DisplayNames`), list formatting, plural rules |
 | **Unicode CLDR** | Comes through `Intl`; we do not ship our own country, currency or date data |
 
-- **Built (M1 step 3):** `en` and `ar` catalogs (55 keys each), locale resolution, RTL, FormatJS formatting and `localeOverrides`. The old typed lookup (`messages.ts`) is deleted. Details are marked "Built" below.
+- **Built (M1 step 3):** `en` and `ar` catalogs (56 keys each), locale resolution, RTL, FormatJS formatting and `localeOverrides`. The old typed lookup (`messages.ts`) is deleted. Details are marked "Built" below.
 - **Payment element catalogs (M2 step 4):** `en.payment.json` and `ar.payment.json` (`payment.*` keys: group labels, loading and empty text, method names, redirect info, saved-row texts, consent and mandate texts with `{merchant}` and `{method}` arguments, bank placeholder) sit beside `en.forms.json`, with bank names in `banks.json` (en only, lazy) and icons as neutral per-type SVGs served same-origin (`img-src 'self'`). The Arabic strings are machine text until the native review (doc 22). In an RTL locale the tab arrows are mirrored (Right moves to the previous tab) while card number, expiry, CVC and email inputs stay `dir="ltr"`.
 - **Form placeholders:** a billing form field's placeholder comes only from `<id>.placeholder` in `<locale>.forms.json`, never from the backend config's English text. A key exists only where the example adds to the label (`en` and `ar` keep the same keys); other fields show no placeholder ([24 §4.4.1](./24-form-builder.md)).
 - **Catalogs** live in `@openpurchase/assets/locales/<bcp47>.json`, with flat, dotted, semantic keys (`card.number.label`, `error.card_number_invalid`).
-  - `en` is the source catalog and `ar` is the second (the Arabic wording still needs native-speaker review before release). Keys: `card.*`, `error.<code>` for all 30 `OpErrorCode`s, `overlay.*`, `loader.title.*`. No string uses ICU plural or select yet.
+  - `en` is the source catalog and `ar` is the second (the Arabic wording still needs native-speaker review before release). Keys: `card.*`, `error.<code>` for all 32 `OpErrorCode`s, `overlay.*`, `loader.title.*`. No string uses ICU plural or select yet.
   - **Deviation:** no generated `MessageKey` union exists. `localeOverrides` keys are plain strings in the public type and are validated in the frames; unknown keys are ignored with a warning.
   - At runtime a missing key falls back to `en` and is reported. A CI completeness check of the catalogs is not built.
   - Catalogs reach the frame by dynamic `import()` (not `fetch`): `en` is bundled, `ar` is a lazy `ui-locale-ar` chunk. The assets build also generates plain per-locale error maps (`dist/locales/<l>.errors.json`, no arguments) for the controller, which holds no intl library.
@@ -191,8 +191,8 @@ fonts?: Array<
 | Overlay layout | Full screen on a phone; on a larger viewport a centred panel, 600×400 for the 3DS challenge and 600×640 for a redirect page. Only class names are tested (jsdom has no layout) |
 | Target size | At least 24×24 CSS px (2.5.8) |
 | Contrast | Planned: debug mode warns when merchant tokens give a text contrast below 4.5:1 or a UI component contrast below 3:1. **Not built** (deferred) |
-| Motion | `prefers-reduced-motion` turns transitions and skeleton shimmer off |
-| Forced colours | System colour mapping (§3.3) |
+| Motion | Planned, not built: `prefers-reduced-motion` turns transitions and skeleton shimmer off |
+| Forced colours | System colour mapping (§3.3). **Not built** |
 | Autocomplete | Correct `autocomplete` tokens per the HTML spec (`cc-number`, `cc-exp`, `cc-csc`, `cc-name`, `email`, `tel`, `address-line1`, `postal-code`, `country`) (1.3.5) |
 | Redundant entry | Prefilled and known values are not asked for again (3.3.7) |
 | Accessible authentication | No cognitive tests; OTP and 3DS fields allow paste (3.3.8) |

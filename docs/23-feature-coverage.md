@@ -15,24 +15,24 @@ This SDK is a **new product** with its own API. It is not a migration. This doc 
 | Individual card fields | ✓ | 13 |
 | Single-line card element | ✓ | 13 |
 | Headless saved-method payments | ✓ generalized into the session engine | 25 |
-| Wallet elements (Apple Pay, Google Pay, PayPal, Samsung Pay, Paze, Klarna) | ✓ via `expressCheckout` + `session.wallets`; Apple Pay, Google Pay and PayPal built in M3, React `ExpressCheckoutElement` in step 6 (ADR-063) | 12, 07 §6 |
+| Wallet elements (Apple Pay, Google Pay, PayPal, Samsung Pay, Paze, Klarna) | partly: Apple Pay, Google Pay and PayPal built in M3 via `expressCheckout`, React `ExpressCheckoutElement` in step 6 (ADR-063); `session.wallets`, Samsung Pay, Paze and Klarna wallets not built yet | 12, 07 §6 |
 | Saved Apple Pay and Google Pay rows | not offered: the reader drops non-card rows; a returning customer uses the strip or the express element (ADR-064) | 12 §6.1 |
-| Express checkout with shipping and tax | ✓ | 12 |
-| All next actions it handled | ✓ plus the types it did not handle (`wait_screen_information`, `invoke_upi_*`) | 11 |
+| Express checkout with shipping and tax | partly: fixed shipping only (M3); shipping events, repricing and `calculate_tax` not built yet | 12 |
+| All next actions it handled | partly: `redirect_to_url`, `redirect_inside_popup`, `invoke_ddc`, `three_ds_invoke` and `invoke_hidden_iframe` built; the other ten come later and fail with `next_action_unsupported`. The plan also covers types it did not handle (`wait_screen_information`, `invoke_upi_*`) | 11 |
 | External 3DS, 3DS method, DDC, Redsys-style hidden iframe | ✓ | 11 |
 | Superposition dynamic fields | ✓ via the form compiler | 24 |
 | Merchant-rendered billing fields (headless `fetchFormSchema` / `validateForm` / `confirm({ fields })`) | ✓ new, M2 step 3a; React hooks `useFormSchema` / `useFormValidation` and the nine non-card methods in step 6 | 07 §5, 24, 25 §5, ADR-047 |
 | Payment-method session tokenization (v2) | ✓ | 13 |
-| v1 and v2 backends | ✓ chosen at runtime | 10 |
+| v1 and v2 backends | partly: v1 payments, and v2 payment-method session tokenization; v2 payment sessions and v2 3DS not built yet (M4b) | 10 |
 | Themes, appearance variables and rules | ✓ redesigned on W3C design tokens | 16 |
-| 34 locales, RTL | ✓ | 16 |
+| 34 locales, RTL | partly: `en` and `ar`, with RTL; the other locales not built yet (M5) | 16 |
 | Logging and analytics | ✓ redesigned (OTel-style) | 08 |
 | Payment-method management element | later | – |
 | Payment-method collect / payouts | later | – |
 | Click to Pay | later | – |
 | VGS / external vault collectors | later (strategy interface reserved) | 13 §4 |
 | Plaid / pm_auth | later | – |
-| `paymentRequest()` | not planned (it was broken; replaced by `session.wallets`) | – |
+| `paymentRequest()` | not planned (it was broken; replaced by `session.wallets`, not built yet) | – |
 
 ## 2. Lessons learned (things not to repeat)
 
@@ -64,7 +64,7 @@ There is no compatibility layer in the SDK itself. Merchants move with a short, 
 
 | Old integration step | New integration step |
 |---|---|
-| `Hyper(pk)` | `OpenPurchase(pk, { profileId })` |
+| `Hyper(pk)` | `OpenPurchase(pk)` (a `profileId` option is planned, not built yet) |
 | `hyper.elements({ clientSecret, appearance })` | `const session = await op.initPaymentSession({ clientSecret }); const elements = session.elements({ appearance })` |
 | `elements.create('payment', options)` | Same call. Options renamed by owner ([07 §6.3](./07-merchant-api.md#63-options-by-element-type-only-what-an-element-owns)) |
 | `hyper.confirmPayment({ elements, confirmParams: { return_url } })` | `session.confirm({ returnUrl })`. `returnUrl` is optional when set on the payment server-side |
@@ -122,4 +122,4 @@ What proves each feature today. Playwright runs Chromium (all specs but the popu
 | 3DS, redirect, DDC, hidden iframe | `core/packages/core/src/session/confirm/confirm.test.ts` | `playground.spec.ts`, `vite.spec.ts`, `nextjs.spec.ts` | Not run (M1 exit item; the M2 exit does not depend on it) |
 | `handleNextAction` for a payment the merchant's server confirmed (redirect, 3DS, nothing pending, destroy) | `core/packages/core/src/session/confirm/handle-next-action.test.ts` | `handle-next-action.spec.ts` | Not run (G5 and G6: sandbox gates, doc 22) |
 
-Not built, so not in the matrix: v2 payment sessions and v2 3DS (M4b), the eleven unsupported next actions (later milestone), shipping mode and `FieldPolicy` (P1).
+Not built, so not in the matrix: v2 payment sessions and v2 3DS (M4b), the ten unsupported next actions (later milestone), shipping mode and `FieldPolicy` (P1).

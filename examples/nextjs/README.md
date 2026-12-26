@@ -4,7 +4,13 @@
 
 ## Run
 
-Three terminals, from the repository root:
+Build the packages first, and again after a change in `packages/` (the example uses their built files):
+
+```sh
+pnpm build
+```
+
+Then three terminals, from the repository root:
 
 ```sh
 pnpm --filter @openpurchase/sdk dev        # the SDK on http://localhost:9050

@@ -50,7 +50,7 @@ The strategy comes from the credential type. When the merchant passes `sdkAuthor
 |---|---|---|---|
 | `Content-Type: application/json` | | POST | |
 | `X-Request-Id` | uuid v7 | all | request correlation (`router_env` request id middleware). With the default `id_reuse_strategy = "ignore_incoming"` the backend **replaces** it with its own id and returns that in `x-request-id`; the SDK reports the response's id and falls back to the one it sent |
-| `traceparent` | W3C | all | tracing (CORS allows any header) |
+| `traceparent` | W3C | none yet | tracing (CORS allows any header); planned, not built |
 | `Accept-Language` | first valid canonical BCP 47 tag of `[locale, ...navigator.languages]`, else `en` (not the catalog locale; an invalid tag such as `en_US` is skipped) | all | stored as `locale` → used for `unified_message` translation (`get_unified_translation`) and as `browser_info.accept_language` fallback |
 | `X-Client-Version` | SDK semver | all | stored on the attempt (`client_version`) |
 | `X-Client-Source` | `hyperswitch-web` / `hyperswitch-rn` | all | stored on the attempt (`client_source`). Headless is not a separate source (doc 25 §2); the surface is reported in telemetry (`openpurchase.surface`) |
@@ -170,7 +170,7 @@ interface PaymentsSessionRequestWire {
 
 The request has no `delayed_session_token` field and no `deny_unknown_fields`, so the SDK does not send it (the old SDK and the playground capture script do, and it is ignored). `merchant_connector_details` is never sent.
 
-Response: `{ payment_id, client_secret, session_token: SessionTokenWire[], vault_details? }`. `SessionTokenWire` is tagged by `wallet_name` ([12 §4](./12-wallets-and-express-checkout.md#4-wallet-details-backend-contracts)). The reader (`api/readers/session-tokens.ts`):
+Response: `{ payment_id, client_secret, session_token: SessionTokenWire[], vault_details? }`. `SessionTokenWire` is tagged by `wallet_name` ([12 §4](./12-wallets-and-express-checkout.md#4-wallet-details-backend-contracts)). The reader (`api/readers/session-tokens/read-session-tokens.ts`, with one file per wallet next to it):
 
 - Reads each entry on its own: a wallet the backend defines but M3 does not support (`samsung_pay`, `klarna`, `open_banking`, `paze`, `click_to_pay`, `amazon_pay`) is dropped silently; any other unknown wallet is dropped and reported as `unknown_value`; a malformed entry is dropped and reported as `schema_mismatch` (path only). Neither affects the other entries. At most 32 entries.
 - **One entry per (connector, wallet)**, all kept and sorted by connector name, then wallet, so the response order never matters (C7). The choice of which connector to use is made by the consumer on that order, so it is deterministic.
@@ -261,7 +261,7 @@ Response `PaymentsExternalAuthenticationResponse` ([11 §5](./11-payment-flow-an
 
 `GET /poll/status/{poll_id}`. Response `{ poll_id, status: 'pending' | 'completed' | 'not_found' }`; an unknown status counts as `pending`. Authenticated with the API key only: the endpoint declares `hasClientSecret: false`, so no client secret goes in the query. The `poll_id`, delay and frequency come from the `poll_status` message of the backend result page, not from `three_ds_data.poll_config` (doc 11 §4); the SDK clamps them (1..10 s, at most 60). The `poll_id` shape and the posting origins are **verified against the playground mock only**, not a real sandbox.
 
-**`is_iframe_redirection_enabled`** is read from E4, E5 and E7 responses into the payment update only when `true`; it decides whether a `redirect_to_url` loads in the overlay (doc 11 §6.2). A retrieve that returns a payment without the flag resolves a later redirect as a page target.
+**`is_iframe_redirection_enabled`** is read from E4, E5 and E7 responses into the payment update only when `true`; it decides whether a `redirect_to_url` loads in the overlay (doc 11 §6.2). For such a payment the current backend sends `redirect_inside_popup { popup_url, redirect_response_url }` instead, which always loads there. A retrieve that returns a payment without the flag resolves a later redirect as a page target.
 
 ### E9 · Post session tokens
 
@@ -422,7 +422,7 @@ Note the v2 naming differences, handled in the `V2Gateway` readers and contribut
 ## 6. Responses
 
 **`PaymentsResponse` fields the SDK reads (v1):**
-`payment_id`, `status`, `amount`, `net_amount`, `currency`, `payment_method`, `payment_method_type`, `next_action`, `error_code`, `error_message`, `unified_code`, `unified_message` (already translated when `Accept-Language` was sent), `manual_retry_allowed`, `return_url`, `is_iframe_redirection_enabled`, `surcharge_details`, `order_tax_amount`, `shipping_cost`.
+`payment_id`, `status`, `amount`, `net_amount`, `currency`, `payment_method`, `next_action`, `unified_code`, `unified_message` (already translated when `Accept-Language` was sent), `is_iframe_redirection_enabled`, `surcharge_details`, `order_tax_amount`, `shipping_cost`.
 
 Each is checked by a schema that covers **only these fields** (unknown fields are dropped), so backend additions never break the SDK. Unknown enum values use the fallbacks in [28 §3](./28-contract-evolution-and-changeability.md#3-reading-responses-tolerant-reader).
 
